@@ -39,18 +39,27 @@ func main() {
 	if len(os.Args) != 2 {
 		log.Fatal("사용법: envoyconfig <출력 파일>")
 	}
-	out, err := protojson.Marshal(bootstrap())
+	out, err := render()
 	if err != nil {
 		log.Fatal(err)
 	}
+	if err := os.WriteFile(os.Args[1], out, 0o644); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// render는 부트스트랩 설정을 들여쓴 JSON으로 만든다
+func render() ([]byte, error) {
+	out, err := protojson.Marshal(bootstrap())
+	if err != nil {
+		return nil, err
+	}
 	var indented bytes.Buffer
 	if err := json.Indent(&indented, out, "", "  "); err != nil {
-		log.Fatal(err)
+		return nil, err
 	}
 	indented.WriteByte('\n')
-	if err := os.WriteFile(os.Args[1], indented.Bytes(), 0o644); err != nil {
-		log.Fatal(err)
-	}
+	return indented.Bytes(), nil
 }
 
 func bootstrap() *bootstrapv3.Bootstrap {
