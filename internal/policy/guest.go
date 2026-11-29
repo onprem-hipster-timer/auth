@@ -10,30 +10,30 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
-// Guest는 게스트 규칙의 설정이다. Server.Guest가 nil이면 게스트 규칙이 꺼져 있다(GUEST_ENABLED=false)
+// Guest는 게스트 규칙의 설정이다. Server.Guest가 nil이면 게스트 규칙이 꺼져 있다(GUEST_ENABLED=false).
 type Guest struct {
 	// SchemaID는 Kratos의 게스트 identity schema id다(KRATOS_GUEST_SCHEMA_ID)
 	SchemaID  string
 	Turnstile *Turnstile
 }
 
-// 게스트 제출의 Turnstile 토큰을 담는 요청 헤더와 그 길이 상한
+// 게스트 제출의 Turnstile 토큰을 담는 요청 헤더와 그 길이 상한.
 const (
 	turnstileTokenHeader    = "x-turnstile-token"
 	TurnstileTokenMaxLength = 2048
 )
 
-// 게스트 로그인 식별자(handle) "<게스트 id>@<이 도메인>"의 도메인
+// 게스트 로그인 식별자(handle) "<게스트 id>@<이 도메인>"의 도메인.
 const guestHandleDomain = "guest.invalid"
 
-// isGuestHandle은 normalizeIdentifier로 맞춘 문자열이 게스트 handle 도메인 주소인지 답한다
+// isGuestHandle은 normalizeIdentifier로 맞춘 문자열이 게스트 handle 도메인 주소인지 답한다.
 func isGuestHandle(value any) bool {
 	s, isString := value.(string)
 	return isString && strings.HasSuffix(normalizeIdentifier(s), "@"+guestHandleDomain)
 }
 
 // guestLoginRefusal은 Guest가 켜져 있을 때 GET 밖의 로그인 제출의 식별자를 본다. 식별자가 둘 이상이면
-// 400 invalid_request_body로 답하고, 식별자가 게스트 handle이면 r.guest를 켠다
+// 400 invalid_request_body로 답하고, 식별자가 게스트 handle이면 r.guest를 켠다.
 func (s *Server) guestLoginRefusal(r *request, body []byte) *extprocv3.ProcessingResponse {
 	if s.Guest == nil || r.method == "GET" || r.submitPath != layout.LoginSubmitPath {
 		return nil
@@ -69,7 +69,7 @@ func (s *Server) turnstileRefusal(ctx context.Context, r *request) *extprocv3.Pr
 	return nil
 }
 
-// guestAddressRefused는 GET 밖의 인증·복구 제출의 email이 게스트 handle 도메인 주소인지 답한다
+// guestAddressRefused는 GET 밖의 인증·복구 제출의 email이 게스트 handle 도메인 주소인지 답한다.
 func guestAddressRefused(r *request, body []byte) bool {
 	if r.method == "GET" || r.submitPath != layout.VerificationSubmitPath && r.submitPath != layout.RecoverySubmitPath {
 		return false

@@ -23,7 +23,7 @@ const (
 	newPassword = "Rt5@wN8!cLq3Zy6&"
 )
 
-// newSettingsFlow는 token의 세션으로 API 설정 플로우를 만들고 그 id를 돌려준다
+// newSettingsFlow는 token의 세션으로 API 설정 플로우를 만들고 그 id를 돌려준다.
 func newSettingsFlow(t *testing.T, token string) string {
 	t.Helper()
 	resp := send("GET", "/identity/self-service/settings/api", http.Header{"Accept": {"application/json"}, "X-Session-Token": {token}}, "")
@@ -34,10 +34,10 @@ func newSettingsFlow(t *testing.T, token string) string {
 	return flow.ID
 }
 
-// mailSink는 통합 테스트의 SMTP 수신 서버(mailpit)의 HTTP API다
+// mailSink는 통합 테스트의 SMTP 수신 서버(mailpit)의 HTTP API다.
 const mailSink = "http://127.0.0.1:8025"
 
-// getJSON은 url의 JSON 응답을 out에 읽는다
+// getJSON은 url의 JSON 응답을 out에 읽는다.
 func getJSON(t *testing.T, url string, out any) {
 	t.Helper()
 	resp, err := client.Get(url)
@@ -50,7 +50,7 @@ func getJSON(t *testing.T, url string, out any) {
 	}
 }
 
-// recoveryCode는 Kratos courier가 SMTP로 보내 수신 서버가 받은 email의 메일에서 복구 코드를 읽는다. 메일이 올 때까지 20초 기다린다
+// recoveryCode는 Kratos courier가 SMTP로 보내 수신 서버가 받은 email의 메일에서 복구 코드를 읽는다. 메일이 올 때까지 20초 기다린다.
 func recoveryCode(t *testing.T, email string) string {
 	t.Helper()
 	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
@@ -78,7 +78,7 @@ func recoveryCode(t *testing.T, email string) string {
 
 const kratosAdmin = "http://127.0.0.1:4434"
 
-// newGuestIdentity는 Kratos 관리 API로 handle을 인증한 주소로 둔 guest schema identity를 만들고 그 id를 돌려준다
+// newGuestIdentity는 Kratos 관리 API로 handle을 인증한 주소로 둔 guest schema identity를 만들고 그 id를 돌려준다.
 func newGuestIdentity(t *testing.T, handle, name string) string {
 	t.Helper()
 	body, _ := json.Marshal(map[string]any{
@@ -100,7 +100,7 @@ func newGuestIdentity(t *testing.T, handle, name string) string {
 	return identity.ID
 }
 
-// sessionCount는 Kratos 관리 API로 identity의 세션 수를 센다
+// sessionCount는 Kratos 관리 API로 identity의 세션 수를 센다.
 func sessionCount(t *testing.T, identityID string) int {
 	t.Helper()
 	resp, err := client.Get(kratosAdmin + "/admin/identities/" + identityID + "/sessions")
@@ -366,7 +366,7 @@ func TestEnvoyWithKratos(t *testing.T) {
 
 const unreadableBodyJSON = `{"error":{"id":"invalid_request_body","code":400,"status":"Bad Request","reason":"요청 본문을 읽을 수 없습니다."}}`
 
-// newFlow는 API 플로우(kind: login, registration)를 만들고 그 id를 돌려준다
+// newFlow는 API 플로우(kind: login, registration)를 만들고 그 id를 돌려준다.
 func newFlow(t *testing.T, kind string) string {
 	t.Helper()
 	resp := send("GET", "/identity/self-service/"+kind+"/api", http.Header{"Accept": {"application/json"}}, "")
@@ -377,7 +377,7 @@ func newFlow(t *testing.T, kind string) string {
 	return flow.ID
 }
 
-// submit은 JSON 본문을 header와 함께 POST한다
+// submit은 JSON 본문을 header와 함께 POST한다.
 func submit(t *testing.T, path string, header http.Header, body string) reply {
 	t.Helper()
 	if header == nil {

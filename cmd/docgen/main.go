@@ -31,7 +31,7 @@ func main() {
 	}
 }
 
-// render는 파일 이름마다 그 내용이다
+// render는 파일 이름마다 그 내용이다.
 func render() map[string][]byte {
 	files := map[string][][]string{
 		"ports.md":        ports(),
@@ -53,7 +53,7 @@ func render() map[string][]byte {
 	return out
 }
 
-// table은 첫 행을 머리로 둔 Markdown 표다
+// table은 첫 행을 머리로 둔 Markdown 표다.
 func table(rows [][]string) string {
 	var b strings.Builder
 	for i, row := range rows {
@@ -206,7 +206,7 @@ func turnstile() [][]string {
 	}
 }
 
-// status는 응답의 상태 코드와, 본문에 error.id가 있으면 그 값이다
+// status는 응답의 상태 코드와, 본문에 error.id가 있으면 그 값이다.
 func status(r policy.Response) string {
 	var body struct {
 		Error struct {

@@ -20,7 +20,7 @@ const (
 	passwordChange           = `{"method":"password","password":"New-Pass-123"}`
 )
 
-// whoami는 토큰마다 정한 상태와 본문으로 /sessions/whoami에 답하는 Kratos 자리의 서버다
+// whoami는 토큰마다 정한 상태와 본문으로 /sessions/whoami에 답하는 Kratos 자리의 서버다.
 type whoami struct {
 	mu       sync.Mutex
 	sessions map[string]string // 토큰 → 200 본문
@@ -59,7 +59,7 @@ func (k *whoami) calls() []*http.Request {
 	return slices.Clone(k.requests)
 }
 
-// newSettingsServer는 whoami를 Kratos로 쓰는 Server를 띄워 스트림을 여는 함수를 돌려준다
+// newSettingsServer는 whoami를 Kratos로 쓰는 Server를 띄워 스트림을 여는 함수를 돌려준다.
 func newSettingsServer(t *testing.T, kratos *whoami, limiter *SubmitLimiter) func() extprocv3.ExternalProcessor_ProcessClient {
 	t.Helper()
 	httpServer := httptest.NewServer(kratos)
@@ -67,7 +67,7 @@ func newSettingsServer(t *testing.T, kratos *whoami, limiter *SubmitLimiter) fun
 	return streams(t, &Server{Courier: &fakeCourier{}, Limiter: limiter, Sessions: NewSessionLookup(httpServer.URL)})
 }
 
-// settingsSubmit은 token과 함께 설정 제출 하나를 보내고 그 답을 돌려준다
+// settingsSubmit은 token과 함께 설정 제출 하나를 보내고 그 답을 돌려준다.
 func settingsSubmit(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, method, path, contentType, token, body string) *extprocv3.ProcessingResponse {
 	t.Helper()
 	req := &extprocv3.ProcessingRequest{

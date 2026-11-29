@@ -58,7 +58,7 @@ func main() {
 	}
 }
 
-// render는 부트스트랩 설정을 들여쓴 JSON으로 만든다
+// render는 부트스트랩 설정을 들여쓴 JSON으로 만든다.
 func render() ([]byte, error) {
 	out, err := protojson.Marshal(bootstrap())
 	if err != nil {
@@ -153,7 +153,7 @@ func kratosCluster() *clusterv3.Cluster {
 	return c
 }
 
-// 요청 헤더는 항상 보내고, 나머지 단계는 policy 서비스가 요청 헤더에 답하면서 요청마다 켠다(mode_override)
+// 요청 헤더는 항상 보내고, 나머지 단계는 policy 서비스가 요청 헤더에 답하면서 요청마다 켠다(mode_override).
 func extProc() *extprocv3.ExternalProcessor {
 	return &extprocv3.ExternalProcessor{
 		GrpcService: &corev3.GrpcService{
@@ -191,7 +191,7 @@ func cluster(name, host string, port uint32) *clusterv3.Cluster {
 	}
 }
 
-// policy 서비스는 gRPC라 HTTP/2로만 붙는다
+// policy 서비스는 gRPC라 HTTP/2로만 붙는다.
 func policyCluster() *clusterv3.Cluster {
 	c := cluster("policy", layout.PolicyHost, layout.PolicyPort)
 	c.TypedExtensionProtocolOptions = map[string]*anypb.Any{

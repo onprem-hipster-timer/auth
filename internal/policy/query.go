@@ -7,7 +7,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
-// 쿼리 문자열에 flow만 받는 제출 경로
+// 쿼리 문자열에 flow만 받는 제출 경로.
 var inspectedSubmitPaths = map[string]bool{
 	layout.SettingsSubmitPath:     true,
 	layout.LoginSubmitPath:        true,
@@ -16,7 +16,7 @@ var inspectedSubmitPaths = map[string]bool{
 	layout.RecoverySubmitPath:     true,
 }
 
-// submitPath는 요청 경로를 끝 슬래시 없이 소문자로 바꾼 검사 경로다
+// submitPath는 요청 경로를 끝 슬래시 없이 소문자로 바꾼 검사 경로다.
 func submitPath(path string) string {
 	return strings.ToLower(strings.TrimRight(path, "/"))
 }

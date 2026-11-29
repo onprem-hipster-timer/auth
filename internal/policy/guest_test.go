@@ -13,7 +13,7 @@ import (
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 )
 
-// jsonString은 s를 JSON 문자열로 쓴 것이다
+// jsonString은 s를 JSON 문자열로 쓴 것이다.
 func jsonString(s string) string {
 	out, _ := json.Marshal(s)
 	return string(out)
@@ -146,13 +146,13 @@ func TestProcessGuestAddressRuleOrder(t *testing.T) {
 	})
 }
 
-// newGuestStreams는 sv를 siteverify로 쓰고 게스트 규칙을 켠 Server를 띄운다
+// newGuestStreams는 sv를 siteverify로 쓰고 게스트 규칙을 켠 Server를 띄운다.
 func newGuestStreams(t *testing.T, sv *siteverify, limiter *SubmitLimiter) func() extprocv3.ExternalProcessor_ProcessClient {
 	t.Helper()
 	return streams(t, &Server{Courier: &fakeCourier{}, Limiter: limiter, Guest: &Guest{SchemaID: "guest", Turnstile: newTurnstile(t, sv, testSecret)}})
 }
 
-// submitWith는 extra 헤더(이름, 값 쌍)를 붙여 203.0.113.1에서 제출 하나를 보내고 그 답을 돌려준다
+// submitWith는 extra 헤더(이름, 값 쌍)를 붙여 203.0.113.1에서 제출 하나를 보내고 그 답을 돌려준다.
 func submitWith(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, method, path, contentType, body string, extra ...string) *extprocv3.ProcessingResponse {
 	t.Helper()
 	pairs := append([]string{":method", method, ":path", path, "content-type", contentType, "x-forwarded-for", "203.0.113.1"}, extra...)
@@ -483,7 +483,7 @@ const (
 )
 
 // newGuestSettingsStreams는 kratos를 whoami로, sv를 siteverify로 쓰고 schemaID로 게스트 규칙을 켠 Server를 띄운다.
-// schemaID가 비면 게스트 규칙을 끈다
+// schemaID가 비면 게스트 규칙을 끈다.
 func newGuestSettingsStreams(t *testing.T, kratos *whoami, sv *siteverify, limiter *SubmitLimiter, schemaID string) func() extprocv3.ExternalProcessor_ProcessClient {
 	t.Helper()
 	httpServer := httptest.NewServer(kratos)

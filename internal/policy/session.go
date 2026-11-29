@@ -16,18 +16,18 @@ import (
 const (
 	WhoamiConnectTimeout = 3 * time.Second
 	WhoamiTimeout        = 15 * time.Second
-	// 메일로 받은 복구 코드로 만든 세션의 인증 방법 (whoami의 authentication_methods)
+	// 메일로 받은 복구 코드로 만든 세션의 인증 방법 (whoami의 authentication_methods).
 	emailRecoveryMethod = "code_recovery"
 )
 
 // SessionLookup은 Kratos 공개 API의 /sessions/whoami로 세션 토큰의 세션을 찾는다.
-// 연결은 3초, 응답은 15초까지 기다린다. 리다이렉트는 따라가지 않는다
+// 연결은 3초, 응답은 15초까지 기다린다. 리다이렉트는 따라가지 않는다.
 type SessionLookup struct {
 	url    string
 	client *http.Client
 }
 
-// NewSessionLookup은 publicURL(예: http://127.0.0.1:4433)의 /sessions/whoami를 묻는 SessionLookup이다
+// NewSessionLookup은 publicURL(예: http://127.0.0.1:4433)의 /sessions/whoami를 묻는 SessionLookup이다.
 func NewSessionLookup(publicURL string) *SessionLookup {
 	return &SessionLookup{
 		url: publicURL + "/sessions/whoami",
@@ -45,7 +45,7 @@ func NewSessionLookup(publicURL string) *SessionLookup {
 }
 
 // session은 token의 세션이다. Kratos가 200이 아니거나 JSON이 아닌 본문으로 답하면 nil이다.
-// Kratos에 닿지 않거나 시간 안에 답하지 않으면 err다
+// Kratos에 닿지 않거나 시간 안에 답하지 않으면 err다.
 func (l *SessionLookup) session(ctx context.Context, token string) (any, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, l.url, nil)
 	if err != nil {
@@ -108,7 +108,7 @@ func (s *Server) settingsRefusal(ctx context.Context, r *request, body []byte) (
 	return nil, sessionIdentityID(session), s.Guest != nil && s.guestSession(session)
 }
 
-// guestSession은 whoami 세션의 identity.schema_id가 Guest.SchemaID인지 답한다
+// guestSession은 whoami 세션의 identity.schema_id가 Guest.SchemaID인지 답한다.
 func (s *Server) guestSession(session any) bool {
 	top, _ := session.(map[string]any)
 	identity, _ := top["identity"].(map[string]any)
@@ -117,7 +117,7 @@ func (s *Server) guestSession(session any) bool {
 }
 
 // submittedMethod는 읽을 수 있는 본문(readableBody)의 method다. 폼은 method 필드가 하나일 때, JSON은 최상위 method가
-// 문자열일 때만 그 값이고, 아니면 빈 값이다
+// 문자열일 때만 그 값이고, 아니면 빈 값이다.
 func submittedMethod(contentType string, body []byte) string {
 	if mediaType(contentType) == formMediaType {
 		values, _ := url.ParseQuery(string(body))
@@ -142,7 +142,7 @@ func lastAuthenticationMethod(session any) any {
 	return last["method"]
 }
 
-// sessionIdentityID는 whoami 세션의 identity.id다. 비었거나 문자열이 아니면 빈 값이다
+// sessionIdentityID는 whoami 세션의 identity.id다. 비었거나 문자열이 아니면 빈 값이다.
 func sessionIdentityID(session any) string {
 	top, _ := session.(map[string]any)
 	identity, _ := top["identity"].(map[string]any)

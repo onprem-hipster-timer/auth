@@ -32,12 +32,12 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
-// Courier는 메일 제출이 성공했을 때 응답을 내보내기 전에 부른다(MailSubmitHook)
+// Courier는 메일 제출이 성공했을 때 응답을 내보내기 전에 부른다(MailSubmitHook).
 type Courier interface {
 	Start(ctx context.Context) error
 }
 
-// 성공하면 메일을 큐에 넣을 수 있는 제출 경로 (가입, 인증·복구 코드 요청, 설정 변경). 경로는 대소문자까지 같아야 한다
+// 성공하면 메일을 큐에 넣을 수 있는 제출 경로 (가입, 인증·복구 코드 요청, 설정 변경). 경로는 대소문자까지 같아야 한다.
 var mailFlowSubmitPaths = map[string]bool{
 	layout.RegistrationSubmitPath: true,
 	layout.VerificationSubmitPath: true,
@@ -45,7 +45,7 @@ var mailFlowSubmitPaths = map[string]bool{
 	layout.SettingsSubmitPath:     true,
 }
 
-// Server는 ext_proc 서버다
+// Server는 ext_proc 서버다.
 type Server struct {
 	extprocv3.UnimplementedExternalProcessorServer
 	Courier Courier
@@ -63,7 +63,7 @@ type Server struct {
 	ForwardHeaders map[string]bool
 }
 
-// request는 ext_proc 스트림 하나가 받은 Kratos 요청이다
+// request는 ext_proc 스트림 하나가 받은 Kratos 요청이다.
 type request struct {
 	method, path, contentType string
 	submitPath                string // 쿼리 문자열을 뗀 경로의 검사 경로(submitPath)
@@ -77,17 +77,17 @@ type request struct {
 	startsCourier             bool
 }
 
-// settingsSubmit은 GET 밖의 설정 제출인지 답한다
+// settingsSubmit은 GET 밖의 설정 제출인지 답한다.
 func (r *request) settingsSubmit() bool {
 	return r.method != "GET" && r.submitPath == layout.SettingsSubmitPath
 }
 
-// readsBody는 본문을 다 받은 뒤에 검사할 요청인지 답한다
+// readsBody는 본문을 다 받은 뒤에 검사할 요청인지 답한다.
 func (r *request) readsBody() bool {
 	return r.method != "GET" && inspectedSubmitPaths[r.submitPath]
 }
 
-// Process는 HTTP 요청 하나의 ext_proc 스트림을 처리한다
+// Process는 HTTP 요청 하나의 ext_proc 스트림을 처리한다.
 func (s *Server) Process(stream extprocv3.ExternalProcessor_ProcessServer) error {
 	var r request
 	for {
@@ -201,7 +201,7 @@ func (s *Server) onRequestBody(ctx context.Context, r *request, body []byte) *ex
 	}}
 }
 
-// recordAccess는 Kratos가 200으로 답한 로그인·가입 응답 본문의 identity id로 접근 기록을 남긴다. 응답은 바꾸지 않는다
+// recordAccess는 Kratos가 200으로 답한 로그인·가입 응답 본문의 identity id로 접근 기록을 남긴다. 응답은 바꾸지 않는다.
 func (s *Server) recordAccess(r *request, body []byte) {
 	identityID := responseIdentityID(body)
 	if identityID == "" {
@@ -221,7 +221,7 @@ func courierStatus(status string) bool {
 	return code == 200 || code == 303
 }
 
-// header는 이름이 같은 첫 헤더 값이다. Envoy는 값을 raw_value에 담는다
+// header는 이름이 같은 첫 헤더 값이다. Envoy는 값을 raw_value에 담는다.
 func header(headers *corev3.HeaderMap, name string) string {
 	for _, h := range headers.GetHeaders() {
 		if h.GetKey() == name {
@@ -236,7 +236,7 @@ func header(headers *corev3.HeaderMap, name string) string {
 
 const unreadableBodyJSON = `{"error":{"id":"invalid_request_body","code":400,"status":"Bad Request","reason":"요청 본문을 읽을 수 없습니다."}}`
 
-// errorResponse는 Kratos로 넘기지 않고 resp의 상태와 JSON 본문으로 바로 답한다
+// errorResponse는 Kratos로 넘기지 않고 resp의 상태와 JSON 본문으로 바로 답한다.
 func errorResponse(resp Response) *extprocv3.ProcessingResponse {
 	return &extprocv3.ProcessingResponse{Response: &extprocv3.ProcessingResponse_ImmediateResponse{
 		ImmediateResponse: &extprocv3.ImmediateResponse{

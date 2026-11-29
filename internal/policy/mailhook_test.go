@@ -13,7 +13,7 @@ type hookRequest struct {
 	method, path, contentType, key, body string
 }
 
-// hookAt은 기록용 서버의 path로 보내는 MailSubmitHook과, 서버가 받은 요청을 돌려주는 함수다
+// hookAt은 기록용 서버의 path로 보내는 MailSubmitHook과, 서버가 받은 요청을 돌려주는 함수다.
 func hookAt(t *testing.T, path, header string, handler http.HandlerFunc) (*MailSubmitHook, func() []hookRequest) {
 	t.Helper()
 	var mu sync.Mutex

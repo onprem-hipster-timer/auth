@@ -30,7 +30,7 @@ import (
 
 var envoyURL = "http://127.0.0.1:" + strconv.Itoa(layout.ListenPort)
 
-// 로그인 제출의 flow 값마다 기록용 Kratos가 돌려주는 본문 (rejected는 400으로 답한다)
+// 로그인 제출의 flow 값마다 기록용 Kratos가 돌려주는 본문 (rejected는 400으로 답한다).
 var loginResponses = map[string]string{
 	"identity": `{"session_token":"t","session":{"identity":{"id":"identity-1"}}}`,
 	"big":      `{"session":{"identity":{"id":"identity-big"}},"padding":"` + strings.Repeat("p", 300_000) + `"}`,
@@ -39,7 +39,7 @@ var loginResponses = map[string]string{
 	"rejected": `{"session":{"identity":{"id":"identity-rejected"}}}`,
 }
 
-// lines는 접근 기록을 줄 단위로 모은다
+// lines는 접근 기록을 줄 단위로 모은다.
 type lines struct {
 	mu  sync.Mutex
 	buf strings.Builder
@@ -51,7 +51,7 @@ func (l *lines) Write(p []byte) (int, error) {
 	return l.buf.Write(p)
 }
 
-// take는 지금까지 받은 줄을 돌려주고 비운다
+// take는 지금까지 받은 줄을 돌려주고 비운다.
 func (l *lines) take() []string {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -60,7 +60,7 @@ func (l *lines) take() []string {
 	return got
 }
 
-// received는 기록용 서버가 받은 요청이다
+// received는 기록용 서버가 받은 요청이다.
 type received struct {
 	method, uri, contentLength, transferEncoding, body string
 	host                                               string
@@ -117,7 +117,7 @@ func (u *upstream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(`{"upstream":true}`))
 }
 
-// take는 지금까지 받은 요청을 돌려주고 비운다
+// take는 지금까지 받은 요청을 돌려주고 비운다.
 func (u *upstream) take() []received {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -127,7 +127,7 @@ func (u *upstream) take() []received {
 }
 
 // delayHeadersAnswer는 요청에 X-Test-Policy-Delay(time.ParseDuration으로 읽는 값)가 있으면 policy 서비스가 그 요청 헤더에
-// 답하는 것을 그만큼 늦춘다
+// 답하는 것을 그만큼 늦춘다.
 func delayHeadersAnswer(srv any, ss grpc.ServerStream, _ *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
 	return handler(srv, &delayedStream{ServerStream: ss})
 }
@@ -157,7 +157,7 @@ func (d *delayedStream) SendMsg(m any) error {
 }
 
 // siteverify는 Turnstile siteverify 자리의 서버다. 받은 토큰을 기록하고, reject로 시작하는 토큰은 통과시키지 않고,
-// slow로 시작하는 토큰은 4.7초 뒤에 통과시킨다
+// slow로 시작하는 토큰은 4.7초 뒤에 통과시킨다.
 type siteverify struct {
 	mu     sync.Mutex
 	tokens []string
@@ -175,7 +175,7 @@ func (s *siteverify) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(`{"success":` + strconv.FormatBool(!strings.HasPrefix(token, "reject")) + `}`))
 }
 
-// take는 지금까지 받은 토큰을 돌려주고 비운다
+// take는 지금까지 받은 토큰을 돌려주고 비운다.
 func (s *siteverify) take() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -184,7 +184,7 @@ func (s *siteverify) take() []string {
 	return got
 }
 
-// newSiteverify는 siteverify를 띄우고 그 주소를 돌려준다
+// newSiteverify는 siteverify를 띄우고 그 주소를 돌려준다.
 func newSiteverify(t *testing.T) (*siteverify, string) {
 	t.Helper()
 	sv := &siteverify{}
@@ -195,7 +195,7 @@ func newSiteverify(t *testing.T) (*siteverify, string) {
 	return sv, "http://" + lis.Addr().String() + "/turnstile/v0/siteverify"
 }
 
-// courier는 부를 때마다 calls로 알리고, hold로 막아 두면 풀릴 때까지 돌아오지 않는다
+// courier는 부를 때마다 calls로 알리고, hold로 막아 두면 풀릴 때까지 돌아오지 않는다.
 type courier struct {
 	calls chan struct{}
 	mu    sync.Mutex
@@ -217,7 +217,7 @@ func (c *courier) Start(context.Context) error {
 	return nil
 }
 
-// hold는 다음 호출부터 막아 두고, 푸는 함수를 돌려준다
+// hold는 다음 호출부터 막아 두고, 푸는 함수를 돌려준다.
 func (c *courier) hold() (release func()) {
 	gate := make(chan struct{})
 	c.mu.Lock()
@@ -226,7 +226,7 @@ func (c *courier) hold() (release func()) {
 	return func() { close(gate) }
 }
 
-// count는 지금까지의 호출 수를 돌려주고 비운다
+// count는 지금까지의 호출 수를 돌려주고 비운다.
 func (c *courier) count() int {
 	n := 0
 	for {
@@ -755,7 +755,7 @@ type reply struct {
 	err               error
 }
 
-// client는 리다이렉트를 따라가지 않는다
+// client는 리다이렉트를 따라가지 않는다.
 var client = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 
 func doQuietly(method, path, contentType, body string) reply {
@@ -766,7 +766,7 @@ func doQuietly(method, path, contentType, body string) reply {
 	return send(method, path, header, body)
 }
 
-// send는 header를 붙여 Envoy로 요청한다
+// send는 header를 붙여 Envoy로 요청한다.
 func send(method, path string, header http.Header, body string) reply {
 	req, err := http.NewRequest(method, envoyURL+path, strings.NewReader(body))
 	if err != nil {
@@ -791,7 +791,7 @@ func do(t *testing.T, method, path, contentType, body string) reply {
 	return r
 }
 
-// waitForEnvoy는 Envoy가 policy 서비스를 거쳐 path에 200으로 답할 때까지 기다린다
+// waitForEnvoy는 Envoy가 policy 서비스를 거쳐 path에 200으로 답할 때까지 기다린다.
 func waitForEnvoy(t *testing.T, path string) {
 	t.Helper()
 	deadline := time.Now().Add(30 * time.Second)

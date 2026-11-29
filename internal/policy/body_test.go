@@ -81,7 +81,7 @@ func TestReadableBody(t *testing.T) {
 	}
 }
 
-// 제출 경로와 식별자 자리. 폼 키는 점으로 이은 경로다
+// 제출 경로와 식별자 자리. 폼 키는 점으로 이은 경로다.
 var identifierFields = []struct {
 	path string
 	keys []string
@@ -93,7 +93,7 @@ var identifierFields = []struct {
 	{layout.RecoverySubmitPath, []string{"email"}},
 }
 
-// jsonWith는 keys 자리에 JSON 값 value를 둔 본문이다
+// jsonWith는 keys 자리에 JSON 값 value를 둔 본문이다.
 func jsonWith(keys []string, value string) string {
 	if len(keys) == 1 {
 		return `{"method":"password","` + keys[0] + `":` + value + `}`
@@ -191,7 +191,7 @@ func assertInvalidIdentifier(t *testing.T, resp *extprocv3.ProcessingResponse) {
 	}
 }
 
-// submitBody는 요청 헤더를 보내 본문을 모아 받게 한 뒤 본문을 보내고 그 답을 돌려준다
+// submitBody는 요청 헤더를 보내 본문을 모아 받게 한 뒤 본문을 보내고 그 답을 돌려준다.
 func submitBody(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, method, path, contentType, body string) *extprocv3.ProcessingResponse {
 	t.Helper()
 	resp := exchange(t, stream, requestHeaders(method, path, contentType, false))

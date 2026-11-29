@@ -67,7 +67,7 @@ func main() {
 	log.Fatal(server.Serve(lis))
 }
 
-// flag는 환경 변수 v를 strconv.ParseBool로 읽는다. 없거나 비었으면 v.Default다
+// flag는 환경 변수 v를 strconv.ParseBool로 읽는다. 없거나 비었으면 v.Default다.
 func flag(v policy.EnvVar) bool {
 	value := os.Getenv(v.Name)
 	if value == "" {
@@ -80,7 +80,7 @@ func flag(v policy.EnvVar) bool {
 	return enabled
 }
 
-// setting은 환경 변수 v의 값이다. 없으면 v.Default다(빈 값으로 두면 빈 값이다)
+// setting은 환경 변수 v의 값이다. 없으면 v.Default다(빈 값으로 두면 빈 값이다).
 func setting(v policy.EnvVar) string {
 	if value, ok := os.LookupEnv(v.Name); ok {
 		return value

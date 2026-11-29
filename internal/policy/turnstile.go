@@ -20,20 +20,20 @@ import (
 const (
 	TurnstileConnectTimeout = 3 * time.Second
 	TurnstileTimeout        = 5 * time.Second
-	// 토큰 유효 시간(300초)에 시계 차이 여유를 더한 기록 유지 시간
+	// 토큰 유효 시간(300초)에 시계 차이 여유를 더한 기록 유지 시간.
 	SpentTokenTTL = 330 * time.Second
-	// 기록 수 상한. 넘치면 가장 오래된 기록부터 지운다
+	// 기록 수 상한. 넘치면 가장 오래된 기록부터 지운다.
 	SpentTokenMax = 50_000
 )
 
-// Cloudflare 테스트용 비밀 키(항상 통과, 항상 실패, 이미 쓴 토큰). 테스트 키의 위젯은 늘 같은 더미 토큰을 주므로 받은 토큰을 기록하지 않는다
+// Cloudflare 테스트용 비밀 키(항상 통과, 항상 실패, 이미 쓴 토큰). 테스트 키의 위젯은 늘 같은 더미 토큰을 주므로 받은 토큰을 기록하지 않는다.
 var testingSecretKeys = map[string]bool{
 	"1x0000000000000000000000000000000AA": true,
 	"2x0000000000000000000000000000000AA": true,
 	"3x0000000000000000000000000000000AA": true,
 }
 
-// errTurnstileUnavailable은 확인 엔드포인트에 닿지 않거나 200이 아니거나 응답을 읽을 수 없다는 뜻이다
+// errTurnstileUnavailable은 확인 엔드포인트에 닿지 않거나 200이 아니거나 응답을 읽을 수 없다는 뜻이다.
 var errTurnstileUnavailable = errors.New("Turnstile 확인을 할 수 없음")
 
 // Turnstile은 Cloudflare Turnstile siteverify로 토큰을 확인한다. 연결은 3초, 응답은 5초까지 기다린다.
@@ -41,7 +41,7 @@ var errTurnstileUnavailable = errors.New("Turnstile 확인을 할 수 없음")
 //
 // 토큰은 한 번만 받는다. siteverify를 부르기 전에 토큰의 SHA-256을 330초 동안 기록하고, 이미 기록한 토큰이면 부르지 않고
 // 거절한다. 확인에 실패하거나 확인할 수 없어도 기록은 지우지 않는다. 기록은 프로세스 메모리에 50,000개까지 둔다.
-// 테스트용 비밀 키(testingSecretKeys)로는 기록하지 않는다
+// 테스트용 비밀 키(testingSecretKeys)로는 기록하지 않는다.
 type Turnstile struct {
 	url, secret string
 	client      *http.Client
@@ -52,7 +52,7 @@ type Turnstile struct {
 	order [][sha256.Size]byte             // 기록한 순서(끝나는 순서와 같다)
 }
 
-// NewTurnstile은 verifyURL(TURNSTILE_VERIFY_URL)에 secret(TURNSTILE_SECRET_KEY)으로 묻는 Turnstile이다
+// NewTurnstile은 verifyURL(TURNSTILE_VERIFY_URL)에 secret(TURNSTILE_SECRET_KEY)으로 묻는 Turnstile이다.
 func NewTurnstile(verifyURL, secret string) *Turnstile {
 	return &Turnstile{
 		url:    verifyURL,
@@ -72,7 +72,7 @@ func NewTurnstile(verifyURL, secret string) *Turnstile {
 	}
 }
 
-// claim은 처음 보는 토큰이면 기록하고 true, 이미 기록한 토큰이면 false다
+// claim은 처음 보는 토큰이면 기록하고 true, 이미 기록한 토큰이면 false다.
 func (t *Turnstile) claim(token string) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -95,7 +95,7 @@ func (t *Turnstile) claim(token string) bool {
 }
 
 // verify는 토큰이 통과하면 true다. 통과하지 못했거나 이미 받은 토큰이면 false다.
-// siteverify에 닿지 않거나, 200이 아니거나, 본문이 success 키에 bool 값을 둔 JSON 객체가 아니면 errTurnstileUnavailable이다
+// siteverify에 닿지 않거나, 200이 아니거나, 본문이 success 키에 bool 값을 둔 JSON 객체가 아니면 errTurnstileUnavailable이다.
 func (t *Turnstile) verify(ctx context.Context, token string) (bool, error) {
 	if !testingSecretKeys[t.secret] && !t.claim(token) {
 		log.Printf("이미 받은 Turnstile 토큰을 거절함")

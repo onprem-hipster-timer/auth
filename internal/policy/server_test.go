@@ -40,13 +40,13 @@ func (c *fakeCourier) count() int {
 	return c.calls
 }
 
-// open은 courier를 쓰는 Server에 ext_proc 스트림 하나를 연다
+// open은 courier를 쓰는 Server에 ext_proc 스트림 하나를 연다.
 func open(t *testing.T, courier Courier) extprocv3.ExternalProcessor_ProcessClient {
 	t.Helper()
 	return streams(t, &Server{Courier: courier})()
 }
 
-// streams는 server를 띄우고, 부를 때마다 그 server에 ext_proc 스트림 하나를 여는 함수를 돌려준다
+// streams는 server를 띄우고, 부를 때마다 그 server에 ext_proc 스트림 하나를 여는 함수를 돌려준다.
 func streams(t *testing.T, server *Server) func() extprocv3.ExternalProcessor_ProcessClient {
 	t.Helper()
 	lis := bufconn.Listen(1 << 20)

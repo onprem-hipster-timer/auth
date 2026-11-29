@@ -11,7 +11,7 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
-// clock은 테스트가 옮기는 시계다
+// clock은 테스트가 옮기는 시계다.
 type clock struct{ t time.Time }
 
 func (c *clock) now() time.Time { return c.t }
@@ -23,7 +23,7 @@ func newTestLimiter() (*SubmitLimiter, *clock) {
 	return l, c
 }
 
-// recordTimes는 key로 n번 세고 받은 수를 돌려준다
+// recordTimes는 key로 n번 세고 받은 수를 돌려준다.
 func recordTimes(l *SubmitLimiter, key string, n int) int {
 	allowed := 0
 	for range n {
@@ -119,7 +119,7 @@ func sourceAddress(address string) map[string]*structpb.Struct {
 	}}}
 }
 
-// 단위 테스트가 클라이언트 주소를 담는 헤더
+// 단위 테스트가 클라이언트 주소를 담는 헤더.
 const testClientIPHeader = "x-client-ip"
 
 func TestClientIP(t *testing.T) {
@@ -151,7 +151,7 @@ func TestClientIP(t *testing.T) {
 	}
 }
 
-// fromIP는 ip를 testClientIPHeader에 담은 요청 헤더다
+// fromIP는 ip를 testClientIPHeader에 담은 요청 헤더다.
 func fromIP(method, path, contentType, ip string, endOfStream bool) *extprocv3.ProcessingRequest {
 	return &extprocv3.ProcessingRequest{
 		Request: &extprocv3.ProcessingRequest_RequestHeaders{RequestHeaders: &extprocv3.HttpHeaders{
@@ -400,7 +400,7 @@ func TestIdentifierKey(t *testing.T) {
 	})
 }
 
-// loginFrom은 ip가 identifier로 로그인 제출 하나를 보내고 그 답을 돌려준다
+// loginFrom은 ip가 identifier로 로그인 제출 하나를 보내고 그 답을 돌려준다.
 func loginFrom(t *testing.T, stream func() extprocv3.ExternalProcessor_ProcessClient, path, ip, body string) *extprocv3.ProcessingResponse {
 	t.Helper()
 	s := stream()

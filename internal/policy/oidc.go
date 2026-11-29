@@ -11,7 +11,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
-// 소셜 로그인(method=oidc) 제출을 받는 경로. 처음 쓰는 소셜 계정이면 로그인 제출도 가입으로 이어진다
+// 소셜 로그인(method=oidc) 제출을 받는 경로. 처음 쓰는 소셜 계정이면 로그인 제출도 가입으로 이어진다.
 var oidcSubmitPaths = map[string]bool{
 	layout.RegistrationSubmitPath: true,
 	layout.LoginSubmitPath:        true,
@@ -102,7 +102,7 @@ func jsonWithoutOIDCEmail(body []byte) ([]byte, bool) {
 	return out, true
 }
 
-// hasCaseInsensitiveDuplicate는 어느 객체에서든 대소문자만 다른 키가 겹치는지 답한다
+// hasCaseInsensitiveDuplicate는 어느 객체에서든 대소문자만 다른 키가 겹치는지 답한다.
 func hasCaseInsensitiveDuplicate(value any) bool {
 	switch v := value.(type) {
 	case map[string]any:

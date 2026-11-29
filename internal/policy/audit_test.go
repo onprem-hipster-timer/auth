@@ -62,7 +62,7 @@ func TestResponseIdentityID(t *testing.T) {
 	}
 }
 
-// syncBuffer는 스트림 처리와 테스트가 함께 읽고 쓰는 버퍼다
+// syncBuffer는 스트림 처리와 테스트가 함께 읽고 쓰는 버퍼다.
 type syncBuffer struct {
 	mu  sync.Mutex
 	buf bytes.Buffer
@@ -104,7 +104,7 @@ const (
 )
 
 // answer는 method path 요청을 넘긴 뒤 Kratos가 status와 body로 답한 것처럼 응답 헤더·본문을 보낸다.
-// 본문 단계의 답을 돌려준다(본문을 받지 않는 요청이면 nil)
+// 본문 단계의 답을 돌려준다(본문을 받지 않는 요청이면 nil).
 func answer(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, method, path, status, body string) *extprocv3.ProcessingResponse {
 	t.Helper()
 	resp := exchange(t, stream, fromIP(method, path, formType, "203.0.113.9", true))

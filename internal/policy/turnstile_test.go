@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// siteverify는 Turnstile siteverify 자리의 서버다. 받은 요청을 기록하고 정한 상태와 본문으로 답한다
+// siteverify는 Turnstile siteverify 자리의 서버다. 받은 요청을 기록하고 정한 상태와 본문으로 답한다.
 type siteverify struct {
 	mu       sync.Mutex
 	requests []siteverifyRequest
@@ -59,7 +59,7 @@ func (s *siteverify) set(status int, body string) {
 
 const testSecret = "test-secret"
 
-// newTurnstile은 sv를 siteverify로 쓰는 Turnstile이다
+// newTurnstile은 sv를 siteverify로 쓰는 Turnstile이다.
 func newTurnstile(t *testing.T, sv *siteverify, secret string) *Turnstile {
 	t.Helper()
 	server := httptest.NewServer(sv)

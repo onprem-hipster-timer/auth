@@ -9,13 +9,13 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
-// Response는 Kratos로 넘기지 않고 바로 답하는 응답의 상태와 JSON 본문이다
+// Response는 Kratos로 넘기지 않고 바로 답하는 응답의 상태와 JSON 본문이다.
 type Response struct {
 	Status typev3.StatusCode
 	Body   string
 }
 
-// 제출 검사가 답하는 응답. 요청 한도의 본문은 retry_after 자리(%d)를 채워 쓴다
+// 제출 검사가 답하는 응답. 요청 한도의 본문은 retry_after 자리(%d)를 채워 쓴다.
 var (
 	tooManyRequests        = Response{typev3.StatusCode_TooManyRequests, rateLimitedJSON}
 	invalidRequestBody     = Response{typev3.StatusCode_BadRequest, unreadableBodyJSON}
@@ -28,7 +28,7 @@ var (
 )
 
 // CheckStep은 제출 검사(check)의 한 단계다. Requests는 단계가 보는 요청과 하는 일, Responses는 거절할 때 답하는 응답,
-// Setting은 단계를 켜고 끄는 환경 변수다(nil이면 늘 본다)
+// Setting은 단계를 켜고 끄는 환경 변수다(nil이면 늘 본다).
 type CheckStep struct {
 	Name      string
 	Requests  string
@@ -37,7 +37,7 @@ type CheckStep struct {
 	refuse    func(s *Server, ctx context.Context, r *request, body *[]byte) *extprocv3.ProcessingResponse
 }
 
-// CheckSteps는 check가 보는 순서대로 둔 단계다. check는 처음 걸린 단계의 응답으로 답하고, 모두 지나면 본문을 넘긴다
+// CheckSteps는 check가 보는 순서대로 둔 단계다. check는 처음 걸린 단계의 응답으로 답하고, 모두 지나면 본문을 넘긴다.
 var CheckSteps = []CheckStep{
 	{
 		Name:      "요청 한도",
@@ -177,7 +177,7 @@ var CheckSteps = []CheckStep{
 	},
 }
 
-// check는 요청을 검사해 넘기지 않을 요청이면 거절 응답을, 넘길 요청이면 넘길 본문을 돌려준다
+// check는 요청을 검사해 넘기지 않을 요청이면 거절 응답을, 넘길 요청이면 넘길 본문을 돌려준다.
 func (s *Server) check(ctx context.Context, r *request, body []byte) (refusal *extprocv3.ProcessingResponse, forwarded []byte) {
 	for _, step := range CheckSteps {
 		if refusal := step.refuse(s, ctx, r, &body); refusal != nil {
