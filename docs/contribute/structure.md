@@ -47,6 +47,8 @@
 | `audit.go` | 접근 기록 |
 | `env.go` | policy 서비스가 읽는 환경 변수 |
 
+테스트 파일은 같은 이름에 `_test.go`를 붙인 파일입니다(`server_test.go`, `body_test.go`, `query_test.go`, `limit_test.go`, `session_test.go`, `guest_test.go`, `turnstile_test.go`, `oidc_test.go`, `courier_test.go`, `audit_test.go`). `check.go`, `headers.go`, `env.go`의 동작은 ext_proc 스트림으로 보는 다른 파일의 테스트가 확인합니다. 여러 파일이 함께 쓰는 테스트 도우미와 그 파일은 [테스트 쓰기](rules.md#3-테스트-쓰기)에 있습니다.
+
 ## 코드가 따르는 규칙
 
 ### 공통 값은 internal/layout에 둔다
