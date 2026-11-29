@@ -1,0 +1,180 @@
+{
+  "staticResources": {
+    "listeners": [
+      {
+        "name": "ingress",
+        "address": {
+          "socketAddress": {
+            "address": "0.0.0.0",
+            "portValue": 8080
+          }
+        },
+        "filterChains": [
+          {
+            "filters": [
+              {
+                "name": "envoy.filters.network.http_connection_manager",
+                "typedConfig": {
+                  "@type": "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager",
+                  "statPrefix": "ingress",
+                  "routeConfig": {
+                    "name": "ingress",
+                    "virtualHosts": [
+                      {
+                        "name": "all",
+                        "domains": [
+                          "*"
+                        ],
+                        "routes": [
+                          {
+                            "match": {
+                              "prefix": "/oauth2/"
+                            },
+                            "route": {
+                              "cluster": "hydra"
+                            }
+                          },
+                          {
+                            "match": {
+                              "prefix": "/.well-known/"
+                            },
+                            "route": {
+                              "cluster": "hydra"
+                            }
+                          },
+                          {
+                            "match": {
+                              "prefix": "/userinfo"
+                            },
+                            "route": {
+                              "cluster": "hydra"
+                            }
+                          },
+                          {
+                            "match": {
+                              "prefix": "/"
+                            },
+                            "route": {
+                              "cluster": "kratos"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "httpFilters": [
+                    {
+                      "name": "envoy.filters.http.ext_proc",
+                      "typedConfig": {
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExternalProcessor",
+                        "grpcService": {
+                          "envoyGrpc": {
+                            "clusterName": "policy"
+                          }
+                        },
+                        "processingMode": {
+                          "requestHeaderMode": "SEND",
+                          "responseHeaderMode": "SKIP",
+                          "requestTrailerMode": "SKIP",
+                          "responseTrailerMode": "SKIP"
+                        },
+                        "messageTimeout": "11s",
+                        "allowModeOverride": true
+                      }
+                    },
+                    {
+                      "name": "envoy.filters.http.router",
+                      "typedConfig": {
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.router.v3.Router"
+                      }
+                    }
+                  ],
+                  "normalizePath": true
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "clusters": [
+      {
+        "name": "kratos",
+        "type": "STATIC",
+        "loadAssignment": {
+          "clusterName": "kratos",
+          "endpoints": [
+            {
+              "lbEndpoints": [
+                {
+                  "endpoint": {
+                    "address": {
+                      "socketAddress": {
+                        "address": "127.0.0.1",
+                        "portValue": 4433
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "name": "hydra",
+        "type": "STATIC",
+        "loadAssignment": {
+          "clusterName": "hydra",
+          "endpoints": [
+            {
+              "lbEndpoints": [
+                {
+                  "endpoint": {
+                    "address": {
+                      "socketAddress": {
+                        "address": "127.0.0.1",
+                        "portValue": 4444
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "name": "policy",
+        "type": "STATIC",
+        "loadAssignment": {
+          "clusterName": "policy",
+          "endpoints": [
+            {
+              "lbEndpoints": [
+                {
+                  "endpoint": {
+                    "address": {
+                      "socketAddress": {
+                        "address": "127.0.0.1",
+                        "portValue": 9000
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "typedExtensionProtocolOptions": {
+          "envoy.extensions.upstreams.http.v3.HttpProtocolOptions": {
+            "@type": "type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions",
+            "explicitHttpConfig": {
+              "http2ProtocolOptions": {}
+            }
+          }
+        }
+      }
+    ]
+  }
+}
