@@ -1,4 +1,5 @@
-// Package policy는 Envoy가 ext_proc로 묻는 Kratos 공개 API 요청 검사다. Hydra로 가는 요청(layout.ToHydra)은 보지 않고 넘긴다.
+// Package policy는 Envoy가 ext_proc로 묻는 Kratos 공개 API 요청 검사다. layout.IdentityPrefix 밖의 요청(Hydra로 간다)은
+// 보지 않고 넘긴다. 규칙은 접두사를 뗀 Kratos 쪽 경로로 본다(Envoy는 policy 서비스에 물은 뒤에 접두사를 뗀다).
 //
 //   - 요청 헤더: forwardedHeaders 밖의 헤더(Cookie 포함)는 지우고 넘긴다
 //   - 제출 검사(check): 아래 순서로 보고 처음 걸린 규칙으로 답한다
@@ -83,8 +84,9 @@ func (s *Server) Process(stream extprocv3.ExternalProcessor_ProcessServer) error
 		switch m := req.Request.(type) {
 		case *extprocv3.ProcessingRequest_RequestHeaders:
 			headers := m.RequestHeaders.GetHeaders()
-			method, path := header(headers, ":method"), header(headers, ":path")
-			if layout.ToHydra(path) {
+			method := header(headers, ":method")
+			path, toKratos := layout.KratosPath(header(headers, ":path"))
+			if !toKratos {
 				resp = &extprocv3.ProcessingResponse{Response: &extprocv3.ProcessingResponse_RequestHeaders{
 					RequestHeaders: &extprocv3.HeadersResponse{},
 				}}

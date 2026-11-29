@@ -186,7 +186,7 @@ func TestProcessLimit(t *testing.T) {
 	exhaust := func(t *testing.T, stream func() extprocv3.ExternalProcessor_ProcessClient, ip string) {
 		t.Helper()
 		for i := range 60 {
-			if resp := exchange(t, stream(), fromIP("POST", "/self-service/login/api", "", ip, true)); resp.GetRequestHeaders() == nil {
+			if resp := exchange(t, stream(), fromIP("POST", "/identity/self-service/login/api", "", ip, true)); resp.GetRequestHeaders() == nil {
 				t.Fatalf("%d번째 제출을 거절함: %v", i+1, resp)
 			}
 		}
@@ -199,13 +199,13 @@ func TestProcessLimit(t *testing.T) {
 	t.Run("같은 IP의 POST는 60번까지 넘기고 61번째는 429로 답한다", func(t *testing.T) {
 		stream := streams(t, newServer())
 		exhaust(t, stream, "203.0.113.1")
-		assertRateLimited(t, exchange(t, stream(), fromIP("POST", "/sessions/x", "", "203.0.113.1", true)))
+		assertRateLimited(t, exchange(t, stream(), fromIP("POST", "/identity/sessions/x", "", "203.0.113.1", true)))
 	})
 	others := []struct{ method, path string }{
-		{"GET", "/self-service/login?flow=a"},
-		{"PUT", "/self-service/login/api"},
-		{"PATCH", "/self-service/login/api"},
-		{"DELETE", "/self-service/logout/api"},
+		{"GET", "/identity/self-service/login?flow=a"},
+		{"PUT", "/identity/self-service/login/api"},
+		{"PATCH", "/identity/self-service/login/api"},
+		{"DELETE", "/identity/self-service/logout/api"},
 	}
 	for _, o := range others {
 		t.Run("POST 한도에 닿은 IP도 "+o.method+" 제출은 따로 세어 넘긴다", func(t *testing.T) {
@@ -219,25 +219,25 @@ func TestProcessLimit(t *testing.T) {
 	t.Run("X-Forwarded-For 뒤쪽 값이 달라도 맨 왼쪽 IP가 같으면 같은 IP로 센다", func(t *testing.T) {
 		stream := streams(t, newServer())
 		exhaust(t, stream, "203.0.113.1")
-		assertRateLimited(t, exchange(t, stream(), fromIP("POST", "/x", "", "203.0.113.1, 10.0.0.9", true)))
+		assertRateLimited(t, exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113.1, 10.0.0.9", true)))
 	})
 	t.Run("한 IP가 한도에 닿아도 다른 IP의 제출은 넘긴다", func(t *testing.T) {
 		stream := streams(t, newServer())
 		exhaust(t, stream, "203.0.113.1")
-		if resp := exchange(t, stream(), fromIP("POST", "/x", "", "203.0.113.2", true)); resp.GetRequestHeaders() == nil {
+		if resp := exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113.2", true)); resp.GetRequestHeaders() == nil {
 			t.Fatalf("다른 IP를 거절함: %v", resp)
 		}
 	})
 	t.Run("X-Forwarded-For가 없는 제출은 source.address의 IP로 센다", func(t *testing.T) {
 		stream := streams(t, newServer())
 		exhaust(t, stream, "127.0.0.1")
-		assertRateLimited(t, exchange(t, stream(), requestHeadersFrom("POST", "/x", "127.0.0.1:50000")))
+		assertRateLimited(t, exchange(t, stream(), requestHeadersFrom("POST", "/identity/x", "127.0.0.1:50000")))
 	})
 	notCounted := []struct{ name, method, path string }{
-		{"설정 POST", "POST", "/self-service/settings?flow=a"},
-		{"검사하지 않는 경로의 GET", "GET", "/sessions/whoami"},
-		{"HEAD", "HEAD", "/self-service/login/api"},
-		{"OPTIONS", "OPTIONS", "/self-service/login/api"},
+		{"설정 POST", "POST", "/identity/self-service/settings?flow=a"},
+		{"검사하지 않는 경로의 GET", "GET", "/identity/sessions/whoami"},
+		{"HEAD", "HEAD", "/identity/self-service/login/api"},
+		{"OPTIONS", "OPTIONS", "/identity/self-service/login/api"},
 		{"Hydra로 가는 POST", "POST", "/oauth2/token"},
 	}
 	for _, n := range notCounted {
@@ -254,20 +254,20 @@ func TestProcessLimit(t *testing.T) {
 	t.Run("검사하는 제출 경로의 GET은 61번째를 429로 답한다", func(t *testing.T) {
 		stream := streams(t, newServer())
 		for range 60 {
-			exchange(t, stream(), fromIP("GET", "/self-service/verification?flow=a&code=1", "", "203.0.113.1", true))
+			exchange(t, stream(), fromIP("GET", "/identity/self-service/verification?flow=a&code=1", "", "203.0.113.1", true))
 		}
-		assertRateLimited(t, exchange(t, stream(), fromIP("GET", "/self-service/verification?flow=a", "", "203.0.113.1", true)))
+		assertRateLimited(t, exchange(t, stream(), fromIP("GET", "/identity/self-service/verification?flow=a", "", "203.0.113.1", true)))
 	})
 	t.Run("한도를 넘은 제출은 쿼리 문자열 규칙에도 걸려도 429로 답한다", func(t *testing.T) {
 		stream := streams(t, newServer())
 		exhaust(t, stream, "203.0.113.1")
-		assertRateLimited(t, exchange(t, stream(), fromIP("POST", "/self-service/recovery?flow=a&email=x", formType, "203.0.113.1", true)))
+		assertRateLimited(t, exchange(t, stream(), fromIP("POST", "/identity/self-service/recovery?flow=a&email=x", formType, "203.0.113.1", true)))
 	})
 	t.Run("한도를 넘은 본문 있는 소셜 로그인 제출은 깨진 본문이어도 본문을 받은 뒤 429로 답한다", func(t *testing.T) {
 		stream := streams(t, newServer())
 		exhaust(t, stream, "203.0.113.1")
 		s := stream()
-		if resp := exchange(t, s, fromIP("POST", "/self-service/login?flow=a", jsonType, "203.0.113.1", false)); resp.GetRequestHeaders() == nil {
+		if resp := exchange(t, s, fromIP("POST", "/identity/self-service/login?flow=a", jsonType, "203.0.113.1", false)); resp.GetRequestHeaders() == nil {
 			t.Fatalf("요청 헤더에서 답함: %v", resp)
 		}
 		assertRateLimited(t, exchange(t, s, requestBody(`{"method":`)))
@@ -275,7 +275,7 @@ func TestProcessLimit(t *testing.T) {
 	t.Run("Limiter가 없으면 같은 IP의 61번째 POST도 넘긴다", func(t *testing.T) {
 		stream := streams(t, &Server{Courier: &fakeCourier{}})
 		exhaust(t, stream, "203.0.113.1")
-		if resp := exchange(t, stream(), fromIP("POST", "/x", "", "203.0.113.1", true)); resp.GetRequestHeaders() == nil {
+		if resp := exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113.1", true)); resp.GetRequestHeaders() == nil {
 			t.Fatalf("거절함: %v", resp)
 		}
 	})

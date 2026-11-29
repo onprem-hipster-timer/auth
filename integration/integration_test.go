@@ -143,37 +143,52 @@ func TestEnvoyWithPolicy(t *testing.T) {
 	go policyServer.Serve(listen(t, layout.PolicyPort))
 	t.Cleanup(policyServer.Stop)
 
-	waitForEnvoy(t)
+	waitForEnvoy(t, "/identity/health/ready")
 	kratos.take()
 
 	routes := []struct {
-		path    string
-		toHydra bool
+		path     string
+		toKratos bool
+		received string
 	}{
-		{"/oauth2/token", true},
-		{"/.well-known/jwks.json", true},
-		{"/userinfo", true},
-		{"/userinfox", false},
-		{"/sessions/whoami", false},
+		{"/identity/x", true, "/x"},
+		{"/identity/", true, "/"},
+		{"/identity/identity/x", true, "/identity/x"},
+		{"/identity/x?next=/identity/y", true, "/x?next=/identity/y"},
+		{"/x", false, "/x"},
+		{"/identity", false, "/identity"},
+		{"/Identity/x", false, "/Identity/x"},
+		{"/identity%2Fx", false, "/identity%2Fx"},
+		{"/x?next=/identity/y", false, "/x?next=/identity/y"},
+		{"/.well-known/anything", false, "/.well-known/anything"},
+		{"/health/ready", false, "/health/ready"},
+		{"/identity/../oauth2/token", false, "/oauth2/token"},
+		{"/a/../identity/x", true, "/x"},
 	}
 	for _, r := range routes {
-		name := map[bool]string{true: "Hydra에만", false: "Kratos에만"}[r.toHydra]
-		t.Run(r.path+" GET은 "+name+" 닿는다", func(t *testing.T) {
+		name := map[bool]string{true: "Kratos에만", false: "Hydra에만"}[r.toKratos]
+		t.Run(r.path+" GET은 "+name+" "+r.received+"로 닿는다", func(t *testing.T) {
 			do(t, "GET", r.path, "", "")
 			atHydra, atKratos := hydra.take(), kratos.take()
-			t.Logf("Hydra가 받은 요청: %+v, Kratos가 받은 요청: %+v", atHydra, atKratos)
-			reached, missed := atKratos, atHydra
-			if r.toHydra {
-				reached, missed = atHydra, atKratos
+			reached, missed := atHydra, atKratos
+			if r.toKratos {
+				reached, missed = atKratos, atHydra
 			}
-			if len(reached) != 1 || reached[0].uri != r.path || len(missed) != 0 {
+			if len(reached) != 1 || reached[0].uri != r.received || len(missed) != 0 {
 				t.Fatalf("Hydra가 받은 요청: %+v, Kratos가 받은 요청: %+v", atHydra, atKratos)
 			}
 		})
 	}
 
+	t.Run("Envoy가 정규화하면 접두사 아래가 되는 /a/../identity/self-service/login 제출은 policy가 검사해 400으로 거절한다", func(t *testing.T) {
+		resp := do(t, "POST", "/a/../identity/self-service/login?x=1", "application/x-www-form-urlencoded", "")
+		if got := kratos.take(); resp.status != 400 || len(got) != 0 {
+			t.Fatalf("응답 %+v, Kratos가 받은 요청: %+v", resp, got)
+		}
+	})
+
 	t.Run("Kratos로 가는 요청은 허용 목록의 헤더만 Kratos 주소의 Host로 닿는다", func(t *testing.T) {
-		resp := send("GET", "/sessions/whoami", http.Header{
+		resp := send("GET", "/identity/sessions/whoami", http.Header{
 			"X-Session-Token":       {"ory_st_abc"},
 			"Authorization":         {"Bearer ory_st_abc"},
 			"Accept":                {"application/json"},
@@ -204,7 +219,7 @@ func TestEnvoyWithPolicy(t *testing.T) {
 	})
 
 	t.Run("X-Forwarded-Proto 없이 보낸 요청은 Envoy가 붙인 X-Forwarded-Proto: http 하나만 지닌 채 Kratos에 닿는다", func(t *testing.T) {
-		send("GET", "/sessions/whoami", http.Header{}, "")
+		send("GET", "/identity/sessions/whoami", http.Header{}, "")
 		got := kratos.take()
 		t.Logf("Kratos가 받은 요청: %+v", got)
 		if len(got) != 1 || !maps.EqualFunc(got[0].header, http.Header{"X-Forwarded-Proto": {"http"}}, slices.Equal) {
@@ -222,7 +237,7 @@ func TestEnvoyWithPolicy(t *testing.T) {
 	})
 
 	t.Run("Kratos 응답의 Set-Cookie는 클라이언트에 가지 않는다", func(t *testing.T) {
-		resp := do(t, "GET", "/cookie", "", "")
+		resp := do(t, "GET", "/identity/cookie", "", "")
 		kratos.take()
 		if resp.status != 200 || resp.header.Values("Set-Cookie") != nil {
 			t.Fatalf("응답이 다름: %d %v", resp.status, resp.header)
@@ -230,7 +245,7 @@ func TestEnvoyWithPolicy(t *testing.T) {
 	})
 
 	t.Run("Kratos의 303 응답은 따라가지 않고 Location과 함께 그대로 돌려준다", func(t *testing.T) {
-		resp := do(t, "GET", "/redirect", "", "")
+		resp := do(t, "GET", "/identity/redirect", "", "")
 		got := kratos.take()
 		if resp.status != 303 || resp.header.Get("Location") != "https://app.example.com/login?flow=f1" || len(got) != 1 {
 			t.Fatalf("응답 %d %v, Kratos가 받은 요청: %+v", resp.status, resp.header, got)
@@ -239,7 +254,7 @@ func TestEnvoyWithPolicy(t *testing.T) {
 
 	t.Run("Kratos가 15초 안에 답하지 않으면 Envoy가 504로 답한다", func(t *testing.T) {
 		sent := time.Now()
-		resp := do(t, "GET", "/slow", "", "")
+		resp := do(t, "GET", "/identity/slow", "", "")
 		took := time.Since(sent)
 		kratos.take()
 		t.Logf("응답 %d %s, %s 걸림", resp.status, resp.body, took)
@@ -251,11 +266,11 @@ func TestEnvoyWithPolicy(t *testing.T) {
 	t.Run("같은 X-Forwarded-For 맨 왼쪽 IP의 POST는 60번까지 Kratos에 닿고 61번째는 Envoy가 429로 답한다", func(t *testing.T) {
 		from := http.Header{"X-Forwarded-For": {"203.0.113.50, 10.0.0.1"}}
 		for i := range 60 {
-			if resp := send("POST", "/self-service/login/api", from, ""); resp.err != nil || resp.status != 200 {
+			if resp := send("POST", "/identity/self-service/login/api", from, ""); resp.err != nil || resp.status != 200 {
 				t.Fatalf("%d번째 응답: %+v", i+1, resp)
 			}
 		}
-		resp := send("POST", "/self-service/login/api", http.Header{"X-Forwarded-For": {"203.0.113.50"}}, "")
+		resp := send("POST", "/identity/self-service/login/api", http.Header{"X-Forwarded-For": {"203.0.113.50"}}, "")
 		got := kratos.take()
 		t.Logf("61번째 응답: %d %v %s", resp.status, resp.header, resp.body)
 		// 첫 제출에서 61번째까지 1초가 안 걸리면 남은 시간은 60초 남짓이라 60이나 61이다
@@ -266,7 +281,7 @@ func TestEnvoyWithPolicy(t *testing.T) {
 			resp.header.Get("X-RateLimit-Remaining") != "0" || resp.header.Get("X-RateLimit-Reset") != retry {
 			t.Fatalf("61번째 응답 %d %v %s, Kratos가 받은 요청 %d개", resp.status, resp.header, resp.body, len(got))
 		}
-		if other := send("POST", "/self-service/login/api", http.Header{"X-Forwarded-For": {"203.0.113.51"}}, ""); other.status != 200 {
+		if other := send("POST", "/identity/self-service/login/api", http.Header{"X-Forwarded-For": {"203.0.113.51"}}, ""); other.status != 200 {
 			t.Fatalf("다른 IP의 응답: %+v", other)
 		}
 		if hydraResp := send("POST", "/oauth2/token", from, ""); hydraResp.status != 200 || len(hydra.take()) != 1 {
@@ -278,7 +293,7 @@ func TestEnvoyWithPolicy(t *testing.T) {
 	// chunked는 길이를 모르는 본문으로 Transfer-Encoding: chunked 로그인 제출을 보낸다
 	chunked := func(t *testing.T, payload string) reply {
 		t.Helper()
-		req, err := http.NewRequest("POST", envoyURL+"/self-service/login?flow=a", io.MultiReader(strings.NewReader(payload)))
+		req, err := http.NewRequest("POST", envoyURL+"/identity/self-service/login?flow=a", io.MultiReader(strings.NewReader(payload)))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -314,7 +329,7 @@ func TestEnvoyWithPolicy(t *testing.T) {
 	})
 
 	t.Run("최상위 키에 점이 있는 JSON 가입 제출은 Kratos에 닿지 않고 400 invalid_request_body로 거절된다", func(t *testing.T) {
-		resp := do(t, "POST", "/self-service/registration?flow=a", "application/json", `{"method":"password","traits.email":"a@example.com"}`)
+		resp := do(t, "POST", "/identity/self-service/registration?flow=a", "application/json", `{"method":"password","traits.email":"a@example.com"}`)
 		got := kratos.take()
 		want := `{"error":{"id":"invalid_request_body","code":400,"status":"Bad Request","reason":"요청 본문을 읽을 수 없습니다."}}`
 		if resp.status != 400 || resp.body != want || len(got) != 0 {
@@ -323,7 +338,7 @@ func TestEnvoyWithPolicy(t *testing.T) {
 	})
 
 	t.Run("쿼리 문자열에 flow 밖의 키가 있는 로그인 제출은 Kratos에 닿지 않고 400으로 거절된다", func(t *testing.T) {
-		resp := do(t, "POST", "/self-service/login?flow=a&identifier=b", "application/json", `{"method":"password"}`)
+		resp := do(t, "POST", "/identity/self-service/login?flow=a&identifier=b", "application/json", `{"method":"password"}`)
 		t.Logf("응답: %d %s %s", resp.status, resp.contentType, resp.body)
 		want := `{"error":{"id":"invalid_request_body","code":400,"status":"Bad Request","reason":"요청 본문을 읽을 수 없습니다."}}`
 		if resp.status != 400 || resp.contentType != "application/json" || resp.body != want {
@@ -335,7 +350,7 @@ func TestEnvoyWithPolicy(t *testing.T) {
 	})
 
 	t.Run("JSON 소셜 가입 제출은 traits.email을 뺀 본문과 그 길이의 Content-Length로 Kratos에 닿고 courier를 한 번 부른다", func(t *testing.T) {
-		resp := do(t, "POST", "/self-service/registration?flow=a", "application/json",
+		resp := do(t, "POST", "/identity/self-service/registration?flow=a", "application/json",
 			`{"method":"oidc","provider":"google","traits":{"email":"a@example.com","name":"홍길동"}}`)
 		got := kratos.take()
 		t.Logf("응답: %d, Kratos가 받은 요청: %+v", resp.status, got)
@@ -350,7 +365,7 @@ func TestEnvoyWithPolicy(t *testing.T) {
 	})
 
 	t.Run("폼 소셜 로그인 제출은 traits.email을 뺀 본문과 그 길이의 Content-Length로 Kratos에 닿는다", func(t *testing.T) {
-		do(t, "POST", "/self-service/login?flow=a", "application/x-www-form-urlencoded", "method=oidc&provider=google&traits.email=a%40example.com")
+		do(t, "POST", "/identity/self-service/login?flow=a", "application/x-www-form-urlencoded", "method=oidc&provider=google&traits.email=a%40example.com")
 		got := kratos.take()
 		t.Logf("Kratos가 받은 요청: %+v", got)
 		want := "method=oidc&provider=google"
@@ -360,7 +375,7 @@ func TestEnvoyWithPolicy(t *testing.T) {
 	})
 
 	t.Run("깨진 JSON 소셜 로그인 제출은 Kratos에 닿지 않고 400으로 거절된다", func(t *testing.T) {
-		resp := do(t, "POST", "/self-service/login?flow=a", "application/json", `{"method":`)
+		resp := do(t, "POST", "/identity/self-service/login?flow=a", "application/json", `{"method":`)
 		if got := kratos.take(); resp.status != 400 || len(got) != 0 {
 			t.Fatalf("응답 %d, Kratos가 받은 요청: %+v", resp.status, got)
 		}
@@ -371,7 +386,7 @@ func TestEnvoyWithPolicy(t *testing.T) {
 		done := make(chan reply, 1)
 		sent := time.Now()
 		go func() {
-			done <- doQuietly("POST", "/self-service/recovery?flow=a", "application/x-www-form-urlencoded", "method=code&email=a%40example.com")
+			done <- doQuietly("POST", "/identity/self-service/recovery?flow=a", "application/x-www-form-urlencoded", "method=code&email=a%40example.com")
 		}()
 		select {
 		case <-mail.calls:
@@ -398,7 +413,7 @@ func TestEnvoyWithPolicy(t *testing.T) {
 
 	t.Run("policy 서비스가 멈추면 Envoy는 Kratos로 넘기지 않고 500으로 거절한다", func(t *testing.T) {
 		policyServer.Stop()
-		resp := do(t, "GET", "/sessions/whoami", "", "")
+		resp := do(t, "GET", "/identity/sessions/whoami", "", "")
 		got := kratos.take()
 		t.Logf("응답: %d %s, Kratos가 받은 요청: %+v", resp.status, resp.body, got)
 		if resp.status != 500 || len(got) != 0 {
@@ -450,12 +465,12 @@ func do(t *testing.T, method, path, contentType, body string) reply {
 	return r
 }
 
-// waitForEnvoy는 Envoy가 policy 서비스를 거쳐 Kratos로 넘길 때까지 기다린다
-func waitForEnvoy(t *testing.T) {
+// waitForEnvoy는 Envoy가 policy 서비스를 거쳐 path에 200으로 답할 때까지 기다린다
+func waitForEnvoy(t *testing.T, path string) {
 	t.Helper()
 	deadline := time.Now().Add(30 * time.Second)
 	for time.Now().Before(deadline) {
-		if r := doQuietly("GET", "/health/ready", "", ""); r.err == nil && r.status == 200 {
+		if r := doQuietly("GET", path, "", ""); r.err == nil && r.status == 200 {
 			return
 		}
 		time.Sleep(200 * time.Millisecond)

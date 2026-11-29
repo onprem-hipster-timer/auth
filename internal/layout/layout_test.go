@@ -2,27 +2,31 @@ package layout
 
 import "testing"
 
-func TestToHydra(t *testing.T) {
+func TestKratosPath(t *testing.T) {
 	cases := []struct {
-		path    string
-		toHydra bool
+		path, kratos string
+		toKratos     bool
 	}{
-		{"/oauth2/token", true},
-		{"/oauth2/auth?client_id=a", true},
-		{"/.well-known/jwks.json", true},
-		{"/userinfo", true},
-		{"/userinfo?schema=openid", true},
-		{"/oauth2", false},
-		{"/OAuth2/token", false},
-		{"/userinfox", false},
-		{"/userinfo/", false},
-		{"/self-service/login?next=/oauth2/", false},
+		{"/identity/self-service/login?flow=a", "/self-service/login?flow=a", true},
+		{"/identity/", "/", true},
+		{"/identity/identity/x", "/identity/x", true},
+		{"/identity//self-service/login", "//self-service/login", true},
+		{"/identity", "", false},
+		{"/identity?x=/identity/", "", false},
+		{"/Identity/x", "", false},
+		{"/IDENTITY/x", "", false},
+		{"/identity%2Fx", "", false},
+		{"//identity/x", "", false},
+		{"/identityx/y", "", false},
+		{"/oauth2/token?next=/identity/x", "", false},
+		{"/.well-known/openid-configuration", "", false},
 	}
 	for _, c := range cases {
-		name := map[bool]string{true: " 경로는 Hydra로 간다", false: " 경로는 Kratos로 간다"}[c.toHydra]
+		name := map[bool]string{true: " 경로는 접두사를 떼고 Kratos로 간다", false: " 경로는 Hydra로 간다"}[c.toKratos]
 		t.Run(c.path+name, func(t *testing.T) {
-			if got := ToHydra(c.path); got != c.toHydra {
-				t.Fatalf("ToHydra(%q) = %v", c.path, got)
+			got, ok := KratosPath(c.path)
+			if ok != c.toKratos || got != c.kratos {
+				t.Fatalf("KratosPath(%q) = %q, %v", c.path, got, ok)
 			}
 		})
 	}

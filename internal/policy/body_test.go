@@ -202,8 +202,8 @@ func submitBody(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, 
 }
 
 func TestProcessBodyRules(t *testing.T) {
-	submits := []string{"/self-service/login?flow=a", "/self-service/registration?flow=a", "/self-service/settings?flow=a",
-		"/self-service/verification?flow=a", "/self-service/recovery?flow=a"}
+	submits := []string{"/identity/self-service/login?flow=a", "/identity/self-service/registration?flow=a", "/identity/self-service/settings?flow=a",
+		"/identity/self-service/verification?flow=a", "/identity/self-service/recovery?flow=a"}
 	for _, path := range submits {
 		for _, method := range []string{"POST", "PUT", "PATCH", "DELETE"} {
 			t.Run(method+" "+path+"에 최상위 키에 점이 있는 JSON 본문을 보내면 400 invalid_request_body로 답한다", func(t *testing.T) {
@@ -223,13 +223,13 @@ func TestProcessBodyRules(t *testing.T) {
 			}
 		})
 	}
-	spellings := []string{"/self-service/Registration/?flow=a", "/self-service/LOGIN", "/Self-Service/Settings//"}
+	spellings := []string{"/identity/self-service/Registration/?flow=a", "/identity/self-service/LOGIN", "/identity/Self-Service/Settings//"}
 	for _, path := range spellings {
 		t.Run("대소문자와 끝 슬래시가 다른 "+path+"도 같은 제출로 보고 multipart 본문을 400으로 답한다", func(t *testing.T) {
 			assertUnreadableBody(t, submitBody(t, open(t, &fakeCourier{}), "POST", path, multipartType, "--b0--\r\n"))
 		})
 	}
-	for _, path := range []string{"/self-service/logout/api", "/self-service/login/api", "/self-service/methods/oidc/callback/google", "/unknown"} {
+	for _, path := range []string{"/identity/self-service/logout/api", "/identity/self-service/login/api", "/identity/self-service/methods/oidc/callback/google", "/identity/unknown"} {
 		t.Run("검사하지 않는 경로 "+path+"의 POST는 본문을 받지 않고 넘긴다", func(t *testing.T) {
 			resp := exchange(t, open(t, &fakeCourier{}), requestHeaders("POST", path, "text/plain", false))
 			if resp.GetRequestHeaders() == nil || resp.GetModeOverride().GetRequestBodyMode() != extprocconfigv3.ProcessingMode_NONE {
@@ -238,16 +238,16 @@ func TestProcessBodyRules(t *testing.T) {
 		})
 	}
 	t.Run("본문 없는 JSON 설정 제출은 빈 본문으로 보고 요청 헤더에서 400 invalid_request_body로 답한다", func(t *testing.T) {
-		assertUnreadableBody(t, exchange(t, open(t, &fakeCourier{}), requestHeaders("POST", "/self-service/settings?flow=a", jsonType, true)))
+		assertUnreadableBody(t, exchange(t, open(t, &fakeCourier{}), requestHeaders("POST", "/identity/self-service/settings?flow=a", jsonType, true)))
 	})
 	t.Run("ASCII 밖의 식별자가 있는 복구 제출은 400 invalid_identifier로 답한다", func(t *testing.T) {
-		assertInvalidIdentifier(t, submitBody(t, open(t, &fakeCourier{}), "POST", "/self-service/recovery?flow=a", formType, "method=code&email=m%C3%A9mber%40example.com"))
+		assertInvalidIdentifier(t, submitBody(t, open(t, &fakeCourier{}), "POST", "/identity/self-service/recovery?flow=a", formType, "method=code&email=m%C3%A9mber%40example.com"))
 	})
 	t.Run("GET 로그인 제출의 쿼리 문자열 식별자는 식별자 규칙이 아니라 쿼리 문자열 규칙으로 답한다", func(t *testing.T) {
-		assertUnreadableBody(t, exchange(t, open(t, &fakeCourier{}), requestHeaders("GET", "/self-service/login?flow=a&identifier=m%C3%A9mber", "", true)))
+		assertUnreadableBody(t, exchange(t, open(t, &fakeCourier{}), requestHeaders("GET", "/identity/self-service/login?flow=a&identifier=m%C3%A9mber", "", true)))
 	})
 	t.Run("인증 GET의 code에 ASCII 밖의 문자가 있어도 넘긴다", func(t *testing.T) {
-		resp := exchange(t, open(t, &fakeCourier{}), requestHeaders("GET", "/self-service/verification?flow=a&code=%C3%A9", "", true))
+		resp := exchange(t, open(t, &fakeCourier{}), requestHeaders("GET", "/identity/self-service/verification?flow=a&code=%C3%A9", "", true))
 		if resp.GetRequestHeaders() == nil {
 			t.Fatalf("거절함: %v", resp)
 		}
@@ -256,28 +256,28 @@ func TestProcessBodyRules(t *testing.T) {
 
 func TestProcessRuleOrder(t *testing.T) {
 	t.Run("본문의 표현과 식별자 규칙에 함께 걸리는 로그인 제출은 400 invalid_request_body로 답한다", func(t *testing.T) {
-		assertUnreadableBody(t, submitBody(t, open(t, &fakeCourier{}), "POST", "/self-service/login?flow=a", jsonType,
+		assertUnreadableBody(t, submitBody(t, open(t, &fakeCourier{}), "POST", "/identity/self-service/login?flow=a", jsonType,
 			`{"method":"password","identifier":"mémber@example.com","traits.email":"member@example.com"}`))
 	})
 	t.Run("식별자와 쿼리 문자열 규칙에 함께 걸리는 복구 제출은 400 invalid_identifier로 답한다", func(t *testing.T) {
-		assertInvalidIdentifier(t, submitBody(t, open(t, &fakeCourier{}), "POST", "/self-service/recovery?flow=a&x=1", jsonType,
+		assertInvalidIdentifier(t, submitBody(t, open(t, &fakeCourier{}), "POST", "/identity/self-service/recovery?flow=a&x=1", jsonType,
 			`{"method":"code","email":"mémber@example.com"}`))
 	})
 	t.Run("본문의 표현과 쿼리 문자열 규칙에 함께 걸리는 설정 제출은 400 invalid_request_body로 답한다", func(t *testing.T) {
-		assertUnreadableBody(t, submitBody(t, open(t, &fakeCourier{}), "POST", "/self-service/settings?flow=a&method=x", "text/plain", `{}`))
+		assertUnreadableBody(t, submitBody(t, open(t, &fakeCourier{}), "POST", "/identity/self-service/settings?flow=a&method=x", "text/plain", `{}`))
 	})
 	t.Run("한도를 넘은 제출은 식별자 규칙에도 걸려도 429로 답한다", func(t *testing.T) {
 		l, _ := newTestLimiter()
 		stream := streams(t, &Server{Courier: &fakeCourier{}, Limiter: l})
 		for range 60 {
-			exchange(t, stream(), fromIP("POST", "/x", "", "203.0.113.1", true))
+			exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113.1", true))
 		}
 		s := stream()
-		exchange(t, s, fromIP("POST", "/self-service/recovery?flow=a", jsonType, "203.0.113.1", false))
+		exchange(t, s, fromIP("POST", "/identity/self-service/recovery?flow=a", jsonType, "203.0.113.1", false))
 		assertRateLimited(t, exchange(t, s, requestBody(`{"method":"code","email":"mémber@example.com"}`)))
 	})
 	t.Run("ASCII 밖의 식별자가 있는 소셜 가입 제출은 traits.email을 빼기 전에 400 invalid_identifier로 답한다", func(t *testing.T) {
-		assertInvalidIdentifier(t, submitBody(t, open(t, &fakeCourier{}), "POST", "/self-service/registration?flow=a", jsonType,
+		assertInvalidIdentifier(t, submitBody(t, open(t, &fakeCourier{}), "POST", "/identity/self-service/registration?flow=a", jsonType,
 			`{"method":"oidc","provider":"google","traits":{"email":"mémber@example.com"}}`))
 	})
 }

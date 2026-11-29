@@ -28,40 +28,25 @@
                         "routes": [
                           {
                             "match": {
-                              "prefix": "/oauth2/"
-                            },
-                            "route": {
-                              "cluster": "hydra"
-                            }
-                          },
-                          {
-                            "match": {
-                              "prefix": "/.well-known/"
-                            },
-                            "route": {
-                              "cluster": "hydra"
-                            }
-                          },
-                          {
-                            "match": {
-                              "path": "/userinfo"
-                            },
-                            "route": {
-                              "cluster": "hydra"
-                            }
-                          },
-                          {
-                            "match": {
-                              "prefix": "/"
+                              "prefix": "/identity/"
                             },
                             "route": {
                               "cluster": "kratos",
+                              "prefixRewrite": "/",
                               "hostRewriteLiteral": "127.0.0.1:4433",
                               "timeout": "15s"
                             },
                             "responseHeadersToRemove": [
                               "set-cookie"
                             ]
+                          },
+                          {
+                            "match": {
+                              "prefix": "/"
+                            },
+                            "route": {
+                              "cluster": "hydra"
+                            }
                           }
                         ]
                       }

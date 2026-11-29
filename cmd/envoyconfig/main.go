@@ -2,7 +2,7 @@
 //
 //	go run ./cmd/envoyconfig deploy/envoy.json
 //
-// 0.0.0.0:8080에서 받아 layout.HydraPrefixes로 시작하는 경로와 layout.HydraPaths와 같은 경로는 Hydra로, 그 밖은 Kratos로 넘긴다.
+// 0.0.0.0:8080에서 받아 layout.IdentityPrefix로 시작하는 경로는 접두사를 뗀 경로로 Kratos에, 그 밖은 경로 그대로 Hydra로 넘긴다.
 // 모든 요청은 넘기기 전에 ext_proc로 policy 서비스에 묻고, policy 서비스에 닿지 않으면 넘기지 않는다.
 // policy 서비스에는 source.address(X-Forwarded-For가 없으면 클라이언트가 붙은 주소)도 보내고, policy 서비스가 x-envoy-* 헤더도
 // 지울 수 있게 한다. router는 x-envoy-* 헤더를 붙이지 않는다.
@@ -112,14 +112,10 @@ func listener() *listenerv3.Listener {
 }
 
 func routes() *routev3.RouteConfiguration {
-	var list []*routev3.Route
-	for _, prefix := range layout.HydraPrefixes {
-		list = append(list, route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: prefix}}, "hydra"))
+	list := []*routev3.Route{
+		kratosRoute(),
+		route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: "/"}}, "hydra"),
 	}
-	for _, path := range layout.HydraPaths {
-		list = append(list, route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Path{Path: path}}, "hydra"))
-	}
-	list = append(list, kratosRoute())
 	return &routev3.RouteConfiguration{
 		Name: "ingress",
 		VirtualHosts: []*routev3.VirtualHost{{
@@ -140,8 +136,9 @@ func route(match *routev3.RouteMatch, cluster string) *routev3.Route {
 }
 
 func kratosRoute() *routev3.Route {
-	r := route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: "/"}}, "kratos")
+	r := route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: layout.IdentityPrefix}}, "kratos")
 	action := r.GetRoute()
+	action.PrefixRewrite = "/"
 	action.HostRewriteSpecifier = &routev3.RouteAction_HostRewriteLiteral{
 		HostRewriteLiteral: net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort)),
 	}

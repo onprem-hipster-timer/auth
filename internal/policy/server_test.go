@@ -130,11 +130,11 @@ func assertUnreadableBody(t *testing.T, resp *extprocv3.ProcessingResponse) {
 func TestProcessQuery(t *testing.T) {
 	t.Run("본문 없는 폼 로그인 제출의 쿼리 문자열에 flow 밖의 키가 있으면 요청 헤더에서 400 invalid_request_body로 답한다", func(t *testing.T) {
 		stream := open(t, &fakeCourier{})
-		assertUnreadableBody(t, exchange(t, stream, requestHeaders("POST", "/self-service/login?flow=a&identifier=b", formType, true)))
+		assertUnreadableBody(t, exchange(t, stream, requestHeaders("POST", "/identity/self-service/login?flow=a&identifier=b", formType, true)))
 	})
 	t.Run("본문 있는 로그인 제출의 쿼리 문자열에 flow 밖의 키가 있으면 본문을 받은 뒤 400 invalid_request_body로 답한다", func(t *testing.T) {
 		stream := open(t, &fakeCourier{})
-		resp := exchange(t, stream, requestHeaders("POST", "/self-service/login?flow=a&identifier=b", jsonType, false))
+		resp := exchange(t, stream, requestHeaders("POST", "/identity/self-service/login?flow=a&identifier=b", jsonType, false))
 		if resp.GetModeOverride().GetRequestBodyMode() != extprocconfigv3.ProcessingMode_BUFFERED {
 			t.Fatalf("본문을 모아 받지 않음: %v", resp)
 		}
@@ -142,7 +142,7 @@ func TestProcessQuery(t *testing.T) {
 	})
 	t.Run("로그인 GET에 flow만 있으면 본문도 응답도 보지 않고 넘긴다", func(t *testing.T) {
 		stream := open(t, &fakeCourier{})
-		resp := exchange(t, stream, requestHeaders("GET", "/self-service/login?flow=a", "", true))
+		resp := exchange(t, stream, requestHeaders("GET", "/identity/self-service/login?flow=a", "", true))
 		if resp.GetRequestHeaders() == nil {
 			t.Fatalf("넘기지 않음: %v", resp)
 		}
@@ -156,7 +156,7 @@ func TestProcessQuery(t *testing.T) {
 func TestProcessOIDCBody(t *testing.T) {
 	t.Run("소셜 가입 제출은 본문을 모아 받고 traits.email을 뺀 본문으로 바꾼다", func(t *testing.T) {
 		stream := open(t, &fakeCourier{})
-		resp := exchange(t, stream, requestHeaders("POST", "/self-service/registration?flow=a", jsonType, false))
+		resp := exchange(t, stream, requestHeaders("POST", "/identity/self-service/registration?flow=a", jsonType, false))
 		if resp.GetModeOverride().GetRequestBodyMode() != extprocconfigv3.ProcessingMode_BUFFERED {
 			t.Fatalf("본문을 모아 받지 않음: %v", resp)
 		}
@@ -172,7 +172,7 @@ func TestProcessOIDCBody(t *testing.T) {
 	})
 	t.Run("비밀번호 로그인 제출은 본문을 바꾸지 않는다", func(t *testing.T) {
 		stream := open(t, &fakeCourier{})
-		exchange(t, stream, requestHeaders("POST", "/self-service/login", formType, false))
+		exchange(t, stream, requestHeaders("POST", "/identity/self-service/login", formType, false))
 		resp := exchange(t, stream, requestBody("method=password&identifier=a&traits.email=b"))
 		if common := resp.GetRequestBody().GetResponse(); resp.GetRequestBody() == nil || common.GetBodyMutation() != nil || common.GetHeaderMutation() != nil {
 			t.Fatalf("본문을 바꿈: %v", resp)
@@ -180,23 +180,23 @@ func TestProcessOIDCBody(t *testing.T) {
 	})
 	t.Run("깨진 JSON 소셜 제출은 400 invalid_request_body로 답한다", func(t *testing.T) {
 		stream := open(t, &fakeCourier{})
-		exchange(t, stream, requestHeaders("PUT", "/self-service/login", jsonType, false))
+		exchange(t, stream, requestHeaders("PUT", "/identity/self-service/login", jsonType, false))
 		assertUnreadableBody(t, exchange(t, stream, requestBody(`{"method":`)))
 	})
 	t.Run("본문 없는 JSON 로그인 제출은 빈 본문으로 보고 400으로 답한다", func(t *testing.T) {
 		stream := open(t, &fakeCourier{})
-		assertUnreadableBody(t, exchange(t, stream, requestHeaders("POST", "/self-service/login", jsonType, true)))
+		assertUnreadableBody(t, exchange(t, stream, requestHeaders("POST", "/identity/self-service/login", jsonType, true)))
 	})
 	t.Run("본문 없는 폼 로그인 제출은 본문을 기다리지 않고 넘긴다", func(t *testing.T) {
 		stream := open(t, &fakeCourier{})
-		resp := exchange(t, stream, requestHeaders("POST", "/self-service/login", formType, true))
+		resp := exchange(t, stream, requestHeaders("POST", "/identity/self-service/login", formType, true))
 		if resp.GetRequestHeaders() == nil || resp.GetModeOverride().GetRequestBodyMode() != extprocconfigv3.ProcessingMode_NONE {
 			t.Fatalf("넘기지 않음: %v", resp)
 		}
 	})
 	t.Run("가입 GET은 본문을 보지 않는다", func(t *testing.T) {
 		stream := open(t, &fakeCourier{})
-		resp := exchange(t, stream, requestHeaders("GET", "/self-service/registration?flow=a", jsonType, true))
+		resp := exchange(t, stream, requestHeaders("GET", "/identity/self-service/registration?flow=a", jsonType, true))
 		if resp.GetModeOverride().GetRequestBodyMode() != extprocconfigv3.ProcessingMode_NONE {
 			t.Fatalf("본문을 봄: %v", resp)
 		}
@@ -212,7 +212,7 @@ func TestProcessCourier(t *testing.T) {
 		t.Run("복구 POST의 Kratos 응답 상태가 "+s.status+"일 때 courier를 "+map[int]string{0: "부르지 않는다", 1: "한 번 부른다"}[s.calls], func(t *testing.T) {
 			courier := &fakeCourier{}
 			stream := open(t, courier)
-			resp := exchange(t, stream, requestHeaders("POST", "/self-service/recovery?flow=a", formType, false))
+			resp := exchange(t, stream, requestHeaders("POST", "/identity/self-service/recovery?flow=a", formType, false))
 			if resp.GetModeOverride().GetResponseHeaderMode() != extprocconfigv3.ProcessingMode_SEND {
 				t.Fatalf("응답 헤더를 받지 않음: %v", resp)
 			}
@@ -227,11 +227,11 @@ func TestProcessCourier(t *testing.T) {
 	paths := []struct {
 		name, method, path string
 	}{
-		{"인증 GET은", "GET", "/self-service/verification?flow=a&code=1"},
-		{"설정 PUT은", "PUT", "/self-service/settings?flow=a"},
-		{"로그인 POST는", "POST", "/self-service/login"},
-		{"끝에 슬래시가 붙은 복구 POST는", "POST", "/self-service/recovery/"},
-		{"대문자가 섞인 복구 POST는", "POST", "/self-service/Recovery"},
+		{"인증 GET은", "GET", "/identity/self-service/verification?flow=a&code=1"},
+		{"설정 PUT은", "PUT", "/identity/self-service/settings?flow=a"},
+		{"로그인 POST는", "POST", "/identity/self-service/login"},
+		{"끝에 슬래시가 붙은 복구 POST는", "POST", "/identity/self-service/recovery/"},
+		{"대문자가 섞인 복구 POST는", "POST", "/identity/self-service/Recovery"},
 	}
 	for _, p := range paths {
 		t.Run(p.name+" 응답 헤더를 받지 않는다", func(t *testing.T) {
@@ -245,7 +245,7 @@ func TestProcessCourier(t *testing.T) {
 	t.Run("응답 헤더를 받지 않은 로그인 POST에 응답 헤더가 와도 courier를 부르지 않는다", func(t *testing.T) {
 		courier := &fakeCourier{}
 		stream := open(t, courier)
-		exchange(t, stream, requestHeaders("POST", "/self-service/login?flow=a", formType, true))
+		exchange(t, stream, requestHeaders("POST", "/identity/self-service/login?flow=a", formType, true))
 		if resp := exchange(t, stream, responseHeaders("200")); resp.GetResponseHeaders() == nil {
 			t.Fatalf("응답을 내보내지 않음: %v", resp)
 		}
@@ -256,7 +256,7 @@ func TestProcessCourier(t *testing.T) {
 	t.Run("쿼리 문자열로 거절한 복구 POST는 응답 헤더가 와도 courier를 부르지 않는다", func(t *testing.T) {
 		courier := &fakeCourier{}
 		stream := open(t, courier)
-		assertUnreadableBody(t, exchange(t, stream, requestHeaders("POST", "/self-service/recovery?flow=a&email=x", formType, true)))
+		assertUnreadableBody(t, exchange(t, stream, requestHeaders("POST", "/identity/self-service/recovery?flow=a&email=x", formType, true)))
 		exchange(t, stream, responseHeaders("200"))
 		if courier.count() != 0 {
 			t.Fatalf("courier 호출 %d번", courier.count())
@@ -265,7 +265,7 @@ func TestProcessCourier(t *testing.T) {
 	t.Run("본문으로 거절한 소셜 가입 POST는 응답 헤더가 와도 courier를 부르지 않는다", func(t *testing.T) {
 		courier := &fakeCourier{}
 		stream := open(t, courier)
-		exchange(t, stream, requestHeaders("POST", "/self-service/registration?flow=a", jsonType, false))
+		exchange(t, stream, requestHeaders("POST", "/identity/self-service/registration?flow=a", jsonType, false))
 		assertUnreadableBody(t, exchange(t, stream, requestBody(`{"method":`)))
 		exchange(t, stream, responseHeaders("200"))
 		if courier.count() != 0 {
@@ -275,7 +275,7 @@ func TestProcessCourier(t *testing.T) {
 	t.Run("courier가 실패해도 응답은 그대로 내보낸다", func(t *testing.T) {
 		courier := &fakeCourier{err: errors.New("실패")}
 		stream := open(t, courier)
-		exchange(t, stream, requestHeaders("POST", "/self-service/verification", formType, true))
+		exchange(t, stream, requestHeaders("POST", "/identity/self-service/verification", formType, true))
 		resp := exchange(t, stream, responseHeaders("200"))
 		if resp.GetResponseHeaders() == nil || resp.GetResponseHeaders().GetResponse() != nil {
 			t.Fatalf("응답을 바꿈: %v", resp)
@@ -287,7 +287,7 @@ func TestProcessCourier(t *testing.T) {
 	t.Run("courier가 늦으면 끝날 때까지 응답을 내보내지 않는다", func(t *testing.T) {
 		courier := &fakeCourier{release: make(chan struct{})}
 		stream := open(t, courier)
-		exchange(t, stream, requestHeaders("POST", "/self-service/settings?flow=a", formType, true))
+		exchange(t, stream, requestHeaders("POST", "/identity/self-service/settings?flow=a", formType, true))
 		if err := stream.Send(responseHeaders("200")); err != nil {
 			t.Fatal(err)
 		}
@@ -322,12 +322,12 @@ func TestProcessHeaders(t *testing.T) {
 				"content-type", "application/json", "x-forwarded-host", "api.example.com", "x-forwarded-proto", "https",
 				"cf-connecting-ip", "203.0.113.7", "content-length", "0",
 				"cookie", "a=1", "cookie", "b=2", "Cookie", "c=3", "x-origin-verify", "s", "x-turnstile-token", "t",
-				"x-forwarded-for", "203.0.113.9", "user-agent", "u", "x-request-id", "r", "x-envoy-original-path", "/x",
+				"x-forwarded-for", "203.0.113.9", "user-agent", "u", "x-request-id", "r", "x-envoy-original-path", "/identity/x",
 			)},
 		}}
 	}
 	t.Run("Kratos로 가는 요청은 허용 목록 밖의 헤더를 겹친 것과 대소문자가 다른 것까지 지우고 가상 헤더는 두고 넘긴다", func(t *testing.T) {
-		resp := exchange(t, open(t, &fakeCourier{}), sent("/sessions/whoami"))
+		resp := exchange(t, open(t, &fakeCourier{}), sent("/identity/sessions/whoami"))
 		got := resp.GetRequestHeaders().GetResponse().GetHeaderMutation().GetRemoveHeaders()
 		want := []string{"cookie", "cookie", "cookie", "x-origin-verify", "x-turnstile-token", "x-forwarded-for", "user-agent", "x-request-id", "x-envoy-original-path"}
 		if !slices.Equal(got, want) {
@@ -340,16 +340,36 @@ func TestProcessHeaders(t *testing.T) {
 			t.Fatalf("Hydra 요청을 바꿈: %v", resp)
 		}
 	})
-	t.Run("Hydra로 가는 로그인 제출 모양의 경로도 쿼리 문자열을 보지 않고 넘긴다", func(t *testing.T) {
-		resp := exchange(t, open(t, &fakeCourier{}), requestHeaders("POST", "/oauth2/self-service/login?x=1", jsonType, true))
+	hydraPaths := []string{
+		"/self-service/login?x=1",
+		"/identity",
+		"/identity?x=/identity/self-service/login",
+		"/Identity/self-service/login?x=1",
+		"/identity%2Fself-service/login?x=1",
+		"//identity/self-service/login?x=1",
+		"/identityx/self-service/login?x=1",
+	}
+	for _, path := range hydraPaths {
+		t.Run("접두사 밖의 "+path+" POST는 깨진 본문이어도 본문을 받지 않고 헤더를 그대로 두고 넘긴다", func(t *testing.T) {
+			resp := exchange(t, open(t, &fakeCourier{}), requestHeaders("POST", path, jsonType, false))
+			if resp.GetRequestHeaders() == nil || resp.GetRequestHeaders().GetResponse() != nil || resp.GetModeOverride() != nil {
+				t.Fatalf("Hydra 요청을 바꿈: %v", resp)
+			}
+		})
+	}
+	t.Run("접두사 아래의 /identity/identity/self-service/login은 Kratos 쪽 /identity/self-service/login이라 검사하지 않고 넘긴다", func(t *testing.T) {
+		resp := exchange(t, open(t, &fakeCourier{}), requestHeaders("POST", "/identity/identity/self-service/login?x=1", jsonType, true))
 		if resp.GetRequestHeaders() == nil {
 			t.Fatalf("넘기지 않음: %v", resp)
 		}
 	})
+	t.Run("접두사 아래의 로그인 제출은 쿼리 문자열 규칙으로 거절한다", func(t *testing.T) {
+		assertUnreadableBody(t, exchange(t, open(t, &fakeCourier{}), requestHeaders("POST", "/identity/self-service/login?x=1", formType, true)))
+	})
 	t.Run("본문을 모아 받는 소셜 가입 제출도 요청 헤더 단계에서 헤더를 지운다", func(t *testing.T) {
 		resp := exchange(t, open(t, &fakeCourier{}), &extprocv3.ProcessingRequest{Request: &extprocv3.ProcessingRequest_RequestHeaders{
 			RequestHeaders: &extprocv3.HttpHeaders{Headers: headerMap(
-				":method", "POST", ":path", "/self-service/registration?flow=a", "content-type", jsonType, "cookie", "a=1",
+				":method", "POST", ":path", "/identity/self-service/registration?flow=a", "content-type", jsonType, "cookie", "a=1",
 			)},
 		}})
 		got := resp.GetRequestHeaders().GetResponse().GetHeaderMutation().GetRemoveHeaders()
