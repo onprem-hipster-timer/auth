@@ -9,10 +9,13 @@
 //     3. 식별자: GET 밖의 로그인·가입·인증·복구 제출의 식별자가 ASCII 밖의 문자를 담으면 400 invalid_identifier(identifierRefused)
 //     4. 식별자의 요청 한도: GET 밖의 로그인·가입·인증·복구 제출을 같은 IP·경로·식별자마다 60초에 5번까지 받는다(identifierKey)
 //     5. 쿼리 문자열: 셀프서비스 제출 경로의 쿼리 문자열에 flow 밖의 키가 있으면 400 invalid_request_body(queryRefused)
-//     6. 설정 제출의 세션: GET 밖의 설정 제출은 메일 복구 코드로 만든 세션의 비밀번호 변경만 넘긴다(settingsRefusal)
-//     7. 설정 제출의 요청 한도: 6을 통과한 설정 제출을 세션의 identity(없으면 클라이언트 IP)마다 60초에 10번까지 받는다
-//     8. 게스트 주소: GET 밖의 인증·복구 제출의 email이 게스트 handle 도메인(guest.invalid) 주소면
-//     400 address_not_accepted(guestAddressRefused, GUEST_ENABLED와 상관없이)
+//     6. 게스트 handle 로그인: Guest가 켜져 있으면 GET 밖의 로그인 제출의 식별자가 둘 이상일 때 400 invalid_request_body,
+//     식별자가 게스트 handle 도메인 주소면 게스트 제출로 본다(guestLoginRefusal)
+//     7. 설정 제출의 세션: GET 밖의 설정 제출은 메일 복구 코드로 만든 세션의 비밀번호 변경만 넘긴다(settingsRefusal)
+//     8. 설정 제출의 요청 한도: 7을 통과한 설정 제출을 세션의 identity(없으면 클라이언트 IP)마다 60초에 10번까지 받는다
+//     9. Turnstile: 게스트 제출은 X-Turnstile-Token이 Turnstile 확인을 통과해야 넘긴다(turnstileRefusal)
+//     10. 게스트 주소: GET 밖의 인증·복구 제출의 email이 게스트 handle 도메인(guest.invalid) 주소면
+//     400 address_not_accepted(guestAddressRefused, Guest와 상관없이)
 //   - 소셜 로그인 제출: 검사를 통과한 GET 밖의 가입·로그인 제출 본문에서 traits.email을 빼고 넘긴다.
 //     본문을 읽을 수 없으면 400 invalid_request_body(withoutOIDCEmail)
 //   - 메일 제출: 메일을 큐에 넣는 POST에 Kratos가 200이나 303으로 답하면 응답을 내보내기 전에 Courier.Start를 부른다.
@@ -65,6 +68,8 @@ type Server struct {
 	Limiter *SubmitLimiter
 	// Sessions는 설정 제출의 세션을 찾는다
 	Sessions *SessionLookup
+	// Guest가 nil이면 게스트 규칙이 꺼져 있다
+	Guest *Guest
 	// AccessLog는 접근 기록을 쓰는 곳이다. nil이면 표준 출력이다
 	AccessLog io.Writer
 }
@@ -75,6 +80,8 @@ type request struct {
 	submitPath                string // 쿼리 문자열을 뗀 경로의 검사 경로(submitPath)
 	clientIP                  string
 	sessionToken              string // X-Session-Token
+	turnstileToken            string // X-Turnstile-Token
+	guest                     bool   // 게스트 handle 로그인이나 게스트 세션의 설정 제출(Turnstile을 확인한다)
 	accessEvent               string // Kratos가 200으로 답하면 남길 접근 기록의 이벤트 (없으면 빈 값)
 	status                    string // Kratos 응답 상태
 	startsCourier             bool
@@ -115,13 +122,14 @@ func (s *Server) Process(stream extprocv3.ExternalProcessor_ProcessServer) error
 			}
 			pathOnly := strings.SplitN(path, "?", 2)[0]
 			r = request{
-				method:        method,
-				path:          path,
-				contentType:   header(headers, "content-type"),
-				submitPath:    submitPath(pathOnly),
-				clientIP:      clientIP(headers, req.GetAttributes()),
-				sessionToken:  header(headers, "x-session-token"),
-				startsCourier: method == "POST" && mailFlowSubmitPaths[pathOnly],
+				method:         method,
+				path:           path,
+				contentType:    header(headers, "content-type"),
+				submitPath:     submitPath(pathOnly),
+				clientIP:       clientIP(headers, req.GetAttributes()),
+				sessionToken:   header(headers, "x-session-token"),
+				turnstileToken: header(headers, turnstileTokenHeader),
+				startsCourier:  method == "POST" && mailFlowSubmitPaths[pathOnly],
 			}
 			if method == "POST" {
 				r.accessEvent = accessEvents[r.submitPath]
@@ -226,6 +234,9 @@ func (s *Server) check(ctx context.Context, r *request, body []byte) (refusal *e
 	if queryRefused(r.method, r.path) {
 		return unreadableBody(), nil
 	}
+	if refusal := s.guestLoginRefusal(r, body); refusal != nil {
+		return refusal, nil
+	}
 	if r.settingsSubmit() {
 		refusal, identityID := s.settingsRefusal(ctx, r, body)
 		if refusal != nil {
@@ -240,6 +251,9 @@ func (s *Server) check(ctx context.Context, r *request, body []byte) (refusal *e
 				return refusal, nil
 			}
 		}
+	}
+	if refusal := s.turnstileRefusal(ctx, r); refusal != nil {
+		return refusal, nil
 	}
 	if guestAddressRefused(r, body) {
 		return errorResponse(typev3.StatusCode_BadRequest, addressNotAcceptedJSON), nil
