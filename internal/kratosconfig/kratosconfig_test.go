@@ -124,3 +124,27 @@ func TestRender(t *testing.T) {
 		}
 	})
 }
+
+// kratosImageVolumes는 deploy/compose.yaml의 Kratos 이미지가 VOLUME으로 선언한 경로와 그 디렉터리의 소유자다
+// (docker image inspect -f '{{json .Config.Volumes}}').
+const kratosImageVolumes = `["/home/ory:uid=10000,gid=101", "/var/lib/sqlite:uid=10000,gid=101"]`
+
+func TestComposeKratosVolumes(t *testing.T) {
+	compose, err := os.ReadFile("../../deploy/compose.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	services := 0
+	for _, block := range strings.Split(string(compose), "\n\n") {
+		if !strings.Contains(block, "    image: oryd/kratos:") {
+			continue
+		}
+		services++
+		if !strings.Contains(block, "\n    tmpfs: "+kratosImageVolumes+"\n") {
+			t.Errorf("Kratos 이미지 서비스가 %s를 tmpfs로 연결하지 않음:\n%s", kratosImageVolumes, block)
+		}
+	}
+	if services != 2 {
+		t.Fatalf("Kratos 이미지 서비스 %d개", services)
+	}
+}

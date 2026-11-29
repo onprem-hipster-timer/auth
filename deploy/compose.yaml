@@ -130,6 +130,8 @@ services:
     depends_on: [envoy]
     environment:
       DSN: ${KRATOS_DSN:?KRATOS_DSN이 필요함}
+    # 이미지가 VOLUME으로 선언한 경로. 익명 볼륨을 만들지 않도록 이미지의 디렉터리와 같은 소유자의 tmpfs로 연결한다
+    tmpfs: ["/home/ory:uid=10000,gid=101", "/var/lib/sqlite:uid=10000,gid=101"]
     command: ["migrate", "sql", "-e", "--yes"]
 
   kratos:
@@ -166,6 +168,8 @@ services:
       SECRETS_CIPHER: ${KRATOS_SECRETS_CIPHER:?KRATOS_SECRETS_CIPHER가 필요함}
       # --watch-courier 옵션에 따라 대기열의 메일을 이 SMTP 서버로 발송한다
       COURIER_SMTP_CONNECTION_URI: ${KRATOS_SMTP_URI:?KRATOS_SMTP_URI가 필요함}
+    # 이미지가 VOLUME으로 선언한 경로. 익명 볼륨을 만들지 않도록 이미지의 디렉터리와 같은 소유자의 tmpfs로 연결한다
+    tmpfs: ["/home/ory:uid=10000,gid=101", "/var/lib/sqlite:uid=10000,gid=101"]
     volumes:
       - ./kratos:/etc/config/kratos:ro
       - config:/config:ro
