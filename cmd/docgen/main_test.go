@@ -3,10 +3,14 @@ package main
 import (
 	"bytes"
 	"os"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
 func TestRenderMatchesDocs(t *testing.T) {
@@ -78,4 +82,34 @@ func TestDotenv(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestChecksFlow(t *testing.T) {
+	t.Run("순서도에는 policy.CheckSteps의 단계가 순서대로 하나씩 있다", func(t *testing.T) {
+		var got []string
+		for _, m := range regexp.MustCompile(`(?m)^    s(\d+)\["(\d+)\. ([^"<]*)`).FindAllStringSubmatch(checksFlow(policy.CheckSteps), -1) {
+			if n := strconv.Itoa(len(got) + 1); m[1] != n || m[2] != n {
+				t.Errorf("%d번째 단계 노드가 s%s이고 번호가 %s다", len(got)+1, m[1], m[2])
+			}
+			got = append(got, m[3])
+		}
+		var want []string
+		for _, step := range policy.CheckSteps {
+			want = append(want, step.Name)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("단계 %q, CheckSteps %q", got, want)
+		}
+	})
+	t.Run("단계 이름과 거부 응답의 큰따옴표는 #quot;로 바꿔 쓴다", func(t *testing.T) {
+		flow := checksFlow([]policy.CheckStep{{
+			Name:      `"a" 단계`,
+			Responses: []policy.Response{{Status: 400, Body: `{"error":{"id":"x\"y"}}`}},
+		}})
+		for _, want := range []string{`s1["1. #quot;a#quot; 단계"]`, `r1["400 x#quot;y"]`, `s1 -->|"통과"| done`, `s1 -.->|"거부"| r1`} {
+			if !strings.Contains(flow, want) {
+				t.Errorf("%s가 없다:\n%s", want, flow)
+			}
+		}
+	})
 }
