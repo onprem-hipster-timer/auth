@@ -46,6 +46,12 @@
                             },
                             "route": {
                               "cluster": "hydra"
+                            },
+                            "typedPerFilterConfig": {
+                              "envoy.filters.http.buffer": {
+                                "@type": "type.googleapis.com/envoy.extensions.filters.http.buffer.v3.BufferPerRoute",
+                                "disabled": true
+                              }
                             }
                           }
                         ]
@@ -53,6 +59,13 @@
                     ]
                   },
                   "httpFilters": [
+                    {
+                      "name": "envoy.filters.http.buffer",
+                      "typedConfig": {
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.buffer.v3.Buffer",
+                        "maxRequestBytes": 1048576
+                      }
+                    },
                     {
                       "name": "envoy.filters.http.ext_proc",
                       "typedConfig": {
@@ -86,6 +99,7 @@
                       }
                     }
                   ],
+                  "requestTimeout": "60s",
                   "normalizePath": true
                 }
               }

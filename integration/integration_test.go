@@ -126,6 +126,36 @@ func (u *upstream) take() []received {
 	return got
 }
 
+// delayHeadersAnswer는 요청에 X-Test-Policy-Delay(time.ParseDuration으로 읽는 값)가 있으면 policy 서비스가 그 요청 헤더에
+// 답하는 것을 그만큼 늦춘다
+func delayHeadersAnswer(srv any, ss grpc.ServerStream, _ *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
+	return handler(srv, &delayedStream{ServerStream: ss})
+}
+
+type delayedStream struct {
+	grpc.ServerStream
+	delay time.Duration
+}
+
+func (d *delayedStream) RecvMsg(m any) error {
+	err := d.ServerStream.RecvMsg(m)
+	if req, ok := m.(*extprocv3.ProcessingRequest); ok {
+		for _, h := range req.GetRequestHeaders().GetHeaders().GetHeaders() {
+			if h.GetKey() == "x-test-policy-delay" {
+				d.delay, _ = time.ParseDuration(string(h.GetRawValue()))
+			}
+		}
+	}
+	return err
+}
+
+func (d *delayedStream) SendMsg(m any) error {
+	if resp, ok := m.(*extprocv3.ProcessingResponse); ok && resp.GetRequestHeaders() != nil {
+		time.Sleep(d.delay)
+	}
+	return d.ServerStream.SendMsg(m)
+}
+
 // siteverify는 Turnstile siteverify 자리의 서버다. 받은 토큰을 기록하고, reject로 시작하는 토큰은 통과시키지 않고,
 // slow로 시작하는 토큰은 4.7초 뒤에 통과시킨다
 type siteverify struct {
@@ -232,7 +262,7 @@ func TestEnvoyWithPolicy(t *testing.T) {
 	mail := newCourier()
 	access := &lines{}
 	turnstile, verifyURL := newSiteverify(t)
-	policyServer := grpc.NewServer()
+	policyServer := grpc.NewServer(grpc.StreamInterceptor(delayHeadersAnswer))
 	extprocv3.RegisterExternalProcessorServer(policyServer, &policy.Server{
 		Courier:   mail,
 		Limiter:   policy.NewSubmitLimiter(),
@@ -391,12 +421,15 @@ func TestEnvoyWithPolicy(t *testing.T) {
 		kratos.take()
 	})
 
-	// chunked는 길이를 모르는 본문으로 Transfer-Encoding: chunked 로그인 제출을 보낸다
-	chunked := func(t *testing.T, payload string) reply {
+	// chunked는 길이를 모르는 본문으로 Transfer-Encoding: chunked 제출을 header와 함께 path로 보낸다
+	chunked := func(t *testing.T, path, payload string, header http.Header) reply {
 		t.Helper()
-		req, err := http.NewRequest("POST", envoyURL+"/identity/self-service/login?flow=a", io.MultiReader(strings.NewReader(payload)))
+		req, err := http.NewRequest("POST", envoyURL+path, io.MultiReader(strings.NewReader(payload)))
 		if err != nil {
 			t.Fatal(err)
+		}
+		if header != nil {
+			req.Header = header
 		}
 		req.Header.Set("Content-Type", "application/json")
 		resp, err := client.Do(req)
@@ -413,7 +446,7 @@ func TestEnvoyWithPolicy(t *testing.T) {
 
 	t.Run("300KB chunked 로그인 제출은 바이트 그대로 Kratos에 닿는다", func(t *testing.T) {
 		payload := password(300_000)
-		resp := chunked(t, payload)
+		resp := chunked(t, "/identity/self-service/login?flow=a", payload, nil)
 		got := kratos.take()
 		if resp.status != 200 || len(got) != 1 || got[0].body != payload {
 			t.Fatalf("응답 %d, Kratos가 받은 요청 %d개", resp.status, len(got))
@@ -421,11 +454,69 @@ func TestEnvoyWithPolicy(t *testing.T) {
 	})
 
 	t.Run("2MB chunked 로그인 제출은 Kratos에 닿지 않고 Envoy가 413으로 답한다", func(t *testing.T) {
-		resp := chunked(t, password(2_000_000))
+		resp := chunked(t, "/identity/self-service/login?flow=a", password(2_000_000), nil)
 		got := kratos.take()
 		t.Logf("응답 %d %s", resp.status, resp.body)
 		if resp.status != 413 || len(got) != 0 {
 			t.Fatalf("응답 %d, Kratos가 받은 요청 %d개", resp.status, len(got))
+		}
+	})
+
+	// policy 서비스가 요청 헤더에 늦게 답하는 동안 본문이 버퍼 한도(1 MiB)를 넘게 와도 Envoy는 413으로 끝내고,
+	// 한도까지의 본문은 Kratos에 그대로 넘긴다
+	late := http.Header{"X-Test-Policy-Delay": {"300ms"}}
+	exact := password((1 << 20) - len(password(0)))
+	for _, c := range []struct {
+		name, payload string
+		status        int
+	}{
+		{"2MB", password(2_000_000), 413},
+		{"1 MiB를 1바이트 넘는", exact + " ", 413},
+		{"딱 1 MiB인", exact, 200},
+	} {
+		t.Run("policy 서비스가 요청 헤더에 300ms 늦게 답할 때 "+c.name+" chunked 로그인 제출은 "+strconv.Itoa(c.status)+"으로 끝난다", func(t *testing.T) {
+			for i := range 3 {
+				resp := chunked(t, "/identity/self-service/login?flow=a", c.payload, late.Clone())
+				got := kratos.take()
+				reached := len(got) == 1 && got[0].body == c.payload
+				if resp.status != c.status || reached != (c.status == 200) {
+					t.Fatalf("%d번째 응답 %d, Kratos가 받은 요청 %d개", i+1, resp.status, len(got))
+				}
+			}
+		})
+	}
+
+	t.Run("Hydra로 가는 2MB chunked 제출은 본문을 모으지 않고 바이트 그대로 Hydra에 닿는다", func(t *testing.T) {
+		payload := password(2_000_000)
+		resp := chunked(t, "/oauth2/token", payload, nil)
+		got := hydra.take()
+		if resp.status != 200 || len(got) != 1 || got[0].body != payload {
+			t.Fatalf("응답 %d, Hydra가 받은 요청 %d개", resp.status, len(got))
+		}
+	})
+
+	t.Run("본문을 보내다 멈춘 제출은 Kratos에 닿지 않고 60초쯤에 Envoy가 408로 답한다", func(t *testing.T) {
+		body, writer := io.Pipe()
+		defer writer.Close()
+		go writer.Write([]byte(`{"method":"password",`))
+		req, err := http.NewRequest("POST", envoyURL+"/identity/self-service/login?flow=a", body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		sent := time.Now()
+		resp, err := client.Do(req)
+		took := time.Since(sent)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		got := kratos.take()
+		t.Logf("응답 %d %s, %s 걸림", resp.StatusCode, data, took)
+		// Envoy의 타이머는 밀리초 단위로 맞춰 조금 일찍 끝날 수 있어, 60초 앞뒤 1초 안에 답했는지 본다
+		if resp.StatusCode != 408 || took < 59*time.Second || took > 61*time.Second || len(got) != 0 {
+			t.Fatalf("응답 %d, %s 걸림, Kratos가 받은 요청 %d개", resp.StatusCode, took, len(got))
 		}
 	})
 
