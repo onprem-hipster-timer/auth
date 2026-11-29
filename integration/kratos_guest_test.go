@@ -109,3 +109,32 @@ func TestEnvoyWithKratosGuestHandle(t *testing.T) {
 		}
 	})
 }
+
+func TestEnvoyWithKratosGuestAddress(t *testing.T) {
+	startKratosPolicy(t)
+	handle := strconv.FormatInt(time.Now().UnixNano(), 36) + "@guest.invalid"
+	newGuestIdentity(t, handle, "영희")
+	email := newMember(t, password)
+
+	t.Run("게스트 handle 주소로 계정 복구를 요청하면 Kratos가 200으로 응답하고 그 주소로 메일을 보내지 않는다", func(t *testing.T) {
+		resp := submit(t, "/identity/self-service/recovery?flow="+newFlow(t, "recovery"), nil, `{"method":"code","email":"`+handle+`"}`)
+		if resp.status != 200 {
+			t.Fatalf("복구 응답: %d %s", resp.status, resp.body)
+		}
+		// 뒤에 요청한 회원의 복구 메일이 도착하면 앞의 요청도 발송 처리가 끝난 것이다
+		if sent := submit(t, "/identity/self-service/recovery?flow="+newFlow(t, "recovery"), nil, `{"method":"code","email":"`+email+`"}`); sent.status != 200 {
+			t.Fatalf("회원 복구 응답: %d %s", sent.status, sent.body)
+		}
+		recoveryCode(t, email)
+		if n := mailCount(t, handle); n != 0 {
+			t.Fatalf("%s로 보낸 메일 %d개", handle, n)
+		}
+	})
+
+	t.Run("이메일 인증 플로우를 만들면 Kratos가 400으로 응답한다", func(t *testing.T) {
+		resp := send(t, "GET", "/identity/self-service/verification/api", http.Header{"Accept": {"application/json"}}, "")
+		if resp.err != nil || resp.status != 400 || !strings.Contains(resp.body, "Verification is not allowed because it was disabled") {
+			t.Fatalf("응답: %+v", resp)
+		}
+	})
+}

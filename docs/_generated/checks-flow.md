@@ -21,10 +21,8 @@ flowchart TB
     r8["429<br/>502"]
     s9["9. Turnstile<br/>GUEST_ENABLED"]
     r9["403 guest_verification_failed<br/>503 guest_verification_unavailable"]
-    s10["10. 게스트 주소"]
-    r10["400 address_not_accepted"]
-    s11["11. 소셜 로그인"]
-    r11["400 invalid_request_body"]
+    s10["10. 소셜 로그인"]
+    r10["400 invalid_request_body"]
     done(["Kratos로 전달"])
     start --> s1
     s1 -->|"통과"| s2
@@ -36,8 +34,7 @@ flowchart TB
     s7 -->|"통과"| s8
     s8 -->|"통과"| s9
     s9 -->|"통과"| s10
-    s10 -->|"통과"| s11
-    s11 -->|"통과"| done
+    s10 -->|"통과"| done
     s1 -.->|"거부"| r1
     s2 -.->|"거부"| r2
     s3 -.->|"거부"| r3
@@ -48,11 +45,10 @@ flowchart TB
     s8 -.->|"거부"| r8
     s9 -.->|"거부"| r9
     s10 -.->|"거부"| r10
-    s11 -.->|"거부"| r11
     classDef step fill:transparent,stroke:#00ADD8,stroke-width:2px
     classDef refuse fill:transparent,stroke:#E53935,stroke-width:2px,stroke-dasharray:5 4
     classDef edge fill:transparent,stroke:#607D8B,stroke-width:2px
-    class s1,s2,s3,s4,s5,s6,s7,s8,s9,s10,s11 step
-    class r1,r2,r3,r4,r5,r6,r7,r8,r9,r10,r11 refuse
+    class s1,s2,s3,s4,s5,s6,s7,s8,s9,s10 step
+    class r1,r2,r3,r4,r5,r6,r7,r8,r9,r10 refuse
     class start,done edge
 ```

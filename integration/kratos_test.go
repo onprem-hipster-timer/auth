@@ -77,6 +77,26 @@ func recoveryCode(t *testing.T, email string) string {
 	return ""
 }
 
+// mailCount는 수신 서버가 받은 메일 중 수신자가 address인 메일 수다.
+func mailCount(t *testing.T, address string) int {
+	t.Helper()
+	var list struct {
+		Messages []struct {
+			To []struct{ Address string }
+		}
+	}
+	getJSON(t, mailSink+"/api/v1/messages", &list)
+	n := 0
+	for _, m := range list.Messages {
+		for _, to := range m.To {
+			if strings.EqualFold(to.Address, address) {
+				n++
+			}
+		}
+	}
+	return n
+}
+
 const kratosAdmin = "http://127.0.0.1:4434"
 
 // newGuestIdentity는 Kratos 관리 API로 handle을 인증한 주소로 둔 guest schema identity를 만들고 그 id를 돌려준다.
