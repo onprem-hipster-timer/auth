@@ -59,7 +59,7 @@ nav:
     - 설정: operate/configuration.md
     - 제한과 응답: operate/limits.md
     - 로그와 외부 호출: operate/logs-and-outbound.md
-    - 이미지와 Envoy 설정: operate/build.md
+    - policy 이미지: operate/build.md
     - 버전 갱신: operate/upgrades.md
   - 기여 가이드:
     - 저장소 구조: contribute/structure.md

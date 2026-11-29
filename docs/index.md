@@ -11,11 +11,11 @@
 서비스를 설치하고 운영하는 분을 위한 문서입니다.
 
 - [설치](operate/running.md) (배포 파일 복사, 값 설정, 실행, 동작 확인)
-- [구성과 요청 경로](operate/architecture.md) (컨테이너 구성, 포트, 경로 구분, 요청 처리 흐름)
-- [설정](operate/configuration.md) (policy 서비스의 환경 변수, Kratos와 Hydra 설정)
+- [구성과 요청 경로](operate/architecture.md) (컨테이너 구성, 상태 확인, 앞단 프록시, 경로 구분, 관리 API 접근)
+- [설정](operate/configuration.md) (설정 항목, Kratos와 Hydra 설정, 선택 기능)
 - [제한과 응답](operate/limits.md) (시간 및 본문 크기 제한, 검사 순서, 요청 제한, 오류 응답)
 - [로그와 외부 호출](operate/logs-and-outbound.md) (접근 기록, 오류 로그, policy 서비스의 외부 호출)
-- [이미지와 Envoy 설정](operate/build.md) (policy 이미지 빌드, Envoy 설정 파일)
+- [policy 이미지](operate/build.md) (빌드, 실행 명령)
 - [버전 갱신](operate/upgrades.md) (Envoy, Kratos, Hydra, policy 이미지의 버전 갱신)
 
 ## 기여 가이드

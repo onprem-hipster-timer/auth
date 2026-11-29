@@ -32,19 +32,43 @@ flowchart LR
 
 {% include-markdown "../_generated/ports.md" %}
 
-네임스페이스 외부에서 접근할 수 있는 것은 Envoy뿐입니다. Kratos와 Hydra의 관리 API는 Envoy를 통해 접근할 수 없습니다.
+네임스페이스 외부에서 접근할 수 있는 것은 Envoy뿐입니다. Kratos와 Hydra의 관리 API는 [관리 API 접근](#관리-api-접근)에서 허용한 요청만 Envoy를 통해 접근할 수 있습니다.
+
+## 상태 확인
+
+`/healthz`는 Envoy가 직접 응답합니다. Envoy, policy 서비스, Kratos, Hydra가 모두 정상이면 200, 하나라도 비정상이면 503입니다. policy 서비스의 검사와 요청 제한, 출처 확인 헤더는 적용되지 않습니다.
+
+Envoy는 세 서비스의 상태를 다음과 같이 주기적으로 확인합니다.
+
+{% include-markdown "../_generated/health.md" %}
+
+Kratos와 Hydra 각각의 상태는 `/identity/health/ready`(Kratos)와 `/health/ready`(Hydra)로 확인할 수 있습니다.
 
 ## 앞단 프록시 요구 사항
 
 Envoy는 평문 HTTP만 받습니다. TLS는 Envoy 앞단의 프록시에서 처리해야 합니다.
 
-| 헤더 | 용도 |
-| --- | --- |
-| `X-Forwarded-Proto` | Kratos와 Hydra로 그대로 전달됩니다. 없으면 Envoy가 `http`로 설정합니다 |
-| `CLIENT_IP_HEADER`에 지정한 헤더 | policy 서비스가 요청 제한과 접근 기록에 사용할 클라이언트 주소를 여기서 읽습니다. 값이 쉼표로 구분되어 있으면 마지막 항목을 사용합니다 |
+| 항목 | 설정 | 동작 |
+| --- | --- | --- |
+| 프로토콜 | 없음 | `X-Forwarded-Proto`는 Kratos와 Hydra로 그대로 전달됩니다. 없으면 Envoy가 `http`로 설정합니다 |
+| 클라이언트 주소 | `CLIENT_IP_HEADER` | policy 서비스가 요청 제한과 접근 기록에 사용할 클라이언트 주소를 이 헤더에서 읽습니다. 값이 쉼표로 구분되어 있으면 마지막 항목을 사용합니다 |
+| 출처 확인 | `ORIGIN_HEADER_NAME`, `ORIGIN_HEADER_VALUE` | 설정하면 이 헤더의 값이 일치하지 않는 요청에 Envoy가 403으로 응답합니다. 헤더는 Kratos와 Hydra로 전달하기 전에 제거됩니다 |
 
 !!! warning "앞단 프록시 사용 시 클라이언트 주소"
     `CLIENT_IP_HEADER`를 설정하지 않으면 앞단 프록시를 거친 요청이 모두 프록시 주소 하나로 집계되어, 전체 클라이언트가 요청 제한 하나를 나눠 쓰게 됩니다. 앞단 프록시가 클라이언트 주소를 담아 보내는 헤더의 이름을 `CLIENT_IP_HEADER`에 지정하세요. 프록시가 이 헤더를 덮어쓰거나 값 끝에 주소를 추가하도록 설정되어 있어야, 클라이언트가 같은 헤더를 보내더라도 프록시가 넣은 값이 사용됩니다.
+
+## 교차 출처 요청(CORS)
+
+웹 클라이언트가 다른 출처에서 요청한다면 `CORS_ALLOWED_ORIGINS`에 그 출처를 지정합니다. 설정하면 Envoy가 사전 요청(preflight)에 직접 응답하고, policy 서비스의 거부 응답과 Envoy의 오류 응답을 포함한 모든 응답에 CORS 헤더를 추가합니다. 쿠키는 허용하지 않습니다.
+
+| 항목 | 값 |
+| --- | --- |
+| 허용 메서드 | `GET`, `POST`, `DELETE` |
+| 허용 요청 헤더 | `Content-Type`, `Accept`, `Authorization`, `X-Session-Token`, `X-Turnstile-Token` |
+| 공개 응답 헤더 | `Retry-After` |
+
+!!! note "출처 확인 헤더와의 순서"
+    출처 확인이 먼저 적용됩니다. 출처 확인에서 거부된 403 응답에는 CORS 헤더가 없습니다.
 
 ## 경로 구분
 
@@ -56,8 +80,6 @@ Envoy는 경로를 정규화한 다음 `/identity/`로 시작하는지 확인합
     접두사는 끝의 슬래시까지 포함한 `/identity/`입니다. 표의 `/identity`처럼 슬래시가 없는 경로나 `/Identity/x`처럼 대소문자가 다른 경로는 접두사와 일치하지 않으므로 Hydra로 전달되고, Hydra에는 해당 경로가 없어 404가 반환됩니다. Kratos를 호출하는 클라이언트는 반드시 `/identity/`로 시작하는 주소를 사용해야 합니다.
 
 정규화 과정에서 `..`과 `.`이 해석됩니다. `/a/../identity/x`는 Kratos의 `/x`로, `/identity/../oauth2/token`은 Hydra의 `/oauth2/token`으로 전달됩니다. `/identity%2Fx`처럼 슬래시가 퍼센트 인코딩된 경로는 Hydra로 전달됩니다.
-
-상태 확인에는 각 서버의 `/health/ready`를 사용합니다. `/identity/health/ready`는 Kratos가, `/health/ready`는 Hydra가 응답합니다.
 
 ## 요청 처리 흐름
 
@@ -90,13 +112,13 @@ sequenceDiagram
 
 policy 서비스는 셀프서비스 제출 경로로 들어온 GET 이외의 요청만 본문까지 받아 검사하고, 나머지 요청은 헤더만으로 검사합니다. 검사 단계와 순서는 [제한과 응답](limits.md#검사-순서)을 참고하세요.
 
-### Kratos로 전달되는 헤더
+### Kratos로 전달하지 않는 헤더
 
-policy 서비스는 아래 헤더만 Kratos로 전달하고 나머지는 모두 제거합니다. `Cookie`와 `X-Forwarded-For`도 제거 대상입니다. `CLIENT_IP_HEADER`에 지정한 헤더 역시 `KRATOS_FORWARD_HEADERS`에 추가하지 않으면 제거됩니다.
+다음 요청 헤더는 Kratos로 전달하기 전에 제거됩니다. 그 외의 헤더는 그대로 전달됩니다.
 
 {% include-markdown "../_generated/headers.md" %}
 
-Kratos는 세션의 기기 정보(`devices[].ip_address`)에 `X-Forwarded-For`, `True-Client-IP`, `X-Real-IP` 중 전달받은 헤더의 주소를 기록합니다. 셋 다 없으면 Envoy의 주소(`127.0.0.1:<포트>`)가 기록됩니다. Kratos에 클라이언트 주소를 기록하려면 앞단 프록시가 이 중 하나를 보내도록 설정하고, 그 헤더 이름을 `KRATOS_FORWARD_HEADERS`에 추가하세요.
+Kratos는 세션의 기기 정보(`devices[].ip_address`)에 `X-Forwarded-For`, `True-Client-IP`, `X-Real-IP` 등 클라이언트 주소 헤더의 값을 기록합니다. 이 헤더들은 클라이언트가 임의로 보낼 수 있으므로 기본적으로 제거하며, 헤더가 없으면 Kratos는 Envoy의 주소(`127.0.0.1:<포트>`)를 기록합니다. Kratos에 클라이언트 주소를 기록하려면 앞단 프록시가 설정하는 헤더의 이름을 `KRATOS_FORWARD_HEADERS`에 지정하세요.
 
 ### Kratos 응답
 
@@ -109,4 +131,24 @@ Hydra로 가는 요청은 헤더를 제거하지 않으며, 본문을 버퍼링�
 ### policy 서비스 장애
 
 !!! danger "policy 서비스 중단 시 전체 요청 실패"
-    Envoy는 policy 서비스에 연결할 수 없으면 요청을 전달하지 않고 500으로 응답합니다. Hydra로 가는 요청도 동일합니다.
+    Envoy는 policy 서비스에 연결할 수 없으면 요청을 전달하지 않고 500으로 응답합니다. Hydra로 가는 요청도 동일합니다. `/healthz`는 503으로 응답합니다.
+
+## 관리 API 접근
+
+게스트 계정을 생성하거나 계정을 삭제하는 애플리케이션 서버는 Kratos 관리 API를 호출해야 합니다. Envoy는 다음 요청만 Kratos 관리 API로 전달하고, `/identity/admin/` 아래의 다른 요청에는 404로 응답합니다. Hydra 관리 API로 가는 경로는 없습니다.
+
+{% include-markdown "../_generated/admin.md" %}
+
+접근 방법은 두 가지이며 기본적으로 모두 비활성화되어 있습니다. policy 서비스의 검사와 요청 제한은 적용되지 않습니다.
+
+| 방법 | 설정 | 용도 |
+| --- | --- | --- |
+| 관리 리스너 | `AUTH_ADMIN_LISTEN` | 별도 포트를 지정한 주소에 엽니다. 애플리케이션 서버와 내부 네트워크로 연결되는 환경에서 사용합니다 |
+| 토큰으로 보호하는 관리 경로 | `ADMIN_JWT_ISSUER`, `ADMIN_JWT_JWKS_URI`, `ADMIN_JWT_AUDIENCE`, `ADMIN_JWT_SUBJECTS` | 공개 포트에서 지정한 발급자, 대상, 주체의 JWT가 있는 요청만 허용합니다. 포트를 하나만 열 수 있는 환경에서 사용합니다 |
+
+!!! danger "관리 리스너 주소"
+    관리 리스너에는 인증이 없습니다. `AUTH_ADMIN_LISTEN`에는 애플리케이션 서버만 접근할 수 있는 내부 네트워크 주소를 지정해야 합니다.
+
+토큰으로 보호하는 관리 경로에서 토큰이 없거나 서명, 발급자, 만료 시각이 올바르지 않으면 401, 대상이나 주체가 일치하지 않으면 403으로 응답합니다. 출처 확인 헤더를 설정했다면 이 경로에도 적용됩니다.
+
+계정 목록 조회의 다음 페이지 주소는 Kratos가 `/admin/identities?...` 형식의 경로로 반환합니다. 애플리케이션은 이 경로 앞에 `/identity`를 붙여 요청해야 합니다.

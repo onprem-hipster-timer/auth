@@ -60,22 +60,21 @@ CI의 `integration` 작업입니다. Docker와 Docker Compose가 필요하며, �
 {% include "../../.github/workflows/ci.yml" start="# docs:integration:start" end="# docs:integration:end" %}
 ```
 
-두 테스트는 같은 포트를 사용하므로 사이에 반드시 `down`을 실행해야 합니다.
+각 테스트는 같은 포트를 사용하므로 사이에 반드시 `down`을 실행해야 합니다.
 
 ### 실행 방식
 
-`integration/compose.yaml`은 `deploy/compose.yaml`을 `include`한 뒤 테스트용 값(`integration/test.env`)과 변경 사항(`integration/compose.override.yaml`)을 적용합니다. 변경 사항은 다음 세 가지입니다.
+`integration/compose.yaml`은 `deploy/compose.yaml`을 `include`한 뒤 테스트용 값(`integration/test.env`)과 변경 사항(`integration/compose.override.yaml`)을 적용합니다. 선택 기능을 모두 활성화한 테스트는 여기에 `integration/compose.features.yaml`과 `integration/features.env`를 추가로 적용합니다.
 
-- Envoy의 포트를 호스트에 열지 않습니다.
-- Kratos가 발송하는 메일을 수신할 SMTP 서버(mailpit)를 같은 네임스페이스에 실행합니다.
-- Hydra를 `--dev` 옵션으로 실행해 `http` issuer를 허용합니다.
+| 서비스 | Kratos, Hydra | 검증 내용 |
+| --- | --- | --- |
+| `envoy-variants` | 없음 | 환경 변수 조합별 Envoy 설정을 생성합니다. 이어지는 단계에서 `envoy --mode validate`로 검사합니다 |
+| `test` | 요청을 기록하는 테스트용 HTTP 서버 | Envoy와 policy 서비스가 Kratos, Hydra로 전달하는 요청, 제한과 응답 |
+| `test-features` | 요청을 기록하는 테스트용 HTTP 서버 | 출처 확인, CORS, 관리 API 접근 |
+| `test-ory` | `deploy/`의 실제 Kratos, Hydra | 회원 가입부터 로그인까지의 흐름, 게스트, 메일 발송 |
+| `test-features-ory` | `deploy/`의 실제 Kratos, Hydra | 관리 API 접근, 애플리케이션 훅 |
 
-| 서비스 | 실행하는 테스트 | Kratos, Hydra | 검증 내용 |
-| --- | --- | --- | --- |
-| `test` | `TestEnvoyWithPolicy`로 시작하는 테스트 | 요청을 기록하는 테스트용 HTTP 서버 | Envoy와 policy 서비스가 Kratos, Hydra로 전달하는 요청, 제한과 응답 |
-| `test-ory` | `TestEnvoyWithKratos`로 시작하는 테스트, `TestEnvoyWithHydra` | `deploy/`의 실제 Kratos, Hydra | 실제 Kratos, Hydra와의 연동, Kratos가 SMTP로 발송한 복구 메일 |
-
-`test`는 시간 제한이 실제로 만료될 때까지 기다리는 테스트가 포함되어 있어 2분 30초 정도 걸립니다.
+`test`는 시간 제한이 실제로 만료될 때까지 기다리는 테스트가 포함되어 있어 3분 정도 걸립니다.
 
 !!! tip "개별 테스트 실행"
     `run` 뒤에 명령을 지정하면 Compose 파일에 정의된 명령 대신 실행됩니다. `-run`에 테스트 이름과 하위 테스트 이름의 일부를 지정하세요.
