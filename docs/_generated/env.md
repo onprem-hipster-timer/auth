@@ -2,7 +2,8 @@
 
 | 이름 | 기본값 | 효과 |
 | --- | --- | --- |
-| `KRATOS_COURIER_JOB` | 없음 | 메일 제출이 성공할 때 실행을 요청할 Cloud Run 잡 이름(예: `projects/<project>/locations/<region>/jobs/kratos-courier`). 없거나 비어 있으면 요청하지 않는다. 시작할 때 확인하지 않는다. 값이 틀리면 메일 제출이 성공할 때마다 `courier 잡 실행 요청 실패` 로그가 남고 응답은 그대로 나간다 |
+| `MAIL_SUBMIT_HOOK_URL` | 없음 | 메일 제출이 성공할 때 본문 `{}`인 POST를 보낼 URL. 없거나 비어 있으면 보내지 않는다. 시작할 때 확인하지 않는다. 닿지 않거나 2xx가 아니면 메일 제출이 성공할 때마다 `메일 제출 훅 요청 실패` 로그가 남고 응답은 그대로 나간다 |
+| `MAIL_SUBMIT_HOOK_HEADER` | 없음 | 메일 제출 훅 요청에 붙일 헤더(`이름: 값`). 없거나 비어 있으면 붙이지 않는다. 콜론이나 이름이 없으면 시작하지 않는다 |
 | `RATE_LIMIT_ENABLED` | `true` | 요청 한도를 셀지. `strconv.ParseBool`로 읽고, 없거나 비어 있으면 기본값이다. 읽을 수 없는 값이면 시작하지 않는다 |
 | `GUEST_ENABLED` | `false` | 게스트 규칙을 켤지. `strconv.ParseBool`로 읽고, 없거나 비어 있으면 기본값이다. 읽을 수 없는 값이면 시작하지 않는다 |
 | `KRATOS_GUEST_SCHEMA_ID` | `guest` | 게스트 규칙을 켰을 때 게스트로 보는 Kratos identity schema id. 없으면 기본값이다. 게스트 규칙을 켰는데 빈 값으로 두면 시작하지 않는다 |

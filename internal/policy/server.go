@@ -32,7 +32,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
-// Courier는 메일을 보내는 courier 잡의 실행을 요청한다
+// Courier는 메일 제출이 성공했을 때 응답을 내보내기 전에 부른다(MailSubmitHook)
 type Courier interface {
 	Start(ctx context.Context) error
 }
@@ -132,7 +132,7 @@ func (s *Server) Process(stream extprocv3.ExternalProcessor_ProcessServer) error
 			r.status = header(m.ResponseHeaders.GetHeaders(), ":status")
 			if r.startsCourier && courierStatus(r.status) {
 				if err := s.Courier.Start(stream.Context()); err != nil {
-					log.Printf("courier 잡 실행 요청 실패: %v", err)
+					log.Printf("메일 제출 훅 요청 실패: %v", err)
 				}
 			}
 			resp = &extprocv3.ProcessingResponse{Response: &extprocv3.ProcessingResponse_ResponseHeaders{

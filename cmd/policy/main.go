@@ -43,9 +43,13 @@ func main() {
 			log.Fatalf("%s=true에는 %s 값이 필요함", policy.GuestEnabledEnv.Name, policy.TurnstileSecretKeyEnv.Name)
 		}
 	}
+	hook, err := policy.NewMailSubmitHook(os.Getenv(policy.MailSubmitHookURLEnv.Name), os.Getenv(policy.MailSubmitHookHeaderEnv.Name))
+	if err != nil {
+		log.Fatalf("%s를 읽을 수 없음: %v", policy.MailSubmitHookHeaderEnv.Name, err)
+	}
 	server := grpc.NewServer()
 	extprocv3.RegisterExternalProcessorServer(server, &policy.Server{
-		Courier:  policy.NewJobCourier(os.Getenv(policy.CourierJobEnv.Name)),
+		Courier:  hook,
 		Limiter:  limiter,
 		Sessions: policy.NewSessionLookup("http://" + net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort))),
 		Guest:    guest,

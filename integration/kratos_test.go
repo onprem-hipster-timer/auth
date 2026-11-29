@@ -105,7 +105,7 @@ func TestEnvoyWithKratos(t *testing.T) {
 	access := &lines{}
 	turnstile, verifyURL := newSiteverify(t)
 	extprocv3.RegisterExternalProcessorServer(policyServer, &policy.Server{
-		Courier:   policy.NewJobCourier(""),
+		Courier:   &policy.MailSubmitHook{},
 		Limiter:   policy.NewSubmitLimiter(),
 		Sessions:  policy.NewSessionLookup("http://127.0.0.1:" + strconv.Itoa(layout.KratosPort)),
 		AccessLog: access,

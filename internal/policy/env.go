@@ -7,10 +7,14 @@ type EnvVar struct {
 
 // policy 서비스가 읽는 환경 변수
 var (
-	CourierJobEnv = EnvVar{
-		Name: "KRATOS_COURIER_JOB",
-		Effect: "메일 제출이 성공할 때 실행을 요청할 Cloud Run 잡 이름(예: `projects/<project>/locations/<region>/jobs/kratos-courier`). 없거나 비어 있으면 요청하지 않는다. " +
-			"시작할 때 확인하지 않는다. 값이 틀리면 메일 제출이 성공할 때마다 `courier 잡 실행 요청 실패` 로그가 남고 응답은 그대로 나간다",
+	MailSubmitHookURLEnv = EnvVar{
+		Name: "MAIL_SUBMIT_HOOK_URL",
+		Effect: "메일 제출이 성공할 때 본문 `{}`인 POST를 보낼 URL. 없거나 비어 있으면 보내지 않는다. " +
+			"시작할 때 확인하지 않는다. 닿지 않거나 2xx가 아니면 메일 제출이 성공할 때마다 `메일 제출 훅 요청 실패` 로그가 남고 응답은 그대로 나간다",
+	}
+	MailSubmitHookHeaderEnv = EnvVar{
+		Name:   "MAIL_SUBMIT_HOOK_HEADER",
+		Effect: "메일 제출 훅 요청에 붙일 헤더(`이름: 값`). 없거나 비어 있으면 붙이지 않는다. 콜론이나 이름이 없으면 시작하지 않는다",
 	}
 	RateLimitEnabledEnv = EnvVar{
 		Name:    "RATE_LIMIT_ENABLED",
@@ -41,7 +45,8 @@ var (
 
 // EnvVars는 policy 서비스가 읽는 환경 변수 전부다
 var EnvVars = []EnvVar{
-	CourierJobEnv,
+	MailSubmitHookURLEnv,
+	MailSubmitHookHeaderEnv,
 	RateLimitEnabledEnv,
 	GuestEnabledEnv,
 	GuestSchemaIDEnv,
