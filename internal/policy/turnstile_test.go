@@ -86,6 +86,9 @@ func TestTurnstileVerify(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestTurnstileVerifyUnavailable(t *testing.T) {
 	unavailable := []struct {
 		name   string
 		status int
@@ -180,6 +183,9 @@ func TestTurnstileSpentTokens(t *testing.T) {
 			t.Fatalf("요청 %d번", len(sv.calls()))
 		}
 	})
+}
+
+func TestTurnstileSpentTokensConcurrent(t *testing.T) {
 	t.Run("같은 토큰으로 동시에 다섯 번 확인하면 한 번만 siteverify를 부르고 한 번만 통과한다", func(t *testing.T) {
 		sv := &siteverify{delay: 50 * time.Millisecond}
 		turnstile := newTurnstile(t, sv, testSecret)
@@ -200,6 +206,9 @@ func TestTurnstileSpentTokens(t *testing.T) {
 			t.Fatalf("통과 %d번, 요청 %d번", passedCount, len(sv.calls()))
 		}
 	})
+}
+
+func TestTurnstileTestingSecretKeys(t *testing.T) {
 	for secret := range testingSecretKeys {
 		t.Run("테스트용 비밀 키 "+secret+"로는 같은 토큰을 두 번 모두 siteverify로 확인한다", func(t *testing.T) {
 			sv := &siteverify{}
@@ -211,6 +220,9 @@ func TestTurnstileSpentTokens(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestTurnstileSpentTokenRecord(t *testing.T) {
 	t.Run("받은 토큰은 330초 동안 기억하고 그 뒤에는 잊는다", func(t *testing.T) {
 		turnstile := NewTurnstile("", testSecret)
 		c := &clock{t: time.Date(2026, 11, 29, 0, 0, 0, 0, time.UTC)}
