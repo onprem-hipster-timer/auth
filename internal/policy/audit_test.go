@@ -132,7 +132,7 @@ func TestProcessAccessRecord(t *testing.T) {
 	for _, l := range logged {
 		t.Run("POST "+l.path+"에 Kratos가 200으로 답하면 응답을 바꾸지 않고 "+l.identityID+"의 "+l.event+" 기록을 한 줄 남긴다", func(t *testing.T) {
 			out := &syncBuffer{}
-			stream := streams(t, &Server{Courier: &fakeCourier{}, AccessLog: out})()
+			stream := streams(t, &Server{Courier: &fakeCourier{}, AccessLog: out, ClientIPHeader: testClientIPHeader})()
 			resp := answer(t, stream, "POST", l.path, "200", l.body)
 			if resp.GetResponseBody() == nil || resp.GetResponseBody().GetResponse() != nil {
 				t.Fatalf("응답을 바꿈: %v", resp)
@@ -180,7 +180,7 @@ func TestProcessAccessRecord(t *testing.T) {
 	for _, n := range notLogged {
 		t.Run(n.name+" 응답은 기록을 남기지 않고 본문을 바꾸지 않는다", func(t *testing.T) {
 			out := &syncBuffer{}
-			stream := streams(t, &Server{Courier: &fakeCourier{}, AccessLog: out})()
+			stream := streams(t, &Server{Courier: &fakeCourier{}, AccessLog: out, ClientIPHeader: testClientIPHeader})()
 			if resp := answer(t, stream, n.method, n.path, n.status, n.body); resp != nil && (resp.GetResponseBody() == nil || resp.GetResponseBody().GetResponse() != nil) {
 				t.Fatalf("응답을 바꿈: %v", resp)
 			}
@@ -191,7 +191,7 @@ func TestProcessAccessRecord(t *testing.T) {
 	}
 	t.Run("버퍼 한도를 넘어 일부만 온 200 로그인 응답 본문은 기록을 남기지 않고 바꾸지 않는다", func(t *testing.T) {
 		out := &syncBuffer{}
-		stream := streams(t, &Server{Courier: &fakeCourier{}, AccessLog: out})()
+		stream := streams(t, &Server{Courier: &fakeCourier{}, AccessLog: out, ClientIPHeader: testClientIPHeader})()
 		exchange(t, stream, fromIP("POST", "/identity/self-service/login?flow=a", formType, "203.0.113.9", true))
 		exchange(t, stream, responseHeaders("200"))
 		resp := exchange(t, stream, responseBody(loginResponse, false))

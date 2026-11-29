@@ -266,11 +266,13 @@ func TestEnvoyWithPolicy(t *testing.T) {
 	turnstile, verifyURL := newSiteverify(t)
 	policyServer := grpc.NewServer(grpc.StreamInterceptor(delayHeadersAnswer))
 	extprocv3.RegisterExternalProcessorServer(policyServer, &policy.Server{
-		Courier:   mail,
-		Limiter:   policy.NewSubmitLimiter(),
-		Sessions:  policy.NewSessionLookup("http://127.0.0.1:" + strconv.Itoa(layout.KratosPort)),
-		AccessLog: access,
-		Guest:     &policy.Guest{SchemaID: "guest", Turnstile: policy.NewTurnstile(verifyURL, "integration-secret")},
+		Courier:        mail,
+		Limiter:        policy.NewSubmitLimiter(),
+		Sessions:       policy.NewSessionLookup("http://127.0.0.1:" + strconv.Itoa(layout.KratosPort)),
+		AccessLog:      access,
+		Guest:          &policy.Guest{SchemaID: "guest", Turnstile: policy.NewTurnstile(verifyURL, "integration-secret")},
+		ClientIPHeader: "x-client-ip",
+		ForwardHeaders: map[string]bool{"x-client-ip": true},
 	})
 	policyListener := listen(t, layout.PolicyPort)
 	go func() { _ = policyServer.Serve(policyListener) }()
@@ -327,7 +329,7 @@ func TestEnvoyWithPolicy(t *testing.T) {
 			"Accept":                {"application/json"},
 			"X-Forwarded-Host":      {"api.example.com"},
 			"X-Forwarded-Proto":     {"https"},
-			"Cf-Connecting-Ip":      {"203.0.113.7"},
+			"X-Client-Ip":           {"203.0.113.7"},
 			"Cookie":                {"ory_kratos_session=s1"},
 			"X-Origin-Verify":       {"secret"},
 			"X-Turnstile-Token":     {"t1"},
@@ -344,7 +346,7 @@ func TestEnvoyWithPolicy(t *testing.T) {
 			"Accept":            {"application/json"},
 			"X-Forwarded-Host":  {"api.example.com"},
 			"X-Forwarded-Proto": {"https"},
-			"Cf-Connecting-Ip":  {"203.0.113.7"},
+			"X-Client-Ip":       {"203.0.113.7"},
 		}
 		if resp.status != 200 || len(got) != 1 || got[0].host != "127.0.0.1:4433" || !maps.EqualFunc(got[0].header, want, slices.Equal) {
 			t.Fatalf("Kratos가 받은 요청이 다름: %+v", got)
@@ -408,14 +410,15 @@ func TestEnvoyWithPolicy(t *testing.T) {
 		}
 	})
 
-	t.Run("같은 X-Forwarded-For 맨 왼쪽 IP의 POST는 60번까지 Kratos에 닿고 61번째는 Envoy가 429로 답한다", func(t *testing.T) {
-		from := http.Header{"X-Forwarded-For": {"203.0.113.50, 10.0.0.1"}}
+	t.Run("X-Client-Ip 마지막 값이 같은 POST는 X-Forwarded-For가 달라도 60번까지 Kratos에 닿고 61번째는 Envoy가 429로 답한다", func(t *testing.T) {
+		from := http.Header{"X-Client-Ip": {"10.0.0.1, 203.0.113.50"}}
 		for i := range 60 {
+			from.Set("X-Forwarded-For", "198.51.100."+strconv.Itoa(i))
 			if resp := send("POST", "/identity/self-service/login/api", from, ""); resp.err != nil || resp.status != 200 {
 				t.Fatalf("%d번째 응답: %+v", i+1, resp)
 			}
 		}
-		resp := send("POST", "/identity/self-service/login/api", http.Header{"X-Forwarded-For": {"203.0.113.50"}}, "")
+		resp := send("POST", "/identity/self-service/login/api", http.Header{"X-Client-Ip": {"203.0.113.50"}, "X-Forwarded-For": {"198.51.100.61"}}, "")
 		got := kratos.take()
 		t.Logf("61번째 응답: %d %v %s", resp.status, resp.header, resp.body)
 		// 첫 제출에서 61번째까지 1초가 안 걸리면 남은 시간은 60초 남짓이라 60이나 61이다
@@ -426,7 +429,7 @@ func TestEnvoyWithPolicy(t *testing.T) {
 			resp.header.Get("X-RateLimit-Remaining") != "0" || resp.header.Get("X-RateLimit-Reset") != retry {
 			t.Fatalf("61번째 응답 %d %v %s, Kratos가 받은 요청 %d개", resp.status, resp.header, resp.body, len(got))
 		}
-		if other := send("POST", "/identity/self-service/login/api", http.Header{"X-Forwarded-For": {"203.0.113.51"}}, ""); other.status != 200 {
+		if other := send("POST", "/identity/self-service/login/api", http.Header{"X-Client-Ip": {"203.0.113.51"}}, ""); other.status != 200 {
 			t.Fatalf("다른 IP의 응답: %+v", other)
 		}
 		if hydraResp := send("POST", "/oauth2/token", from, ""); hydraResp.status != 200 || len(hydra.take()) != 1 {
@@ -578,7 +581,7 @@ func TestEnvoyWithPolicy(t *testing.T) {
 		t.Run("Kratos가 "+flow+" 응답으로 답한 로그인 제출은 클라이언트에 같은 바이트가 가고 "+name, func(t *testing.T) {
 			access.take()
 			resp := send("POST", "/identity/self-service/login?flow="+flow, http.Header{
-				"Content-Type": {"application/json"}, "X-Forwarded-For": {"203.0.113.77"},
+				"Content-Type": {"application/json"}, "X-Client-Ip": {"203.0.113.77"},
 			}, `{"method":"password","identifier":"`+flow+`@example.com","password":"x"}`)
 			kratos.take()
 			got := access.take()
@@ -670,7 +673,7 @@ func TestEnvoyWithPolicy(t *testing.T) {
 	guestLogin := `{"method":"password","identifier":"g1@guest.invalid","password":"1234"}`
 	t.Run("통과하는 X-Turnstile-Token을 붙인 게스트 handle 로그인은 그 토큰을 siteverify에 보낸 뒤 토큰 헤더 없이 Kratos에 닿는다", func(t *testing.T) {
 		resp := send("POST", "/identity/self-service/login?flow=a", http.Header{
-			"Content-Type": {"application/json"}, "X-Turnstile-Token": {"accept-1"}, "X-Forwarded-For": {"203.0.113.80"},
+			"Content-Type": {"application/json"}, "X-Turnstile-Token": {"accept-1"}, "X-Client-Ip": {"203.0.113.80"},
 		}, guestLogin)
 		got := kratos.take()
 		tokens := turnstile.take()
@@ -682,7 +685,7 @@ func TestEnvoyWithPolicy(t *testing.T) {
 	})
 	t.Run("X-Turnstile-Token 헤더를 두 줄로 보낸 게스트 handle 로그인은 첫 줄의 토큰으로 확인한다", func(t *testing.T) {
 		resp := send("POST", "/identity/self-service/login?flow=a", http.Header{
-			"Content-Type": {"application/json"}, "X-Turnstile-Token": {"accept-first", "accept-second"}, "X-Forwarded-For": {"203.0.113.81"},
+			"Content-Type": {"application/json"}, "X-Turnstile-Token": {"accept-first", "accept-second"}, "X-Client-Ip": {"203.0.113.81"},
 		}, guestLogin)
 		kratos.take()
 		tokens := turnstile.take()
@@ -696,7 +699,7 @@ func TestEnvoyWithPolicy(t *testing.T) {
 		token []string
 	}{{"토큰 없이 보낸", nil}, {"통과하지 못하는 토큰을 붙인", []string{"reject-1"}}} {
 		t.Run(c.name+" 게스트 handle 로그인은 Kratos에 닿지 않고 403 guest_verification_failed로 답한다", func(t *testing.T) {
-			header := http.Header{"Content-Type": {"application/json"}, "X-Forwarded-For": {"203.0.113.82"}}
+			header := http.Header{"Content-Type": {"application/json"}, "X-Client-Ip": {"203.0.113.82"}}
 			if c.token != nil {
 				header["X-Turnstile-Token"] = c.token
 			}

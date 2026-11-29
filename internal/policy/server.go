@@ -57,6 +57,10 @@ type Server struct {
 	Guest *Guest
 	// AccessLog는 접근 기록을 쓰는 곳이다. nil이면 표준 출력이다
 	AccessLog io.Writer
+	// ClientIPHeader는 클라이언트 주소를 담은 요청 헤더의 소문자 이름이다(ParseClientIPHeader). 비어 있으면 연결한 쪽 주소를 쓴다
+	ClientIPHeader string
+	// ForwardHeaders는 ForwardedHeaders에 더해 Kratos로 넘기는 요청 헤더의 소문자 이름이다(ParseForwardHeaders)
+	ForwardHeaders map[string]bool
 }
 
 // request는 ext_proc 스트림 하나가 받은 Kratos 요청이다
@@ -112,7 +116,7 @@ func (s *Server) Process(stream extprocv3.ExternalProcessor_ProcessServer) error
 				path:           path,
 				contentType:    header(headers, "content-type"),
 				submitPath:     submitPath(pathOnly),
-				clientIP:       clientIP(headers, req.GetAttributes()),
+				clientIP:       clientIP(headers, req.GetAttributes(), s.ClientIPHeader),
 				sessionToken:   header(headers, "x-session-token"),
 				turnstileToken: header(headers, turnstileTokenHeader),
 				startsCourier:  method == "POST" && mailFlowSubmitPaths[pathOnly],
@@ -123,7 +127,7 @@ func (s *Server) Process(stream extprocv3.ExternalProcessor_ProcessServer) error
 			resp = s.onRequestHeaders(stream.Context(), &r, m.RequestHeaders.GetEndOfStream())
 			if continued := resp.GetRequestHeaders(); continued != nil {
 				continued.Response = &extprocv3.CommonResponse{HeaderMutation: &extprocv3.HeaderMutation{
-					RemoveHeaders: removedHeaders(headers, r.settingsSubmit()),
+					RemoveHeaders: removedHeaders(headers, r.settingsSubmit(), s.ForwardHeaders),
 				}}
 			}
 		case *extprocv3.ProcessingRequest_RequestBody:

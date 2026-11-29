@@ -16,6 +16,17 @@ var (
 		Name:   "MAIL_SUBMIT_HOOK_HEADER",
 		Effect: "메일 제출 훅 요청에 붙일 헤더(`이름: 값`). 없거나 비어 있으면 붙이지 않는다. 콜론이나 이름이 없으면 시작하지 않는다",
 	}
+	ClientIPHeaderEnv = EnvVar{
+		Name: "CLIENT_IP_HEADER",
+		Effect: "클라이언트 주소를 담은 요청 헤더 이름. 요청 한도와 접근 기록이 그 헤더 값을 클라이언트 주소로 쓰고, 값에 쉼표가 있으면 마지막 항목을 쓴다. " +
+			"없거나 비어 있으면 어떤 헤더도 믿지 않고 Envoy에 연결한 쪽 주소를 쓴다. 설정했는데 요청에 그 헤더가 없거나 마지막 항목이 비면 연결한 쪽 주소를 쓴다. " +
+			"헤더 이름으로 쓸 수 없는 값이면 시작하지 않는다",
+	}
+	KratosForwardHeadersEnv = EnvVar{
+		Name: "KRATOS_FORWARD_HEADERS",
+		Effect: "기본 목록에 더해 Kratos로 넘길 요청 헤더 이름(쉼표로 나눔, 대소문자 구분 없음). 없거나 비어 있으면 기본 목록만 넘긴다. " +
+			"헤더 이름이 아니거나 가상 헤더·hop-by-hop 헤더이거나 빈 항목이 있으면 시작하지 않는다",
+	}
 	RateLimitEnabledEnv = EnvVar{
 		Name:    "RATE_LIMIT_ENABLED",
 		Default: "true",
@@ -47,6 +58,8 @@ var (
 var EnvVars = []EnvVar{
 	MailSubmitHookURLEnv,
 	MailSubmitHookHeaderEnv,
+	ClientIPHeaderEnv,
+	KratosForwardHeadersEnv,
 	RateLimitEnabledEnv,
 	GuestEnabledEnv,
 	GuestSchemaIDEnv,

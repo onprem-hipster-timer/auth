@@ -40,12 +40,15 @@ func counted(r *request) bool {
 // 요청 한도가 세는 GET 밖의 메서드
 var submitMethods = map[string]bool{"POST": true, "PUT": true, "PATCH": true, "DELETE": true}
 
-// clientIP는 제출을 세는 클라이언트 주소다. X-Forwarded-For의 맨 왼쪽 값(앞뒤 공백 없이)이고, X-Forwarded-For가 없거나
-// 맨 왼쪽 값이 비었으면 Envoy가 보낸 source.address의 IP다. Envoy는 X-Forwarded-For가 여럿이면 쉼표로 이어 하나로 보낸다
-func clientIP(headers *corev3.HeaderMap, attributes map[string]*structpb.Struct) string {
-	first, _, _ := strings.Cut(header(headers, "x-forwarded-for"), ",")
-	if first = strings.TrimSpace(first); first != "" {
-		return first
+// clientIP는 제출을 세고 접근 기록에 남기는 클라이언트 주소다. name(소문자 헤더 이름)이 비어 있지 않으면 그 헤더 값의
+// 마지막 쉼표 뒤 항목(앞뒤 공백 없이)이다. Envoy는 같은 헤더가 여럿이면 쉼표로 이어 하나로 보낸다.
+// name이 비었거나, 헤더가 없거나, 그 항목이 비었으면 Envoy가 보낸 source.address(연결한 쪽 주소)의 IP다
+func clientIP(headers *corev3.HeaderMap, attributes map[string]*structpb.Struct, name string) string {
+	if name != "" {
+		value := header(headers, name)
+		if last := strings.TrimSpace(value[strings.LastIndex(value, ",")+1:]); last != "" {
+			return last
+		}
 	}
 	address := attributes["envoy.filters.http.ext_proc"].GetFields()["source.address"].GetStringValue()
 	if addrPort, err := netip.ParseAddrPort(address); err == nil {

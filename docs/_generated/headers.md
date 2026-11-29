@@ -4,9 +4,9 @@
 | --- |
 | `accept` |
 | `authorization`(GET 밖의 설정 제출에서는 지운다) |
-| `cf-connecting-ip` |
 | `content-length` |
 | `content-type` |
 | `x-forwarded-host` |
 | `x-forwarded-proto` |
 | `x-session-token` |
+| `KRATOS_FORWARD_HEADERS`에 둔 헤더 |

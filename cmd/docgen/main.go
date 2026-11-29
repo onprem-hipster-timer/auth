@@ -136,7 +136,7 @@ func headers() [][]string {
 		}
 		rows = append(rows, []string{cell})
 	}
-	return rows
+	return append(rows, []string{code(policy.KratosForwardHeadersEnv.Name) + "에 둔 헤더"})
 }
 
 func submitPaths() [][]string {

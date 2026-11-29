@@ -47,12 +47,22 @@ func main() {
 	if err != nil {
 		log.Fatalf("%s를 읽을 수 없음: %v", policy.MailSubmitHookHeaderEnv.Name, err)
 	}
+	clientIPHeader, err := policy.ParseClientIPHeader(os.Getenv(policy.ClientIPHeaderEnv.Name))
+	if err != nil {
+		log.Fatalf("%s를 읽을 수 없음: %v", policy.ClientIPHeaderEnv.Name, err)
+	}
+	forwardHeaders, err := policy.ParseForwardHeaders(os.Getenv(policy.KratosForwardHeadersEnv.Name))
+	if err != nil {
+		log.Fatalf("%s를 읽을 수 없음: %v", policy.KratosForwardHeadersEnv.Name, err)
+	}
 	server := grpc.NewServer()
 	extprocv3.RegisterExternalProcessorServer(server, &policy.Server{
-		Courier:  hook,
-		Limiter:  limiter,
-		Sessions: policy.NewSessionLookup("http://" + net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort))),
-		Guest:    guest,
+		Courier:        hook,
+		Limiter:        limiter,
+		Sessions:       policy.NewSessionLookup("http://" + net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort))),
+		Guest:          guest,
+		ClientIPHeader: clientIPHeader,
+		ForwardHeaders: forwardHeaders,
 	})
 	log.Fatal(server.Serve(lis))
 }

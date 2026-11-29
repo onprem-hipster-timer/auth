@@ -120,11 +120,12 @@ func TestEnvoyWithKratos(t *testing.T) {
 	access := &lines{}
 	turnstile, verifyURL := newSiteverify(t)
 	extprocv3.RegisterExternalProcessorServer(policyServer, &policy.Server{
-		Courier:   &policy.MailSubmitHook{},
-		Limiter:   policy.NewSubmitLimiter(),
-		Sessions:  policy.NewSessionLookup("http://127.0.0.1:" + strconv.Itoa(layout.KratosPort)),
-		AccessLog: access,
-		Guest:     &policy.Guest{SchemaID: "guest", Turnstile: policy.NewTurnstile(verifyURL, "integration-secret")},
+		Courier:        &policy.MailSubmitHook{},
+		Limiter:        policy.NewSubmitLimiter(),
+		Sessions:       policy.NewSessionLookup("http://127.0.0.1:" + strconv.Itoa(layout.KratosPort)),
+		AccessLog:      access,
+		Guest:          &policy.Guest{SchemaID: "guest", Turnstile: policy.NewTurnstile(verifyURL, "integration-secret")},
+		ClientIPHeader: "x-client-ip",
 	})
 	policyListener := listen(t, layout.PolicyPort)
 	go func() { _ = policyServer.Serve(policyListener) }()
@@ -164,7 +165,7 @@ func TestEnvoyWithKratos(t *testing.T) {
 	t.Run("Cookie가 붙은 API 플로우 비밀번호 로그인을 Envoy로 제출하면 세션 토큰을 받고, whoami의 identity id로 접근 기록 한 줄이 남는다", func(t *testing.T) {
 		access.take()
 		flow := newFlow(t, "login")
-		resp := submit(t, "/identity/self-service/login?flow="+flow, http.Header{"Cookie": {"a=1"}, "X-Forwarded-For": {"203.0.113.5"}},
+		resp := submit(t, "/identity/self-service/login?flow="+flow, http.Header{"Cookie": {"a=1"}, "X-Client-Ip": {"203.0.113.5"}},
 			`{"method":"password","identifier":"`+email+`","password":"`+password+`"}`)
 		token = sessionToken(resp.body)
 		if resp.status != 200 || token == "" {
@@ -351,7 +352,7 @@ func TestEnvoyWithKratos(t *testing.T) {
 		t.Run(s.path+"로 맞는 비밀번호와 flow 밖의 쿼리 키를 보내면 "+want, func(t *testing.T) {
 			flow := newFlow(t, "login")
 			// 표기마다 IP를 달리해 같은 식별자의 요청 한도에 닿지 않게 한다
-			resp := submit(t, s.path+"?flow="+flow+"&x=1", http.Header{"X-Forwarded-For": {"198.51.100." + strconv.Itoa(i+1)}},
+			resp := submit(t, s.path+"?flow="+flow+"&x=1", http.Header{"X-Client-Ip": {"198.51.100." + strconv.Itoa(i+1)}},
 				`{"method":"password","identifier":"`+email+`","password":"`+newPassword+`"}`)
 			t.Logf("%s → %d Location=%q %s", s.path, resp.status, resp.header.Get("Location"), resp.body)
 			refused := resp.status == 400 && resp.body == unreadableBodyJSON

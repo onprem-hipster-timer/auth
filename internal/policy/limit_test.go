@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -118,36 +119,43 @@ func sourceAddress(address string) map[string]*structpb.Struct {
 	}}}
 }
 
+// 단위 테스트가 클라이언트 주소를 담는 헤더
+const testClientIPHeader = "x-client-ip"
+
 func TestClientIP(t *testing.T) {
 	cases := []struct {
 		name    string
 		headers *corev3.HeaderMap
 		address string
+		header  string
 		want    string
 	}{
-		{"X-Forwarded-For의 맨 왼쪽 값을 쓴다", headerMap("x-forwarded-for", "203.0.113.1, 10.0.0.1"), "10.0.0.1:0", "203.0.113.1"},
-		{"X-Forwarded-For 값의 앞뒤 공백은 뗀다", headerMap("x-forwarded-for", " \t203.0.113.1 ,10.0.0.1"), "10.0.0.1:0", "203.0.113.1"},
-		{"X-Forwarded-For 값이 IP가 아니어도 그대로 쓴다", headerMap("x-forwarded-for", "unknown"), "127.0.0.1:1", "unknown"},
-		{"X-Forwarded-For가 없으면 source.address의 IP를 쓴다", headerMap(), "198.51.100.2:5123", "198.51.100.2"},
-		{"X-Forwarded-For가 없으면 IPv6 source.address의 IP를 쓴다", headerMap(), "[2001:db8::1]:5123", "2001:db8::1"},
-		{"X-Forwarded-For의 맨 왼쪽 값이 비면 source.address의 IP를 쓴다", headerMap("x-forwarded-for", " , 10.0.0.1"), "10.0.0.1:0", "10.0.0.1"},
-		{"source.address에 포트가 없으면 그대로 쓴다", headerMap(), "198.51.100.2", "198.51.100.2"},
-		{"X-Forwarded-For도 source.address도 없으면 빈 값이다", headerMap(), "", ""},
+		{"설정한 헤더의 값을 쓴다", headerMap("x-client-ip", "203.0.113.1"), "10.0.0.1:0", "x-client-ip", "203.0.113.1"},
+		{"설정한 헤더 값에 쉼표가 있으면 마지막 항목을 앞뒤 공백 없이 쓴다", headerMap("x-client-ip", "198.51.100.9, \t203.0.113.1 "), "10.0.0.1:0", "x-client-ip", "203.0.113.1"},
+		{"설정한 헤더 값이 IP가 아니어도 그대로 쓴다", headerMap("x-client-ip", "unknown"), "127.0.0.1:1", "x-client-ip", "unknown"},
+		{"설정한 헤더가 없으면 source.address의 IP를 쓴다", headerMap("x-forwarded-for", "203.0.113.1"), "198.51.100.2:5123", "x-client-ip", "198.51.100.2"},
+		{"설정한 헤더가 비면 source.address의 IP를 쓴다", headerMap("x-client-ip", ""), "198.51.100.2:5123", "x-client-ip", "198.51.100.2"},
+		{"설정한 헤더의 마지막 항목이 비면 source.address의 IP를 쓴다", headerMap("x-client-ip", "203.0.113.1, "), "198.51.100.2:5123", "x-client-ip", "198.51.100.2"},
+		{"헤더를 설정하지 않으면 X-Forwarded-For가 있어도 source.address의 IP를 쓴다", headerMap("x-forwarded-for", "203.0.113.1"), "198.51.100.2:5123", "", "198.51.100.2"},
+		{"다른 헤더를 설정하면 X-Forwarded-For는 보지 않는다", headerMap("x-forwarded-for", "203.0.113.1", "x-client-ip", "203.0.113.2"), "10.0.0.1:0", "x-client-ip", "203.0.113.2"},
+		{"IPv6 source.address의 IP를 쓴다", headerMap(), "[2001:db8::1]:5123", "", "2001:db8::1"},
+		{"source.address에 포트가 없으면 그대로 쓴다", headerMap(), "198.51.100.2", "", "198.51.100.2"},
+		{"헤더도 source.address도 없으면 빈 값이다", headerMap(), "", "x-client-ip", ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := clientIP(c.headers, sourceAddress(c.address)); got != c.want {
+			if got := clientIP(c.headers, sourceAddress(c.address), c.header); got != c.want {
 				t.Fatalf("clientIP = %q", got)
 			}
 		})
 	}
 }
 
-// fromIP는 ip가 X-Forwarded-For로 보낸 요청 헤더다
+// fromIP는 ip를 testClientIPHeader에 담은 요청 헤더다
 func fromIP(method, path, contentType, ip string, endOfStream bool) *extprocv3.ProcessingRequest {
 	return &extprocv3.ProcessingRequest{
 		Request: &extprocv3.ProcessingRequest_RequestHeaders{RequestHeaders: &extprocv3.HttpHeaders{
-			Headers:     headerMap(":method", method, ":path", path, "content-type", contentType, "x-forwarded-for", ip),
+			Headers:     headerMap(":method", method, ":path", path, "content-type", contentType, testClientIPHeader, ip),
 			EndOfStream: endOfStream,
 		}},
 		Attributes: sourceAddress("127.0.0.1:40000"),
@@ -194,7 +202,7 @@ func TestProcessLimit(t *testing.T) {
 	}
 	newServer := func() *Server {
 		l, _ := newTestLimiter()
-		return &Server{Courier: &fakeCourier{}, Limiter: l}
+		return &Server{Courier: &fakeCourier{}, Limiter: l, ClientIPHeader: testClientIPHeader}
 	}
 
 	t.Run("같은 IP의 POST는 60번까지 넘기고 61번째는 429로 답한다", func(t *testing.T) {
@@ -217,10 +225,27 @@ func TestProcessLimit(t *testing.T) {
 			}
 		})
 	}
-	t.Run("X-Forwarded-For 뒤쪽 값이 달라도 맨 왼쪽 IP가 같으면 같은 IP로 센다", func(t *testing.T) {
+	t.Run("클라이언트 주소 헤더의 앞쪽 값이 달라도 마지막 값이 같으면 같은 IP로 센다", func(t *testing.T) {
 		stream := streams(t, newServer())
 		exhaust(t, stream, "203.0.113.1")
-		assertRateLimited(t, exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113.1, 10.0.0.9", true)))
+		assertRateLimited(t, exchange(t, stream(), fromIP("POST", "/identity/x", "", "10.0.0.9, 203.0.113.1", true)))
+	})
+	t.Run("클라이언트 주소 헤더를 정하면 X-Forwarded-For가 달라도 같은 IP로 센다", func(t *testing.T) {
+		stream := streams(t, newServer())
+		exhaust(t, stream, "203.0.113.1")
+		req := fromIP("POST", "/identity/x", "", "203.0.113.1", true)
+		req.GetRequestHeaders().Headers.Headers = append(req.GetRequestHeaders().Headers.Headers, headerMap("x-forwarded-for", "198.51.100.77").Headers...)
+		assertRateLimited(t, exchange(t, stream(), req))
+	})
+	t.Run("클라이언트 주소 헤더를 정하지 않으면 헤더 값과 상관없이 연결한 쪽 주소로 센다", func(t *testing.T) {
+		l, _ := newTestLimiter()
+		stream := streams(t, &Server{Courier: &fakeCourier{}, Limiter: l})
+		for i := range SubmitLimit {
+			if resp := exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113."+strconv.Itoa(i), true)); resp.GetRequestHeaders() == nil {
+				t.Fatalf("%d번째를 거절함: %v", i+1, resp)
+			}
+		}
+		assertRateLimited(t, exchange(t, stream(), fromIP("POST", "/identity/x", "", "198.51.100.1", true)))
 	})
 	t.Run("한 IP가 한도에 닿아도 다른 IP의 제출은 넘긴다", func(t *testing.T) {
 		stream := streams(t, newServer())
@@ -388,7 +413,7 @@ func loginFrom(t *testing.T, stream func() extprocv3.ExternalProcessor_ProcessCl
 func TestProcessIdentifierLimit(t *testing.T) {
 	newStreams := func(t *testing.T) (func() extprocv3.ExternalProcessor_ProcessClient, *clock) {
 		l, c := newTestLimiter()
-		return streams(t, &Server{Courier: &fakeCourier{}, Limiter: l}), c
+		return streams(t, &Server{Courier: &fakeCourier{}, Limiter: l, ClientIPHeader: testClientIPHeader}), c
 	}
 	passed := func(resp *extprocv3.ProcessingResponse) bool { return resp.GetRequestBody() != nil }
 	member := `{"method":"password","identifier":"member@example.com","password":"x"}`

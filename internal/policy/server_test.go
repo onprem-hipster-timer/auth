@@ -320,7 +320,7 @@ func TestProcessHeaders(t *testing.T) {
 				":method", "GET", ":path", path, ":authority", "api.example.com",
 				"x-session-token", "ory_st_a", "authorization", "Bearer a", "accept", "application/json",
 				"content-type", "application/json", "x-forwarded-host", "api.example.com", "x-forwarded-proto", "https",
-				"cf-connecting-ip", "203.0.113.7", "content-length", "0",
+				"x-client-ip", "203.0.113.7", "content-length", "0",
 				"cookie", "a=1", "cookie", "b=2", "Cookie", "c=3", "x-origin-verify", "s", "x-turnstile-token", "t",
 				"x-forwarded-for", "203.0.113.9", "user-agent", "u", "x-request-id", "r", "x-envoy-original-path", "/identity/x",
 			)},
@@ -329,8 +329,26 @@ func TestProcessHeaders(t *testing.T) {
 	t.Run("Kratos로 가는 요청은 허용 목록 밖의 헤더를 겹친 것과 대소문자가 다른 것까지 지우고 가상 헤더는 두고 넘긴다", func(t *testing.T) {
 		resp := exchange(t, open(t, &fakeCourier{}), sent("/identity/sessions/whoami"))
 		got := resp.GetRequestHeaders().GetResponse().GetHeaderMutation().GetRemoveHeaders()
-		want := []string{"cookie", "cookie", "cookie", "x-origin-verify", "x-turnstile-token", "x-forwarded-for", "user-agent", "x-request-id", "x-envoy-original-path"}
+		want := []string{"x-client-ip", "cookie", "cookie", "cookie", "x-origin-verify", "x-turnstile-token", "x-forwarded-for", "user-agent", "x-request-id", "x-envoy-original-path"}
 		if !slices.Equal(got, want) {
+			t.Fatalf("지우는 헤더: %v", got)
+		}
+	})
+	t.Run("ForwardHeaders에 둔 헤더는 지우지 않고 넘긴다", func(t *testing.T) {
+		forward, err := ParseForwardHeaders("X-Client-IP, user-agent")
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp := exchange(t, streams(t, &Server{Courier: &fakeCourier{}, ForwardHeaders: forward})(), sent("/identity/sessions/whoami"))
+		got := resp.GetRequestHeaders().GetResponse().GetHeaderMutation().GetRemoveHeaders()
+		want := []string{"cookie", "cookie", "cookie", "x-origin-verify", "x-turnstile-token", "x-forwarded-for", "x-request-id", "x-envoy-original-path"}
+		if !slices.Equal(got, want) {
+			t.Fatalf("지우는 헤더: %v", got)
+		}
+	})
+	t.Run("클라이언트 주소 헤더를 정해도 ForwardHeaders에 없으면 지운다", func(t *testing.T) {
+		resp := exchange(t, streams(t, &Server{Courier: &fakeCourier{}, ClientIPHeader: "x-client-ip"})(), sent("/identity/sessions/whoami"))
+		if got := resp.GetRequestHeaders().GetResponse().GetHeaderMutation().GetRemoveHeaders(); !slices.Contains(got, "x-client-ip") {
 			t.Fatalf("지우는 헤더: %v", got)
 		}
 	})
