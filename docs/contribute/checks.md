@@ -10,9 +10,52 @@ CI의 `static` 작업입니다. 각 단계의 `run`을 위에서부터 차례로
 {% include "../../.github/workflows/ci.yml" start="# docs:static:start" end="# docs:static:end" %}
 ```
 
+- `golangci-lint config verify`는 `.golangci.yml`이 golangci-lint의 설정 스키마에 맞는지 봅니다.
 - `go vet`과 golangci-lint는 `integration` 태그를 붙여 통합 테스트 코드도 봅니다.
 - `go test ./...`는 통합 테스트를 빼고 돌립니다. 통합 테스트 파일에는 `//go:build integration`이 붙어 있습니다.
 - 생성 결과 비교 두 단계는 다시 만든 뒤 `git status`에 바뀐 파일이나 커밋하지 않은 새 파일이 보이면 그 이름을 출력하고 실패합니다([생성 파일](structure.md#생성-파일)).
+
+### golangci-lint 설정
+
+`.golangci.yml`은 기본 린터(`errcheck`, `govet`, `ineffassign`, `staticcheck`, `unused`)에 더해 켤 린터와 이 저장소의 규칙을 정합니다.
+
+#### 허용한 import
+
+`depguard`는 아래 목록 밖의 패키지를 import하면 실패합니다. `$gostd`는 표준 라이브러리이고, 나머지는 경로의 앞부분입니다.
+
+```yaml
+{% include "../../.golangci.yml" start="# docs:depguard:start" end="# docs:depguard:end" %}
+```
+
+새 모듈을 쓰려면 `go get`으로 `go.mod`에 더하고, 그 모듈에서 import하는 경로의 앞부분을 `allow`에 더합니다. 의존성 갱신 방식은 [의존성 갱신](dependencies.md)에 있습니다.
+
+#### 환경 변수 읽기
+
+`forbidigo`는 `os.Getenv`, `os.LookupEnv`, `os.Environ`을 부르면 실패합니다. policy 서비스가 읽는 환경 변수는 `internal/policy/env.go`의 `EnvVars` 한 곳에 모이고 문서의 환경 변수 표가 그 목록에서 만들어지므로, 환경 변수는 `EnvVar`의 `Value`나 `Bool`로 읽습니다.
+
+```yaml
+{% include "../../.golangci.yml" start="# docs:forbidigo:start" end="# docs:forbidigo:end" %}
+```
+
+`env.go`만 이 규칙에서 빠집니다.
+
+```yaml
+{% include "../../.golangci.yml" start="# docs:forbidigo-exclusion:start" end="# docs:forbidigo-exclusion:end" %}
+```
+
+#### 크기와 반복
+
+`funlen`(함수 길이), `gocognit`(인지 복잡도), `nestif`(if 중첩), `dupl`(겹친 코드), `goconst`(되풀이한 문자열), `lll`(줄 길이)은 기본 한도로 봅니다. 한도를 넘으면 함수를 주제별로 나누고, 여러 곳에서 쓰는 필드·헤더 이름은 그 주제의 파일에 이름 붙인 상수로 둡니다. HTTP 메서드는 `net/http`의 상수(`http.MethodGet` 등)를 씁니다.
+
+테스트 함수도 같은 한도로 봅니다. `Test` 함수 하나에는 한 주제의 하위 테스트를 두고, 여러 함수가 함께 쓰는 준비는 도우미 함수로 둡니다. 한 테스트 파일에 주제가 여럿이면 주제별 파일로 나눕니다.
+
+#### 예외
+
+아래 경우는 해당 린터가 보지 않습니다.
+
+```yaml
+{% include "../../.golangci.yml" start="# docs:exclusions:start" end="# docs:exclusions:end" %}
+```
 
 ## 통합 테스트
 
