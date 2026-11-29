@@ -2,6 +2,7 @@ package policy
 
 import (
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -118,7 +119,9 @@ func TestComposePassesEnvVars(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for service, vars := range map[string][]EnvVar{"policy": EnvVars, "config": ConfigEnvVars} {
+	// config는 policy 서비스가 읽는 값도 검사하므로 둘 다 전달받는다
+	config := append(slices.Clone(EnvVars), ConfigEnvVars...)
+	for service, vars := range map[string][]EnvVar{"policy": EnvVars, "config": config} {
 		environment := composeService(string(compose), service)
 		for _, v := range vars {
 			t.Run(v.Name+"를 deploy/compose.yaml의 "+service+" 서비스가 전달하고 기본값이 Default와 같다", func(t *testing.T) {

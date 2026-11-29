@@ -9,7 +9,8 @@
 # 외부에 여는 포트는 envoy의 포트 하나이고, AUTH_ADMIN_LISTEN을 설정하면 관리 리스너의 포트도 연다.
 services:
   # docs:config:start
-  # policy 이미지로 Envoy 설정(/config/envoy.json)과 Kratos 추가 설정(/config/kratos.json)을 생성한 뒤 종료한다
+  # policy 이미지로 Envoy 설정(/config/envoy.json)과 Kratos 추가 설정(/config/kratos.json)을 생성한 뒤 종료한다.
+  # 값 하나라도 사용할 수 없으면 파일을 쓰지 않고 종료 코드 1로 종료한다
   config:
     image: ${POLICY_IMAGE:?POLICY_IMAGE가 필요함}
     network_mode: none
@@ -31,6 +32,19 @@ services:
       AUTH_PUBLIC_URL: ${AUTH_PUBLIC_URL:-}
       API_TOKEN_AUDIENCE: ${API_TOKEN_AUDIENCE:-}
       API_TOKEN_TTL: ${API_TOKEN_TTL:-10m}
+      # policy 서비스가 읽는 값. 설정을 쓰기 전에 policy 서비스의 시작과 같은 방법으로 검사한다
+      CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
+      KRATOS_FORWARD_HEADERS: ${KRATOS_FORWARD_HEADERS:-}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-}
+      RATE_LIMIT_PER_IP: ${RATE_LIMIT_PER_IP:-}
+      RATE_LIMIT_PER_IDENTIFIER: ${RATE_LIMIT_PER_IDENTIFIER:-}
+      RATE_LIMIT_PER_IDENTITY: ${RATE_LIMIT_PER_IDENTITY:-}
+      RATE_LIMIT_WINDOW_SECONDS: ${RATE_LIMIT_WINDOW_SECONDS:-}
+      MAIL_SUBMIT_HOOK_URL: ${MAIL_SUBMIT_HOOK_URL:-}
+      MAIL_SUBMIT_HOOK_HEADER: ${MAIL_SUBMIT_HOOK_HEADER:-}
+      GUEST_ENABLED: ${GUEST_ENABLED:-false}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      TURNSTILE_VERIFY_URL: ${TURNSTILE_VERIFY_URL:-https://challenges.cloudflare.com/turnstile/v0/siteverify}
     volumes:
       - config:/config
   # docs:config:end

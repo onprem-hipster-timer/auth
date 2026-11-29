@@ -3,15 +3,16 @@ package main
 import (
 	"bytes"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
-// clearConfigEnv는 설정 생성 환경 변수를 모두 비운다.
+// clearConfigEnv는 설정 생성 환경 변수와 policy 서비스 환경 변수를 모두 비운다.
 func clearConfigEnv(t *testing.T) {
 	t.Helper()
-	for _, v := range policy.ConfigEnvVars {
+	for _, v := range append(slices.Clone(policy.ConfigEnvVars), policy.EnvVars...) {
 		t.Setenv(v.Name, "")
 	}
 }
@@ -85,6 +86,40 @@ func TestWriteConfigSettings(t *testing.T) {
 			}
 			if entries, _ := os.ReadDir(dir); len(entries) != 0 {
 				t.Fatalf("디렉터리의 파일 %d개", len(entries))
+			}
+		})
+	}
+}
+
+func TestWriteConfigServerSettings(t *testing.T) {
+	for name, env := range map[string]map[string]string{
+		"요청 제한 횟수가 숫자가 아니면":                    {"RATE_LIMIT_PER_IP": "abc"},
+		"게스트 기능을 켜고 TURNSTILE_SECRET_KEY가 없으면": {"GUEST_ENABLED": "true"},
+		"CLIENT_IP_HEADER가 헤더 이름이 아니면":         {"CLIENT_IP_HEADER": "x client"},
+	} {
+		t.Run(name+" policy 서비스와 같은 오류를 반환하고 기존 파일을 바꾸지 않는다", func(t *testing.T) {
+			clearConfigEnv(t)
+			for k, v := range env {
+				t.Setenv(k, v)
+			}
+			_, want := policy.ServerFromEnv()
+			dir := t.TempDir()
+			for _, f := range []string{"envoy.json", "kratos.json"} {
+				if err := os.WriteFile(dir+"/"+f, []byte("old"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := writeConfig(dir); err == nil || want == nil || err.Error() != want.Error() {
+				t.Fatalf("오류 %v, policy 서비스의 오류 %v", err, want)
+			}
+			entries, _ := os.ReadDir(dir)
+			if len(entries) != 2 {
+				t.Fatalf("디렉터리의 파일 %d개", len(entries))
+			}
+			for _, f := range []string{"envoy.json", "kratos.json"} {
+				if got, err := os.ReadFile(dir + "/" + f); err != nil || string(got) != "old" {
+					t.Fatalf("%s %q %v", f, got, err)
+				}
 			}
 		})
 	}
