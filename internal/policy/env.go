@@ -114,19 +114,20 @@ func (v EnvVar) Value() string {
 
 // Bool은 환경 변수를 strconv.ParseBool로 읽는다. 없거나 비었으면 Default를 읽는다.
 func (v EnvVar) Bool() (bool, error) {
-	value := os.Getenv(v.Name)
-	if value == "" {
-		value = v.Default
+	return strconv.ParseBool(v.valueOrDefault())
+}
+
+// valueOrDefault는 환경 변수의 값이다. 없거나 비었으면 Default다.
+func (v EnvVar) valueOrDefault() string {
+	if value := os.Getenv(v.Name); value != "" {
+		return value
 	}
-	return strconv.ParseBool(value)
+	return v.Default
 }
 
 // PositiveInt는 환경 변수를 10진 정수로 읽는다. 없거나 비었으면 Default를 읽는다. 1보다 작으면 오류를 반환한다.
 func (v EnvVar) PositiveInt() (int, error) {
-	value := os.Getenv(v.Name)
-	if value == "" {
-		value = v.Default
-	}
+	value := v.valueOrDefault()
 	n, err := strconv.Atoi(value)
 	if err != nil {
 		return 0, err
