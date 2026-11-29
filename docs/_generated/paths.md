@@ -11,3 +11,4 @@
 | `/oauth2/token` | Hydra | `/oauth2/token` |
 | `/.well-known/openid-configuration` | Hydra | `/.well-known/openid-configuration` |
 | `/health/ready` | Hydra | `/health/ready` |
+| `/healthz` | 없음(Envoy가 직접 응답) | 없음 |

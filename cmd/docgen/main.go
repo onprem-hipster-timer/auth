@@ -55,6 +55,7 @@ func render(root fs.FS) (map[string][]byte, error) {
 		"submit-paths.md": submitPaths(),
 		"env.md":          env(),
 		"envoy.md":        envoy(),
+		"health.md":       health(),
 		"outbound.md":     outbound(),
 		"rate-limits.md":  rateLimits(),
 		"turnstile.md":    turnstile(),
@@ -127,8 +128,11 @@ func paths() [][]string {
 		"/oauth2/token",
 		"/.well-known/openid-configuration",
 		"/health/ready",
+		layout.HealthPath,
 	} {
-		if kratos, ok := layout.KratosPath(path); ok {
+		if path == layout.HealthPath {
+			rows = append(rows, []string{code(path), "없음(Envoy가 직접 응답)", "없음"})
+		} else if kratos, ok := layout.KratosPath(path); ok {
 			rows = append(rows, []string{code(path), "Kratos", code(kratos)})
 		} else {
 			rows = append(rows, []string{code(path), "Hydra", code(path)})
@@ -262,6 +266,22 @@ func envoy() [][]string {
 		{"Kratos 응답 시간", seconds(layout.KratosResponseTimeout), "504"},
 		{"Kratos로 가는 요청의 본문 크기", count(layout.KratosMaxRequestBytes) + "바이트", "413(요청을 전달하지 않음)"},
 	}
+}
+
+func health() [][]string {
+	interval, timeout := seconds(layout.HealthCheckInterval), seconds(layout.HealthCheckTimeout)
+	failures := "연결 실패 또는 제한 시간 초과 연속 " + strconv.Itoa(layout.HealthCheckUnhealthyAt) + "회"
+	healthy := "연속 " + strconv.Itoa(layout.HealthCheckHealthyAt) + "회 성공"
+	rows := [][]string{
+		{"검사 대상", "검사 요청", "간격", "응답 제한 시간", "비정상 판정", "정상 판정"},
+		{"policy 서비스", "gRPC 상태 확인(" + code("grpc.health.v1.Health/Check") + ", 전체 서비스)",
+			interval, timeout, failures, healthy},
+	}
+	for _, name := range []string{"Kratos", "Hydra"} {
+		rows = append(rows, []string{name, code("GET " + layout.UpstreamHealthPath), interval, timeout,
+			failures + ", 또는 200이 아닌 응답 1회", healthy})
+	}
+	return rows
 }
 
 func outbound() [][]string {
