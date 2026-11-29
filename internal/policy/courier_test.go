@@ -38,7 +38,7 @@ func courierAt(t *testing.T, job string, handler func(w http.ResponseWriter, r *
 
 func okHandler(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/token" {
-		w.Write([]byte(`{"access_token":"tok","expires_in":3599}`))
+		_, _ = w.Write([]byte(`{"access_token":"tok","expires_in":3599}`))
 	}
 }
 
@@ -69,7 +69,7 @@ func TestJobCourier(t *testing.T) {
 		}
 	})
 	t.Run("토큰 응답에 access_token이 없으면 실패하고 :run을 부르지 않는다", func(t *testing.T) {
-		c, got := courierAt(t, "jobs/j", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{}`)) })
+		c, got := courierAt(t, "jobs/j", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte(`{}`)) })
 		if err := c.Start(t.Context()); err == nil || len(got()) != 1 {
 			t.Fatalf("err=%v, 요청 %d개", err, len(got()))
 		}

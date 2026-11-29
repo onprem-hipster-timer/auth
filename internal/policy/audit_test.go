@@ -16,7 +16,9 @@ import (
 func TestWriteAccessRecord(t *testing.T) {
 	t.Run("기록은 audit, event, identity_id, ip, at 순서의 JSON 한 줄이다", func(t *testing.T) {
 		var out bytes.Buffer
-		writeAccessRecord(&out, "login", "identity-1", "203.0.113.1", time.Date(2026, 11, 29, 1, 2, 3, 456789000, time.UTC))
+		if err := writeAccessRecord(&out, "login", "identity-1", "203.0.113.1", time.Date(2026, 11, 29, 1, 2, 3, 456789000, time.UTC)); err != nil {
+			t.Fatal(err)
+		}
 		want := `{"audit":"account_access","event":"login","identity_id":"identity-1","ip":"203.0.113.1","at":"2026-11-29T01:02:03.456789+00:00"}` + "\n"
 		if out.String() != want {
 			t.Fatalf("기록: %q", out.String())
@@ -24,7 +26,9 @@ func TestWriteAccessRecord(t *testing.T) {
 	})
 	t.Run("IP가 비면 null이고, 마이크로초가 0이면 소수 자리를 쓰지 않으며, 다른 시간대도 UTC로 쓴다", func(t *testing.T) {
 		var out bytes.Buffer
-		writeAccessRecord(&out, "registration", "identity-2", "", time.Date(2026, 11, 29, 10, 2, 3, 999, time.FixedZone("KST", 9*3600)))
+		if err := writeAccessRecord(&out, "registration", "identity-2", "", time.Date(2026, 11, 29, 10, 2, 3, 999, time.FixedZone("KST", 9*3600))); err != nil {
+			t.Fatal(err)
+		}
 		want := `{"audit":"account_access","event":"registration","identity_id":"identity-2","ip":null,"at":"2026-11-29T01:02:03+00:00"}` + "\n"
 		if out.String() != want {
 			t.Fatalf("기록: %q", out.String())
@@ -70,7 +74,8 @@ func (b *syncBuffer) Write(p []byte) (int, error) {
 	return b.buf.Write(p)
 }
 
-func (b *syncBuffer) lines() []map[string]any {
+func (b *syncBuffer) lines(t *testing.T) []map[string]any {
+	t.Helper()
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	var lines []map[string]any
@@ -79,7 +84,9 @@ func (b *syncBuffer) lines() []map[string]any {
 			continue
 		}
 		var m map[string]any
-		json.Unmarshal([]byte(line), &m)
+		if err := json.Unmarshal([]byte(line), &m); err != nil {
+			t.Fatalf("기록을 읽을 수 없음: %v: %s", err, line)
+		}
 		lines = append(lines, m)
 	}
 	return lines
@@ -130,7 +137,7 @@ func TestProcessAccessRecord(t *testing.T) {
 			if resp.GetResponseBody() == nil || resp.GetResponseBody().GetResponse() != nil {
 				t.Fatalf("응답을 바꿈: %v", resp)
 			}
-			lines := out.lines()
+			lines := out.lines(t)
 			if len(lines) != 1 || lines[0]["audit"] != "account_access" || lines[0]["event"] != l.event ||
 				lines[0]["identity_id"] != l.identityID || lines[0]["ip"] != "203.0.113.9" || lines[0]["at"] == nil {
 				t.Fatalf("기록: %v", lines)
@@ -141,11 +148,18 @@ func TestProcessAccessRecord(t *testing.T) {
 			}
 			var keys []string
 			dec := jsontext.NewDecoder(strings.NewReader(raw))
-			dec.ReadToken()
+			if _, err := dec.ReadToken(); err != nil {
+				t.Fatal(err)
+			}
 			for dec.PeekKind() != '}' {
-				key, _ := dec.ReadToken()
+				key, err := dec.ReadToken()
+				if err != nil {
+					t.Fatal(err)
+				}
 				keys = append(keys, key.String())
-				dec.SkipValue()
+				if err := dec.SkipValue(); err != nil {
+					t.Fatal(err)
+				}
 			}
 			if strings.Join(keys, ",") != "audit,event,identity_id,ip,at" {
 				t.Fatalf("키 순서: %v", keys)
@@ -170,7 +184,7 @@ func TestProcessAccessRecord(t *testing.T) {
 			if resp := answer(t, stream, n.method, n.path, n.status, n.body); resp != nil && (resp.GetResponseBody() == nil || resp.GetResponseBody().GetResponse() != nil) {
 				t.Fatalf("응답을 바꿈: %v", resp)
 			}
-			if lines := out.lines(); len(lines) != 0 {
+			if lines := out.lines(t); len(lines) != 0 {
 				t.Fatalf("기록: %v", lines)
 			}
 		})
@@ -181,8 +195,8 @@ func TestProcessAccessRecord(t *testing.T) {
 		exchange(t, stream, fromIP("POST", "/identity/self-service/login?flow=a", formType, "203.0.113.9", true))
 		exchange(t, stream, responseHeaders("200"))
 		resp := exchange(t, stream, responseBody(loginResponse, false))
-		if resp.GetResponseBody() == nil || resp.GetResponseBody().GetResponse() != nil || len(out.lines()) != 0 {
-			t.Fatalf("응답 %v, 기록 %v", resp, out.lines())
+		if resp.GetResponseBody() == nil || resp.GetResponseBody().GetResponse() != nil || len(out.lines(t)) != 0 {
+			t.Fatalf("응답 %v, 기록 %v", resp, out.lines(t))
 		}
 	})
 	t.Run("로그인 POST는 응답 헤더를 받고 응답 본문을 버퍼 한도까지 모아 받는다", func(t *testing.T) {

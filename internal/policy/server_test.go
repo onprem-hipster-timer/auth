@@ -52,7 +52,7 @@ func streams(t *testing.T, server *Server) func() extprocv3.ExternalProcessor_Pr
 	lis := bufconn.Listen(1 << 20)
 	grpcServer := grpc.NewServer()
 	extprocv3.RegisterExternalProcessorServer(grpcServer, server)
-	go grpcServer.Serve(lis)
+	go func() { _ = grpcServer.Serve(lis) }()
 	t.Cleanup(grpcServer.Stop)
 	conn, err := grpc.NewClient("passthrough:///bufnet",
 		grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) { return lis.Dial() }),
@@ -60,7 +60,7 @@ func streams(t *testing.T, server *Server) func() extprocv3.ExternalProcessor_Pr
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { conn.Close() })
+	t.Cleanup(func() { _ = conn.Close() })
 	return func() extprocv3.ExternalProcessor_ProcessClient {
 		t.Helper()
 		stream, err := extprocv3.NewExternalProcessorClient(conn).Process(t.Context())

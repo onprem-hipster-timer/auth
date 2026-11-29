@@ -42,15 +42,15 @@ func (k *whoami) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if status != 0 {
 		w.WriteHeader(status)
-		w.Write([]byte(session))
+		_, _ = w.Write([]byte(session))
 		return
 	}
 	if !ok {
 		w.WriteHeader(http.StatusUnauthorized)
-		w.Write([]byte(`{"error":{"id":"session_inactive"}}`))
+		_, _ = w.Write([]byte(`{"error":{"id":"session_inactive"}}`))
 		return
 	}
-	w.Write([]byte(session))
+	_, _ = w.Write([]byte(session))
 }
 
 func (k *whoami) calls() []*http.Request {

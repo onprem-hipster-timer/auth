@@ -26,7 +26,7 @@ type siteverifyRequest struct {
 }
 
 func (s *siteverify) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	r.ParseForm()
+	_ = r.ParseForm()
 	s.mu.Lock()
 	s.requests = append(s.requests, siteverifyRequest{r.Method, r.URL.Path, r.Header.Get("Content-Type"), r.PostForm})
 	status, body, delay := s.status, s.body, s.delay
@@ -42,7 +42,7 @@ func (s *siteverify) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if body == "" {
 		body = `{"success":true}`
 	}
-	w.Write([]byte(body))
+	_, _ = w.Write([]byte(body))
 }
 
 func (s *siteverify) calls() []siteverifyRequest {
@@ -149,7 +149,9 @@ func TestTurnstileSpentTokens(t *testing.T) {
 	t.Run("통과하지 못한 토큰은 siteverify가 통과로 바뀌어도 다시 받지 않는다", func(t *testing.T) {
 		sv := &siteverify{body: `{"success":false}`}
 		turnstile := newTurnstile(t, sv, testSecret)
-		turnstile.verify(t.Context(), "once")
+		if passed, err := turnstile.verify(t.Context(), "once"); passed || err != nil {
+			t.Fatalf("첫 번째: 통과 %v, 오류 %v", passed, err)
+		}
 		sv.set(0, "")
 		if passed, _ := turnstile.verify(t.Context(), "once"); passed || len(sv.calls()) != 1 {
 			t.Fatalf("통과 %v, 요청 %d번", passed, len(sv.calls()))
@@ -158,7 +160,9 @@ func TestTurnstileSpentTokens(t *testing.T) {
 	t.Run("확인할 수 없던 토큰은 siteverify가 돌아와도 다시 받지 않는다", func(t *testing.T) {
 		sv := &siteverify{status: 500}
 		turnstile := newTurnstile(t, sv, testSecret)
-		turnstile.verify(t.Context(), "once")
+		if _, err := turnstile.verify(t.Context(), "once"); err == nil {
+			t.Fatal("첫 번째: 오류 없음")
+		}
 		sv.set(0, "")
 		if passed, err := turnstile.verify(t.Context(), "once"); passed || err != nil || len(sv.calls()) != 1 {
 			t.Fatalf("통과 %v, 오류 %v, 요청 %d번", passed, err, len(sv.calls()))
@@ -167,8 +171,11 @@ func TestTurnstileSpentTokens(t *testing.T) {
 	t.Run("다른 토큰은 저마다 확인한다", func(t *testing.T) {
 		sv := &siteverify{}
 		turnstile := newTurnstile(t, sv, testSecret)
-		turnstile.verify(t.Context(), "first")
-		turnstile.verify(t.Context(), "second")
+		for _, token := range []string{"first", "second"} {
+			if passed, err := turnstile.verify(t.Context(), token); !passed || err != nil {
+				t.Fatalf("%s: 통과 %v, 오류 %v", token, passed, err)
+			}
+		}
 		if len(sv.calls()) != 2 {
 			t.Fatalf("요청 %d번", len(sv.calls()))
 		}
