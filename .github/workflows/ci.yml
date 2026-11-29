@@ -50,6 +50,9 @@ jobs:
 
       - name: actionlint
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+
+      - name: 저장소에 클라우드·플랫폼 이름이 없다
+        run: (git grep -n -I -i -P '(cloud[ -]?run|\bgc[p]\b|\bgk[e]\b|googl[e][ -]?cloud|(?<![./\w])googl[e](?![./\w])|(?<!challenges\.)cloudflar[e]|cloudflar[e](?!\.com/turnstile/v0/siteverify)|\baw[s]\b|amazo[n]|azur[e]|metadata\.googl[e]\.internal|169\.254\.169\.254|fd00:ec[2]::254)' && exit 1 || test $? -eq 1)
       # docs:static:end
 
   integration:
