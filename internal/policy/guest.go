@@ -3,6 +3,7 @@ package policy
 import (
 	"context"
 	"log"
+	"net/http"
 	"strings"
 
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
@@ -35,7 +36,7 @@ func isGuestHandle(value any) bool {
 // guestLoginRefusal은 Guest가 켜져 있을 때 GET 밖의 로그인 제출의 식별자를 본다. 식별자가 둘 이상이면
 // 400 invalid_request_body로 답하고, 식별자가 게스트 handle이면 r.guest를 켠다.
 func (s *Server) guestLoginRefusal(r *request, body []byte) *extprocv3.ProcessingResponse {
-	if s.Guest == nil || r.method == "GET" || r.submitPath != layout.LoginSubmitPath {
+	if s.Guest == nil || r.method == http.MethodGet || r.submitPath != layout.LoginSubmitPath {
 		return nil
 	}
 	found, _ := submittedIdentifiers(r.submitPath, r.contentType, body)
@@ -71,7 +72,7 @@ func (s *Server) turnstileRefusal(ctx context.Context, r *request) *extprocv3.Pr
 
 // guestAddressRefused는 GET 밖의 인증·복구 제출의 email이 게스트 handle 도메인 주소인지 답한다.
 func guestAddressRefused(r *request, body []byte) bool {
-	if r.method == "GET" || r.submitPath != layout.VerificationSubmitPath && r.submitPath != layout.RecoverySubmitPath {
+	if r.method == http.MethodGet || r.submitPath != layout.VerificationSubmitPath && r.submitPath != layout.RecoverySubmitPath {
 		return false
 	}
 	found, _ := submittedIdentifiers(r.submitPath, r.contentType, body)

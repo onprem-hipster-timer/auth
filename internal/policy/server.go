@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net/http"
 	"os"
 	"strconv"
 	"strings"
@@ -79,12 +80,12 @@ type request struct {
 
 // settingsSubmit은 GET 밖의 설정 제출인지 답한다.
 func (r *request) settingsSubmit() bool {
-	return r.method != "GET" && r.submitPath == layout.SettingsSubmitPath
+	return r.method != http.MethodGet && r.submitPath == layout.SettingsSubmitPath
 }
 
 // readsBody는 본문을 다 받은 뒤에 검사할 요청인지 답한다.
 func (r *request) readsBody() bool {
-	return r.method != "GET" && inspectedSubmitPaths[r.submitPath]
+	return r.method != http.MethodGet && inspectedSubmitPaths[r.submitPath]
 }
 
 // Process 는 HTTP 요청 하나의 ext_proc 스트림을 처리한다.
@@ -114,14 +115,14 @@ func (s *Server) Process(stream extprocv3.ExternalProcessor_ProcessServer) error
 			r = request{
 				method:         method,
 				path:           path,
-				contentType:    header(headers, "content-type"),
+				contentType:    header(headers, contentTypeHeader),
 				submitPath:     submitPath(pathOnly),
 				clientIP:       clientIP(headers, req.GetAttributes(), s.ClientIPHeader),
 				sessionToken:   header(headers, "x-session-token"),
 				turnstileToken: header(headers, turnstileTokenHeader),
-				startsCourier:  method == "POST" && mailFlowSubmitPaths[pathOnly],
+				startsCourier:  method == http.MethodPost && mailFlowSubmitPaths[pathOnly],
 			}
-			if method == "POST" {
+			if method == http.MethodPost {
 				r.accessEvent = accessEvents[r.submitPath]
 			}
 			resp = s.onRequestHeaders(stream.Context(), &r, m.RequestHeaders.GetEndOfStream())
@@ -242,7 +243,7 @@ func errorResponse(resp Response) *extprocv3.ProcessingResponse {
 		ImmediateResponse: &extprocv3.ImmediateResponse{
 			Status: &typev3.HttpStatus{Code: resp.Status},
 			Headers: &extprocv3.HeaderMutation{SetHeaders: []*corev3.HeaderValueOption{{
-				Header: &corev3.HeaderValue{Key: "content-type", RawValue: []byte("application/json")},
+				Header: &corev3.HeaderValue{Key: contentTypeHeader, RawValue: []byte(jsonMediaType)},
 			}}},
 			Body: []byte(resp.Body),
 		},

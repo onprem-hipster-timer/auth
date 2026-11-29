@@ -18,6 +18,12 @@ import (
 
 const jsonMediaType = "application/json"
 
+// 본문에서 읽는 필드 이름.
+const (
+	traitsField = "traits"
+	emailField  = "email"
+)
+
 // mediaType은 Content-Type의 미디어 타입(소문자, 앞뒤 공백 없이)이다. 매개변수는 읽을 수 없어도 보지 않는다.
 func mediaType(contentType string) string {
 	media, _, _ := mime.ParseMediaType(contentType)
@@ -52,7 +58,7 @@ func readableBody(contentType string, body []byte) bool {
 		seen := map[string]bool{}
 		for key, list := range values {
 			key = strings.ToLower(key)
-			if len(list) > 1 || seen[key] || key == "traits" {
+			if len(list) > 1 || seen[key] || key == traitsField {
 				return false
 			}
 			seen[key] = true
@@ -65,7 +71,7 @@ func readableBody(contentType string, body []byte) bool {
 			return false
 		}
 		for key, value := range top {
-			if _, traitsObject := value.(map[string]any); strings.Contains(key, ".") || strings.ToLower(key) == "traits" && !traitsObject {
+			if _, traitsObject := value.(map[string]any); strings.Contains(key, ".") || strings.ToLower(key) == traitsField && !traitsObject {
 				return false
 			}
 		}
@@ -100,9 +106,9 @@ func submittedIdentifiers(submitPath, contentType string, body []byte) (found []
 	switch submitPath {
 	case layout.LoginSubmitPath:
 	case layout.RegistrationSubmitPath:
-		path = []string{"traits", "email"}
+		path = []string{traitsField, emailField}
 	case layout.VerificationSubmitPath, layout.RecoverySubmitPath:
-		path = []string{"email"}
+		path = []string{emailField}
 	default:
 		return nil, false
 	}

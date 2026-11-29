@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"net/http"
 	"net/url"
 	"strings"
 
@@ -37,7 +38,7 @@ func queryRefused(method, rawPath string) bool {
 		return true
 	}
 	allowed := map[string]bool{"flow": true}
-	if method == "GET" && sp == layout.VerificationSubmitPath {
+	if method == http.MethodGet && sp == layout.VerificationSubmitPath {
 		allowed["code"] = true
 	}
 	seen := map[string]bool{}

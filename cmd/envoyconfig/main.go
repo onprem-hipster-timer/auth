@@ -43,7 +43,11 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
-const bufferFilter = "envoy.filters.http.buffer"
+const (
+	bufferFilter = "envoy.filters.http.buffer"
+	// 리스너와 그 HTTP 통계, 경로 설정의 이름.
+	ingressName = "ingress"
+)
 
 func main() {
 	if len(os.Args) != 2 {
@@ -87,7 +91,7 @@ func bootstrap() *bootstrapv3.Bootstrap {
 
 func listener() *listenerv3.Listener {
 	manager := &hcmv3.HttpConnectionManager{
-		StatPrefix:     "ingress",
+		StatPrefix:     ingressName,
 		NormalizePath:  wrapperspb.Bool(true),
 		RequestTimeout: durationpb.New(layout.RequestTimeout),
 		RouteSpecifier: &hcmv3.HttpConnectionManager_RouteConfig{RouteConfig: routes()},
@@ -98,7 +102,7 @@ func listener() *listenerv3.Listener {
 		},
 	}
 	return &listenerv3.Listener{
-		Name:    "ingress",
+		Name:    ingressName,
 		Address: socketAddress(layout.ListenHost, layout.ListenPort),
 		FilterChains: []*listenerv3.FilterChain{{
 			Filters: []*listenerv3.Filter{{
@@ -117,7 +121,7 @@ func routes() *routev3.RouteConfiguration {
 	}
 	list := []*routev3.Route{kratosRoute(), hydra}
 	return &routev3.RouteConfiguration{
-		Name: "ingress",
+		Name: ingressName,
 		VirtualHosts: []*routev3.VirtualHost{{
 			Name:    "all",
 			Domains: []string{"*"},

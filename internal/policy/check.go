@@ -2,6 +2,7 @@ package policy
 
 import (
 	"context"
+	"net/http"
 
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 	typev3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
@@ -164,7 +165,7 @@ var CheckSteps = []CheckStep{
 		Requests:  "GET 밖의 가입·로그인 제출. method가 oidc면 traits.email을 뺀 본문으로 넘긴다. 본문을 다시 쓸 수 없으면 거절한다",
 		Responses: []Response{invalidRequestBody},
 		refuse: func(_ *Server, _ context.Context, r *request, body *[]byte) *extprocv3.ProcessingResponse {
-			if r.method == "GET" || !oidcSubmitPaths[r.submitPath] {
+			if r.method == http.MethodGet || !oidcSubmitPaths[r.submitPath] {
 				return nil
 			}
 			cleaned, ok := withoutOIDCEmail(r.contentType, *body)

@@ -76,7 +76,7 @@ func jsonWithoutOIDCEmail(body []byte) ([]byte, bool) {
 		return nil, false
 	}
 	for key, value := range members {
-		if strings.ToLower(key) != "traits" {
+		if strings.ToLower(key) != traitsField {
 			continue
 		}
 		var traits map[string]jsontext.Value
@@ -85,7 +85,7 @@ func jsonWithoutOIDCEmail(body []byte) ([]byte, bool) {
 			continue
 		}
 		for name := range traits {
-			if strings.ToLower(name) == "email" {
+			if strings.ToLower(name) == emailField {
 				delete(traits, name)
 			}
 		}
