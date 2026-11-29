@@ -8,7 +8,7 @@
 //     실패는 로그로만 남기고 응답은 그대로 내보낸다
 //   - 접근 기록: 로그인·가입 POST에 Kratos가 200으로 답하면 응답 본문의 identity id와 클라이언트 IP로 JSON 한 줄을 남긴다.
 //     응답은 바꾸지 않는다(recordAccess)
-//   - 토큰 변환: 쿼리 문자열에 tokenize_as가 있는 whoami 요청에 Kratos가 2xx 이외로 응답하면 상태 코드는 유지하고 본문을
+//   - 토큰 변환: 쿼리 문자열에 tokenize_as가 있는 whoami 요청에 Kratos가 5xx로 응답하면 상태 코드는 유지하고 본문을
 //     conversionFailedJSON으로 바꾼다. 응답 본문은 받지 않는다(tokenizeFailed)
 //
 // Envoy는 요청 헤더만 보내도록 설정돼 있다. 본문과 응답 헤더는 요청 헤더에 답하면서 필요한 요청에만 켠다(mode_override).
@@ -163,7 +163,7 @@ func (s *Server) onRequestHeadersMessage(
 	return s.onRequestHeaders(ctx, r, msg.GetEndOfStream(), removingHeaders(removedHeaders(headers, s.ForwardHeaders)))
 }
 
-// onResponseHeaders는 Kratos 응답 상태를 기억하고, 메일 제출이 성공했으면 Courier.Start를 부른다. 토큰 변환 요청의 2xx 이외
+// onResponseHeaders는 Kratos 응답 상태를 기억하고, 메일 제출이 성공했으면 Courier.Start를 부른다. 토큰 변환 요청의 5xx
 // 응답은 본문을 바꾼다.
 func (s *Server) onResponseHeaders(
 	ctx context.Context, r *request, headers *corev3.HeaderMap,

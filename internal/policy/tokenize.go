@@ -17,7 +17,7 @@ const (
 	tokenizeParam = "tokenize_as"
 )
 
-// conversionFailedJSON은 토큰 변환 요청에 Kratos가 2xx 이외로 응답했을 때 본문 대신 반환하는 본문이다. 상태 코드(%d)와
+// conversionFailedJSON은 토큰 변환 요청에 Kratos가 5xx로 응답했을 때 본문 대신 반환하는 본문이다. 상태 코드(%d)와
 // 그 이름(%s)은 Kratos 응답의 값이다.
 const conversionFailedJSON = `{"error":{"id":"tokenize_failed","code":%d,"status":"%s","reason":"API 토큰을 발급할 수 없습니다."}}`
 
@@ -32,11 +32,11 @@ func tokenizeRequest(path string) bool {
 	return values.Has(tokenizeParam)
 }
 
-// tokenizeFailed는 토큰 변환 요청의 2xx 이외 응답의 본문을 conversionFailedJSON으로 바꾸는 메시지다. 상태 코드는 유지한다.
-// 2xx 응답이면 nil이다.
+// tokenizeFailed는 토큰 변환 요청의 5xx 응답의 본문을 conversionFailedJSON으로 바꾸는 메시지다. 상태 코드는 유지한다.
+// 5xx가 아니면 nil이다(4xx 응답은 Kratos의 본문을 그대로 전달한다).
 func tokenizeFailed(status string) *extprocv3.ProcessingResponse {
 	code, _ := strconv.Atoi(status)
-	if code >= 200 && code < 300 {
+	if code < 500 {
 		return nil
 	}
 	body := fmt.Sprintf(conversionFailedJSON, code, http.StatusText(code))

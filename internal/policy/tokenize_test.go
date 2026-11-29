@@ -45,9 +45,8 @@ func tokenizeResponse(t *testing.T, path, status string) *extprocv3.ProcessingRe
 func TestProcessTokenize(t *testing.T) {
 	for _, c := range []struct{ status, body string }{
 		{"500", `{"error":{"id":"tokenize_failed","code":500,"status":"Internal Server Error","reason":"API 토큰을 발급할 수 없습니다."}}`},
-		{"400", `{"error":{"id":"tokenize_failed","code":400,"status":"Bad Request","reason":"API 토큰을 발급할 수 없습니다."}}`},
-		{"401", `{"error":{"id":"tokenize_failed","code":401,"status":"Unauthorized","reason":"API 토큰을 발급할 수 없습니다."}}`},
-		{"302", `{"error":{"id":"tokenize_failed","code":302,"status":"Found","reason":"API 토큰을 발급할 수 없습니다."}}`},
+		{"502", `{"error":{"id":"tokenize_failed","code":502,"status":"Bad Gateway","reason":"API 토큰을 발급할 수 없습니다."}}`},
+		{"599", `{"error":{"id":"tokenize_failed","code":599,"status":"","reason":"API 토큰을 발급할 수 없습니다."}}`},
 	} {
 		t.Run("토큰 변환 요청에 Kratos가 "+c.status+"로 응답하면 상태 코드는 유지하고 본문을 바꾼다", func(t *testing.T) {
 			common := tokenizeResponse(t, "/identity/sessions/whoami?tokenize_as=api", c.status).GetResponseHeaders().GetResponse()
@@ -58,7 +57,7 @@ func TestProcessTokenize(t *testing.T) {
 			}
 		})
 	}
-	for _, status := range []string{"200", "204"} {
+	for _, status := range []string{"200", "204", "302", "400", "401", "403", "499"} {
 		t.Run("토큰 변환 요청에 Kratos가 "+status+"로 응답하면 응답을 바꾸지 않는다", func(t *testing.T) {
 			resp := tokenizeResponse(t, "/identity/sessions/whoami?tokenize_as=api", status)
 			if resp.GetResponseHeaders() == nil || resp.GetResponseHeaders().GetResponse() != nil || resp.GetModeOverride() != nil {
