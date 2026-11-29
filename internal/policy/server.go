@@ -1,12 +1,16 @@
 // Package policy는 Envoy가 ext_proc로 묻는 Kratos 공개 API 요청 검사다. Hydra로 가는 요청(layout.ToHydra)은 보지 않고 넘긴다.
 //
 //   - 요청 헤더: forwardedHeaders 밖의 헤더(Cookie 포함)는 지우고 넘긴다
-//   - 쿼리 문자열: 셀프서비스 제출 경로의 쿼리 문자열에 flow 밖의 키가 있으면 넘기지 않고 400 invalid_request_body로 답한다(queryRefused)
-//   - 소셜 로그인 제출: GET 밖의 가입·로그인 제출 본문에서 traits.email을 빼고 넘긴다. 본문을 읽을 수 없으면 400 invalid_request_body(withoutOIDCEmail)
+//   - 제출 검사(check): 아래 순서로 보고 처음 걸린 규칙으로 답한다
+//     1. 요청 한도: 제출을 메서드와 클라이언트 IP마다 60초에 60번까지 받고, 넘으면 429로 답한다(counted, SubmitLimiter)
+//     2. 쿼리 문자열: 셀프서비스 제출 경로의 쿼리 문자열에 flow 밖의 키가 있으면 400 invalid_request_body(queryRefused)
+//   - 소셜 로그인 제출: 검사를 통과한 GET 밖의 가입·로그인 제출 본문에서 traits.email을 빼고 넘긴다.
+//     본문을 읽을 수 없으면 400 invalid_request_body(withoutOIDCEmail)
 //   - 메일 제출: 메일을 큐에 넣는 POST에 Kratos가 200이나 303으로 답하면 응답을 내보내기 전에 Courier.Start를 부른다.
 //     실패는 로그로만 남기고 응답은 그대로 내보낸다
 //
 // Envoy는 요청 헤더만 보내도록 설정돼 있다. 본문과 응답 헤더는 요청 헤더에 답하면서 필요한 요청에만 켠다(mode_override).
+// 본문을 읽는 요청은 본문이 다 온 뒤에 검사한다.
 package policy
 
 import (
@@ -44,12 +48,26 @@ var mailFlowSubmitPaths = map[string]bool{
 type Server struct {
 	extprocv3.UnimplementedExternalProcessorServer
 	Courier Courier
+	// Limiter가 nil이면 제출을 세지 않는다
+	Limiter *SubmitLimiter
+}
+
+// request는 ext_proc 스트림 하나가 받은 Kratos 요청이다
+type request struct {
+	method, path, contentType string
+	submitPath                string // 쿼리 문자열을 뗀 경로의 검사 경로(submitPath)
+	clientIP                  string
+	startsCourier             bool
+}
+
+// readsBody는 본문을 다 받은 뒤에 검사할 요청인지 답한다
+func (r *request) readsBody() bool {
+	return r.method != "GET" && oidcSubmitPaths[r.submitPath]
 }
 
 // Process는 HTTP 요청 하나의 ext_proc 스트림을 처리한다
 func (s *Server) Process(stream extprocv3.ExternalProcessor_ProcessServer) error {
-	var contentType string
-	var startsCourier bool
+	var r request
 	for {
 		req, err := stream.Recv()
 		if errors.Is(err, io.EOF) {
@@ -59,9 +77,9 @@ func (s *Server) Process(stream extprocv3.ExternalProcessor_ProcessServer) error
 			return err
 		}
 		var resp *extprocv3.ProcessingResponse
-		switch r := req.Request.(type) {
+		switch m := req.Request.(type) {
 		case *extprocv3.ProcessingRequest_RequestHeaders:
-			headers := r.RequestHeaders.GetHeaders()
+			headers := m.RequestHeaders.GetHeaders()
 			method, path := header(headers, ":method"), header(headers, ":path")
 			if layout.ToHydra(path) {
 				resp = &extprocv3.ProcessingResponse{Response: &extprocv3.ProcessingResponse_RequestHeaders{
@@ -69,18 +87,25 @@ func (s *Server) Process(stream extprocv3.ExternalProcessor_ProcessServer) error
 				}}
 				break
 			}
-			contentType = header(headers, "content-type")
-			startsCourier = method == "POST" && mailFlowSubmitPaths[strings.SplitN(path, "?", 2)[0]]
-			resp = onRequestHeaders(method, path, contentType, r.RequestHeaders.GetEndOfStream(), startsCourier)
+			pathOnly := strings.SplitN(path, "?", 2)[0]
+			r = request{
+				method:        method,
+				path:          path,
+				contentType:   header(headers, "content-type"),
+				submitPath:    submitPath(pathOnly),
+				clientIP:      clientIP(headers, req.GetAttributes()),
+				startsCourier: method == "POST" && mailFlowSubmitPaths[pathOnly],
+			}
+			resp = s.onRequestHeaders(&r, m.RequestHeaders.GetEndOfStream())
 			if continued := resp.GetRequestHeaders(); continued != nil {
 				continued.Response = &extprocv3.CommonResponse{HeaderMutation: &extprocv3.HeaderMutation{
 					RemoveHeaders: removedHeaders(headers),
 				}}
 			}
 		case *extprocv3.ProcessingRequest_RequestBody:
-			resp = onRequestBody(contentType, r.RequestBody.GetBody())
+			resp = s.onRequestBody(&r, m.RequestBody.GetBody())
 		case *extprocv3.ProcessingRequest_ResponseHeaders:
-			if startsCourier && courierStatus(header(r.ResponseHeaders.GetHeaders(), ":status")) {
+			if r.startsCourier && courierStatus(header(m.ResponseHeaders.GetHeaders(), ":status")) {
 				if err := s.Courier.Start(stream.Context()); err != nil {
 					log.Printf("courier 잡 실행 요청 실패: %v", err)
 				}
@@ -89,11 +114,11 @@ func (s *Server) Process(stream extprocv3.ExternalProcessor_ProcessServer) error
 				ResponseHeaders: &extprocv3.HeadersResponse{},
 			}}
 		default:
-			return fmt.Errorf("처리하지 않는 메시지: %T", r)
+			return fmt.Errorf("처리하지 않는 메시지: %T", m)
 		}
 		if resp.GetImmediateResponse() != nil {
 			// 거절한 요청은 Kratos에 닿지 않았다
-			startsCourier = false
+			r.startsCourier = false
 		}
 		if err := stream.Send(resp); err != nil {
 			return err
@@ -101,22 +126,15 @@ func (s *Server) Process(stream extprocv3.ExternalProcessor_ProcessServer) error
 	}
 }
 
-func onRequestHeaders(method, path, contentType string, endOfStream, startsCourier bool) *extprocv3.ProcessingResponse {
-	if queryRefused(method, path) {
-		return unreadableBody()
-	}
+func (s *Server) onRequestHeaders(r *request, endOfStream bool) *extprocv3.ProcessingResponse {
 	mode := &extprocconfigv3.ProcessingMode{}
-	if method != "GET" && oidcSubmitPaths[submitPath(strings.SplitN(path, "?", 2)[0])] {
-		if endOfStream {
-			// 본문이 없는 제출은 빈 본문으로 본다
-			if _, ok := withoutOIDCEmail(contentType, nil); !ok {
-				return unreadableBody()
-			}
-		} else {
-			mode.RequestBodyMode = extprocconfigv3.ProcessingMode_BUFFERED
-		}
+	if r.readsBody() && !endOfStream {
+		mode.RequestBodyMode = extprocconfigv3.ProcessingMode_BUFFERED
+	} else if refusal, _ := s.check(r, nil); refusal != nil {
+		// 본문이 없는 제출은 빈 본문으로 본다
+		return refusal
 	}
-	if startsCourier {
+	if r.startsCourier {
 		mode.ResponseHeaderMode = extprocconfigv3.ProcessingMode_SEND
 	}
 	return &extprocv3.ProcessingResponse{
@@ -125,10 +143,10 @@ func onRequestHeaders(method, path, contentType string, endOfStream, startsCouri
 	}
 }
 
-func onRequestBody(contentType string, body []byte) *extprocv3.ProcessingResponse {
-	cleaned, ok := withoutOIDCEmail(contentType, body)
-	if !ok {
-		return unreadableBody()
+func (s *Server) onRequestBody(r *request, body []byte) *extprocv3.ProcessingResponse {
+	refusal, cleaned := s.check(r, body)
+	if refusal != nil {
+		return refusal
 	}
 	common := &extprocv3.CommonResponse{}
 	if !bytes.Equal(cleaned, body) {
@@ -141,6 +159,27 @@ func onRequestBody(contentType string, body []byte) *extprocv3.ProcessingRespons
 	return &extprocv3.ProcessingResponse{Response: &extprocv3.ProcessingResponse_RequestBody{
 		RequestBody: &extprocv3.BodyResponse{Response: common},
 	}}
+}
+
+// check는 요청을 검사해 넘기지 않을 요청이면 거절 응답을, 넘길 요청이면 넘길 본문을 돌려준다
+func (s *Server) check(r *request, body []byte) (refusal *extprocv3.ProcessingResponse, forwarded []byte) {
+	if s.Limiter != nil && counted(r) {
+		if allowed, resetAfter := s.Limiter.record(r.method + " " + r.clientIP); !allowed {
+			log.Printf("요청 한도를 넘은 제출을 거절함: %d/%d", submitLimit, submitLimit)
+			return rateLimited(resetAfter), nil
+		}
+	}
+	if queryRefused(r.method, r.path) {
+		return unreadableBody(), nil
+	}
+	if r.method != "GET" && oidcSubmitPaths[r.submitPath] {
+		cleaned, ok := withoutOIDCEmail(r.contentType, body)
+		if !ok {
+			return unreadableBody(), nil
+		}
+		return nil, cleaned
+	}
+	return nil, body
 }
 
 func courierStatus(status string) bool {

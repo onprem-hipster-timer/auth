@@ -43,11 +43,17 @@ func (c *fakeCourier) count() int {
 // open은 courier를 쓰는 Server에 ext_proc 스트림 하나를 연다
 func open(t *testing.T, courier Courier) extprocv3.ExternalProcessor_ProcessClient {
 	t.Helper()
+	return streams(t, &Server{Courier: courier})()
+}
+
+// streams는 server를 띄우고, 부를 때마다 그 server에 ext_proc 스트림 하나를 여는 함수를 돌려준다
+func streams(t *testing.T, server *Server) func() extprocv3.ExternalProcessor_ProcessClient {
+	t.Helper()
 	lis := bufconn.Listen(1 << 20)
-	server := grpc.NewServer()
-	extprocv3.RegisterExternalProcessorServer(server, &Server{Courier: courier})
-	go server.Serve(lis)
-	t.Cleanup(server.Stop)
+	grpcServer := grpc.NewServer()
+	extprocv3.RegisterExternalProcessorServer(grpcServer, server)
+	go grpcServer.Serve(lis)
+	t.Cleanup(grpcServer.Stop)
 	conn, err := grpc.NewClient("passthrough:///bufnet",
 		grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) { return lis.Dial() }),
 		grpc.WithTransportCredentials(insecure.NewCredentials()))
@@ -55,11 +61,14 @@ func open(t *testing.T, courier Courier) extprocv3.ExternalProcessor_ProcessClie
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { conn.Close() })
-	stream, err := extprocv3.NewExternalProcessorClient(conn).Process(t.Context())
-	if err != nil {
-		t.Fatal(err)
+	return func() extprocv3.ExternalProcessor_ProcessClient {
+		t.Helper()
+		stream, err := extprocv3.NewExternalProcessorClient(conn).Process(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return stream
 	}
-	return stream
 }
 
 func headerMap(pairs ...string) *corev3.HeaderMap {
@@ -119,9 +128,17 @@ func assertUnreadableBody(t *testing.T, resp *extprocv3.ProcessingResponse) {
 }
 
 func TestProcessQuery(t *testing.T) {
-	t.Run("로그인 제출의 쿼리 문자열에 flow 밖의 키가 있으면 400 invalid_request_body로 바로 답한다", func(t *testing.T) {
+	t.Run("본문 없는 폼 로그인 제출의 쿼리 문자열에 flow 밖의 키가 있으면 요청 헤더에서 400 invalid_request_body로 답한다", func(t *testing.T) {
 		stream := open(t, &fakeCourier{})
-		assertUnreadableBody(t, exchange(t, stream, requestHeaders("POST", "/self-service/login?flow=a&identifier=b", jsonType, false)))
+		assertUnreadableBody(t, exchange(t, stream, requestHeaders("POST", "/self-service/login?flow=a&identifier=b", formType, true)))
+	})
+	t.Run("본문 있는 로그인 제출의 쿼리 문자열에 flow 밖의 키가 있으면 본문을 받은 뒤 400 invalid_request_body로 답한다", func(t *testing.T) {
+		stream := open(t, &fakeCourier{})
+		resp := exchange(t, stream, requestHeaders("POST", "/self-service/login?flow=a&identifier=b", jsonType, false))
+		if resp.GetModeOverride().GetRequestBodyMode() != extprocconfigv3.ProcessingMode_BUFFERED {
+			t.Fatalf("본문을 모아 받지 않음: %v", resp)
+		}
+		assertUnreadableBody(t, exchange(t, stream, requestBody(`{"method":"password"}`)))
 	})
 	t.Run("로그인 GET에 flow만 있으면 본문도 응답도 보지 않고 넘긴다", func(t *testing.T) {
 		stream := open(t, &fakeCourier{})

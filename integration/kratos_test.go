@@ -21,7 +21,7 @@ const password = "Kx9!vQ2#mPz7Lw4$"
 
 func TestEnvoyWithKratos(t *testing.T) {
 	policyServer := grpc.NewServer()
-	extprocv3.RegisterExternalProcessorServer(policyServer, &policy.Server{Courier: policy.NewJobCourier("")})
+	extprocv3.RegisterExternalProcessorServer(policyServer, &policy.Server{Courier: policy.NewJobCourier(""), Limiter: policy.NewSubmitLimiter()})
 	go policyServer.Serve(listen(t, layout.PolicyPort))
 	t.Cleanup(policyServer.Stop)
 	waitForEnvoy(t)

@@ -1,0 +1,116 @@
+package policy
+
+import (
+	"fmt"
+	"net/netip"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	corev3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
+	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
+	typev3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
+	"google.golang.org/protobuf/types/known/structpb"
+
+	"github.com/onprem-hipster-timer/auth/internal/layout"
+)
+
+// 제출은 키(메서드와 클라이언트 IP)마다 지난 submitWindow 안에 submitLimit번까지 받는다
+const (
+	submitLimit  = 60
+	submitWindow = 60 * time.Second
+)
+
+// counted는 클라이언트 IP마다 세는 제출인지 답한다. POST·PUT·PATCH·DELETE는 모든 경로를 세되 설정 제출은 세지 않고,
+// GET은 검사하는 제출 경로(inspectedSubmitPaths)만 센다
+func counted(r *request) bool {
+	switch r.method {
+	case "GET":
+		return inspectedSubmitPaths[r.submitPath]
+	case "POST", "PUT", "PATCH", "DELETE":
+		return r.submitPath != layout.SettingsSubmitPath
+	}
+	return false
+}
+
+// clientIP는 제출을 세는 클라이언트 주소다. X-Forwarded-For의 맨 왼쪽 값(앞뒤 공백 없이)이고, X-Forwarded-For가 없거나
+// 맨 왼쪽 값이 비었으면 Envoy가 보낸 source.address의 IP다. Envoy는 X-Forwarded-For가 여럿이면 쉼표로 이어 하나로 보낸다
+func clientIP(headers *corev3.HeaderMap, attributes map[string]*structpb.Struct) string {
+	first, _, _ := strings.Cut(header(headers, "x-forwarded-for"), ",")
+	if first = strings.TrimSpace(first); first != "" {
+		return first
+	}
+	address := attributes["envoy.filters.http.ext_proc"].GetFields()["source.address"].GetStringValue()
+	if addrPort, err := netip.ParseAddrPort(address); err == nil {
+		return addrPort.Addr().String()
+	}
+	return address
+}
+
+// SubmitLimiter는 키마다 지난 submitWindow 안의 제출 시각을 기억해 submitLimit번까지 받는다.
+// 받은 제출만 센다(거절한 제출은 세지 않는다)
+type SubmitLimiter struct {
+	mu       sync.Mutex
+	now      func() time.Time
+	requests map[string][]time.Time // 키마다 받은 제출 시각, 오래된 것부터
+	swept    time.Time
+}
+
+func NewSubmitLimiter() *SubmitLimiter {
+	return &SubmitLimiter{now: time.Now, requests: map[string][]time.Time{}}
+}
+
+// record는 key로 제출 하나를 센다. 한도 안이면 allowed가 true다. resetAfter는 창 안의 가장 오래된 제출이
+// 창을 벗어날 때까지 남은 초를 버림해 1을 더한 값이다
+func (l *SubmitLimiter) record(key string) (allowed bool, resetAfter int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := l.now()
+	if now.Sub(l.swept) >= submitWindow {
+		// 창을 벗어난 키를 지운다
+		for k, times := range l.requests {
+			if !inWindow(times[len(times)-1], now) {
+				delete(l.requests, k)
+			}
+		}
+		l.swept = now
+	}
+	times := l.requests[key]
+	for len(times) > 0 && !inWindow(times[0], now) {
+		times = times[1:]
+	}
+	allowed = len(times) < submitLimit
+	if allowed {
+		times = append(times, now)
+	}
+	l.requests[key] = times
+	return allowed, max(1, int(times[0].Add(submitWindow).Sub(now).Seconds())+1)
+}
+
+func inWindow(t, now time.Time) bool {
+	return t.After(now.Add(-submitWindow))
+}
+
+const rateLimitedJSON = `{"detail":"요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요.","retry_after":%d}`
+
+func rateLimited(resetAfter int) *extprocv3.ProcessingResponse {
+	reset := strconv.Itoa(resetAfter)
+	var headers []*corev3.HeaderValueOption
+	for _, h := range [][2]string{
+		{"content-type", "application/json"},
+		{"retry-after", reset},
+		{"x-ratelimit-limit", strconv.Itoa(submitLimit)},
+		{"x-ratelimit-remaining", "0"},
+		{"x-ratelimit-reset", reset},
+	} {
+		headers = append(headers, &corev3.HeaderValueOption{Header: &corev3.HeaderValue{Key: h[0], RawValue: []byte(h[1])}})
+	}
+	return &extprocv3.ProcessingResponse{Response: &extprocv3.ProcessingResponse_ImmediateResponse{
+		ImmediateResponse: &extprocv3.ImmediateResponse{
+			Status:  &typev3.HttpStatus{Code: typev3.StatusCode_TooManyRequests},
+			Headers: &extprocv3.HeaderMutation{SetHeaders: headers},
+			Body:    []byte(fmt.Sprintf(rateLimitedJSON, resetAfter)),
+		},
+	}}
+}
