@@ -91,17 +91,17 @@ func count(n int) string {
 func ports() [][]string {
 	kratos := "http://" + net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort))
 	return [][]string{
-		{"프로세스", "받는 주소", "받는 요청"},
-		{"Envoy", address(layout.ListenHost, layout.ListenPort), "클라이언트의 HTTP 요청 전부"},
+		{"프로세스", "수신 주소", "수신하는 요청"},
+		{"Envoy", address(layout.ListenHost, layout.ListenPort), "클라이언트의 모든 HTTP 요청"},
 		{"policy 서비스", address(layout.PolicyHost, layout.PolicyPort), "Envoy의 ext_proc gRPC(HTTP/2)"},
 		{"Kratos 공개 API", address(layout.KratosHost, layout.KratosPort),
-			code(layout.IdentityPrefix) + "로 시작하는 요청(접두사를 뗀 경로), policy 서비스의 " + code(kratos+"/sessions/whoami")},
-		{"Hydra 공개 API", address(layout.HydraHost, layout.HydraPort), "그 밖의 요청(경로 그대로)"},
+			code(layout.IdentityPrefix) + "로 시작하는 요청(접두사 제거), policy 서비스의 " + code(kratos+"/sessions/whoami")},
+		{"Hydra 공개 API", address(layout.HydraHost, layout.HydraPort), "나머지 요청(경로 유지)"},
 	}
 }
 
 func paths() [][]string {
-	rows := [][]string{{"요청 경로", "대상", "대상 경로"}}
+	rows := [][]string{{"요청 경로", "전달 대상", "전달되는 경로"}}
 	for _, path := range []string{
 		"/identity/self-service/login/api",
 		"/identity/self-service/login?flow=f",
@@ -128,30 +128,30 @@ func headers() [][]string {
 		names = append(names, name)
 	}
 	slices.Sort(names)
-	rows := [][]string{{"Kratos로 넘기는 요청 헤더"}}
+	rows := [][]string{{"Kratos로 전달하는 요청 헤더"}}
 	for _, name := range names {
 		cell := code(name)
 		if name == "authorization" {
-			cell += "(GET 밖의 설정 제출에서는 지운다)"
+			cell += "(설정 변경의 GET 이외 요청에서는 제거)"
 		}
 		rows = append(rows, []string{cell})
 	}
-	return append(rows, []string{code(policy.KratosForwardHeadersEnv.Name) + "에 둔 헤더"})
+	return append(rows, []string{code(policy.KratosForwardHeadersEnv.Name) + "에 지정한 헤더"})
 }
 
 func submitPaths() [][]string {
 	return [][]string{
-		{"제출", "Kratos 쪽 경로"},
+		{"플로우", "Kratos 경로"},
 		{"로그인", code(layout.LoginSubmitPath)},
-		{"가입", code(layout.RegistrationSubmitPath)},
-		{"인증", code(layout.VerificationSubmitPath)},
-		{"복구", code(layout.RecoverySubmitPath)},
-		{"설정", code(layout.SettingsSubmitPath)},
+		{"회원 가입", code(layout.RegistrationSubmitPath)},
+		{"이메일 인증", code(layout.VerificationSubmitPath)},
+		{"계정 복구", code(layout.RecoverySubmitPath)},
+		{"설정 변경", code(layout.SettingsSubmitPath)},
 	}
 }
 
 func env() [][]string {
-	rows := [][]string{{"이름", "기본값", "효과"}}
+	rows := [][]string{{"이름", "기본값", "설명"}}
 	for _, v := range policy.EnvVars {
 		def := "없음"
 		if v.Default != "" {
@@ -164,46 +164,46 @@ func env() [][]string {
 
 func envoy() [][]string {
 	return [][]string{
-		{"구간", "상한", "초과 시"},
-		{"요청을 받기 시작해 Kratos·Hydra로 다 넘길 때까지(policy 서비스를 기다리는 시간 포함)", seconds(layout.RequestTimeout), "Envoy가 408로 답한다"},
-		{"policy 서비스가 메시지 하나에 답하기까지", seconds(layout.MessageTimeout), "요청을 넘기지 않고 Envoy가 504로 답한다"},
-		{"Kratos에 연결하기까지", seconds(layout.KratosConnectTimeout), "Envoy가 503으로 답한다"},
-		{"Kratos가 응답하기까지", seconds(layout.KratosResponseTimeout), "Envoy가 504로 답한다"},
-		{"Kratos로 가는 요청 본문", count(layout.KratosMaxRequestBytes) + "바이트", "Kratos에 넘기지 않고 Envoy가 413으로 답한다"},
+		{"구간", "제한", "초과 시 응답"},
+		{"요청 수신 시작부터 Kratos, Hydra로 전달 완료까지(policy 서비스 대기 시간 포함)", seconds(layout.RequestTimeout), "408"},
+		{"policy 서비스의 메시지당 응답 시간", seconds(layout.MessageTimeout), "504(요청을 전달하지 않음)"},
+		{"Kratos 연결 시간", seconds(layout.KratosConnectTimeout), "503"},
+		{"Kratos 응답 시간", seconds(layout.KratosResponseTimeout), "504"},
+		{"Kratos로 가는 요청의 본문 크기", count(layout.KratosMaxRequestBytes) + "바이트", "413(요청을 전달하지 않음)"},
 	}
 }
 
 func outbound() [][]string {
 	kratos := "http://" + net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort))
 	return [][]string{
-		{"요청", "보내는 시점", "시간 상한", "실패 시"},
-		{code("GET "+kratos+"/sessions/whoami") + "(X-Session-Token)", "GET 밖의 설정 제출",
-			"연결 " + seconds(policy.WhoamiConnectTimeout) + ", 응답 " + seconds(policy.WhoamiTimeout), "제출을 넘기지 않는다"},
-		{code("POST <"+policy.TurnstileVerifyURLEnv.Name+">") + "(secret, response 폼)", "게스트 제출",
-			"연결 " + seconds(policy.TurnstileConnectTimeout) + ", 응답 " + seconds(policy.TurnstileTimeout), "제출을 넘기지 않는다"},
+		{"호출", "호출 시점", "제한 시간", "실패 시 처리"},
+		{code("GET "+kratos+"/sessions/whoami") + "(X-Session-Token)", "설정 변경의 GET 이외 요청",
+			"연결 " + seconds(policy.WhoamiConnectTimeout) + ", 응답 " + seconds(policy.WhoamiTimeout), "요청을 전달하지 않음"},
+		{code("POST <"+policy.TurnstileVerifyURLEnv.Name+">") + "(secret, response 폼)", "게스트 요청",
+			"연결 " + seconds(policy.TurnstileConnectTimeout) + ", 응답 " + seconds(policy.TurnstileTimeout), "요청을 전달하지 않음"},
 		{code("POST <"+policy.MailSubmitHookURLEnv.Name+">") +
-			"(본문 `{}`, " + code(policy.MailSubmitHookHeaderEnv.Name) + "의 헤더)",
-			"메일을 큐에 넣는 POST에 Kratos가 200이나 303으로 답했을 때(" + code(policy.MailSubmitHookURLEnv.Name) + "가 있을 때만)",
-			seconds(policy.MailSubmitHookTimeout), "로그를 남기고 응답은 그대로 내보낸다"},
+			"(본문 `{}`, " + code(policy.MailSubmitHookHeaderEnv.Name) + " 헤더 포함)",
+			"메일 발송이 필요한 POST 요청에 Kratos가 200 또는 303으로 응답했을 때(" + code(policy.MailSubmitHookURLEnv.Name) + " 설정 시)",
+			seconds(policy.MailSubmitHookTimeout), "로그를 남기고 응답은 그대로 전달"},
 	}
 }
 
 func rateLimits() [][]string {
 	window := seconds(policy.SubmitWindow)
 	return [][]string{
-		{"세는 단위", "한도"},
-		{"메서드, 클라이언트 IP", window + "에 " + strconv.Itoa(policy.SubmitLimit) + "번"},
-		{"메서드, 클라이언트 IP, 제출 경로, 식별자", window + "에 " + strconv.Itoa(policy.IdentifierSubmitLimit) + "번"},
-		{"메서드, 설정 제출 세션의 identity(없으면 클라이언트 IP)", window + "에 " + strconv.Itoa(policy.SettingsSubmitLimit) + "번"},
+		{"집계 단위", "허용 횟수"},
+		{"메서드, 클라이언트 IP", window + "당 " + strconv.Itoa(policy.SubmitLimit) + "회"},
+		{"메서드, 클라이언트 IP, 제출 경로, 식별자", window + "당 " + strconv.Itoa(policy.IdentifierSubmitLimit) + "회"},
+		{"메서드, 설정 변경 세션의 identity(없으면 클라이언트 IP)", window + "당 " + strconv.Itoa(policy.SettingsSubmitLimit) + "회"},
 	}
 }
 
 func turnstile() [][]string {
 	return [][]string{
 		{"항목", "값"},
-		{"X-Turnstile-Token 길이 상한", count(policy.TurnstileTokenMaxLength) + "바이트"},
-		{"받은 토큰을 다시 받지 않는 시간", seconds(policy.SpentTokenTTL)},
-		{"기억하는 토큰 수 상한(넘치면 오래된 것부터 지운다)", count(policy.SpentTokenMax) + "개"},
+		{"X-Turnstile-Token 최대 길이", count(policy.TurnstileTokenMaxLength) + "바이트"},
+		{"사용된 토큰의 재사용 차단 시간", seconds(policy.SpentTokenTTL)},
+		{"저장하는 토큰의 최대 개수(초과 시 오래된 것부터 삭제)", count(policy.SpentTokenMax) + "개"},
 	}
 }
 
@@ -222,13 +222,13 @@ func status(r policy.Response) string {
 }
 
 func checks() [][]string {
-	rows := [][]string{{"순서", "단계", "대상 요청과 처리", "거절 응답", "설정 환경 변수"}}
+	rows := [][]string{{"순서", "단계", "대상 요청과 처리", "거부 응답", "관련 환경 변수"}}
 	for i, step := range policy.CheckSteps {
 		var refusals []string
 		for _, r := range step.Responses {
 			refusals = append(refusals, status(r))
 		}
-		setting := "없음(늘 본다)"
+		setting := "없음(항상 적용)"
 		if step.Setting != nil {
 			setting = code(step.Setting.Name)
 		}

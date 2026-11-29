@@ -1,7 +1,7 @@
 <!-- go run ./cmd/docgen docs/_generated 가 만든다. 손으로 고치지 않는다 -->
 
-| 요청 | 보내는 시점 | 시간 상한 | 실패 시 |
+| 호출 | 호출 시점 | 제한 시간 | 실패 시 처리 |
 | --- | --- | --- | --- |
-| `GET http://127.0.0.1:4433/sessions/whoami`(X-Session-Token) | GET 밖의 설정 제출 | 연결 3초, 응답 15초 | 제출을 넘기지 않는다 |
-| `POST <TURNSTILE_VERIFY_URL>`(secret, response 폼) | 게스트 제출 | 연결 3초, 응답 5초 | 제출을 넘기지 않는다 |
-| `POST <MAIL_SUBMIT_HOOK_URL>`(본문 `{}`, `MAIL_SUBMIT_HOOK_HEADER`의 헤더) | 메일을 큐에 넣는 POST에 Kratos가 200이나 303으로 답했을 때(`MAIL_SUBMIT_HOOK_URL`가 있을 때만) | 10초 | 로그를 남기고 응답은 그대로 내보낸다 |
+| `GET http://127.0.0.1:4433/sessions/whoami`(X-Session-Token) | 설정 변경의 GET 이외 요청 | 연결 3초, 응답 15초 | 요청을 전달하지 않음 |
+| `POST <TURNSTILE_VERIFY_URL>`(secret, response 폼) | 게스트 요청 | 연결 3초, 응답 5초 | 요청을 전달하지 않음 |
+| `POST <MAIL_SUBMIT_HOOK_URL>`(본문 `{}`, `MAIL_SUBMIT_HOOK_HEADER` 헤더 포함) | 메일 발송이 필요한 POST 요청에 Kratos가 200 또는 303으로 응답했을 때(`MAIL_SUBMIT_HOOK_URL` 설정 시) | 10초 | 로그를 남기고 응답은 그대로 전달 |

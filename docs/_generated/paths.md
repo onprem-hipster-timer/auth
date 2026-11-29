@@ -1,6 +1,6 @@
 <!-- go run ./cmd/docgen docs/_generated 가 만든다. 손으로 고치지 않는다 -->
 
-| 요청 경로 | 대상 | 대상 경로 |
+| 요청 경로 | 전달 대상 | 전달되는 경로 |
 | --- | --- | --- |
 | `/identity/self-service/login/api` | Kratos | `/self-service/login/api` |
 | `/identity/self-service/login?flow=f` | Kratos | `/self-service/login?flow=f` |
