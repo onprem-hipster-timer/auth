@@ -36,8 +36,11 @@ func main() {
 				os.Getenv(policy.TurnstileSecretKeyEnv.Name),
 			),
 		}
-		if guest.SchemaID == "" || os.Getenv(policy.TurnstileSecretKeyEnv.Name) == "" {
-			log.Fatalf("%s=true에는 %s와 %s 값이 필요함", policy.GuestEnabledEnv.Name, policy.GuestSchemaIDEnv.Name, policy.TurnstileSecretKeyEnv.Name)
+		if guest.SchemaID == "" {
+			log.Fatalf("%s=true에는 %s를 빈 값으로 둘 수 없음", policy.GuestEnabledEnv.Name, policy.GuestSchemaIDEnv.Name)
+		}
+		if os.Getenv(policy.TurnstileSecretKeyEnv.Name) == "" {
+			log.Fatalf("%s=true에는 %s 값이 필요함", policy.GuestEnabledEnv.Name, policy.TurnstileSecretKeyEnv.Name)
 		}
 	}
 	server := grpc.NewServer()
