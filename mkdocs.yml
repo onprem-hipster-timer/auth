@@ -1,0 +1,65 @@
+site_name: auth
+site_description: Envoy, policy 서비스, Ory Kratos, Ory Hydra로 이루어진 인증 서비스
+
+theme:
+  name: material
+  language: ko
+  palette:
+    - scheme: default
+      primary: teal
+      accent: teal
+      toggle:
+        icon: material/brightness-7
+        name: 다크 모드로 전환
+    - scheme: slate
+      primary: teal
+      accent: teal
+      toggle:
+        icon: material/brightness-4
+        name: 라이트 모드로 전환
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - search.highlight
+    - content.code.copy
+
+plugins:
+  - search
+  - include-markdown
+
+validation:
+  anchors: warn
+
+# docgen이 만든 표는 페이지가 include-markdown으로 싣는다
+exclude_docs: |
+  /_generated/
+
+markdown_extensions:
+  - pymdownx.highlight
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - tables
+  - toc:
+      permalink: true
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+
+nav:
+  - 소개: index.md
+  - 적용 가이드:
+    - 구성과 요청 경로: operate/architecture.md
+    - 설정: operate/configuration.md
+    - 상한과 응답: operate/limits.md
+    - 로그와 바깥 호출: operate/logs-and-outbound.md
+    - 이미지와 Envoy 설정: operate/build.md
+    - 버전 올리기: operate/upgrades.md
+  - 기여 가이드:
+    - 저장소 구조: contribute/structure.md
+    - 검사 실행: contribute/checks.md
+    - 규칙 추가와 변경: contribute/rules.md
+    - 의존성 올리기: contribute/dependencies.md

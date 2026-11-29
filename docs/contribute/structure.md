@@ -1,0 +1,75 @@
+# 저장소 구조
+
+이 저장소는 Go 모듈 하나입니다. 실행 파일은 `cmd/` 아래 셋이고, 공통 코드는 `internal/` 아래 둘입니다. 패키지와 함수의 설명은 코드의 주석에 있습니다.
+
+## 디렉터리
+
+| 경로 | 내용 |
+| --- | --- |
+| `cmd/policy` | policy 서비스의 `main`. 환경 변수를 읽어 ext_proc gRPC 서버를 띄웁니다 |
+| `cmd/envoyconfig` | Envoy 부트스트랩 설정을 만들어 `deploy/envoy.json`에 씁니다 |
+| `cmd/docgen` | 문서 사이트의 값 표를 만들어 `docs/_generated/`에 씁니다 |
+| `internal/layout` | 여러 실행 파일이 함께 쓰는 주소, 포트, 경로 접두사, 제출 경로, Envoy의 시간·본문 상한 |
+| `internal/policy` | ext_proc 서버와 검사 규칙 |
+| `deploy/envoy.json` | `cmd/envoyconfig`가 만든 Envoy 설정 |
+| `integration/` | Envoy, Kratos, Hydra 이미지로 돌리는 통합 테스트와 그 compose 파일, Kratos·Hydra 설정 |
+| `docs/`, `mkdocs.yml` | 이 문서 사이트 |
+| `requirements-docs.in`, `requirements-docs.txt` | 문서 빌드 도구와 그 고정 버전 |
+| `.github/workflows/ci.yml` | CI |
+| `.github/dependabot.yml` | 의존성 자동 올리기 |
+
+## 프로세스
+
+| 프로세스 | 코드 | 역할 |
+| --- | --- | --- |
+| Envoy | `deploy/envoy.json` | 요청을 받아 policy 서비스에 묻고 Kratos나 Hydra로 넘깁니다 |
+| policy 서비스 | `cmd/policy`, `internal/policy` | Kratos로 가는 요청을 검사하고, 메일 제출 뒤 courier 잡 실행을 요청하고, 접근 기록을 남깁니다 |
+| Kratos | `integration/kratos/` (테스트 설정) | identity와 셀프서비스 플로우 |
+| Hydra | `integration/hydra/` (테스트 설정) | OAuth 2.0, OpenID Connect |
+
+요청이 지나는 길은 [구성과 요청 경로](../operate/architecture.md)에 있습니다.
+
+## internal/policy의 파일
+
+| 파일 | 내용 |
+| --- | --- |
+| `server.go` | ext_proc 스트림 처리. 요청 헤더·본문, 응답 헤더·본문 단계마다 할 일 |
+| `check.go` | 검사 단계 `CheckSteps`와 거절 응답 |
+| `headers.go` | Kratos로 넘기는 요청 헤더 |
+| `query.go` | 셀프서비스 제출 경로와 쿼리 문자열 검사 |
+| `body.go` | 본문 표현 검사, 식별자 찾기와 맞추기 |
+| `limit.go` | 요청 한도와 클라이언트 IP |
+| `session.go` | Kratos whoami와 설정 제출 검사 |
+| `guest.go` | 게스트 handle 로그인, Turnstile 단계, 게스트 주소 검사 |
+| `turnstile.go` | Turnstile siteverify 호출과 받은 토큰 기록 |
+| `oidc.go` | 소셜 로그인 제출의 `traits.email` 빼기 |
+| `courier.go` | Cloud Run 잡 실행 요청 |
+| `audit.go` | 접근 기록 |
+| `env.go` | policy 서비스가 읽는 환경 변수 |
+
+## 코드가 따르는 규칙
+
+### 공통 값은 internal/layout에 둔다
+
+주소, 포트, 경로 접두사, 제출 경로, Envoy의 상한처럼 둘 이상의 실행 파일이 쓰는 값은 `internal/layout`의 상수입니다. Envoy 설정, policy 서비스, 문서 표가 같은 상수를 읽습니다.
+
+### 만든 파일은 손으로 고치지 않는다
+
+`deploy/envoy.json`과 `docs/_generated/`는 생성기가 만듭니다. 바꾸려면 생성기나 그 생성기가 읽는 코드를 고치고 다시 만듭니다. `go test`가 저장소의 파일과 생성 결과를 비교합니다(`cmd/envoyconfig/main_test.go`, `cmd/docgen/main_test.go`).
+
+```bash
+go run ./cmd/envoyconfig deploy/envoy.json
+go run ./cmd/docgen docs/_generated
+```
+
+### 읽기는 표준 라이브러리로 한다
+
+경로, 쿼리 문자열, 폼, 미디어 타입, JSON, IP 주소는 표준 라이브러리(`net/url`, `mime`, `encoding/json/v2`, `net/netip`)로 읽습니다. 직접 쪼개는 파서는 쓰지 않습니다.
+
+### 버리는 오류는 코드에 적는다
+
+응답 본문 닫기처럼 쓰지 않는 오류는 `_ =`로 버린다고 적습니다. golangci-lint가 확인하지 않은 오류를 찾습니다.
+
+### 테스트 이름은 한국어 문장이다
+
+`t.Run`의 이름은 상황과 결과를 담은 한국어 문장입니다. 예: `"2MB chunked 로그인 제출은 Kratos에 닿지 않고 Envoy가 413으로 답한다"`.
