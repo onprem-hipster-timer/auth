@@ -1,10 +1,10 @@
 # 의존성 갱신
 
-Go 모듈, Compose 파일의 이미지, GitHub Actions는 Dependabot이 갱신합니다. 그 외의 항목은 직접 갱신해야 합니다. 어느 경우든 PR의 CI에서 [검사 실행](checks.md)의 모든 검사가 실행됩니다.
+Go 모듈, Compose 파일의 이미지, GitHub Actions는 Dependabot이 갱신합니다. 그 외의 항목은 직접 갱신해야 합니다.
 
 ## Dependabot
 
-`.github/dependabot.yml` 설정에 따라 매주 PR이 생성됩니다. 새 버전은 출시 후 일정 기간이 지난 뒤에 반영됩니다.
+`.github/dependabot.yml` 설정에 따라 매주 PR이 생성됩니다.
 
 | 대상 | 범위 |
 | --- | --- |
@@ -30,7 +30,7 @@ policy 서비스는 Kratos의 다음 동작에 의존합니다. 릴리스 노트
 
 ### Go 버전
 
-Go 버전을 올릴 때는 `go.mod`의 `go` 지시문과 `integration/compose.yaml`의 `golang` 이미지를 같은 버전으로 함께 변경합니다. CI는 `go.mod`에 지정된 버전의 Go를 설치하고, 통합 테스트는 `golang` 이미지에서 실행되기 때문입니다.
+Go 버전을 올릴 때는 `go.mod`의 `go` 지시문과 `integration/compose.yaml`의 `golang` 이미지를 같은 버전으로 함께 변경합니다.
 
 ### CI에서 `go run`으로 실행하는 도구
 

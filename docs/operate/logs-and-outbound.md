@@ -1,10 +1,10 @@
 # 로그와 외부 호출
 
-policy 서비스는 접근 기록을 표준 출력에, 그 외의 로그를 표준 오류에 한 줄씩 출력합니다. 외부로는 Kratos whoami를 호출하며, 선택 기능을 사용하면 Turnstile siteverify와 메일 제출 훅 URL도 호출합니다.
+policy 서비스는 접근 기록을 표준 출력에, 그 외의 로그를 표준 오류에 한 줄씩 출력합니다.
 
 ## 접근 기록
 
-로그인이나 회원 가입 POST 요청에 Kratos가 200으로 응답하면, policy 서비스는 표준 출력에 JSON 한 줄을 기록합니다. 응답은 변경하지 않습니다.
+로그인이나 회원 가입 POST 요청에 Kratos가 200으로 응답하면, policy 서비스는 표준 출력에 JSON 한 줄을 기록합니다.
 
 ```json
 {"audit":"account_access","event":"login","identity_id":"9dbffebd-0c29-484f-a914-4cd7a9d98e7d","ip":"203.0.113.5","at":"2026-11-29T13:53:55.609861+00:00"}
@@ -37,17 +37,9 @@ policy 서비스는 접근 기록을 표준 출력에, 그 외의 로그를 표�
 
 {% include-markdown "../_generated/outbound.md" %}
 
-세 호출 모두 리다이렉트를 따라가지 않습니다.
-
-### Kratos whoami
-
-같은 네임스페이스에 있는 Kratos 공개 API를 호출합니다. 클라이언트가 보낸 `X-Session-Token`을 그대로 전달하며, 별도의 인증 정보는 필요하지 않습니다.
-
 ### Turnstile siteverify(선택)
 
-게스트 기능을 활성화했을 때만 호출합니다. `TURNSTILE_VERIFY_URL`로 `secret`(`TURNSTILE_SECRET_KEY`)과 `response`(토큰)를 폼 형식으로 POST합니다. 클라이언트 IP는 전송하지 않습니다. policy 서비스에서 이 주소로 나가는 연결이 허용되어 있어야 합니다.
-
-응답이 200이고 JSON의 `success`가 `true`이면 검증에 성공한 것입니다. 연결할 수 없거나, 응답이 200이 아니거나, `success`가 불리언 값이 아니면 검증을 수행할 수 없는 것으로 처리합니다.
+게스트 기능을 활성화했을 때만 호출합니다. `TURNSTILE_VERIFY_URL`로 `secret`(`TURNSTILE_SECRET_KEY`)과 `response`(토큰)를 폼 형식으로 POST합니다. policy 서비스에서 이 주소로 나가는 연결이 허용되어 있어야 합니다.
 
 ### 메일 제출 훅(선택)
 

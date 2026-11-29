@@ -32,7 +32,7 @@ flowchart LR
 
 {% include-markdown "../_generated/ports.md" %}
 
-네임스페이스 외부에서 접근할 수 있는 것은 Envoy뿐입니다. Envoy에는 Kratos와 Hydra의 관리 API로 가는 경로가 없고([컨테이너 구성](running.md#컨테이너-구성)), Envoy 관리 인터페이스는 비활성화되어 있습니다.
+네임스페이스 외부에서 접근할 수 있는 것은 Envoy뿐입니다. Kratos와 Hydra의 관리 API는 Envoy를 통해 접근할 수 없습니다.
 
 ## 앞단 프록시 요구 사항
 
@@ -43,14 +43,12 @@ Envoy는 평문 HTTP만 받습니다. TLS는 Envoy 앞단의 프록시에서 처
 | `X-Forwarded-Proto` | Kratos와 Hydra로 그대로 전달됩니다. 없으면 Envoy가 `http`로 설정합니다 |
 | `CLIENT_IP_HEADER`에 지정한 헤더 | policy 서비스가 요청 제한과 접근 기록에 사용할 클라이언트 주소를 여기서 읽습니다. 값이 쉼표로 구분되어 있으면 마지막 항목을 사용합니다 |
 
-`CLIENT_IP_HEADER`를 설정하지 않으면 policy 서비스는 요청 헤더를 신뢰하지 않고 Envoy에 연결한 상대의 주소를 클라이언트 주소로 사용합니다. 설정했더라도 요청에 해당 헤더가 없거나 마지막 항목이 비어 있으면 마찬가지입니다.
-
 !!! warning "앞단 프록시 사용 시 클라이언트 주소"
     `CLIENT_IP_HEADER`를 설정하지 않으면 앞단 프록시를 거친 요청이 모두 프록시 주소 하나로 집계되어, 전체 클라이언트가 요청 제한 하나를 나눠 쓰게 됩니다. 앞단 프록시가 클라이언트 주소를 담아 보내는 헤더의 이름을 `CLIENT_IP_HEADER`에 지정하세요. 프록시가 이 헤더를 덮어쓰거나 값 끝에 주소를 추가하도록 설정되어 있어야, 클라이언트가 같은 헤더를 보내더라도 프록시가 넣은 값이 사용됩니다.
 
 ## 경로 구분
 
-Envoy는 경로를 정규화한 다음 `/identity/`로 시작하는지 확인합니다. 대소문자를 구분합니다. `/identity/`로 시작하면 접두사를 제거한 경로를 Kratos로 전달하고, 그렇지 않으면 경로를 그대로 Hydra로 전달합니다. 쿼리 문자열은 변경하지 않습니다.
+Envoy는 경로를 정규화한 다음 `/identity/`로 시작하는지 확인합니다. 대소문자를 구분합니다. `/identity/`로 시작하면 접두사를 제거한 경로를 Kratos로 전달하고, 그렇지 않으면 경로를 그대로 Hydra로 전달합니다.
 
 {% include-markdown "../_generated/paths.md" %}
 
@@ -90,15 +88,13 @@ sequenceDiagram
     end
 ```
 
-policy 서비스는 셀프서비스 제출 경로로 들어온 GET 이외의 요청만 본문까지 받아 검사하고, 나머지 요청은 헤더만으로 검사합니다. 본문이 없는 제출 요청은 빈 본문으로 처리합니다. 검사 단계와 순서는 [제한과 응답](limits.md#검사-순서)을 참고하세요.
+policy 서비스는 셀프서비스 제출 경로로 들어온 GET 이외의 요청만 본문까지 받아 검사하고, 나머지 요청은 헤더만으로 검사합니다. 검사 단계와 순서는 [제한과 응답](limits.md#검사-순서)을 참고하세요.
 
 ### Kratos로 전달되는 헤더
 
 policy 서비스는 아래 헤더만 Kratos로 전달하고 나머지는 모두 제거합니다. `Cookie`와 `X-Forwarded-For`도 제거 대상입니다. `CLIENT_IP_HEADER`에 지정한 헤더 역시 `KRATOS_FORWARD_HEADERS`에 추가하지 않으면 제거됩니다.
 
 {% include-markdown "../_generated/headers.md" %}
-
-Host 헤더는 Envoy가 Kratos 주소로 변경합니다.
 
 Kratos는 세션의 기기 정보(`devices[].ip_address`)에 `X-Forwarded-For`, `True-Client-IP`, `X-Real-IP` 중 전달받은 헤더의 주소를 기록합니다. 셋 다 없으면 Envoy의 주소(`127.0.0.1:<포트>`)가 기록됩니다. Kratos에 클라이언트 주소를 기록하려면 앞단 프록시가 이 중 하나를 보내도록 설정하고, 그 헤더 이름을 `KRATOS_FORWARD_HEADERS`에 추가하세요.
 

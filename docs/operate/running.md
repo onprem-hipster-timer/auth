@@ -10,11 +10,9 @@
 - TLS를 처리할 앞단 프록시. Envoy는 평문 HTTP만 받습니다.
 - 게스트 기능이나 메일 제출 훅을 사용한다면 해당 주소로 나가는 네트워크 연결([외부 호출](logs-and-outbound.md#외부-호출))
 
-네 컨테이너는 네트워크 네임스페이스 하나를 공유하며 서로 `127.0.0.1`로 통신합니다. 외부에 여는 포트는 Envoy의 포트 하나뿐입니다.
-
 ## 1. 배포 파일 복사
 
-저장소 루트에서 실행합니다. `DEPLOY`는 배포 파일을 둘 디렉터리이며, 이 디렉터리 이름이 Compose 프로젝트 이름이 됩니다.
+저장소 루트에서 실행합니다. `DEPLOY`는 배포 파일을 둘 디렉터리입니다.
 
 ```bash
 DEPLOY=../auth-deploy
@@ -24,7 +22,7 @@ cp "$DEPLOY/env.example" "$DEPLOY/.env"
 
 ## 2. 값 설정
 
-`$DEPLOY/.env`를 열어 값을 입력합니다. 필수 값이 비어 있으면 `docker compose`가 해당 변수 이름을 출력하고 실행을 중단합니다.
+`$DEPLOY/.env`를 열어 값을 입력합니다. 각 항목의 설명은 [설정 항목](configuration.md#설정-항목)을 참고하세요.
 
 ```bash
 {% include "../../deploy/env.example" %}
@@ -47,13 +45,13 @@ sed -i "s|^HYDRA_SECRETS_SYSTEM=.*|HYDRA_SECRETS_SYSTEM=$(openssl rand -hex 32)|
 !!! warning "policy 이미지 직접 빌드"
     policy 이미지는 공개 레지스트리에 배포되어 있지 않습니다. 아래 명령으로 빌드한 뒤 이미지 이름을 `POLICY_IMAGE`에 입력합니다.
 
-저장소 루트에서 CI와 동일한 명령을 실행합니다.
+저장소 루트에서 실행합니다.
 
 ```yaml
 {% include "../../.github/workflows/ci.yml" start="# docs:image:start" end="# docs:image:end" %}
 ```
 
-빌드한 이미지는 로컬 Docker에 `ko.local/policy:latest`로 등록됩니다. 같은 호스트에서 실행한다면 `POLICY_IMAGE=ko.local/policy:latest`로 설정합니다. 다른 호스트에서 실행하려면 그 호스트가 접근할 수 있는 레지스트리에 이미지를 푸시합니다. 자세한 내용은 [이미지와 Envoy 설정](build.md)을 참고하세요.
+빌드한 이미지는 로컬 Docker에 `ko.local/policy:latest`로 등록됩니다. 같은 호스트에서 실행한다면 `POLICY_IMAGE=ko.local/policy:latest`로 설정합니다. 다른 호스트에서 실행하려면 그 호스트가 접근할 수 있는 레지스트리에 이미지를 푸시합니다.
 
 ## 4. 실행
 
@@ -61,7 +59,7 @@ sed -i "s|^HYDRA_SECRETS_SYSTEM=.*|HYDRA_SECRETS_SYSTEM=$(openssl rand -hex 32)|
 docker compose -f "$DEPLOY/compose.yaml" up -d
 ```
 
-`kratos-migrate`와 `hydra-migrate`가 데이터베이스 스키마를 먼저 생성하거나 갱신하고, 완료되면 Kratos와 Hydra가 시작됩니다. 메일은 Kratos가 `KRATOS_SMTP_URI`의 SMTP 서버로 직접 발송합니다.
+`kratos-migrate`와 `hydra-migrate`가 데이터베이스 스키마를 먼저 생성하거나 갱신하고, 완료되면 Kratos와 Hydra가 시작됩니다.
 
 ## 5. 동작 확인
 
@@ -94,7 +92,7 @@ docker compose -f "$DEPLOY/compose.yaml" down
 
 ## 컨테이너 구성
 
-`deploy/compose.yaml`에 정의된 서비스입니다. 모든 이미지는 태그와 digest로 버전이 고정되어 있습니다.
+`deploy/compose.yaml`에 정의된 서비스입니다.
 
 ??? note "envoy"
     ```yaml
@@ -116,4 +114,4 @@ docker compose -f "$DEPLOY/compose.yaml" down
     {% include "../../deploy/compose.yaml" start="# docs:hydra:start" end="# docs:hydra:end" %}
     ```
 
-Kratos와 Hydra의 관리 API는 `127.0.0.1`에서만 수신하므로 같은 네트워크 네임스페이스 안에서만 접근할 수 있습니다. Envoy는 관리 API로 요청을 전달하지 않습니다. 게스트 계정을 생성하는 애플리케이션은 이 네임스페이스 안에서 Kratos 관리 API(`/admin/identities`)를 호출해야 합니다.
+Kratos와 Hydra의 관리 API는 같은 네트워크 네임스페이스 안에서만 접근할 수 있습니다. 게스트 계정을 생성하는 애플리케이션은 이 네임스페이스 안에서 Kratos 관리 API(`/admin/identities`)를 호출해야 합니다.

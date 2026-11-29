@@ -1,18 +1,16 @@
 # 제한과 응답
 
-Envoy는 요청 처리 시간과 본문 크기를 제한하고, policy 서비스는 Kratos로 가는 요청을 정해진 순서로 검사합니다.
-
 ## Envoy의 시간 및 본문 크기 제한
 
 {% include-markdown "../_generated/envoy.md" %}
 
-본문 크기 제한은 Kratos로 가는 요청에만 적용됩니다. Envoy는 본문을 모두 수신한 뒤에 policy 서비스를 호출하므로, 제한을 초과한 요청은 policy 서비스의 응답 속도와 관계없이 같은 응답을 받습니다. Hydra로 가는 요청은 본문을 버퍼링하지 않습니다.
+본문 크기 제한은 Kratos로 가는 요청에만 적용됩니다.
 
 policy 서비스에 연결할 수 없을 때의 응답은 [구성과 요청 경로](architecture.md#policy-서비스-장애)를 참고하세요.
 
 ## 검사 순서
 
-policy 서비스는 Kratos로 가는 요청을 아래 순서로 검사하며, 처음으로 거부한 단계의 응답을 반환합니다. 거부된 요청은 Kratos로 전달되지 않습니다. 환경 변수로 비활성화한 단계는 건너뜁니다.
+policy 서비스는 Kratos로 가는 요청을 아래 순서로 검사하며, 처음으로 거부한 단계의 응답을 반환합니다. 환경 변수로 비활성화한 단계는 건너뜁니다.
 
 {% include-markdown "../_generated/checks.md" %}
 
@@ -46,10 +44,8 @@ Turnstile 검증은 게스트 기능(`GUEST_ENABLED`, 기본값 비활성화)을
 
 {% include-markdown "../_generated/turnstile.md" %}
 
-`TURNSTILE_SECRET_KEY`가 Turnstile의 테스트용 비밀 키(항상 성공, 항상 실패, 이미 사용된 토큰)인 경우에는 토큰을 저장하지 않습니다. 테스트용 키를 사용하면 위젯이 항상 같은 토큰을 발급하기 때문입니다.
+`TURNSTILE_SECRET_KEY`가 Turnstile의 테스트용 비밀 키(항상 성공, 항상 실패, 이미 사용된 토큰)인 경우에는 토큰을 저장하지 않습니다.
 
 ## 오류 응답 본문
-
-policy 서비스가 직접 반환하는 응답의 `Content-Type`은 모두 `application/json`입니다.
 
 {% include-markdown "../_generated/responses.md" %}
