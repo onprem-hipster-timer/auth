@@ -12,7 +12,6 @@ import (
 
 	corev3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
-	typev3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
 	"google.golang.org/protobuf/types/known/structpb"
 
 	"github.com/onprem-hipster-timer/auth/internal/layout"
@@ -117,21 +116,11 @@ func (l *SubmitLimiter) refusal(ctx context.Context, key string, limit int) *ext
 
 func rateLimited(resetAfter, limit int) *extprocv3.ProcessingResponse {
 	reset := strconv.Itoa(resetAfter)
-	var headers []*corev3.HeaderValueOption
-	for _, h := range [][2]string{
-		{contentTypeHeader, jsonMediaType},
-		{"retry-after", reset},
-		{"x-ratelimit-limit", strconv.Itoa(limit)},
-		{"x-ratelimit-remaining", "0"},
-		{"x-ratelimit-reset", reset},
-	} {
-		headers = append(headers, &corev3.HeaderValueOption{Header: &corev3.HeaderValue{Key: h[0], RawValue: []byte(h[1])}})
-	}
-	return &extprocv3.ProcessingResponse{Response: &extprocv3.ProcessingResponse_ImmediateResponse{
-		ImmediateResponse: &extprocv3.ImmediateResponse{
-			Status:  &typev3.HttpStatus{Code: tooManyRequests.Status},
-			Headers: &extprocv3.HeaderMutation{SetHeaders: headers},
-			Body:    []byte(fmt.Sprintf(tooManyRequests.Body, resetAfter)),
-		},
-	}}
+	return immediate(tooManyRequests.Status, fmt.Sprintf(tooManyRequests.Body, resetAfter),
+		headerValue(contentTypeHeader, jsonMediaType),
+		headerValue("retry-after", reset),
+		headerValue("x-ratelimit-limit", strconv.Itoa(limit)),
+		headerValue("x-ratelimit-remaining", "0"),
+		headerValue("x-ratelimit-reset", reset),
+	)
 }

@@ -29,7 +29,6 @@ import (
 	corev3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	extprocconfigv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
-	typev3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
 	"google.golang.org/protobuf/types/known/structpb"
 
 	"github.com/onprem-hipster-timer/auth/internal/layout"
@@ -141,9 +140,7 @@ func (s *Server) onRequestHeadersMessage(
 	method := header(headers, ":method")
 	path, toKratos := layout.KratosPath(header(headers, ":path"))
 	if !toKratos {
-		return &extprocv3.ProcessingResponse{Response: &extprocv3.ProcessingResponse_RequestHeaders{
-			RequestHeaders: &extprocv3.HeadersResponse{},
-		}}
+		return continueRequestHeaders(nil, nil)
 	}
 	pathOnly := strings.SplitN(path, "?", 2)[0]
 	*r = request{
@@ -159,13 +156,7 @@ func (s *Server) onRequestHeadersMessage(
 	if method == http.MethodPost {
 		r.accessEvent = accessEvents[r.submitPath]
 	}
-	resp := s.onRequestHeaders(ctx, r, msg.GetEndOfStream())
-	if continued := resp.GetRequestHeaders(); continued != nil {
-		continued.Response = &extprocv3.CommonResponse{HeaderMutation: &extprocv3.HeaderMutation{
-			RemoveHeaders: removedHeaders(headers, s.ForwardHeaders),
-		}}
-	}
-	return resp
+	return s.onRequestHeaders(ctx, r, msg.GetEndOfStream(), removingHeaders(removedHeaders(headers, s.ForwardHeaders)))
 }
 
 // onResponseHeaders는 Kratos 응답 상태를 기억하고, 메일 제출이 성공했으면 Courier.Start를 부른다.
@@ -178,9 +169,7 @@ func (s *Server) onResponseHeaders(
 			log.Printf("메일 제출 훅 요청 실패: %v", err)
 		}
 	}
-	return &extprocv3.ProcessingResponse{Response: &extprocv3.ProcessingResponse_ResponseHeaders{
-		ResponseHeaders: &extprocv3.HeadersResponse{},
-	}}
+	return continueResponseHeaders()
 }
 
 // onResponseBody는 Kratos가 200으로 답한 로그인·가입 응답 본문을 다 받으면 접근 기록을 남긴다.
@@ -188,12 +177,13 @@ func (s *Server) onResponseBody(r *request, body *extprocv3.HttpBody) *extprocv3
 	if r.accessEvent != "" && r.status == "200" && body.GetEndOfStream() {
 		s.recordAccess(r, body.GetBody())
 	}
-	return &extprocv3.ProcessingResponse{Response: &extprocv3.ProcessingResponse_ResponseBody{
-		ResponseBody: &extprocv3.BodyResponse{},
-	}}
+	return continueResponseBody()
 }
 
-func (s *Server) onRequestHeaders(ctx context.Context, r *request, endOfStream bool) *extprocv3.ProcessingResponse {
+// onRequestHeaders는 요청 헤더 단계의 응답이다. 거부하지 않으면 common을 적용하고 필요한 단계를 켠다.
+func (s *Server) onRequestHeaders(
+	ctx context.Context, r *request, endOfStream bool, common *extprocv3.CommonResponse,
+) *extprocv3.ProcessingResponse {
 	mode := &extprocconfigv3.ProcessingMode{}
 	if r.readsBody() && !endOfStream {
 		mode.RequestBodyMode = extprocconfigv3.ProcessingMode_BUFFERED
@@ -208,10 +198,7 @@ func (s *Server) onRequestHeaders(ctx context.Context, r *request, endOfStream b
 		// 본문은 Envoy의 버퍼 한도까지만 모아 받는다. 한도를 넘는 응답은 나머지를 policy를 거치지 않고 내보낸다
 		mode.ResponseBodyMode = extprocconfigv3.ProcessingMode_BUFFERED_PARTIAL
 	}
-	return &extprocv3.ProcessingResponse{
-		Response:     &extprocv3.ProcessingResponse_RequestHeaders{RequestHeaders: &extprocv3.HeadersResponse{}},
-		ModeOverride: mode,
-	}
+	return continueRequestHeaders(common, mode)
 }
 
 func (s *Server) onRequestBody(ctx context.Context, r *request, body []byte) *extprocv3.ProcessingResponse {
@@ -219,17 +206,10 @@ func (s *Server) onRequestBody(ctx context.Context, r *request, body []byte) *ex
 	if refusal != nil {
 		return refusal
 	}
-	common := &extprocv3.CommonResponse{}
 	if !bytes.Equal(cleaned, body) {
-		// Envoy는 Content-Length가 바꾼 본문의 길이와 다르면 넘기지 않는다
-		common.HeaderMutation = &extprocv3.HeaderMutation{SetHeaders: []*corev3.HeaderValueOption{{
-			Header: &corev3.HeaderValue{Key: "content-length", RawValue: []byte(strconv.Itoa(len(cleaned)))},
-		}}}
-		common.BodyMutation = &extprocv3.BodyMutation{Mutation: &extprocv3.BodyMutation_Body{Body: cleaned}}
+		return continueRequestBody(replacingBody(cleaned))
 	}
-	return &extprocv3.ProcessingResponse{Response: &extprocv3.ProcessingResponse_RequestBody{
-		RequestBody: &extprocv3.BodyResponse{Response: common},
-	}}
+	return continueRequestBody(&extprocv3.CommonResponse{})
 }
 
 // recordAccess는 Kratos가 200으로 답한 로그인·가입 응답 본문의 identity id로 접근 기록을 남긴다. 응답은 바꾸지 않는다.
@@ -268,15 +248,7 @@ func header(headers *corev3.HeaderMap, name string) string {
 const unreadableBodyJSON = `{"error":{"id":"invalid_request_body","code":400,"status":"Bad Request",` +
 	`"reason":"요청 본문을 읽을 수 없습니다."}}`
 
-// errorResponse는 Kratos로 넘기지 않고 resp의 상태와 JSON 본문으로 바로 답한다.
+// errorResponse는 Kratos로 전달하지 않고 resp의 상태와 JSON 본문으로 바로 응답한다.
 func errorResponse(resp Response) *extprocv3.ProcessingResponse {
-	return &extprocv3.ProcessingResponse{Response: &extprocv3.ProcessingResponse_ImmediateResponse{
-		ImmediateResponse: &extprocv3.ImmediateResponse{
-			Status: &typev3.HttpStatus{Code: resp.Status},
-			Headers: &extprocv3.HeaderMutation{SetHeaders: []*corev3.HeaderValueOption{{
-				Header: &corev3.HeaderValue{Key: contentTypeHeader, RawValue: []byte(jsonMediaType)},
-			}}},
-			Body: []byte(resp.Body),
-		},
-	}}
+	return immediate(resp.Status, resp.Body, headerValue(contentTypeHeader, jsonMediaType))
 }
