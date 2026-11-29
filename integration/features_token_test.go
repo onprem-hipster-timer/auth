@@ -96,6 +96,14 @@ func TestEnvoyWithFeaturesKratosAPITokenKeys(t *testing.T) {
 	_, keys := discovery(t)
 	current, _ := mustVerify(t, apiToken(t, session), keys)
 
+	t.Run("template 설정 값의 경로를 tokenize_as로 지정하면 Kratos의 500 응답 본문 대신 500 tokenize_failed로 응답한다", func(t *testing.T) {
+		resp := send(t, "GET", "/identity/sessions/whoami?tokenize_as="+kratosconfig.APITokenTemplate+".jwks_url",
+			http.Header{"X-Session-Token": {session}}, "")
+		if resp.status != 500 || resp.body != tokenizeFailedJSON(500) {
+			t.Fatalf("토큰 변환 응답: %d %s", resp.status, resp.body)
+		}
+	})
+
 	t.Run("게시된 JWKS에는 비밀 키 값이 없다", func(t *testing.T) {
 		if names := privateKeyParams(keys); len(names) != 0 {
 			t.Fatalf("비밀 키 값 %q", names)

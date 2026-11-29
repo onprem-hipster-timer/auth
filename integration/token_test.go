@@ -258,3 +258,15 @@ func sendTo(t *testing.T, url string) int {
 	_ = resp.Body.Close()
 	return resp.StatusCode
 }
+
+// kratosError는 Kratos 오류 응답 본문의 error.code와 error.reason이다.
+func kratosError(body string) (code int, reason string) {
+	var e struct {
+		Error struct {
+			Code   int    `json:"code"`
+			Reason string `json:"reason"`
+		} `json:"error"`
+	}
+	_ = json.Unmarshal([]byte(body), &e)
+	return e.Error.Code, e.Error.Reason
+}
