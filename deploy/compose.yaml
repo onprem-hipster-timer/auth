@@ -1,0 +1,85 @@
+# auth 배포 템플릿. 같은 디렉터리의 env.example을 .env로 복사해 값을 채우고 이 디렉터리에서 띄운다.
+#
+#   docker compose up -d
+#
+# envoy가 네트워크 네임스페이스를 갖고, 나머지는 network_mode: service:envoy로 붙어 127.0.0.1을 함께 쓴다.
+# 바깥에 여는 포트는 envoy의 것 하나다.
+services:
+  # docs:envoy:start
+  envoy:
+    image: envoyproxy/envoy:v1.40.2@sha256:8de97e654644827d62afdbf7e1d3dc9fee01a8690d410dd1c63a30dc6b6cecbb
+    command: ["-c", "/etc/envoy/envoy.json", "--log-level", "warn"]
+    volumes:
+      - ./envoy.json:/etc/envoy/envoy.json:ro
+    ports:
+      - "${AUTH_LISTEN:?AUTH_LISTEN이 필요함}:8080"
+  # docs:envoy:end
+
+  # docs:policy:start
+  policy:
+    image: ${POLICY_IMAGE:?POLICY_IMAGE가 필요함}
+    network_mode: service:envoy
+    depends_on: [envoy]
+    environment:
+      GUEST_ENABLED: ${GUEST_ENABLED:-false}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+  # docs:policy:end
+
+  # docs:kratos:start
+  # 데이터베이스 스키마를 만들거나 올리고 끝난다
+  kratos-migrate:
+    image: oryd/kratos:v26.2.0@sha256:2a13bb8d362c7a7ae33bd7c0f5168aee46921f15c916a06346db91c06dc76643
+    network_mode: service:envoy
+    depends_on: [envoy]
+    environment:
+      DSN: ${KRATOS_DSN:?KRATOS_DSN이 필요함}
+    command: ["migrate", "sql", "-e", "--yes"]
+
+  kratos:
+    image: oryd/kratos:v26.2.0@sha256:2a13bb8d362c7a7ae33bd7c0f5168aee46921f15c916a06346db91c06dc76643
+    network_mode: service:envoy
+    depends_on:
+      kratos-migrate:
+        condition: service_completed_successfully
+    environment:
+      DSN: ${KRATOS_DSN:?KRATOS_DSN이 필요함}
+      # Kratos가 만드는 주소(ui.action 등). Envoy가 /identity/ 아래를 Kratos로 넘기므로 접두사를 붙인다
+      SERVE_PUBLIC_BASE_URL: ${AUTH_PUBLIC_URL:?AUTH_PUBLIC_URL이 필요함}/identity/
+      # 브라우저 플로우가 끝나고 돌아갈 주소. 없으면 Kratos가 시작하지 않는다
+      SELFSERVICE_DEFAULT_BROWSER_RETURN_URL: ${AUTH_PUBLIC_URL:?AUTH_PUBLIC_URL이 필요함}/
+      SECRETS_DEFAULT: ${KRATOS_SECRETS_DEFAULT:?KRATOS_SECRETS_DEFAULT가 필요함}
+      SECRETS_COOKIE: ${KRATOS_SECRETS_COOKIE:?KRATOS_SECRETS_COOKIE가 필요함}
+      SECRETS_CIPHER: ${KRATOS_SECRETS_CIPHER:?KRATOS_SECRETS_CIPHER가 필요함}
+      # --watch-courier가 큐의 메일을 이 SMTP로 보낸다
+      COURIER_SMTP_CONNECTION_URI: ${KRATOS_SMTP_URI:?KRATOS_SMTP_URI가 필요함}
+    volumes:
+      - ./kratos:/etc/config/kratos:ro
+    command: ["serve", "-c", "/etc/config/kratos/kratos.yml", "--watch-courier", "--sqa-opt-out"]
+  # docs:kratos:end
+
+  # docs:hydra:start
+  # 데이터베이스 스키마를 만들거나 올리고 끝난다
+  hydra-migrate:
+    image: oryd/hydra:v26.2.0@sha256:ff67c7fb5f95074fa53374d41151713554960504b340cd3f95b09e65deaea2a9
+    network_mode: service:envoy
+    depends_on: [envoy]
+    environment:
+      DSN: ${HYDRA_DSN:?HYDRA_DSN이 필요함}
+    command: ["migrate", "sql", "-e", "--yes"]
+
+  hydra:
+    image: oryd/hydra:v26.2.0@sha256:ff67c7fb5f95074fa53374d41151713554960504b340cd3f95b09e65deaea2a9
+    network_mode: service:envoy
+    depends_on:
+      hydra-migrate:
+        condition: service_completed_successfully
+    environment:
+      DSN: ${HYDRA_DSN:?HYDRA_DSN이 필요함}
+      # 바깥에서 보는 Envoy의 루트 주소. http면 Hydra가 시작하지 않는다
+      URLS_SELF_ISSUER: ${AUTH_PUBLIC_URL:?AUTH_PUBLIC_URL이 필요함}/
+      # 없으면 discovery와 JWKS가 500으로 끝난다
+      SECRETS_SYSTEM: ${HYDRA_SECRETS_SYSTEM:?HYDRA_SECRETS_SYSTEM이 필요함}
+    volumes:
+      - ./hydra:/etc/config/hydra:ro
+    command: ["serve", "all", "-c", "/etc/config/hydra/hydra.yml", "--sqa-opt-out"]
+  # docs:hydra:end

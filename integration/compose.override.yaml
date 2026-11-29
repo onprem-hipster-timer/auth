@@ -1,0 +1,9 @@
+# 통합 테스트가 deploy/compose.yaml에 덧씌우는 것: 호스트에 포트를 열지 않고, Kratos·Hydra를 --dev로 띄운다.
+# --dev면 Kratos 관리 API가 큐에 든 메일의 본문(복구 코드)을 보여 주고, Hydra가 http issuer를 받는다
+services:
+  envoy:
+    ports: !reset []
+  kratos:
+    command: ["serve", "-c", "/etc/config/kratos/kratos.yml", "--watch-courier", "--dev", "--sqa-opt-out"]
+  hydra:
+    command: ["serve", "all", "-c", "/etc/config/hydra/hydra.yml", "--dev", "--sqa-opt-out"]

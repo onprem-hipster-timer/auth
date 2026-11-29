@@ -1,17 +1,24 @@
-# 통합 테스트: 테스트가 envoy의 네트워크 네임스페이스에서 policy 서비스를 띄우고 Envoy로 요청한다. 호스트에 여는 포트는 없다.
+# 통합 테스트: deploy/compose.yaml(배포 템플릿)에 테스트 값(test.env)과 덧씌울 것(compose.override.yaml)을 얹고,
+# 테스트가 envoy의 네트워크 네임스페이스에서 policy 서비스를 띄워 Envoy로 요청한다. 호스트에 여는 포트는 없다.
 #
 # test는 Kratos·Hydra 자리에 기록용 서버를 띄운다(TestEnvoyWithPolicy).
 #
 #   docker compose -p auth-skel -f integration/compose.yaml run --rm test
 #   docker compose -p auth-skel -f integration/compose.yaml down --volumes
 #
-# test-ory는 같은 네트워크 네임스페이스의 Kratos·Hydra 이미지(ory 프로필)로 요청한다(TestEnvoyWithKratos, TestEnvoyWithHydra).
+# test-ory는 템플릿의 Kratos·Hydra로 요청한다(TestEnvoyWithKratos, TestEnvoyWithHydra).
 # 두 실행은 같은 127.0.0.1:4433·4444를 쓰므로 사이에 down을 한다.
 #
-#   docker compose -p auth-skel -f integration/compose.yaml --profile ory run --rm test-ory
-#   docker compose -p auth-skel -f integration/compose.yaml --profile ory down --volumes
+#   docker compose -p auth-skel -f integration/compose.yaml run --rm test-ory
+#   docker compose -p auth-skel -f integration/compose.yaml down --volumes
+include:
+  - path:
+      - ../deploy/compose.yaml
+      - compose.override.yaml
+    env_file: test.env
+
 x-test: &test
-  image: golang:1.27.4
+  image: golang:1.27.4@sha256:5f1b98fa02fe396ebce2a0227a0e08309e11792915b9dd2e1f71053d7e7e6666
   network_mode: service:envoy
   working_dir: /src
   environment:
@@ -22,42 +29,13 @@ x-test: &test
     - gomod:/go/pkg/mod
 
 services:
-  envoy:
-    image: envoyproxy/envoy:v1.40.2
-    command: ["-c", "/etc/envoy/envoy.json", "--log-level", "warn"]
-    volumes:
-      - ../deploy/envoy.json:/etc/envoy/envoy.json:ro
-
   test:
     <<: *test
     depends_on: [envoy]
     command: ["go", "test", "-tags", "integration", "-count=1", "-v", "-run", "^TestEnvoyWithPolicy$$", "./integration/"]
 
-  kratos:
-    image: oryd/kratos:v26.2.0@sha256:2a13bb8d362c7a7ae33bd7c0f5168aee46921f15c916a06346db91c06dc76643
-    profiles: [ory]
-    network_mode: service:envoy
-    depends_on: [envoy]
-    environment:
-      DSN: memory
-    volumes:
-      - ./kratos:/etc/config/kratos:ro
-    command: ["serve", "-c", "/etc/config/kratos/kratos.yml", "--dev", "--sqa-opt-out"]
-
-  hydra:
-    image: oryd/hydra:v26.2.0@sha256:ff67c7fb5f95074fa53374d41151713554960504b340cd3f95b09e65deaea2a9
-    profiles: [ory]
-    network_mode: service:envoy
-    depends_on: [envoy]
-    environment:
-      DSN: memory
-    volumes:
-      - ./hydra:/etc/config/hydra:ro
-    command: ["serve", "all", "-c", "/etc/config/hydra/hydra.yml", "--dev", "--sqa-opt-out"]
-
   test-ory:
     <<: *test
-    profiles: [ory]
     depends_on: [envoy, kratos, hydra]
     command: ["go", "test", "-tags", "integration", "-count=1", "-v", "-run", "^TestEnvoyWith(Kratos|Hydra)$$", "./integration/"]
 

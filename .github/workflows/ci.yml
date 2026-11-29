@@ -55,7 +55,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # compose 파일에 적힌 Envoy 이미지로 검사한다
+      # deploy/compose.yaml에 적힌 Envoy 이미지로 검사한다
       - name: envoy --mode validate
         run: docker compose -p auth-skel -f integration/compose.yaml run --rm --no-deps envoy --mode validate -c /etc/envoy/envoy.json
 
@@ -65,12 +65,12 @@ jobs:
       - name: down
         run: docker compose -p auth-skel -f integration/compose.yaml down --volumes
 
-      - name: 통합 테스트(Kratos·Hydra 이미지)
-        run: docker compose -p auth-skel -f integration/compose.yaml --profile ory run --rm test-ory
+      - name: 통합 테스트(템플릿의 Kratos·Hydra)
+        run: docker compose -p auth-skel -f integration/compose.yaml run --rm test-ory
 
       - name: down
         if: always()
-        run: docker compose -p auth-skel -f integration/compose.yaml --profile ory down --volumes
+        run: docker compose -p auth-skel -f integration/compose.yaml down --volumes
 
   image:
     runs-on: ubuntu-latest

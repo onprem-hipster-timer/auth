@@ -1,0 +1,10 @@
+# Hydra 설정. issuer, 비밀 값, DSN은 deploy/compose.yaml이 환경 변수로 넣는다
+serve:
+  # Envoy가 /identity/ 밖의 요청을 넘기는 공개 API(internal/layout의 HydraHost·HydraPort)
+  public:
+    host: 127.0.0.1
+    port: 4444
+  # 관리 API. 같은 네트워크 네임스페이스 안에서만 닿고, Envoy는 넘기지 않는다
+  admin:
+    host: 127.0.0.1
+    port: 4445
