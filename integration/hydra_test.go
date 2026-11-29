@@ -8,19 +8,24 @@ import (
 	"strings"
 	"testing"
 
-	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 	"google.golang.org/grpc"
 
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
-func TestEnvoyWithHydra(t *testing.T) {
-	policyServer := grpc.NewServer()
-	extprocv3.RegisterExternalProcessorServer(policyServer, &policy.Server{Courier: &policy.MailSubmitHook{}, Limiter: policy.NewSubmitLimiter(policy.NewMemoryLimitStore())})
+// startHydraPolicy는 규칙을 켜지 않은 policy 서비스를 띄우고 그 gRPC 서버를 반환한다. 테스트가 끝나면 멈춘다.
+func startHydraPolicy(t *testing.T) *grpc.Server {
+	t.Helper()
+	policyServer := policy.NewGRPCServer(&policy.Server{Courier: &policy.MailSubmitHook{}, Limiter: policy.NewSubmitLimiter(policy.NewMemoryLimitStore())})
 	policyListener := listen(t, layout.PolicyPort)
 	go func() { _ = policyServer.Serve(policyListener) }()
 	t.Cleanup(policyServer.Stop)
+	return policyServer
+}
+
+func TestEnvoyWithHydra(t *testing.T) {
+	startHydraPolicy(t)
 	waitForEnvoy(t, "/health/ready")
 	waitForEnvoy(t, "/identity/health/ready")
 

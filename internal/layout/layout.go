@@ -63,3 +63,19 @@ const KratosMaxRequestBytes = 1 << 20
 
 // RequestTimeout은 Envoy가 요청을 다 받아 넘기기까지 기다리는 시간이다: policy 서비스의 한 메시지(MessageTimeout)에 본문을 보내는 시간의 여유를 더한다.
 const RequestTimeout = 60 * time.Second
+
+// HealthPath는 Envoy가 policy 서비스, Kratos, Hydra로 전달하지 않고 직접 응답하는 상태 확인 경로다. 세 대상이 모두 정상이면
+// 200, 하나라도 비정상이면 503으로 응답한다. 쿼리 문자열이 붙은 경로는 다른 경로처럼 Hydra로 전달한다.
+const HealthPath = "/healthz"
+
+// UpstreamHealthPath는 Envoy가 Kratos와 Hydra의 상태를 검사하는 GET 경로다.
+const UpstreamHealthPath = "/health/ready"
+
+// Envoy가 policy 서비스(gRPC 상태 확인 프로토콜), Kratos와 Hydra(GET UpstreamHealthPath)를 검사하는 간격, 응답 제한 시간,
+// 비정상과 정상으로 바꾸는 연속 실패·성공 횟수.
+const (
+	HealthCheckInterval    = 2 * time.Second
+	HealthCheckTimeout     = 1 * time.Second
+	HealthCheckUnhealthyAt = 2
+	HealthCheckHealthyAt   = 2
+)

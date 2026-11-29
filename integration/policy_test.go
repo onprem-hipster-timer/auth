@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -35,12 +36,22 @@ type received struct {
 	header                                             http.Header
 }
 
+// upstream은 기록용 Kratos·Hydra다. Envoy의 상태 검사 요청(User-Agent: Envoy/HC)은 기록하지 않고, unhealthy를 켜면
+// layout.UpstreamHealthPath에 503으로 응답한다.
 type upstream struct {
-	mu       sync.Mutex
-	requests []received
+	mu        sync.Mutex
+	requests  []received
+	unhealthy atomic.Bool
 }
 
 func (u *upstream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == layout.UpstreamHealthPath && u.unhealthy.Load() {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	if r.UserAgent() == "Envoy/HC" {
+		return
+	}
 	body, _ := io.ReadAll(r.Body)
 	u.mu.Lock()
 	u.requests = append(u.requests, received{
@@ -168,23 +179,28 @@ func (c *courier) count() int {
 	}
 }
 
-// serve는 127.0.0.1:port에서 handler로 답하는 HTTP 서버를 띄운다. 테스트가 끝나면 닫는다.
-func serve(t *testing.T, port int, handler http.Handler) {
+// serve는 127.0.0.1:port에서 handler로 답하는 HTTP 서버를 띄우고 반환한다. 테스트가 끝나면 닫는다.
+func serve(t *testing.T, port int, handler http.Handler) *http.Server {
 	t.Helper()
 	server := &http.Server{Handler: handler}
 	lis := listen(t, port)
 	go func() { _ = server.Serve(lis) }()
 	t.Cleanup(func() { _ = server.Close() })
+	return server
 }
 
 // policyEnv는 TestEnvoyWithPolicy로 시작하는 테스트가 띄우는 기록용 Kratos·Hydra·siteverify·courier·접근 기록과
 // policy 서비스다.
 type policyEnv struct {
-	kratos, hydra *upstream
-	mail          *courier
-	access        *lines
-	turnstile     *siteverify
-	policyServer  *grpc.Server
+	kratos, hydra             *upstream
+	kratosServer, hydraServer *http.Server
+	mail                      *courier
+	access                    *lines
+	turnstile                 *siteverify
+	policy                    *policy.Server
+	policyServer              *grpc.Server
+	// processStreams는 policy 서비스가 받은 ext_proc 스트림 수다
+	processStreams atomic.Int64
 }
 
 // startPolicy는 Kratos·Hydra 자리에 기록용 서버를 띄우고 게스트 규칙을 켠 policy 서비스를 띄운 뒤, Envoy가 policy
@@ -192,13 +208,12 @@ type policyEnv struct {
 func startPolicy(t *testing.T) *policyEnv {
 	t.Helper()
 	env := &policyEnv{kratos: &upstream{}, hydra: &upstream{}, mail: newCourier(), access: &lines{}}
-	serve(t, layout.KratosPort, env.kratos)
-	serve(t, layout.HydraPort, env.hydra)
+	env.kratosServer = serve(t, layout.KratosPort, env.kratos)
+	env.hydraServer = serve(t, layout.HydraPort, env.hydra)
 
 	turnstile, verifyURL := newSiteverify(t)
 	env.turnstile = turnstile
-	env.policyServer = grpc.NewServer(grpc.StreamInterceptor(delayHeadersAnswer))
-	extprocv3.RegisterExternalProcessorServer(env.policyServer, &policy.Server{
+	env.policy = &policy.Server{
 		Courier:        env.mail,
 		Limiter:        policy.NewSubmitLimiter(policy.NewMemoryLimitStore()),
 		Sessions:       policy.NewSessionLookup("http://127.0.0.1:" + strconv.Itoa(layout.KratosPort)),
@@ -206,12 +221,26 @@ func startPolicy(t *testing.T) *policyEnv {
 		Guest:          &policy.Guest{SchemaID: "guest", Turnstile: policy.NewTurnstile(verifyURL, "integration-secret")},
 		ClientIPHeader: "x-client-ip",
 		ForwardHeaders: map[string]bool{"x-client-ip": true},
-	})
-	policyListener := listen(t, layout.PolicyPort)
-	go func() { _ = env.policyServer.Serve(policyListener) }()
-	t.Cleanup(env.policyServer.Stop)
+	}
+	env.servePolicy(t)
 
 	waitForEnvoy(t, "/identity/health/ready")
 	env.kratos.take()
 	return env
+}
+
+// servePolicy는 env.policy로 policy 서비스를 띄운다. 테스트가 끝나면 멈춘다.
+func (env *policyEnv) servePolicy(t *testing.T) {
+	t.Helper()
+	env.policyServer = policy.NewGRPCServer(env.policy, grpc.ChainStreamInterceptor(env.countProcessStreams, delayHeadersAnswer))
+	lis := listen(t, layout.PolicyPort)
+	go func() { _ = env.policyServer.Serve(lis) }()
+	t.Cleanup(env.policyServer.Stop)
+}
+
+func (env *policyEnv) countProcessStreams(srv any, ss grpc.ServerStream, info *grpc.StreamServerInfo, handler grpc.StreamHandler) error {
+	if info.FullMethod == extprocv3.ExternalProcessor_Process_FullMethodName {
+		env.processStreams.Add(1)
+	}
+	return handler(srv, ss)
 }

@@ -11,9 +11,6 @@ import (
 	"testing"
 	"time"
 
-	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
-	"google.golang.org/grpc"
-
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
@@ -132,10 +129,9 @@ func sessionCount(t *testing.T, identityID string) int {
 // 기다린다. 접근 기록과 기록용 siteverify를 돌려준다. 테스트가 끝나면 policy 서비스를 멈춘다.
 func startKratosPolicy(t *testing.T) (*lines, *siteverify) {
 	t.Helper()
-	policyServer := grpc.NewServer()
 	access := &lines{}
 	turnstile, verifyURL := newSiteverify(t)
-	extprocv3.RegisterExternalProcessorServer(policyServer, &policy.Server{
+	policyServer := policy.NewGRPCServer(&policy.Server{
 		Courier:        &policy.MailSubmitHook{},
 		Limiter:        policy.NewSubmitLimiter(policy.NewMemoryLimitStore()),
 		Sessions:       policy.NewSessionLookup("http://127.0.0.1:" + strconv.Itoa(layout.KratosPort)),

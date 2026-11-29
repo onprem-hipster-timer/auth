@@ -12,6 +12,10 @@
 // 넘으면 413으로 답한다.
 //
 // 요청은 시작부터 Kratos·Hydra로 다 넘길 때까지(policy 서비스를 기다리는 시간 포함) 60초 안에 끝나야 하고, 넘으면 408로 답한다.
+//
+// Envoy는 policy 서비스(gRPC 상태 확인), Kratos와 Hydra(GET layout.UpstreamHealthPath)를 검사하고, :path가 layout.HealthPath인
+// 요청에는 policy 서비스에 묻지 않고 직접 응답한다(세 대상이 모두 정상이면 200, 아니면 503). 대상이 비정상이어도 그 대상으로 가는
+// 요청은 전과 같이 넘긴다(대상마다 호스트가 하나라 패닉 임계값 아래에서 모든 호스트로 보낸다).
 package main
 
 import (
@@ -31,9 +35,12 @@ import (
 	routev3 "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
 	bufferv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/buffer/v3"
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
+	healthcheckv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/health_check/v3"
 	routerv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/router/v3"
 	hcmv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
 	httpv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/upstreams/http/v3"
+	matcherv3 "github.com/envoyproxy/go-control-plane/envoy/type/matcher/v3"
+	typev3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
@@ -47,6 +54,10 @@ const (
 	bufferFilter = "envoy.filters.http.buffer"
 	// 리스너와 그 HTTP 통계, 경로 설정의 이름.
 	ingressName = "ingress"
+	// 클러스터 이름.
+	kratosName = "kratos"
+	hydraName  = "hydra"
+	policyName = "policy"
 )
 
 func main() {
@@ -82,7 +93,7 @@ func bootstrap() *bootstrapv3.Bootstrap {
 			Listeners: []*listenerv3.Listener{listener()},
 			Clusters: []*clusterv3.Cluster{
 				kratosCluster(),
-				cluster("hydra", layout.HydraHost, layout.HydraPort),
+				hydraCluster(),
 				policyCluster(),
 			},
 		},
@@ -96,6 +107,8 @@ func listener() *listenerv3.Listener {
 		RequestTimeout: durationpb.New(layout.RequestTimeout),
 		RouteSpecifier: &hcmv3.HttpConnectionManager_RouteConfig{RouteConfig: routes()},
 		HttpFilters: []*hcmv3.HttpFilter{
+			// policy 서비스에 묻는 ext_proc보다 앞에서 응답한다
+			{Name: "envoy.filters.http.health_check", ConfigType: typed(healthEndpoint())},
 			{Name: bufferFilter, ConfigType: typed(&bufferv3.Buffer{
 				MaxRequestBytes: wrapperspb.UInt32(layout.KratosMaxRequestBytes),
 			})},
@@ -116,7 +129,7 @@ func listener() *listenerv3.Listener {
 }
 
 func routes() *routev3.RouteConfiguration {
-	hydra := route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: "/"}}, "hydra")
+	hydra := route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: "/"}}, hydraName)
 	// Hydra로 가는 요청은 본문을 모으지 않고 그대로 흘려 넘긴다
 	hydra.TypedPerFilterConfig = map[string]*anypb.Any{
 		bufferFilter: mustAny(&bufferv3.BufferPerRoute{Override: &bufferv3.BufferPerRoute_Disabled{Disabled: true}}),
@@ -142,7 +155,7 @@ func route(match *routev3.RouteMatch, cluster string) *routev3.Route {
 }
 
 func kratosRoute() *routev3.Route {
-	r := route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: layout.IdentityPrefix}}, "kratos")
+	r := route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: layout.IdentityPrefix}}, kratosName)
 	action := r.GetRoute()
 	action.PrefixRewrite = "/"
 	action.HostRewriteSpecifier = &routev3.RouteAction_HostRewriteLiteral{
@@ -154,16 +167,58 @@ func kratosRoute() *routev3.Route {
 }
 
 func kratosCluster() *clusterv3.Cluster {
-	c := cluster("kratos", layout.KratosHost, layout.KratosPort)
+	c := cluster(kratosName, layout.KratosHost, layout.KratosPort)
 	c.ConnectTimeout = durationpb.New(layout.KratosConnectTimeout)
+	c.HealthChecks = []*corev3.HealthCheck{httpHealthCheck()}
 	return c
+}
+
+func hydraCluster() *clusterv3.Cluster {
+	c := cluster(hydraName, layout.HydraHost, layout.HydraPort)
+	c.HealthChecks = []*corev3.HealthCheck{httpHealthCheck()}
+	return c
+}
+
+// healthEndpoint는 :path가 layout.HealthPath인 요청에 넘기지 않고 직접 응답하는 필터 설정이다. 세 클러스터의 호스트가 모두
+// 정상이면 200, 아니면 503이다.
+func healthEndpoint() *healthcheckv3.HealthCheck {
+	all := &typev3.Percent{Value: 100}
+	return &healthcheckv3.HealthCheck{
+		PassThroughMode: wrapperspb.Bool(false),
+		Headers: []*routev3.HeaderMatcher{{
+			Name: ":path",
+			HeaderMatchSpecifier: &routev3.HeaderMatcher_StringMatch{StringMatch: &matcherv3.StringMatcher{
+				MatchPattern: &matcherv3.StringMatcher_Exact{Exact: layout.HealthPath},
+			}},
+		}},
+		ClusterMinHealthyPercentages: map[string]*typev3.Percent{kratosName: all, hydraName: all, policyName: all},
+	}
+}
+
+// healthCheck는 layout의 간격·제한 시간·횟수로 검사하는 설정이다. 요청이 없는 클러스터도 같은 간격으로 검사한다.
+func healthCheck() *corev3.HealthCheck {
+	return &corev3.HealthCheck{
+		Timeout:            durationpb.New(layout.HealthCheckTimeout),
+		Interval:           durationpb.New(layout.HealthCheckInterval),
+		NoTrafficInterval:  durationpb.New(layout.HealthCheckInterval),
+		UnhealthyThreshold: wrapperspb.UInt32(layout.HealthCheckUnhealthyAt),
+		HealthyThreshold:   wrapperspb.UInt32(layout.HealthCheckHealthyAt),
+	}
+}
+
+func httpHealthCheck() *corev3.HealthCheck {
+	h := healthCheck()
+	h.HealthChecker = &corev3.HealthCheck_HttpHealthCheck_{HttpHealthCheck: &corev3.HealthCheck_HttpHealthCheck{
+		Path: layout.UpstreamHealthPath,
+	}}
+	return h
 }
 
 // 요청 헤더는 항상 보내고, 나머지 단계는 policy 서비스가 요청 헤더에 답하면서 요청마다 켠다(mode_override).
 func extProc() *extprocv3.ExternalProcessor {
 	return &extprocv3.ExternalProcessor{
 		GrpcService: &corev3.GrpcService{
-			TargetSpecifier: &corev3.GrpcService_EnvoyGrpc_{EnvoyGrpc: &corev3.GrpcService_EnvoyGrpc{ClusterName: "policy"}},
+			TargetSpecifier: &corev3.GrpcService_EnvoyGrpc_{EnvoyGrpc: &corev3.GrpcService_EnvoyGrpc{ClusterName: policyName}},
 		},
 		// policy 서비스에 닿지 않거나 답이 늦으면 요청을 넘기지 않는다
 		FailureModeAllow: false,
@@ -197,9 +252,12 @@ func cluster(name, host string, port uint32) *clusterv3.Cluster {
 	}
 }
 
-// policy 서비스는 gRPC라 HTTP/2로만 붙는다.
+// policy 서비스는 gRPC라 HTTP/2로만 붙고, gRPC 상태 확인 프로토콜로 검사한다.
 func policyCluster() *clusterv3.Cluster {
-	c := cluster("policy", layout.PolicyHost, layout.PolicyPort)
+	c := cluster(policyName, layout.PolicyHost, layout.PolicyPort)
+	h := healthCheck()
+	h.HealthChecker = &corev3.HealthCheck_GrpcHealthCheck_{GrpcHealthCheck: &corev3.HealthCheck_GrpcHealthCheck{}}
+	c.HealthChecks = []*corev3.HealthCheck{h}
 	c.TypedExtensionProtocolOptions = map[string]*anypb.Any{
 		"envoy.extensions.upstreams.http.v3.HttpProtocolOptions": mustAny(&httpv3.HttpProtocolOptions{
 			UpstreamProtocolOptions: &httpv3.HttpProtocolOptions_ExplicitHttpConfig_{
