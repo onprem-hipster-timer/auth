@@ -25,7 +25,11 @@ func main() {
 	}
 	var limiter *policy.SubmitLimiter
 	if flag(policy.RateLimitEnabledEnv) {
-		limiter = policy.NewSubmitLimiter(policy.NewMemoryLimitStore())
+		limits, err := policy.LimitsFromEnv()
+		if err != nil {
+			log.Fatalf("요청 제한 설정을 읽을 수 없음: %v", err)
+		}
+		limiter = policy.NewSubmitLimiter(policy.NewMemoryLimitStore(), limits)
 	}
 	var guest *policy.Guest
 	if flag(policy.GuestEnabledEnv) {

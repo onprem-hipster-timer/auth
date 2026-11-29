@@ -52,7 +52,7 @@ var CheckSteps = []CheckStep{
 			if s.Limiter == nil || !counted(r) {
 				return nil
 			}
-			return s.Limiter.refusal(ctx, r.method+" "+r.clientIP, SubmitLimit)
+			return s.Limiter.refusal(ctx, r.method+" "+r.clientIP, s.Limiter.limits.PerIP)
 		},
 	},
 	{
@@ -90,7 +90,7 @@ var CheckSteps = []CheckStep{
 				return nil
 			}
 			if key, ok := identifierKey(r, *body); ok {
-				return s.Limiter.refusal(ctx, key, IdentifierSubmitLimit)
+				return s.Limiter.refusal(ctx, key, s.Limiter.limits.PerIdentifier)
 			}
 			return nil
 		},
@@ -146,7 +146,7 @@ var CheckSteps = []CheckStep{
 			if r.identityID != "" {
 				key = r.method + " settings identity " + r.identityID
 			}
-			return s.Limiter.refusal(ctx, key, SettingsSubmitLimit)
+			return s.Limiter.refusal(ctx, key, s.Limiter.limits.PerIdentity)
 		},
 	},
 	{

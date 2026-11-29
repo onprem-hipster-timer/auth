@@ -2,8 +2,10 @@ package policy
 
 import (
 	"os"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestEnvVarValue(t *testing.T) {
@@ -55,6 +57,60 @@ func TestEnvVarBool(t *testing.T) {
 			t.Fatal("오류 없음")
 		}
 	})
+}
+
+func TestEnvVarPositiveInt(t *testing.T) {
+	v := EnvVar{Name: "POLICY_TEST_INT", Default: "7"}
+	t.Run("변수가 없으면 Default를 읽는다", func(t *testing.T) {
+		if got, err := v.PositiveInt(); err != nil || got != 7 {
+			t.Fatalf("값 %d, 오류 %v", got, err)
+		}
+	})
+	for _, c := range []struct {
+		value string
+		want  int
+	}{{"", 7}, {"1", 1}, {"120", 120}} {
+		t.Run("변수가 "+strconv.Quote(c.value)+"이면 "+strconv.Itoa(c.want)+"을 반환한다", func(t *testing.T) {
+			t.Setenv(v.Name, c.value)
+			if got, err := v.PositiveInt(); err != nil || got != c.want {
+				t.Fatalf("값 %d, 오류 %v", got, err)
+			}
+		})
+	}
+	for _, value := range []string{"0", "-1", "1.5", "abc", " 5"} {
+		t.Run("변수가 "+strconv.Quote(value)+"이면 오류를 반환한다", func(t *testing.T) {
+			t.Setenv(v.Name, value)
+			if got, err := v.PositiveInt(); err == nil {
+				t.Fatalf("값 %d, 오류 없음", got)
+			}
+		})
+	}
+}
+
+func TestLimitsFromEnv(t *testing.T) {
+	t.Run("변수가 없으면 DefaultLimits를 반환한다", func(t *testing.T) {
+		if got, err := LimitsFromEnv(); err != nil || got != DefaultLimits {
+			t.Fatalf("값 %+v, 오류 %v", got, err)
+		}
+	})
+	t.Run("설정한 횟수와 집계 기간(초)을 반환한다", func(t *testing.T) {
+		t.Setenv(RateLimitPerIPEnv.Name, "100")
+		t.Setenv(RateLimitPerIdentifierEnv.Name, "3")
+		t.Setenv(RateLimitPerIdentityEnv.Name, "4")
+		t.Setenv(RateLimitWindowEnv.Name, "300")
+		want := Limits{PerIP: 100, PerIdentifier: 3, PerIdentity: 4, Window: 300 * time.Second}
+		if got, err := LimitsFromEnv(); err != nil || got != want {
+			t.Fatalf("값 %+v, 오류 %v", got, err)
+		}
+	})
+	for _, v := range []EnvVar{RateLimitPerIPEnv, RateLimitPerIdentifierEnv, RateLimitPerIdentityEnv, RateLimitWindowEnv} {
+		t.Run(v.Name+"가 0이면 변수 이름이 담긴 오류를 반환한다", func(t *testing.T) {
+			t.Setenv(v.Name, "0")
+			if _, err := LimitsFromEnv(); err == nil || !strings.Contains(err.Error(), v.Name) {
+				t.Fatalf("오류 %v", err)
+			}
+		})
+	}
 }
 
 func TestComposePassesEnvVars(t *testing.T) {

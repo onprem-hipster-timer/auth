@@ -18,16 +18,40 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
-// 제출은 키마다 지난 SubmitWindow 안에 한도만큼 받는다. 키와 한도는 셋이다
-//   - 메서드와 클라이언트 IP: SubmitLimit번
-//   - 메서드, 클라이언트 IP, 제출 경로, 식별자(normalizeIdentifier): IdentifierSubmitLimit번
-//   - 메서드와 설정 제출 세션의 identity(identity id가 없으면 클라이언트 IP): SettingsSubmitLimit번
-const (
-	SubmitLimit           = 60
-	IdentifierSubmitLimit = 5
-	SettingsSubmitLimit   = 10
-	SubmitWindow          = 60 * time.Second
-)
+// Limits는 요청 제한의 허용 횟수와 집계 기간이다. 제출은 키마다 지난 Window 안에 허용 횟수만큼 받는다. 키는 셋이다
+//   - 메서드와 클라이언트 IP: PerIP번
+//   - 메서드, 클라이언트 IP, 제출 경로, 식별자(normalizeIdentifier): PerIdentifier번
+//   - 메서드와 설정 제출 세션의 identity(identity id가 없으면 클라이언트 IP): PerIdentity번
+type Limits struct {
+	PerIP, PerIdentifier, PerIdentity int
+	Window                            time.Duration
+}
+
+// DefaultLimits는 환경 변수를 설정하지 않았을 때의 Limits다.
+var DefaultLimits = Limits{PerIP: 60, PerIdentifier: 5, PerIdentity: 10, Window: 60 * time.Second}
+
+// LimitsFromEnv는 요청 제한 환경 변수를 EnvVar.PositiveInt로 읽는다. 하나라도 읽을 수 없으면 오류를 반환한다.
+func LimitsFromEnv() (Limits, error) {
+	var l Limits
+	var seconds int
+	for _, setting := range []struct {
+		v   EnvVar
+		out *int
+	}{
+		{RateLimitPerIPEnv, &l.PerIP},
+		{RateLimitPerIdentifierEnv, &l.PerIdentifier},
+		{RateLimitPerIdentityEnv, &l.PerIdentity},
+		{RateLimitWindowEnv, &seconds},
+	} {
+		n, err := setting.v.PositiveInt()
+		if err != nil {
+			return Limits{}, fmt.Errorf("%s: %w", setting.v.Name, err)
+		}
+		*setting.out = n
+	}
+	l.Window = time.Duration(seconds) * time.Second
+	return l, nil
+}
 
 // counted는 클라이언트 IP마다 세는 제출인지 답한다. POST·PUT·PATCH·DELETE는 모든 경로를 세되 설정 제출은 세지 않고,
 // GET은 검사하는 제출 경로(inspectedSubmitPaths)만 센다.
@@ -63,14 +87,15 @@ func clientIP(headers *corev3.HeaderMap, attributes map[string]*structpb.Struct,
 	return address
 }
 
-// SubmitLimiter는 키마다 지난 SubmitWindow 안에 받은 제출을 LimitStore로 세어 한도만큼 받는다.
+// SubmitLimiter는 키마다 지난 limits.Window 안에 받은 제출을 LimitStore로 세어 허용 횟수만큼 받는다.
 type SubmitLimiter struct {
-	store LimitStore
+	store  LimitStore
+	limits Limits
 }
 
-// NewSubmitLimiter는 store로 세는 SubmitLimiter다.
-func NewSubmitLimiter(store LimitStore) *SubmitLimiter {
-	return &SubmitLimiter{store: store}
+// NewSubmitLimiter는 store로 limits만큼 세는 SubmitLimiter다.
+func NewSubmitLimiter(store LimitStore, limits Limits) *SubmitLimiter {
+	return &SubmitLimiter{store: store, limits: limits}
 }
 
 const rateLimitedJSON = `{"detail":"요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요.","retry_after":%d}`
@@ -78,7 +103,7 @@ const rateLimitedJSON = `{"detail":"요청 한도를 초과했습니다. 잠시 
 // refusal은 key로 제출 하나를 세고, limit번을 넘으면 429 응답을 돌려준다. 저장소가 오류를 돌려주면 로그를 남기고
 // 502로 답한다.
 func (l *SubmitLimiter) refusal(ctx context.Context, key string, limit int) *extprocv3.ProcessingResponse {
-	allowed, resetAfter, err := l.store.Record(ctx, key, limit, SubmitWindow)
+	allowed, resetAfter, err := l.store.Record(ctx, key, limit, l.limits.Window)
 	if err != nil {
 		log.Printf("요청 한도 저장소를 쓸 수 없음: %v", err)
 		return errorResponse(limitStoreUnavailable)
@@ -86,7 +111,7 @@ func (l *SubmitLimiter) refusal(ctx context.Context, key string, limit int) *ext
 	if allowed {
 		return nil
 	}
-	log.Printf("요청 한도(%d초에 %d번)를 넘은 제출을 거절함", int(SubmitWindow.Seconds()), limit)
+	log.Printf("요청 한도(%d초에 %d번)를 넘은 제출을 거절함", int(l.limits.Window.Seconds()), limit)
 	return rateLimited(resetAfter, limit)
 }
 

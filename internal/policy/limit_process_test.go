@@ -65,7 +65,7 @@ func TestProcessLimit(t *testing.T) {
 	t.Run("클라이언트 주소 헤더를 정하지 않으면 헤더 값과 상관없이 연결한 쪽 주소로 센다", func(t *testing.T) {
 		l, _ := newTestLimiter()
 		stream := streams(t, &Server{Courier: &fakeCourier{}, Limiter: l})
-		for i := range SubmitLimit {
+		for i := range DefaultLimits.PerIP {
 			if resp := exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113."+strconv.Itoa(i), true)); resp.GetRequestHeaders() == nil {
 				t.Fatalf("%d번째를 거절함: %v", i+1, resp)
 			}
@@ -140,7 +140,7 @@ func TestProcessLimitBodyAndWindow(t *testing.T) {
 		l, c := newTestLimiter()
 		stream := streams(t, &Server{Courier: &fakeCourier{}, Limiter: l})
 		exhaust(t, stream, "203.0.113.1")
-		c.t = c.t.Add(SubmitWindow)
+		c.t = c.t.Add(DefaultLimits.Window)
 		exhaust(t, stream, "203.0.113.1")
 	})
 }
@@ -169,6 +169,44 @@ func captureLog(t *testing.T) *bytes.Buffer {
 	return &buf
 }
 
+func TestProcessConfiguredLimits(t *testing.T) {
+	s, _ := newTestStore()
+	limits := Limits{PerIP: 2, PerIdentifier: 1, PerIdentity: 1, Window: 10 * time.Second}
+	stream := streams(t, &Server{Courier: &fakeCourier{}, Limiter: NewSubmitLimiter(s, limits), ClientIPHeader: testClientIPHeader})
+	t.Run("IP별 허용 횟수를 2로 설정하면 세 번째 POST는 집계 기간과 허용 횟수를 담은 429로 답한다", func(t *testing.T) {
+		for i := range 2 {
+			if resp := exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113.1", true)); resp.GetRequestHeaders() == nil {
+				t.Fatalf("%d번째를 거절함: %v", i+1, resp)
+			}
+		}
+		immediate := exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113.1", true)).GetImmediateResponse()
+		got := map[string]string{}
+		for _, h := range immediate.GetHeaders().GetSetHeaders() {
+			got[h.GetHeader().GetKey()] = string(h.GetHeader().GetRawValue())
+		}
+		if immediate.GetStatus().GetCode() != 429 || got["x-ratelimit-limit"] != "2" || got["retry-after"] != "11" {
+			t.Fatalf("응답 %v, 헤더 %v", immediate, got)
+		}
+	})
+	t.Run("식별자별 허용 횟수를 1로 설정하면 같은 식별자의 두 번째 로그인 제출은 429로 답한다", func(t *testing.T) {
+		body := `{"method":"password","identifier":"a@example.com"}`
+		if resp := submitBody(t, stream(), "POST", "/identity/self-service/login?flow=a", jsonType, body); resp.GetRequestBody() == nil {
+			t.Fatalf("첫 제출을 거절함: %v", resp)
+		}
+		if resp := submitBody(t, stream(), "POST", "/identity/self-service/login?flow=a", jsonType, body); resp.GetImmediateResponse().GetStatus().GetCode() != 429 {
+			t.Fatalf("두 번째 제출 응답: %v", resp)
+		}
+	})
+	t.Run("identity별 허용 횟수를 1로 설정하면 같은 identity의 두 번째 설정 제출은 429로 답한다", func(t *testing.T) {
+		store, _ := newTestStore()
+		settings := newSettingsServer(t, &whoami{sessions: map[string]string{"st": recoverySession}}, NewSubmitLimiter(store, limits))
+		assertPassed(t, settingsSubmit(t, settings(), "POST", settingsPath, jsonType, "st", passwordChange))
+		if resp := settingsSubmit(t, settings(), "POST", settingsPath, jsonType, "st", passwordChange); resp.GetImmediateResponse().GetStatus().GetCode() != 429 {
+			t.Fatalf("두 번째 제출 응답: %v", resp)
+		}
+	})
+}
+
 func assertLimitStoreUnavailable(t *testing.T, resp *extprocv3.ProcessingResponse, logged *bytes.Buffer) {
 	t.Helper()
 	immediate := resp.GetImmediateResponse()
@@ -183,7 +221,7 @@ func assertLimitStoreUnavailable(t *testing.T, resp *extprocv3.ProcessingRespons
 func TestProcessLimitStoreError(t *testing.T) {
 	t.Run("저장소가 오류를 돌려주면 POST를 Kratos로 넘기지 않고 502로 답하며 로그를 한 줄 남긴다", func(t *testing.T) {
 		store := &failingStore{fails: func(string) bool { return true }}
-		stream := streams(t, &Server{Courier: &fakeCourier{}, Limiter: NewSubmitLimiter(store)})
+		stream := streams(t, &Server{Courier: &fakeCourier{}, Limiter: NewSubmitLimiter(store, DefaultLimits)})
 		logged := captureLog(t)
 		assertLimitStoreUnavailable(t, exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113.1", true)), logged)
 		if store.calls != 1 {
@@ -192,14 +230,14 @@ func TestProcessLimitStoreError(t *testing.T) {
 	})
 	t.Run("식별자를 셀 때 저장소가 오류를 돌려주면 로그인 제출을 본문을 받은 뒤 502로 답하며 로그를 한 줄 남긴다", func(t *testing.T) {
 		store := &failingStore{fails: func(key string) bool { return strings.Contains(key, " identifier ") }}
-		stream := streams(t, &Server{Courier: &fakeCourier{}, Limiter: NewSubmitLimiter(store)})
+		stream := streams(t, &Server{Courier: &fakeCourier{}, Limiter: NewSubmitLimiter(store, DefaultLimits)})
 		logged := captureLog(t)
 		resp := submitBody(t, stream(), "POST", "/identity/self-service/login?flow=a", jsonType, `{"method":"password","identifier":"a@example.com"}`)
 		assertLimitStoreUnavailable(t, resp, logged)
 	})
 	t.Run("저장소가 받으면 제출을 넘긴다", func(t *testing.T) {
 		store := &failingStore{fails: func(string) bool { return false }}
-		stream := streams(t, &Server{Courier: &fakeCourier{}, Limiter: NewSubmitLimiter(store)})
+		stream := streams(t, &Server{Courier: &fakeCourier{}, Limiter: NewSubmitLimiter(store, DefaultLimits)})
 		if resp := exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113.1", true)); resp.GetRequestHeaders() == nil {
 			t.Fatalf("거절함: %v", resp)
 		}

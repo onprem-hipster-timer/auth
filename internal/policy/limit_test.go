@@ -25,7 +25,7 @@ func newTestStore() (*MemoryLimitStore, *clock) {
 // newTestLimiter는 newTestStore로 세는 SubmitLimiter다.
 func newTestLimiter() (*SubmitLimiter, *clock) {
 	s, c := newTestStore()
-	return NewSubmitLimiter(s), c
+	return NewSubmitLimiter(s, DefaultLimits), c
 }
 
 func sourceAddress(address string) map[string]*structpb.Struct {

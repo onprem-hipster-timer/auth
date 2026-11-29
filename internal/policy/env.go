@@ -1,9 +1,13 @@
 package policy
 
 import (
+	"errors"
 	"os"
 	"strconv"
+	"time"
 )
+
+const positiveIntEffect = "1 이상의 정수를 지정한다. 해석할 수 없거나 1보다 작은 값이면 실행되지 않는다"
 
 // EnvVar는 policy 서비스(cmd/policy)가 읽는 환경 변수다. Default는 변수가 없을 때 쓰는 값이다.
 type EnvVar struct {
@@ -39,6 +43,26 @@ var (
 		Default: "true",
 		Effect:  "요청 제한 사용 여부. `true`, `false`, `1`, `0` 등을 지정한다. 해석할 수 없는 값이면 실행되지 않는다",
 	}
+	RateLimitPerIPEnv = EnvVar{
+		Name:    "RATE_LIMIT_PER_IP",
+		Default: strconv.Itoa(DefaultLimits.PerIP),
+		Effect:  "메서드, 클라이언트 IP 단위 요청 제한의 집계 기간당 허용 횟수. " + positiveIntEffect,
+	}
+	RateLimitPerIdentifierEnv = EnvVar{
+		Name:    "RATE_LIMIT_PER_IDENTIFIER",
+		Default: strconv.Itoa(DefaultLimits.PerIdentifier),
+		Effect:  "메서드, 클라이언트 IP, 제출 경로, 식별자 단위 요청 제한의 집계 기간당 허용 횟수. " + positiveIntEffect,
+	}
+	RateLimitPerIdentityEnv = EnvVar{
+		Name:    "RATE_LIMIT_PER_IDENTITY",
+		Default: strconv.Itoa(DefaultLimits.PerIdentity),
+		Effect:  "메서드, 설정 변경 세션의 identity 단위 요청 제한의 집계 기간당 허용 횟수. " + positiveIntEffect,
+	}
+	RateLimitWindowEnv = EnvVar{
+		Name:    "RATE_LIMIT_WINDOW_SECONDS",
+		Default: strconv.Itoa(int(DefaultLimits.Window / time.Second)),
+		Effect:  "요청 제한의 집계 기간(초). 세 요청 제한에 함께 적용한다. " + positiveIntEffect,
+	}
 	GuestEnabledEnv = EnvVar{
 		Name:    "GUEST_ENABLED",
 		Default: "false",
@@ -69,6 +93,10 @@ var EnvVars = []EnvVar{
 	ClientIPHeaderEnv,
 	KratosForwardHeadersEnv,
 	RateLimitEnabledEnv,
+	RateLimitPerIPEnv,
+	RateLimitPerIdentifierEnv,
+	RateLimitPerIdentityEnv,
+	RateLimitWindowEnv,
 	GuestEnabledEnv,
 	GuestSchemaIDEnv,
 	TurnstileSecretKeyEnv,
@@ -90,4 +118,20 @@ func (v EnvVar) Bool() (bool, error) {
 		value = v.Default
 	}
 	return strconv.ParseBool(value)
+}
+
+// PositiveInt는 환경 변수를 10진 정수로 읽는다. 없거나 비었으면 Default를 읽는다. 1보다 작으면 오류를 반환한다.
+func (v EnvVar) PositiveInt() (int, error) {
+	value := os.Getenv(v.Name)
+	if value == "" {
+		value = v.Default
+	}
+	n, err := strconv.Atoi(value)
+	if err != nil {
+		return 0, err
+	}
+	if n < 1 {
+		return 0, errors.New("1보다 작은 값: " + value)
+	}
+	return n, nil
 }

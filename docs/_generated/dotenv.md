@@ -15,6 +15,10 @@
 | `CLIENT_IP_HEADER` | 아니요 | 없음 | 앞단 프록시가 클라이언트 주소를 담아 보내는 헤더 이름. 비워 두면 Envoy에 연결한 상대의 주소를 사용한다 |
 | `KRATOS_FORWARD_HEADERS` | 아니요 | 없음 | 기본 목록 외에 Kratos로 추가 전달할 헤더 이름(쉼표로 구분) |
 | `RATE_LIMIT_ENABLED` | 아니요 | `true` | 요청 제한 사용 여부 |
+| `RATE_LIMIT_PER_IP` | 아니요 | `60` | 클라이언트 IP별 요청 제한의 허용 횟수 |
+| `RATE_LIMIT_PER_IDENTIFIER` | 아니요 | `5` | 클라이언트 IP, 제출 경로, 식별자별 요청 제한의 허용 횟수 |
+| `RATE_LIMIT_PER_IDENTITY` | 아니요 | `10` | 설정 변경 세션의 identity별 요청 제한의 허용 횟수 |
+| `RATE_LIMIT_WINDOW_SECONDS` | 아니요 | `60` | 요청 제한의 집계 기간(초). 세 요청 제한에 함께 적용한다 |
 | `MAIL_SUBMIT_HOOK_URL` | 아니요 | 없음 | 메일 발송이 필요한 요청이 성공했을 때 호출할 URL. Kratos의 메일 발송 프로세스를 별도로 실행하는 환경에서 사용한다 |
 | `MAIL_SUBMIT_HOOK_HEADER` | 아니요 | 없음 | 메일 제출 훅 요청에 추가할 헤더("이름: 값" 형식) |
 | `GUEST_ENABLED` | 아니요 | `false` | 게스트 기능 사용 여부. true로 설정하면 TURNSTILE_SECRET_KEY가 필요하다 |

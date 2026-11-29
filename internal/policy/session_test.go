@@ -348,7 +348,7 @@ func TestProcessSettingsLimitNotCounted(t *testing.T) {
 			settingsSubmit(t, stream(), "POST", settingsPath, jsonType, "st", passwordChange)
 		}
 		assertPassed(t, settingsSubmit(t, stream(), "PUT", settingsPath, jsonType, "st", passwordChange))
-		c.t = c.t.Add(SubmitWindow)
+		c.t = c.t.Add(DefaultLimits.Window)
 		assertPassed(t, settingsSubmit(t, stream(), "POST", settingsPath, jsonType, "st", passwordChange))
 	})
 	t.Run("세션 규칙으로 거절한 설정 제출은 세지 않아 70번 거절한 뒤에도 넘긴다", func(t *testing.T) {

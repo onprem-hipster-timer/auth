@@ -155,7 +155,7 @@ func TestProcessIdentifierLimit(t *testing.T) {
 		for range 5 {
 			loginFrom(t, stream, "/identity/self-service/login", "203.0.113.1", memberLogin)
 		}
-		c.t = c.t.Add(SubmitWindow)
+		c.t = c.t.Add(DefaultLimits.Window)
 		if resp := loginFrom(t, stream, "/identity/self-service/login", "203.0.113.1", memberLogin); !passedBody(resp) {
 			t.Fatalf("거절함: %v", resp)
 		}

@@ -301,12 +301,18 @@ func outbound() [][]string {
 }
 
 func rateLimits() [][]string {
-	window := seconds(policy.SubmitWindow)
+	l := policy.DefaultLimits
+	window := seconds(l.Window)
+	setting := func(v policy.EnvVar) string {
+		return code(v.Name) + ", " + code(policy.RateLimitWindowEnv.Name)
+	}
 	return [][]string{
-		{"집계 단위", "허용 횟수"},
-		{"메서드, 클라이언트 IP", window + "당 " + strconv.Itoa(policy.SubmitLimit) + "회"},
-		{"메서드, 클라이언트 IP, 제출 경로, 식별자", window + "당 " + strconv.Itoa(policy.IdentifierSubmitLimit) + "회"},
-		{"메서드, 설정 변경 세션의 identity(없으면 클라이언트 IP)", window + "당 " + strconv.Itoa(policy.SettingsSubmitLimit) + "회"},
+		{"집계 단위", "기본 허용 횟수", "환경 변수"},
+		{"메서드, 클라이언트 IP", window + "당 " + strconv.Itoa(l.PerIP) + "회", setting(policy.RateLimitPerIPEnv)},
+		{"메서드, 클라이언트 IP, 제출 경로, 식별자", window + "당 " + strconv.Itoa(l.PerIdentifier) + "회",
+			setting(policy.RateLimitPerIdentifierEnv)},
+		{"메서드, 설정 변경 세션의 identity(없으면 클라이언트 IP)", window + "당 " + strconv.Itoa(l.PerIdentity) + "회",
+			setting(policy.RateLimitPerIdentityEnv)},
 	}
 }
 

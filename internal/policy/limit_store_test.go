@@ -9,7 +9,7 @@ import (
 // record는 s로 key를 SubmitLimit과 SubmitWindow로 한 번 센다.
 func record(t *testing.T, s LimitStore, key string) (allowed bool, retryAfter int) {
 	t.Helper()
-	allowed, retryAfter, err := s.Record(t.Context(), key, SubmitLimit, SubmitWindow)
+	allowed, retryAfter, err := s.Record(t.Context(), key, DefaultLimits.PerIP, DefaultLimits.Window)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,11 +59,11 @@ func TestMemoryLimitStoreWindow(t *testing.T) {
 		s, c := newTestStore()
 		start := c.t
 		recordTimes(t, s, "k", 60)
-		c.t = start.Add(SubmitWindow - time.Millisecond)
+		c.t = start.Add(DefaultLimits.Window - time.Millisecond)
 		if ok, reset := record(t, s, "k"); ok || reset != 1 {
 			t.Fatalf("59.999초: %v, %d", ok, reset)
 		}
-		c.t = start.Add(SubmitWindow)
+		c.t = start.Add(DefaultLimits.Window)
 		if n := recordTimes(t, s, "k", 61); n != 60 {
 			t.Fatalf("60초 뒤 받은 수 %d", n)
 		}
@@ -76,7 +76,7 @@ func TestMemoryLimitStoreWindow(t *testing.T) {
 		if n := recordTimes(t, s, "k", 60); n != 0 {
 			t.Fatalf("30초 뒤 받은 수 %d", n)
 		}
-		c.t = start.Add(SubmitWindow)
+		c.t = start.Add(DefaultLimits.Window)
 		if n := recordTimes(t, s, "k", 60); n != 60 {
 			t.Fatalf("60초 뒤 받은 수 %d", n)
 		}
@@ -87,7 +87,7 @@ func TestMemoryLimitStoreWindow(t *testing.T) {
 		recordTimes(t, s, "k", 30)
 		c.t = start.Add(30 * time.Second)
 		recordTimes(t, s, "k", 30)
-		c.t = start.Add(SubmitWindow)
+		c.t = start.Add(DefaultLimits.Window)
 		if n := recordTimes(t, s, "k", 31); n != 30 {
 			t.Fatalf("받은 수 %d", n)
 		}
@@ -105,7 +105,7 @@ func TestMemoryLimitStoreKeys(t *testing.T) {
 	t.Run("창을 벗어난 키는 창 길이만큼 지난 뒤 다른 키를 셀 때 지운다", func(t *testing.T) {
 		s, c := newTestStore()
 		record(t, s, "a")
-		c.t = c.t.Add(SubmitWindow)
+		c.t = c.t.Add(DefaultLimits.Window)
 		record(t, s, "b")
 		if _, ok := s.requests["a"]; ok || len(s.requests) != 1 {
 			t.Fatalf("남은 키: %v", s.requests)
@@ -113,12 +113,12 @@ func TestMemoryLimitStoreKeys(t *testing.T) {
 	})
 	t.Run("창이 긴 키는 짧은 창으로 다른 키를 셀 때 지우지 않는다", func(t *testing.T) {
 		s, c := newTestStore()
-		if _, _, err := s.Record(t.Context(), "long", 1, 2*SubmitWindow); err != nil {
+		if _, _, err := s.Record(t.Context(), "long", 1, 2*DefaultLimits.Window); err != nil {
 			t.Fatal(err)
 		}
-		c.t = c.t.Add(SubmitWindow)
+		c.t = c.t.Add(DefaultLimits.Window)
 		record(t, s, "b")
-		if ok, _, _ := s.Record(t.Context(), "long", 1, 2*SubmitWindow); ok {
+		if ok, _, _ := s.Record(t.Context(), "long", 1, 2*DefaultLimits.Window); ok {
 			t.Fatal("창 안의 제출을 잊고 받음")
 		}
 	})
