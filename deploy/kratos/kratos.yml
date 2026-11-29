@@ -1,26 +1,26 @@
-# Kratos 설정. 바깥 주소, 비밀 값, DSN, SMTP는 deploy/compose.yaml이 환경 변수로 넣는다
+# Kratos 설정. 외부 주소, 비밀 값, DSN, SMTP 주소는 deploy/compose.yaml이 환경 변수로 주입한다
 version: v26.2.0
 
 serve:
-  # Envoy와 policy 서비스가 부르는 공개 API(internal/layout의 KratosHost·KratosPort)
+  # Envoy와 policy 서비스가 호출하는 공개 API(internal/layout의 KratosHost·KratosPort)
   public:
     host: 127.0.0.1
     port: 4433
-  # 관리 API. 같은 네트워크 네임스페이스 안에서만 닿고, Envoy는 넘기지 않는다
+  # 관리 API. 같은 네트워크 네임스페이스 안에서만 접근할 수 있으며 Envoy는 이곳으로 전달하지 않는다
   admin:
     host: 127.0.0.1
     port: 4434
 
 selfservice:
   methods:
-    # 비밀번호 가입·로그인. 끄면 가입·로그인 제출이 404로 끝난다
+    # 비밀번호 방식의 회원 가입과 로그인. 비활성화하면 가입, 로그인 요청이 404로 실패한다
     password:
       enabled: true
-    # 메일로 받는 코드. 복구 코드에 쓴다
+    # 메일로 전송하는 코드. 계정 복구에 사용한다
     code:
       enabled: true
   flows:
-    # policy 서비스는 메일 복구 코드로 만든 세션(code_recovery)의 비밀번호 변경만 넘긴다
+    # policy 서비스는 복구 코드로 생성된 세션(code_recovery)의 비밀번호 변경만 허용한다
     recovery:
       enabled: true
       use: code
@@ -29,19 +29,19 @@ selfservice:
       after:
         password:
           hooks:
-            # 가입 응답에 세션 토큰을 담는다. 없으면 API 플로우 가입이 세션 토큰 없이 끝난다
+            # 회원 가입 응답에 세션 토큰을 포함한다. 없으면 API 플로우로 가입해도 세션 토큰이 발급되지 않는다
             - hook: session
 
 identity:
   default_schema_id: default
   schemas:
-    # 회원. traits.email이 비밀번호 식별자이자 인증·복구 주소다
+    # 회원. traits.email이 로그인 식별자이자 인증, 복구 메일 주소다
     - id: default
       url: file:///etc/config/kratos/identity.schema.json
-    # 게스트. id는 policy 서비스의 KRATOS_GUEST_SCHEMA_ID와 같아야 한다. 없으면 관리 API로 게스트를 만들 수 없다
+    # 게스트. id는 policy 서비스의 KRATOS_GUEST_SCHEMA_ID와 일치해야 한다. 없으면 관리 API로 게스트 계정을 생성할 수 없다
     - id: guest
       url: file:///etc/config/kratos/guest.schema.json
 
 feature_flags:
-  # API 플로우 복구가 continue_with로 세션 토큰과 설정 플로우를 돌려준다. 끄면 복구 코드 제출이 422로 끝난다
+  # API 플로우 계정 복구 응답의 continue_with에 세션 토큰과 설정 플로우를 포함한다. 비활성화하면 복구 코드 제출이 422로 실패한다
   use_continue_with_transitions: true

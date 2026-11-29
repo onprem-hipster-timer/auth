@@ -1,9 +1,9 @@
-# auth 배포 구성. 같은 디렉터리의 env.example을 .env로 복사해 값을 채우고 이 디렉터리에서 띄운다.
+# auth 배포 구성. 같은 디렉터리의 env.example을 .env로 복사해 값을 입력한 뒤 이 디렉터리에서 실행한다.
 #
 #   docker compose up -d
 #
-# envoy가 네트워크 네임스페이스를 갖고, 나머지는 network_mode: service:envoy로 붙어 127.0.0.1을 함께 쓴다.
-# 바깥에 여는 포트는 envoy의 것 하나다.
+# 나머지 컨테이너는 network_mode: service:envoy로 envoy의 네트워크 네임스페이스를 공유하며 127.0.0.1로 통신한다.
+# 외부에 여는 포트는 envoy의 포트 하나뿐이다.
 services:
   # docs:envoy:start
   envoy:
@@ -28,7 +28,7 @@ services:
   # docs:policy:end
 
   # docs:kratos:start
-  # 데이터베이스 스키마를 만들거나 올리고 끝난다
+  # 데이터베이스 스키마를 생성하거나 갱신한 뒤 종료한다
   kratos-migrate:
     image: oryd/kratos:v26.2.0@sha256:2a13bb8d362c7a7ae33bd7c0f5168aee46921f15c916a06346db91c06dc76643
     network_mode: service:envoy
@@ -45,14 +45,14 @@ services:
         condition: service_completed_successfully
     environment:
       DSN: ${KRATOS_DSN:?KRATOS_DSN이 필요함}
-      # Kratos가 만드는 주소(ui.action 등). Envoy가 /identity/ 아래를 Kratos로 넘기므로 접두사를 붙인다
+      # Kratos가 생성하는 주소(ui.action 등)의 기준. Envoy가 /identity/ 하위 경로를 Kratos로 전달하므로 접두사를 포함한다
       SERVE_PUBLIC_BASE_URL: ${AUTH_PUBLIC_URL:?AUTH_PUBLIC_URL이 필요함}/identity/
-      # 브라우저 플로우가 끝나고 돌아갈 주소. 없으면 Kratos가 시작하지 않는다
+      # 브라우저 플로우 완료 후 이동할 주소. 없으면 Kratos가 실행되지 않는다
       SELFSERVICE_DEFAULT_BROWSER_RETURN_URL: ${AUTH_PUBLIC_URL:?AUTH_PUBLIC_URL이 필요함}/
       SECRETS_DEFAULT: ${KRATOS_SECRETS_DEFAULT:?KRATOS_SECRETS_DEFAULT가 필요함}
       SECRETS_COOKIE: ${KRATOS_SECRETS_COOKIE:?KRATOS_SECRETS_COOKIE가 필요함}
       SECRETS_CIPHER: ${KRATOS_SECRETS_CIPHER:?KRATOS_SECRETS_CIPHER가 필요함}
-      # --watch-courier가 큐의 메일을 이 SMTP로 보낸다
+      # --watch-courier 옵션에 따라 대기열의 메일을 이 SMTP 서버로 발송한다
       COURIER_SMTP_CONNECTION_URI: ${KRATOS_SMTP_URI:?KRATOS_SMTP_URI가 필요함}
     volumes:
       - ./kratos:/etc/config/kratos:ro
@@ -60,7 +60,7 @@ services:
   # docs:kratos:end
 
   # docs:hydra:start
-  # 데이터베이스 스키마를 만들거나 올리고 끝난다
+  # 데이터베이스 스키마를 생성하거나 갱신한 뒤 종료한다
   hydra-migrate:
     image: oryd/hydra:v26.2.0@sha256:ff67c7fb5f95074fa53374d41151713554960504b340cd3f95b09e65deaea2a9
     network_mode: service:envoy
@@ -77,9 +77,9 @@ services:
         condition: service_completed_successfully
     environment:
       DSN: ${HYDRA_DSN:?HYDRA_DSN이 필요함}
-      # 바깥에서 보는 Envoy의 루트 주소. http면 Hydra가 시작하지 않는다
+      # 외부에서 접속하는 Envoy의 루트 주소. http로 시작하면 Hydra가 실행되지 않는다
       URLS_SELF_ISSUER: ${AUTH_PUBLIC_URL:?AUTH_PUBLIC_URL이 필요함}/
-      # 없으면 discovery와 JWKS가 500으로 끝난다
+      # 없으면 discovery와 JWKS 요청이 500으로 실패한다
       SECRETS_SYSTEM: ${HYDRA_SECRETS_SYSTEM:?HYDRA_SECRETS_SYSTEM이 필요함}
     volumes:
       - ./hydra:/etc/config/hydra:ro
