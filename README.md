@@ -10,34 +10,39 @@
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)](https://docs.docker.com/compose/)
 
 ```mermaid
-flowchart LR
+flowchart TB
     client(["클라이언트"])
     subgraph compose["Docker Compose"]
         envoy["<b>Envoy</b><br/>요청 수신과 전달"]
         policy["<b>policy 서비스 · Go</b><br/>요청 검사 · 요청 제한<br/>접근 기록"]
         kratos["<b>Ory Kratos</b><br/>회원 가입 · 로그인<br/>세션 · 메일 발송"]
-        hydra["<b>Ory Hydra</b><br/>OAuth 2.0<br/>OpenID Connect"]
+        hydra["<b>Ory Hydra</b><br/>OAuth 2.0 · OpenID Connect"]
     end
-    db[("데이터베이스")]
-    smtp["SMTP 서버"]
-    optional["Turnstile<br/>메일 제출 훅"]
+    turnstile{{"<b>Turnstile</b><br/>게스트 검증"}}
+    hook{{"<b>메일 제출 훅</b><br/>메일 발송 알림"}}
+    db[("<b>데이터베이스</b><br/>계정 · 세션 · 토큰")]
+    smtp[/"<b>SMTP 서버</b><br/>인증 · 복구 메일"/]
 
-    client --> envoy
-    envoy <-->|"1. 검사 요청과 결과"| policy
-    policy -->|"세션 조회"| kratos
-    envoy -->|"2. /identity/ 하위 경로"| kratos
-    envoy -->|"2. 나머지 경로"| hydra
+    client -->|"1. 요청"| envoy
+    envoy -->|"2. 검사"| policy
+    policy -->|"3. 전달: /identity/ 하위 경로"| kratos
+    policy -->|"3. 전달: 나머지 경로"| hydra
+    policy -.->|"선택"| turnstile
+    policy -.->|"선택"| hook
     kratos --> db
     hydra --> db
     kratos --> smtp
-    policy -.->|"선택 기능"| optional
 
     classDef proxy fill:transparent,stroke:#AC6199,stroke-width:2px
     classDef go fill:transparent,stroke:#00ADD8,stroke-width:2px
     classDef ory fill:transparent,stroke:#5528FF,stroke-width:2px
+    classDef infra fill:transparent,stroke:#607D8B,stroke-width:2px
+    classDef optional fill:transparent,stroke:#F38020,stroke-width:2px,stroke-dasharray:5 4
     class envoy proxy
     class policy go
     class kratos,hydra ory
+    class db,smtp infra
+    class turnstile,hook optional
     style compose fill:transparent,stroke:#2496ED,stroke-width:2px,stroke-dasharray:6 4
 ```
 
