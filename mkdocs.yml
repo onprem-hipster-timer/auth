@@ -54,7 +54,7 @@ markdown_extensions:
 nav:
   - 소개: index.md
   - 적용 가이드:
-    - 템플릿 실행: operate/running.md
+    - 설치: operate/running.md
     - 구성과 요청 경로: operate/architecture.md
     - 설정: operate/configuration.md
     - 상한과 응답: operate/limits.md

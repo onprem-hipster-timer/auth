@@ -16,7 +16,7 @@ Go 모듈, compose 파일의 이미지, GitHub Actions는 Dependabot이 올리�
 
 - Go 모듈: `github.com/envoyproxy/go-control-plane/envoy`가 오르면 생성한 Envoy 설정이 달라질 수 있습니다. 비교 단계가 실패하면 `go run ./cmd/envoyconfig deploy/envoy.json`로 다시 만들어 커밋합니다.
 - Envoy 이미지: `integration` 작업이 새 이미지로 `envoy --mode validate`와 `test`를 돌립니다.
-- Kratos·Hydra 이미지: `integration` 작업의 `test-ory`가 템플릿을 새 이미지로 띄워 확인합니다. Kratos를 올리면 `deploy/kratos/kratos.yml`의 `version`도 이미지 버전으로 바꿉니다.
+- Kratos·Hydra 이미지: `integration` 작업의 `test-ory`가 `deploy/`를 새 이미지로 띄워 확인합니다. Kratos를 올리면 `deploy/kratos/kratos.yml`의 `version`도 이미지 버전으로 바꿉니다.
 
 policy 서비스가 기대는 Kratos의 동작은 다음과 같습니다. 릴리스 노트에서 이 가운데 바뀐 것이 있으면 policy 서비스 코드를 함께 고칩니다.
 

@@ -1,8 +1,8 @@
-# 템플릿 실행
+# 설치
 
-`deploy/`는 그대로 띄울 수 있는 템플릿입니다. 복사하고, 값을 채우고, 띄우고, 요청으로 확인합니다. 통합 테스트도 같은 템플릿을 띄웁니다.
+`deploy/`의 Docker Compose 파일로 Envoy, policy 서비스, Kratos, Hydra를 함께 띄웁니다.
 
-## 템플릿 요구 사항
+## 준비 사항
 
 - 네 프로세스(Envoy, policy 서비스, Kratos, Hydra)가 함께 쓰는 루프백 주소(한 네트워크 네임스페이스)
 - 바깥에서 들어오는 포트 하나(Envoy)
@@ -12,7 +12,7 @@
 
 `deploy/compose.yaml`은 이것을 Docker Compose로 묶습니다. `envoy` 컨테이너가 네트워크 네임스페이스를 갖고, 나머지는 `network_mode: service:envoy`로 그 네임스페이스에 붙어 `127.0.0.1`을 함께 씁니다.
 
-## 1. 템플릿 복사
+## 1. 배포 파일 복사
 
 저장소 루트에서 돌립니다. `DEPLOY`에는 배포 디렉터리를 넣습니다. compose 프로젝트 이름은 이 디렉터리 이름이 됩니다.
 
@@ -92,9 +92,9 @@ True
 docker compose -f "$DEPLOY/compose.yaml" down
 ```
 
-## 템플릿 컨테이너
+## 컨테이너 구성
 
-아래는 `deploy/compose.yaml`의 서비스입니다. 이미지는 태그와 digest로 고정돼 있고, 이 저장소의 통합 테스트가 이 이미지로 돕니다.
+아래는 `deploy/compose.yaml`의 서비스입니다. 이미지는 태그와 digest로 고정돼 있습니다.
 
 ??? note "envoy"
     ```yaml

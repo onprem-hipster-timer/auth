@@ -11,7 +11,7 @@
 | `cmd/docgen` | 문서 사이트의 값 표를 만들어 `docs/_generated/`에 씁니다 |
 | `internal/layout` | 여러 실행 파일이 함께 쓰는 주소, 포트, 경로 접두사, 제출 경로, Envoy의 시간·본문 상한 |
 | `internal/policy` | ext_proc 서버와 검사 규칙 |
-| `deploy/` | 배포 템플릿. compose 파일, 값 예시(`env.example`), Kratos·Hydra 설정과 identity schema, `cmd/envoyconfig`가 만든 `envoy.json` |
+| `deploy/` | 배포 파일. compose 파일, 값 예시(`env.example`), Kratos·Hydra 설정과 identity schema, `cmd/envoyconfig`가 만든 `envoy.json` |
 | `integration/` | 통합 테스트. `compose.yaml`이 `deploy/compose.yaml`에 테스트 값(`test.env`)과 덧씌울 것(`compose.override.yaml`)을 얹어 띄웁니다 |
 | `docs/`, `mkdocs.yml` | 이 문서 사이트 |
 | `requirements-docs.in`, `requirements-docs.txt` | 문서 빌드 도구와 그 고정 버전 |

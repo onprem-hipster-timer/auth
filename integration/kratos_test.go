@@ -128,7 +128,7 @@ func sessionCount(t *testing.T, identityID string) int {
 	return len(sessions)
 }
 
-// startKratosPolicy는 게스트 규칙을 켠 policy 서비스를 띄우고 Envoy가 policy 서비스를 거쳐 템플릿의 Kratos로 답할 때까지
+// startKratosPolicy는 게스트 규칙을 켠 policy 서비스를 띄우고 Envoy가 policy 서비스를 거쳐 Kratos로 답할 때까지
 // 기다린다. 접근 기록과 기록용 siteverify를 돌려준다. 테스트가 끝나면 policy 서비스를 멈춘다.
 func startKratosPolicy(t *testing.T) (*lines, *siteverify) {
 	t.Helper()

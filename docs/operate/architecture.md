@@ -11,7 +11,7 @@ auth는 프로세스 네 개로 이루어집니다. 네 프로세스는 한 네�
 | Kratos | `oryd/kratos` | 가입, 로그인, 인증, 복구, 설정, 세션을 맡습니다 |
 | Hydra | `oryd/hydra` | OAuth 2.0과 OpenID Connect를 맡습니다 |
 
-고정한 이미지 버전은 [템플릿 컨테이너](running.md#템플릿-컨테이너)에 있습니다.
+고정한 이미지 버전은 [컨테이너 구성](running.md#컨테이너-구성)에 있습니다.
 
 ```mermaid
 flowchart LR
@@ -32,7 +32,7 @@ flowchart LR
 
 {% include-markdown "../_generated/ports.md" %}
 
-Envoy만 네트워크 네임스페이스 바깥에서 받습니다. Envoy는 Kratos와 Hydra의 관리 API로 넘기는 경로가 없습니다([템플릿 컨테이너](running.md#템플릿-컨테이너)). Envoy 관리 인터페이스는 켜지 않습니다.
+Envoy만 네트워크 네임스페이스 바깥에서 받습니다. Envoy는 Kratos와 Hydra의 관리 API로 넘기는 경로가 없습니다([컨테이너 구성](running.md#컨테이너-구성)). Envoy 관리 인터페이스는 켜지 않습니다.
 
 ## 앞단 프록시 요구 사항
 

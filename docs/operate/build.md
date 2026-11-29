@@ -21,7 +21,7 @@ Dockerfile은 없습니다. ko가 기본 베이스 이미지에 정적 바이너
 
 ## Envoy 설정
 
-Envoy는 `deploy/envoy.json` 하나로 돕니다. 배포마다 다른 값이 없으므로 템플릿에 든 파일을 고치지 않고 씁니다. 템플릿은 이 파일을 `/etc/envoy/envoy.json`에 읽기 전용으로 넣고 `-c`로 넘깁니다([템플릿 컨테이너](running.md#템플릿-컨테이너)).
+Envoy는 `deploy/envoy.json` 하나로 돕니다. 배포마다 다른 값이 없으므로 고치지 않고 씁니다. `deploy/compose.yaml`은 이 파일을 `/etc/envoy/envoy.json`에 읽기 전용으로 넣고 `-c`로 넘깁니다([컨테이너 구성](running.md#컨테이너-구성)).
 
 쓸 Envoy 이미지로 설정을 읽을 수 있는지는 `--mode validate`로 확인합니다. 배포 디렉터리(`DEPLOY`)의 `.env`를 채운 뒤에 돌립니다.
 

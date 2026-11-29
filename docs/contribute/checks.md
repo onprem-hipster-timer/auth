@@ -13,7 +13,7 @@ CI의 `static` 작업입니다. 각 단계의 `run`을 위에서부터 차례로
 - `golangci-lint config verify`는 `.golangci.yml`이 golangci-lint의 설정 스키마에 맞는지 봅니다.
 - `go vet`과 golangci-lint는 `integration` 태그를 붙여 통합 테스트 코드도 봅니다.
 - `go test ./...`는 통합 테스트를 빼고 돌립니다. 통합 테스트 파일에는 `//go:build integration`이 붙어 있습니다.
-- 클라우드·플랫폼 이름 검사는 추적하는 파일(코드, 주석, 테스트, 템플릿, 워크플로, 문서)에서 특정 클라우드 사업자·플랫폼의 이름과 클라우드 메타데이터 주소를 찾아, 찾은 줄을 출력하고 실패합니다. 템플릿은 어느 플랫폼에도 묶이지 않게 쓰므로 그런 이름을 적지 않습니다. 찾지 않는 곳은 `TURNSTILE_VERIFY_URL`의 기본 주소(와 그 값을 실은 생성 표)뿐입니다. 커밋하기 전에 저장소 루트에서 같은 명령을 돌릴 수 있습니다.
+- 클라우드·플랫폼 이름 검사는 추적하는 파일(코드, 주석, 테스트, 배포 파일, 워크플로, 문서)에서 특정 클라우드 사업자·플랫폼의 이름과 클라우드 메타데이터 주소를 찾아, 찾은 줄을 출력하고 실패합니다. 이 저장소는 특정 플랫폼에 묶이지 않으므로 그런 이름을 적지 않습니다. 찾지 않는 곳은 `TURNSTILE_VERIFY_URL`의 기본 주소(와 그 값을 실은 생성 표)뿐입니다. 커밋하기 전에 저장소 루트에서 같은 명령을 돌릴 수 있습니다.
 - 생성 결과 비교 두 단계는 다시 만든 뒤 `git status`에 바뀐 파일이나 커밋하지 않은 새 파일이 보이면 그 이름을 출력하고 실패합니다([생성 파일](rules.md#변경에-따르는-작업)).
 
 ### golangci-lint 설정
@@ -70,18 +70,18 @@ CI의 `integration` 작업입니다. Docker와 Docker Compose가 필요하고, �
 
 ### 실행 방식
 
-`integration/compose.yaml`은 배포 템플릿 `deploy/compose.yaml`을 `include`하고, 테스트 값(`integration/test.env`: 메모리 저장소, 테스트용 비밀 값)과 덧씌울 것(`integration/compose.override.yaml`)을 얹습니다. 덧씌우는 것은 다음 셋입니다.
+`integration/compose.yaml`은 `deploy/compose.yaml`을 `include`하고, 테스트 값(`integration/test.env`: 메모리 저장소, 테스트용 비밀 값)과 덧씌울 것(`integration/compose.override.yaml`)을 얹습니다. 덧씌우는 것은 다음 셋입니다.
 
 - Envoy의 호스트 포트를 열지 않습니다.
 - Kratos가 보내는 메일을 받는 SMTP 수신 서버(mailpit)를 같은 네임스페이스에 띄웁니다.
 - Hydra를 `--dev`로 띄워 `http` issuer를 받게 합니다.
 
-테스트 컨테이너(`golang` 이미지)는 `envoy` 컨테이너의 네트워크 네임스페이스에 붙어 저장소를 읽기 전용으로 마운트하고 `go test -tags integration`을 돌립니다. 테스트가 policy 서비스(`policy.Server`)를 같은 프로세스에서 띄우므로 템플릿의 `policy` 컨테이너는 띄우지 않습니다.
+테스트 컨테이너(`golang` 이미지)는 `envoy` 컨테이너의 네트워크 네임스페이스에 붙어 저장소를 읽기 전용으로 마운트하고 `go test -tags integration`을 돌립니다. 테스트가 policy 서비스(`policy.Server`)를 같은 프로세스에서 띄우므로 `deploy/compose.yaml`의 `policy` 컨테이너는 띄우지 않습니다.
 
 | 실행 | 테스트 | Kratos·Hydra 자리 | 확인하는 것 |
 | --- | --- | --- | --- |
 | `test` | `TestEnvoyWithPolicy`로 시작하는 테스트 | 테스트가 띄우는 기록용 HTTP 서버 | Envoy와 policy 서비스가 Kratos·Hydra에 무엇을 넘기는지, 상한과 응답 |
-| `test-ory` | `TestEnvoyWithKratos`로 시작하는 테스트, `TestEnvoyWithHydra` | 템플릿의 Kratos·Hydra | 실제 Kratos·Hydra와의 흐름, Kratos가 SMTP로 보낸 복구 메일 |
+| `test-ory` | `TestEnvoyWithKratos`로 시작하는 테스트, `TestEnvoyWithHydra` | `deploy/`의 Kratos·Hydra | 실제 Kratos·Hydra와의 흐름, Kratos가 SMTP로 보낸 복구 메일 |
 
 두 실행 모두 게스트 규칙을 켜고, Turnstile siteverify 자리에 기록용 서버를 띄우며, 클라이언트 주소 헤더를 `X-Client-Ip`로 정합니다. 테스트마다 기록용 서버와 policy 서비스를 새로 띄우고 끝나면 닫습니다. `test`는 시간 상한을 실제로 기다리므로 2분 30초쯤 걸립니다.
 
