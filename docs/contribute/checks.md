@@ -36,16 +36,16 @@ CI의 `integration` 작업입니다. Docker와 Docker Compose가 필요하고, �
 
 | 실행 | 테스트 | Kratos·Hydra 자리 | 확인하는 것 |
 | --- | --- | --- | --- |
-| `test` | `TestEnvoyWithPolicy` | 테스트가 띄우는 기록용 HTTP 서버 | Envoy와 policy 서비스가 Kratos·Hydra에 무엇을 넘기는지, 상한과 응답 |
-| `test-ory` | `TestEnvoyWithKratos`, `TestEnvoyWithHydra` | 템플릿의 Kratos·Hydra | 실제 Kratos·Hydra와의 흐름, Kratos가 SMTP로 보낸 복구 메일 |
+| `test` | `TestEnvoyWithPolicy`로 시작하는 테스트 | 테스트가 띄우는 기록용 HTTP 서버 | Envoy와 policy 서비스가 Kratos·Hydra에 무엇을 넘기는지, 상한과 응답 |
+| `test-ory` | `TestEnvoyWithKratos`로 시작하는 테스트, `TestEnvoyWithHydra` | 템플릿의 Kratos·Hydra | 실제 Kratos·Hydra와의 흐름, Kratos가 SMTP로 보낸 복구 메일 |
 
-두 실행 모두 게스트 규칙을 켜고, Turnstile siteverify 자리에 기록용 서버를 띄우며, 클라이언트 주소 헤더를 `X-Client-Ip`로 정합니다. `test`는 시간 상한을 실제로 기다리므로 2분 30초쯤 걸립니다.
+두 실행 모두 게스트 규칙을 켜고, Turnstile siteverify 자리에 기록용 서버를 띄우며, 클라이언트 주소 헤더를 `X-Client-Ip`로 정합니다. 테스트마다 기록용 서버와 policy 서비스를 새로 띄우고 끝나면 닫습니다. `test`는 시간 상한을 실제로 기다리므로 2분 30초쯤 걸립니다.
 
 !!! tip "하위 테스트 하나만 실행"
-    `run`에 명령을 덧붙이면 compose 파일의 명령 대신 돕니다. `-run`에 하위 테스트 이름의 일부를 넣습니다.
+    `run`에 명령을 덧붙이면 compose 파일의 명령 대신 돕니다. `-run`에 테스트 이름과 하위 테스트 이름의 일부를 넣습니다.
 
     ```bash
-    docker compose -p auth-skel -f integration/compose.yaml run --rm test go test -tags integration -count=1 -v -run '^TestEnvoyWithPolicy$/27초' ./integration/
+    docker compose -p auth-skel -f integration/compose.yaml run --rm test go test -tags integration -count=1 -v -run '^TestEnvoyWithPolicyEnvoyTimeouts$/27초' ./integration/
     ```
 
 ## 이미지

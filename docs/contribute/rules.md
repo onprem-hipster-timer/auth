@@ -41,7 +41,7 @@ policy 서비스의 검사 규칙은 `internal/policy`의 `CheckSteps`에 순서
 - 다른 단계와 함께 걸리는 요청으로 어느 응답이 먼저인지 확인합니다(`TestProcessRuleOrder`, `TestProcessGuestLoginRuleOrder`처럼).
 - 바깥 호출이 있으면 `httptest` 서버로 느린 응답, 200이 아닌 응답, 읽을 수 없는 본문을 확인합니다.
 
-통합 테스트는 결과가 Envoy나 실제 Kratos에 달린 경우에 `integration/`에 씁니다. 본문 버퍼링, 시간 상한, 헤더 지우기, 경로 정규화는 `integration_test.go`(`TestEnvoyWithPolicy`)에, 실제 Kratos 응답에 기대는 흐름은 `kratos_test.go`(`TestEnvoyWithKratos`)에 둡니다.
+통합 테스트는 결과가 Envoy나 실제 Kratos에 달린 경우에 `integration/`에 씁니다. 본문 버퍼링, 시간 상한, 헤더 지우기, 경로 정규화는 이름이 `TestEnvoyWithPolicy`로 시작하는 테스트로 주제별 파일(`routing_test.go`, `body_test.go`, `timeout_test.go` 등)에 두고, 기록용 서버와 policy 서비스는 `policy_test.go`의 `startPolicy`로 띄웁니다. 실제 Kratos 응답에 기대는 흐름은 이름이 `TestEnvoyWithKratos`로 시작하는 테스트로 `kratos_test.go`, `kratos_guest_test.go`, `kratos_path_test.go`에 두고, policy 서비스는 `startKratosPolicy`로 띄웁니다. 두 실행의 `-run`은 이름의 앞부분으로 테스트를 고릅니다.
 
 ## 4. 생성 파일 갱신
 
