@@ -358,7 +358,8 @@ func TestEnvoyWithPolicy(t *testing.T) {
 		took := time.Since(sent)
 		kratos.take()
 		t.Logf("응답 %d %s, %s 걸림", resp.status, resp.body, took)
-		if resp.status != 504 || took < 15*time.Second || took > 16*time.Second {
+		// Envoy의 타이머는 밀리초 단위로 맞춰 15초보다 1ms쯤 일찍 끝날 수 있어, 15초 앞뒤 1초 안에 답했는지 본다
+		if resp.status != 504 || took < 14*time.Second || took > 16*time.Second {
 			t.Fatalf("응답 %d, %s 걸림", resp.status, took)
 		}
 	})
