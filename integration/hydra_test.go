@@ -17,7 +17,7 @@ import (
 
 func TestEnvoyWithHydra(t *testing.T) {
 	policyServer := grpc.NewServer()
-	extprocv3.RegisterExternalProcessorServer(policyServer, &policy.Server{Courier: &policy.MailSubmitHook{}, Limiter: policy.NewSubmitLimiter()})
+	extprocv3.RegisterExternalProcessorServer(policyServer, &policy.Server{Courier: &policy.MailSubmitHook{}, Limiter: policy.NewSubmitLimiter(policy.NewMemoryLimitStore())})
 	policyListener := listen(t, layout.PolicyPort)
 	go func() { _ = policyServer.Serve(policyListener) }()
 	t.Cleanup(policyServer.Stop)

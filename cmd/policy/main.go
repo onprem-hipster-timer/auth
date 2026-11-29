@@ -27,7 +27,7 @@ func main() {
 	}
 	var limiter *policy.SubmitLimiter
 	if flag(policy.RateLimitEnabledEnv) {
-		limiter = policy.NewSubmitLimiter()
+		limiter = policy.NewSubmitLimiter(policy.NewMemoryLimitStore())
 	}
 	var guest *policy.Guest
 	if flag(policy.GuestEnabledEnv) {

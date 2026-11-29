@@ -14,107 +14,18 @@ type clock struct{ t time.Time }
 
 func (c *clock) now() time.Time { return c.t }
 
-func newTestLimiter() (*SubmitLimiter, *clock) {
+// newTestStore는 시계를 c로 둔 MemoryLimitStore다.
+func newTestStore() (*MemoryLimitStore, *clock) {
 	c := &clock{t: time.Date(2026, 11, 29, 0, 0, 0, 0, time.UTC)}
-	l := NewSubmitLimiter()
-	l.now = c.now
-	return l, c
+	s := NewMemoryLimitStore()
+	s.now = c.now
+	return s, c
 }
 
-// recordTimes는 key로 n번 세고 받은 수를 돌려준다.
-func recordTimes(l *SubmitLimiter, key string, n int) int {
-	allowed := 0
-	for range n {
-		if ok, _ := l.record(key, SubmitLimit); ok {
-			allowed++
-		}
-	}
-	return allowed
-}
-
-func TestSubmitLimiterLimit(t *testing.T) {
-	t.Run("같은 키로 60번까지 받고 61번째는 61초 뒤에 다시 하라며 거절한다", func(t *testing.T) {
-		l, _ := newTestLimiter()
-		if n := recordTimes(l, "k", 60); n != 60 {
-			t.Fatalf("받은 수 %d", n)
-		}
-		if ok, reset := l.record("k", SubmitLimit); ok || reset != 61 {
-			t.Fatalf("61번째: %v, %d", ok, reset)
-		}
-	})
-	t.Run("처음 받은 제출의 다시 할 때까지 남은 초는 61이다", func(t *testing.T) {
-		l, _ := newTestLimiter()
-		if ok, reset := l.record("k", SubmitLimit); !ok || reset != 61 {
-			t.Fatalf("첫 제출: %v, %d", ok, reset)
-		}
-	})
-	t.Run("60번 받은 뒤 10.5초가 지나 거절하면 남은 49.5초를 버림해 50초 뒤에 다시 하라고 한다", func(t *testing.T) {
-		l, c := newTestLimiter()
-		recordTimes(l, "k", 60)
-		c.t = c.t.Add(10500 * time.Millisecond)
-		if ok, reset := l.record("k", SubmitLimit); ok || reset != 50 {
-			t.Fatalf("거절: %v, %d", ok, reset)
-		}
-	})
-}
-
-func TestSubmitLimiterWindow(t *testing.T) {
-	t.Run("가장 오래된 제출에서 59.999초가 지나면 거절하고 1초 뒤에 다시 하라고 하며, 60초가 지나면 받는다", func(t *testing.T) {
-		l, c := newTestLimiter()
-		start := c.t
-		recordTimes(l, "k", 60)
-		c.t = start.Add(SubmitWindow - time.Millisecond)
-		if ok, reset := l.record("k", SubmitLimit); ok || reset != 1 {
-			t.Fatalf("59.999초: %v, %d", ok, reset)
-		}
-		c.t = start.Add(SubmitWindow)
-		if n := recordTimes(l, "k", 61); n != 60 {
-			t.Fatalf("60초 뒤 받은 수 %d", n)
-		}
-	})
-	t.Run("거절한 제출은 세지 않아 받은 제출이 창을 벗어나면 다시 60번 받는다", func(t *testing.T) {
-		l, c := newTestLimiter()
-		start := c.t
-		recordTimes(l, "k", 60)
-		c.t = start.Add(30 * time.Second)
-		if n := recordTimes(l, "k", 60); n != 0 {
-			t.Fatalf("30초 뒤 받은 수 %d", n)
-		}
-		c.t = start.Add(SubmitWindow)
-		if n := recordTimes(l, "k", 60); n != 60 {
-			t.Fatalf("60초 뒤 받은 수 %d", n)
-		}
-	})
-	t.Run("창은 미끄러져 30초 간격으로 30번씩 받은 뒤 60초가 지나면 앞의 30번만 빠진다", func(t *testing.T) {
-		l, c := newTestLimiter()
-		start := c.t
-		recordTimes(l, "k", 30)
-		c.t = start.Add(30 * time.Second)
-		recordTimes(l, "k", 30)
-		c.t = start.Add(SubmitWindow)
-		if n := recordTimes(l, "k", 31); n != 30 {
-			t.Fatalf("받은 수 %d", n)
-		}
-	})
-}
-
-func TestSubmitLimiterKeys(t *testing.T) {
-	t.Run("한 키가 한도에 닿아도 다른 키는 받는다", func(t *testing.T) {
-		l, _ := newTestLimiter()
-		recordTimes(l, "a", 61)
-		if ok, _ := l.record("b", SubmitLimit); !ok {
-			t.Fatal("다른 키를 거절함")
-		}
-	})
-	t.Run("창을 벗어난 키는 창 길이만큼 지난 뒤 다른 키를 셀 때 지운다", func(t *testing.T) {
-		l, c := newTestLimiter()
-		l.record("a", SubmitLimit)
-		c.t = c.t.Add(SubmitWindow)
-		l.record("b", SubmitLimit)
-		if _, ok := l.requests["a"]; ok || len(l.requests) != 1 {
-			t.Fatalf("남은 키: %v", l.requests)
-		}
-	})
+// newTestLimiter는 newTestStore로 세는 SubmitLimiter다.
+func newTestLimiter() (*SubmitLimiter, *clock) {
+	s, c := newTestStore()
+	return NewSubmitLimiter(s), c
 }
 
 func sourceAddress(address string) map[string]*structpb.Struct {

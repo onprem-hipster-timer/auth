@@ -1,13 +1,13 @@
 package policy
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"net/http"
 	"net/netip"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	corev3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
@@ -63,56 +63,26 @@ func clientIP(headers *corev3.HeaderMap, attributes map[string]*structpb.Struct,
 	return address
 }
 
-// SubmitLimiter는 키마다 지난 SubmitWindow 안의 제출 시각을 기억해 한도만큼 받는다.
-// 받은 제출만 센다(거절한 제출은 세지 않는다).
+// SubmitLimiter는 키마다 지난 SubmitWindow 안에 받은 제출을 LimitStore로 세어 한도만큼 받는다.
 type SubmitLimiter struct {
-	mu       sync.Mutex
-	now      func() time.Time
-	requests map[string][]time.Time // 키마다 받은 제출 시각, 오래된 것부터
-	swept    time.Time
+	store LimitStore
 }
 
-// NewSubmitLimiter는 기록이 비어 있는 SubmitLimiter다.
-func NewSubmitLimiter() *SubmitLimiter {
-	return &SubmitLimiter{now: time.Now, requests: map[string][]time.Time{}}
-}
-
-// record는 key로 제출 하나를 센다. limit번 안이면 allowed가 true다. resetAfter는 창 안의 가장 오래된 제출이
-// 창을 벗어날 때까지 남은 초를 버림해 1을 더한 값이다.
-func (l *SubmitLimiter) record(key string, limit int) (allowed bool, resetAfter int) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	now := l.now()
-	if now.Sub(l.swept) >= SubmitWindow {
-		// 창을 벗어난 키를 지운다
-		for k, times := range l.requests {
-			if !inWindow(times[len(times)-1], now) {
-				delete(l.requests, k)
-			}
-		}
-		l.swept = now
-	}
-	times := l.requests[key]
-	for len(times) > 0 && !inWindow(times[0], now) {
-		times = times[1:]
-	}
-	allowed = len(times) < limit
-	if allowed {
-		times = append(times, now)
-	}
-	l.requests[key] = times
-	return allowed, max(1, int(times[0].Add(SubmitWindow).Sub(now).Seconds())+1)
-}
-
-func inWindow(t, now time.Time) bool {
-	return t.After(now.Add(-SubmitWindow))
+// NewSubmitLimiter는 store로 세는 SubmitLimiter다.
+func NewSubmitLimiter(store LimitStore) *SubmitLimiter {
+	return &SubmitLimiter{store: store}
 }
 
 const rateLimitedJSON = `{"detail":"요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요.","retry_after":%d}`
 
-// refusal은 key로 제출 하나를 세고, limit번을 넘으면 429 응답을 돌려준다.
-func (l *SubmitLimiter) refusal(key string, limit int) *extprocv3.ProcessingResponse {
-	allowed, resetAfter := l.record(key, limit)
+// refusal은 key로 제출 하나를 세고, limit번을 넘으면 429 응답을 돌려준다. 저장소가 오류를 돌려주면 로그를 남기고
+// 502로 답한다.
+func (l *SubmitLimiter) refusal(ctx context.Context, key string, limit int) *extprocv3.ProcessingResponse {
+	allowed, resetAfter, err := l.store.Record(ctx, key, limit, SubmitWindow)
+	if err != nil {
+		log.Printf("요청 한도 저장소를 쓸 수 없음: %v", err)
+		return errorResponse(limitStoreUnavailable)
+	}
 	if allowed {
 		return nil
 	}

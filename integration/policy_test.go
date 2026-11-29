@@ -200,7 +200,7 @@ func startPolicy(t *testing.T) *policyEnv {
 	env.policyServer = grpc.NewServer(grpc.StreamInterceptor(delayHeadersAnswer))
 	extprocv3.RegisterExternalProcessorServer(env.policyServer, &policy.Server{
 		Courier:        env.mail,
-		Limiter:        policy.NewSubmitLimiter(),
+		Limiter:        policy.NewSubmitLimiter(policy.NewMemoryLimitStore()),
 		Sessions:       policy.NewSessionLookup("http://127.0.0.1:" + strconv.Itoa(layout.KratosPort)),
 		AccessLog:      env.access,
 		Guest:          &policy.Guest{SchemaID: "guest", Turnstile: policy.NewTurnstile(verifyURL, "integration-secret")},

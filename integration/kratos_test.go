@@ -137,7 +137,7 @@ func startKratosPolicy(t *testing.T) (*lines, *siteverify) {
 	turnstile, verifyURL := newSiteverify(t)
 	extprocv3.RegisterExternalProcessorServer(policyServer, &policy.Server{
 		Courier:        &policy.MailSubmitHook{},
-		Limiter:        policy.NewSubmitLimiter(),
+		Limiter:        policy.NewSubmitLimiter(policy.NewMemoryLimitStore()),
 		Sessions:       policy.NewSessionLookup("http://127.0.0.1:" + strconv.Itoa(layout.KratosPort)),
 		AccessLog:      access,
 		Guest:          &policy.Guest{SchemaID: "guest", Turnstile: policy.NewTurnstile(verifyURL, "integration-secret")},

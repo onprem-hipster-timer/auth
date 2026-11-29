@@ -24,6 +24,7 @@ var (
 	addressNotAccepted     = Response{typev3.StatusCode_BadRequest, addressNotAcceptedJSON}
 	settingsForbidden      = Response{typev3.StatusCode_Forbidden, settingsForbiddenJSON}
 	sessionUnavailable     = Response{typev3.StatusCode_BadGateway, unavailableJSON}
+	limitStoreUnavailable  = Response{typev3.StatusCode_BadGateway, unavailableJSON}
 	guestVerifyFailed      = Response{typev3.StatusCode_Forbidden, guestVerificationFailedJSON}
 	guestVerifyUnavailable = Response{typev3.StatusCode_ServiceUnavailable, guestVerificationUnavailableJSON}
 )
@@ -43,14 +44,14 @@ var CheckSteps = []CheckStep{
 	{
 		Name: "요청 한도",
 		Requests: "`" + layout.IdentityPrefix + "` 아래 요청 가운데 셀프서비스 제출 경로의 GET과, 설정 제출을 뺀 POST·PUT·PATCH·DELETE. " +
-			"메서드와 클라이언트 IP마다 센다",
-		Responses: []Response{tooManyRequests},
+			"메서드와 클라이언트 IP마다 센다. 세는 값을 둔 저장소를 쓸 수 없어도 거절한다",
+		Responses: []Response{tooManyRequests, limitStoreUnavailable},
 		Setting:   &RateLimitEnabledEnv,
-		refuse: func(s *Server, _ context.Context, r *request, _ *[]byte) *extprocv3.ProcessingResponse {
+		refuse: func(s *Server, ctx context.Context, r *request, _ *[]byte) *extprocv3.ProcessingResponse {
 			if s.Limiter == nil || !counted(r) {
 				return nil
 			}
-			return s.Limiter.refusal(r.method+" "+r.clientIP, SubmitLimit)
+			return s.Limiter.refusal(ctx, r.method+" "+r.clientIP, SubmitLimit)
 		},
 	},
 	{
@@ -76,16 +77,17 @@ var CheckSteps = []CheckStep{
 		},
 	},
 	{
-		Name:      "식별자의 요청 한도",
-		Requests:  "POST·PUT·PATCH·DELETE 로그인·가입·인증·복구 제출. 메서드, 클라이언트 IP, 제출 경로, 식별자(앞뒤 ASCII 공백을 떼고 소문자로 맞춘 값)마다 센다",
-		Responses: []Response{tooManyRequests},
+		Name: "식별자의 요청 한도",
+		Requests: "POST·PUT·PATCH·DELETE 로그인·가입·인증·복구 제출. 메서드, 클라이언트 IP, 제출 경로, 식별자(앞뒤 ASCII 공백을 떼고 소문자로 맞춘 값)마다 센다. " +
+			"세는 값을 둔 저장소를 쓸 수 없어도 거절한다",
+		Responses: []Response{tooManyRequests, limitStoreUnavailable},
 		Setting:   &RateLimitEnabledEnv,
-		refuse: func(s *Server, _ context.Context, r *request, body *[]byte) *extprocv3.ProcessingResponse {
+		refuse: func(s *Server, ctx context.Context, r *request, body *[]byte) *extprocv3.ProcessingResponse {
 			if s.Limiter == nil || !submitMethods[r.method] {
 				return nil
 			}
 			if key, ok := identifierKey(r, *body); ok {
-				return s.Limiter.refusal(key, IdentifierSubmitLimit)
+				return s.Limiter.refusal(ctx, key, IdentifierSubmitLimit)
 			}
 			return nil
 		},
@@ -125,11 +127,12 @@ var CheckSteps = []CheckStep{
 		},
 	},
 	{
-		Name:      "설정 제출의 요청 한도",
-		Requests:  "앞 단계를 지난 POST·PUT·PATCH·DELETE 설정 제출. 메서드와 세션의 identity(identity id가 없으면 클라이언트 IP)마다 센다",
-		Responses: []Response{tooManyRequests},
+		Name: "설정 제출의 요청 한도",
+		Requests: "앞 단계를 지난 POST·PUT·PATCH·DELETE 설정 제출. 메서드와 세션의 identity(identity id가 없으면 클라이언트 IP)마다 센다. " +
+			"세는 값을 둔 저장소를 쓸 수 없어도 거절한다",
+		Responses: []Response{tooManyRequests, limitStoreUnavailable},
 		Setting:   &RateLimitEnabledEnv,
-		refuse: func(s *Server, _ context.Context, r *request, _ *[]byte) *extprocv3.ProcessingResponse {
+		refuse: func(s *Server, ctx context.Context, r *request, _ *[]byte) *extprocv3.ProcessingResponse {
 			if s.Limiter == nil || !r.settingsSubmit() || !submitMethods[r.method] {
 				return nil
 			}
@@ -137,7 +140,7 @@ var CheckSteps = []CheckStep{
 			if r.identityID != "" {
 				key = r.method + " settings identity " + r.identityID
 			}
-			return s.Limiter.refusal(key, SettingsSubmitLimit)
+			return s.Limiter.refusal(ctx, key, SettingsSubmitLimit)
 		},
 	},
 	{
