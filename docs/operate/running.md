@@ -120,7 +120,7 @@ docker compose -f "$DEPLOY/compose.yaml" run --rm config
 docker compose -f "$DEPLOY/compose.yaml" up -d
 ```
 
-첫 명령은 값이 올바른지 미리 확인합니다. 실행 중인 서비스에는 영향을 주지 않으며, 값이 잘못되어 있으면 원인을 출력하고 종료 코드 1로 종료합니다.
+첫 명령은 `.env`의 값이 올바른지 미리 확인합니다. 실행 중인 서비스에는 영향을 주지 않으며, 값이 잘못되어 있으면 원인을 출력하고 종료 코드 1로 종료합니다. 데이터베이스나 SMTP 서버에 연결할 수 있는지는 확인하지 않습니다.
 
 !!! danger "잘못된 값으로 실행"
     값이 잘못된 상태에서 `up -d`를 실행하면 `config`가 실패하고, 이미 중지된 Envoy, policy 서비스, Kratos, Hydra가 다시 시작되지 않습니다. 값을 고쳐 다시 실행할 때까지 서비스가 중단됩니다.
@@ -131,7 +131,7 @@ docker compose -f "$DEPLOY/compose.yaml" up -d
 docker compose -f "$DEPLOY/compose.yaml" down
 ```
 
-`down` 뒤에도 설정 파일이 들어 있는 `config` 볼륨과 Kratos 컨테이너의 익명 볼륨이 남습니다. `config` 볼륨의 파일은 실행할 때마다 다시 생성되므로 남아 있어도 이전 설정이 사용되지 않습니다.
+`down` 뒤에는 생성된 설정 파일이 들어 있는 `config` 볼륨만 남습니다. 이 파일은 실행할 때마다 다시 생성되므로 이전 설정이 사용되지 않습니다. 볼륨까지 삭제하려면 `down -v`를 실행하세요.
 
 ## 컨테이너 구성
 
