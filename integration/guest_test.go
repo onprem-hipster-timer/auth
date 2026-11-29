@@ -55,6 +55,20 @@ func TestEnvoyWithPolicyGuestLogin(t *testing.T) {
 	}
 }
 
+func TestEnvoyWithPolicyGuestAddress(t *testing.T) {
+	env := startPolicy(t)
+
+	t.Run("게스트 주소로 보낸 복구 제출은 Kratos에 닿지 않고 400 address_not_accepted로 답하며 courier를 부르지 않는다", func(t *testing.T) {
+		env.mail.count()
+		resp := do(t, "POST", "/identity/self-service/recovery?flow=a", "application/x-www-form-urlencoded", "method=code&email=+X%40Guest.Invalid+")
+		got := env.kratos.take()
+		want := `{"error":{"id":"address_not_accepted","code":400,"status":"Bad Request","reason":"이 주소로는 인증·복구를 요청할 수 없습니다."}}`
+		if resp.status != 400 || resp.body != want || len(got) != 0 || env.mail.count() != 0 {
+			t.Fatalf("응답 %+v, Kratos가 받은 요청: %+v", resp, got)
+		}
+	})
+}
+
 func TestEnvoyWithPolicyGuestSettings(t *testing.T) {
 	env := startPolicy(t)
 

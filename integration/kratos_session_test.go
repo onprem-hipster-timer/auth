@@ -36,7 +36,7 @@ func TestEnvoyWithKratosSessionRevocation(t *testing.T) {
 	email := newMember(t, password)
 
 	t.Run("복구 코드로 세션을 만들면 기존 로그인 세션은 whoami에 401로 응답한다", func(t *testing.T) {
-		before := loginToken(t, email, password)
+		before := loginToken(t, email)
 		recoverySession(t, email)
 		if status := whoamiStatus(t, before); status != 401 {
 			t.Fatalf("기존 세션의 whoami 응답 %d", status)
@@ -45,7 +45,7 @@ func TestEnvoyWithKratosSessionRevocation(t *testing.T) {
 
 	t.Run("복구 세션으로 비밀번호를 변경하면 복구 후에 만든 다른 로그인 세션도 whoami에 401로 응답한다", func(t *testing.T) {
 		recoveryToken, settingsFlow := recoverySession(t, email)
-		other := loginToken(t, email, password)
+		other := loginToken(t, email)
 		changed := submit(t, "/identity/self-service/settings?flow="+settingsFlow, http.Header{"X-Session-Token": {recoveryToken}},
 			`{"method":"password","password":"`+newPassword+`"}`)
 		if changed.status != 200 || !strings.Contains(changed.body, `"state":"success"`) {
@@ -74,7 +74,7 @@ func TestEnvoyWithKratosLifespans(t *testing.T) {
 	}
 
 	t.Run("로그인 세션의 유효 시간은 720시간이다", func(t *testing.T) {
-		whoami := send(t, "GET", "/identity/sessions/whoami", http.Header{"X-Session-Token": {loginToken(t, email, password)}}, "")
+		whoami := send(t, "GET", "/identity/sessions/whoami", http.Header{"X-Session-Token": {loginToken(t, email)}}, "")
 		if got := lifespan(t, whoami.body, "authenticated_at", "expires_at"); got.Round(time.Second) != 720*time.Hour {
 			t.Fatalf("유효 시간 %s", got)
 		}

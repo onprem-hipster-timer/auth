@@ -113,21 +113,34 @@ func TestEnvoyWithKratosGuestHandle(t *testing.T) {
 func TestEnvoyWithKratosGuestAddress(t *testing.T) {
 	startKratosPolicy(t)
 	handle := strconv.FormatInt(time.Now().UnixNano(), 36) + "@guest.invalid"
-	newGuestIdentity(t, handle, "영희")
+	guestID := newGuestIdentity(t, handle, "영희")
 	email := newMember(t, password)
 
-	t.Run("게스트 handle 주소로 계정 복구를 요청하면 Kratos가 200으로 응답하고 그 주소로 메일을 보내지 않는다", func(t *testing.T) {
-		resp := submit(t, "/identity/self-service/recovery?flow="+newFlow(t, "recovery"), nil, `{"method":"code","email":"`+handle+`"}`)
-		if resp.status != 200 {
-			t.Fatalf("복구 응답: %d %s", resp.status, resp.body)
+	want := `{"error":{"id":"address_not_accepted","code":400,"status":"Bad Request","reason":"이 주소로는 인증·복구를 요청할 수 없습니다."}}`
+	for _, kind := range []string{"verification", "recovery"} {
+		for _, address := range []string{handle, "unknown-" + handle} {
+			t.Run(kind+" 플로우에 게스트 handle 도메인 주소 "+address+"를 제출하면 400 address_not_accepted로 응답한다", func(t *testing.T) {
+				resp := submit(t, "/identity/self-service/"+kind+"?flow="+newFlow(t, kind), nil, `{"method":"code","email":"`+address+`"}`)
+				if resp.status != 400 || resp.body != want {
+					t.Fatalf("응답: %d %s", resp.status, resp.body)
+				}
+			})
 		}
+	}
+
+	t.Run("거부한 요청 뒤에도 게스트 handle 주소로 보낸 메일이 없고 주소의 인증 상태는 completed로 유지된다", func(t *testing.T) {
 		// 뒤에 요청한 회원의 복구 메일이 도착하면 앞의 요청도 발송 처리가 끝난 것이다
 		if sent := submit(t, "/identity/self-service/recovery?flow="+newFlow(t, "recovery"), nil, `{"method":"code","email":"`+email+`"}`); sent.status != 200 {
 			t.Fatalf("회원 복구 응답: %d %s", sent.status, sent.body)
 		}
 		mailCode(t, email, recoveryMail)
-		if n := mailCount(t, handle); n != 0 {
-			t.Fatalf("%s로 보낸 메일 %d개", handle, n)
+		for _, address := range []string{handle, "unknown-" + handle} {
+			if n := mailCount(t, address); n != 0 {
+				t.Fatalf("%s로 보낸 메일 %d개", address, n)
+			}
+		}
+		if status := addressStatus(t, guestID); status != "completed" {
+			t.Fatalf("주소의 인증 상태 %q", status)
 		}
 	})
 }

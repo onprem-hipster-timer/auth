@@ -15,6 +15,14 @@ func jsonString(s string) string {
 	return string(out)
 }
 
+func assertAddressNotAccepted(t *testing.T, resp *extprocv3.ProcessingResponse) {
+	t.Helper()
+	immediate := resp.GetImmediateResponse()
+	if immediate.GetStatus().GetCode() != 400 || string(immediate.GetBody()) != addressNotAcceptedJSON {
+		t.Fatalf("400 address_not_accepted로 답하지 않음: %v", resp)
+	}
+}
+
 func assertForwarded(t *testing.T, resp *extprocv3.ProcessingResponse) {
 	t.Helper()
 	if resp.GetRequestBody() == nil {

@@ -21,6 +21,7 @@ var (
 	tooManyRequests        = Response{typev3.StatusCode_TooManyRequests, rateLimitedJSON}
 	invalidRequestBody     = Response{typev3.StatusCode_BadRequest, unreadableBodyJSON}
 	invalidIdentifier      = Response{typev3.StatusCode_BadRequest, invalidIdentifierJSON}
+	addressNotAccepted     = Response{typev3.StatusCode_BadRequest, addressNotAcceptedJSON}
 	settingsForbidden      = Response{typev3.StatusCode_Forbidden, settingsForbiddenJSON}
 	sessionUnavailable     = Response{typev3.StatusCode_BadGateway, unavailableJSON}
 	limitStoreUnavailable  = Response{typev3.StatusCode_BadGateway, unavailableJSON}
@@ -158,6 +159,17 @@ var CheckSteps = []CheckStep{
 		Setting:   &GuestEnabledEnv,
 		refuse: func(s *Server, ctx context.Context, r *request, _ *[]byte) *extprocv3.ProcessingResponse {
 			return s.turnstileRefusal(ctx, r)
+		},
+	},
+	{
+		Name:      "게스트 주소",
+		Requests:  "이메일 인증, 계정 복구의 GET 이외 요청. email이 @" + guestHandleDomain + " 주소이면 거부한다(게스트 기능 비활성화 시에도 적용)",
+		Responses: []Response{addressNotAccepted},
+		refuse: func(_ *Server, _ context.Context, r *request, body *[]byte) *extprocv3.ProcessingResponse {
+			if guestAddressRefused(r, *body) {
+				return errorResponse(addressNotAccepted)
+			}
+			return nil
 		},
 	},
 	{

@@ -224,9 +224,9 @@ func TestProcessGuestRuleScope(t *testing.T) {
 	t.Run("게스트 규칙이 꺼져 있으면 게스트 handle 로그인도 토큰 없이 넘긴다", func(t *testing.T) {
 		assertForwarded(t, submitWith(t, open(t, &fakeCourier{}), "POST", loginPath, jsonType, guestPassword(guestHandle)))
 	})
-	t.Run("게스트 규칙을 켜도 게스트 주소의 복구 제출은 Turnstile 없이 전달한다", func(t *testing.T) {
+	t.Run("게스트 규칙을 켜도 게스트 주소의 복구 제출은 Turnstile 없이 400 address_not_accepted로 답한다", func(t *testing.T) {
 		sv := &siteverify{}
-		assertForwarded(t, submitWith(t, newGuestStreams(t, sv, nil)(), "POST", "/identity/self-service/recovery?flow=a", jsonType,
+		assertAddressNotAccepted(t, submitWith(t, newGuestStreams(t, sv, nil)(), "POST", "/identity/self-service/recovery?flow=a", jsonType,
 			`{"method":"code","email":"x@guest.invalid"}`, "x-turnstile-token", "t"))
 		if n := len(sv.calls()); n != 0 {
 			t.Fatalf("siteverify %d번", n)

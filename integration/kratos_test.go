@@ -141,6 +141,21 @@ func newGuestIdentity(t *testing.T, handle, name string) string {
 	return identity.ID
 }
 
+// addressStatus는 Kratos 관리 API로 읽은 identity의 첫 인증 주소의 status다.
+func addressStatus(t *testing.T, identityID string) string {
+	t.Helper()
+	var identity struct {
+		VerifiableAddresses []struct {
+			Status string `json:"status"`
+		} `json:"verifiable_addresses"`
+	}
+	getJSON(t, kratosAdmin+"/admin/identities/"+identityID, &identity)
+	if len(identity.VerifiableAddresses) == 0 {
+		t.Fatal("인증 주소가 없음")
+	}
+	return identity.VerifiableAddresses[0].Status
+}
+
 // sessionCount는 Kratos 관리 API로 identity의 세션 수를 센다.
 func sessionCount(t *testing.T, identityID string) int {
 	t.Helper()
@@ -195,6 +210,29 @@ func newMember(t *testing.T, pw string) string {
 	return email
 }
 
+// verificationRequired는 resp가 세션 토큰 없는 403 session_verified_address_required 응답인지 검사하고 응답의
+// continue_with에 있는 새 이메일 인증 플로우 id를 반환한다.
+func verificationRequired(t *testing.T, resp reply) string {
+	t.Helper()
+	var refusal struct {
+		Error struct {
+			ID      string `json:"id"`
+			Details struct {
+				ContinueWith []struct {
+					Flow struct {
+						ID string `json:"id"`
+					} `json:"flow"`
+				} `json:"continue_with"`
+			} `json:"details"`
+		} `json:"error"`
+	}
+	if resp.status != 403 || sessionToken(resp.body) != "" || json.Unmarshal([]byte(resp.body), &refusal) != nil ||
+		refusal.Error.ID != "session_verified_address_required" || len(refusal.Error.Details.ContinueWith) != 1 {
+		t.Fatalf("로그인 응답: %d %s", resp.status, resp.body)
+	}
+	return refusal.Error.Details.ContinueWith[0].Flow.ID
+}
+
 // register는 Envoy로 API 플로우 비밀번호 가입을 제출하고 응답의 continue_with에 있는 이메일 인증 플로우 id를 반환한다.
 // 응답에 세션 토큰이 있으면 실패한다.
 func register(t *testing.T, email, pw string) string {
@@ -226,11 +264,11 @@ func verifyEmail(t *testing.T, email, flow string) {
 	}
 }
 
-// loginToken은 Envoy로 API 플로우 비밀번호 로그인을 제출해 받은 세션 토큰을 돌려준다.
-func loginToken(t *testing.T, email, pw string) string {
+// loginToken은 Envoy로 email과 password의 API 플로우 비밀번호 로그인을 제출해 받은 세션 토큰을 반환한다.
+func loginToken(t *testing.T, email string) string {
 	t.Helper()
 	resp := submit(t, "/identity/self-service/login?flow="+newFlow(t, "login"), nil,
-		`{"method":"password","identifier":"`+email+`","password":"`+pw+`"}`)
+		`{"method":"password","identifier":"`+email+`","password":"`+password+`"}`)
 	token := sessionToken(resp.body)
 	if resp.status != 200 || token == "" {
 		t.Fatalf("로그인 응답: %d %s", resp.status, resp.body)
@@ -288,23 +326,7 @@ func TestEnvoyWithKratosPasswordLogin(t *testing.T) {
 	t.Run("이메일 인증 전의 비밀번호 로그인은 세션 토큰 없이 403 session_verified_address_required와 새 이메일 인증 플로우로 응답한다", func(t *testing.T) {
 		resp := submit(t, "/identity/self-service/login?flow="+newFlow(t, "login"), nil,
 			`{"method":"password","identifier":"`+email+`","password":"`+password+`"}`)
-		var refusal struct {
-			Error struct {
-				ID      string `json:"id"`
-				Details struct {
-					ContinueWith []struct {
-						Flow struct {
-							ID string `json:"id"`
-						} `json:"flow"`
-					} `json:"continue_with"`
-				} `json:"details"`
-			} `json:"error"`
-		}
-		if resp.status != 403 || sessionToken(resp.body) != "" || json.Unmarshal([]byte(resp.body), &refusal) != nil ||
-			refusal.Error.ID != "session_verified_address_required" || len(refusal.Error.Details.ContinueWith) != 1 {
-			t.Fatalf("로그인 응답: %d %s", resp.status, resp.body)
-		}
-		verification = refusal.Error.Details.ContinueWith[0].Flow.ID
+		verification = verificationRequired(t, resp)
 	})
 
 	t.Run("로그인 응답의 이메일 인증 플로우에 메일로 받은 코드를 Envoy로 제출하면 이메일 인증이 완료된다", func(t *testing.T) {
@@ -358,7 +380,7 @@ func TestEnvoyWithKratosPasswordLogin(t *testing.T) {
 func TestEnvoyWithKratosPasswordChange(t *testing.T) {
 	startKratosPolicy(t)
 	email := newMember(t, password)
-	token := loginToken(t, email, password)
+	token := loginToken(t, email)
 
 	t.Run("비밀번호 로그인 세션의 비밀번호 변경 제출은 Kratos에 닿지 않고 403 settings_require_email_recovery로 답한다", func(t *testing.T) {
 		flow := newSettingsFlow(t, token)
