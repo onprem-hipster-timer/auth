@@ -1,6 +1,10 @@
 package policy
 
-import "testing"
+import (
+	"os"
+	"strings"
+	"testing"
+)
 
 func TestEnvVarValue(t *testing.T) {
 	v := EnvVar{Name: "POLICY_TEST_VALUE", Default: "기본"}
@@ -51,4 +55,52 @@ func TestEnvVarBool(t *testing.T) {
 			t.Fatal("오류 없음")
 		}
 	})
+}
+
+func TestComposePassesEnvVars(t *testing.T) {
+	compose, err := os.ReadFile("../../deploy/compose.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	environment := policyService(string(compose))
+	for _, v := range EnvVars {
+		t.Run(v.Name+"를 deploy/compose.yaml의 policy 서비스가 전달하고 기본값이 Default와 같다", func(t *testing.T) {
+			def, ok := passedDefault(environment, v.Name)
+			if !ok {
+				t.Fatalf("policy 서비스에 %s: ${%s:-...} 줄이 없음", v.Name, v.Name)
+			}
+			if def != "" && def != v.Default {
+				t.Fatalf("Compose 기본값 %q, Default %q", def, v.Default)
+			}
+		})
+	}
+}
+
+// policyService는 Compose 파일에서 policy 서비스 항목의 줄이다.
+func policyService(compose string) []string {
+	var lines []string
+	in := false
+	for line := range strings.Lines(compose) {
+		line = strings.TrimRight(line, "\n")
+		switch {
+		case line == "  policy:":
+			in = true
+		case in && strings.HasPrefix(line, "  ") && !strings.HasPrefix(line, "   "):
+			return lines
+		case in:
+			lines = append(lines, line)
+		}
+	}
+	return lines
+}
+
+// passedDefault는 lines에서 "NAME: ${NAME:-기본값}" 줄의 기본값이다. 줄이 없으면 ok가 false다.
+func passedDefault(lines []string, name string) (def string, ok bool) {
+	prefix := name + ": ${" + name + ":-"
+	for _, line := range lines {
+		if rest, found := strings.CutPrefix(strings.TrimSpace(line), prefix); found {
+			return strings.TrimSuffix(rest, "}"), true
+		}
+	}
+	return "", false
 }

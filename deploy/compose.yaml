@@ -23,8 +23,13 @@ services:
     environment:
       CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
       KRATOS_FORWARD_HEADERS: ${KRATOS_FORWARD_HEADERS:-}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-}
+      MAIL_SUBMIT_HOOK_URL: ${MAIL_SUBMIT_HOOK_URL:-}
+      MAIL_SUBMIT_HOOK_HEADER: ${MAIL_SUBMIT_HOOK_HEADER:-}
       GUEST_ENABLED: ${GUEST_ENABLED:-false}
+      KRATOS_GUEST_SCHEMA_ID: ${KRATOS_GUEST_SCHEMA_ID:-guest}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      TURNSTILE_VERIFY_URL: ${TURNSTILE_VERIFY_URL:-https://challenges.cloudflare.com/turnstile/v0/siteverify}
   # docs:policy:end
 
   # docs:kratos:start
