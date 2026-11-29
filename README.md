@@ -15,29 +15,28 @@ flowchart TB
     subgraph compose["Docker Compose"]
         envoy["<b>Envoy</b><br/>요청 수신과 전달"]
         policy["<b>policy 서비스 · Go</b><br/>요청 검사 · 요청 제한<br/>접근 기록"]
-        kratos["<b>Ory Kratos</b><br/>회원 가입 · 로그인<br/>세션 · 메일 발송"]
         hydra["<b>Ory Hydra</b><br/>OAuth 2.0 · OpenID Connect"]
-    end
-    subgraph optional["선택 기능"]
-        turnstile{{"<b>Turnstile</b><br/>게스트 검증"}}
-        hook{{"<b>메일 제출 훅</b><br/>메일 발송 알림"}}
+        kratos["<b>Ory Kratos</b><br/>회원 가입 · 로그인<br/>세션 · 메일 발송"]
     end
     subgraph external["외부 서비스"]
+        turnstile{{"<b>Turnstile</b><br/>게스트 검증 · 선택"}}
+        hook{{"<b>메일 제출 훅</b><br/>메일 발송 알림 · 선택"}}
         smtp[/"<b>SMTP 서버</b><br/>인증 · 복구 메일"/]
         db[("<b>데이터베이스</b><br/>계정 · 세션 · 토큰")]
     end
 
     client -->|"1. 요청"| envoy
-    envoy <-->|"2. 검사 요청과 결과"| policy
+    envoy -->|"3. 전달: 나머지 경로"| hydra
+    envoy -->|"3. 전달: /identity/ 하위 경로"| kratos
+    envoy <-->|"2. 요청 허용 여부 확인"| policy
+    policy ~~~ hydra
+    policy -->|"세션 조회"| kratos
     policy -.-> turnstile
     policy -.-> hook
-    policy -->|"세션 조회"| kratos
-    envoy -->|"3. 전달: /identity/ 하위 경로"| kratos
-    envoy -->|"3. 전달: 나머지 경로"| hydra
-    policy ~~~ hydra
-    kratos --> smtp
-    kratos --> db
+    kratos ~~~ hook
     hydra --> db
+    kratos --> db
+    kratos --> smtp
 
     classDef proxy fill:transparent,stroke:#AC6199,stroke-width:2px
     classDef go fill:transparent,stroke:#00ADD8,stroke-width:2px
@@ -51,7 +50,6 @@ flowchart TB
     class turnstile,hook opt
     style compose fill:transparent,stroke:#2496ED,stroke-width:2px,stroke-dasharray:6 4
     style external fill:transparent,stroke:#B0BEC5,stroke-width:1px,stroke-dasharray:3 3
-    style optional fill:transparent,stroke:#B0BEC5,stroke-width:1px,stroke-dasharray:3 3
 ```
 
 - **게스트 계정**: 이메일 없이 만드는 임시 계정입니다. 게스트 로그인에는 Turnstile 검증을 요구하고, 게스트는 이름만 변경할 수 있으며, 게스트 주소로는 이메일 인증이나 계정 복구를 요청할 수 없습니다.
