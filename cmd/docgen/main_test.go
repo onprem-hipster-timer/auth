@@ -87,7 +87,7 @@ func TestDotenv(t *testing.T) {
 func TestChecksFlow(t *testing.T) {
 	t.Run("순서도에는 policy.CheckSteps의 단계가 순서대로 하나씩 있다", func(t *testing.T) {
 		var got []string
-		for _, m := range regexp.MustCompile(`(?m)^    s(\d+)\["(\d+)\. ([^"<]*)`).FindAllStringSubmatch(checksFlow(policy.CheckSteps), -1) {
+		for _, m := range regexp.MustCompile(`(?m)^    s(\d+)\["<b>(\d+)\. ([^"<]*)</b>`).FindAllStringSubmatch(checksFlow(policy.CheckSteps), -1) {
 			if n := strconv.Itoa(len(got) + 1); m[1] != n || m[2] != n {
 				t.Errorf("%d번째 단계 노드가 s%s이고 번호가 %s다", len(got)+1, m[1], m[2])
 			}
@@ -101,15 +101,27 @@ func TestChecksFlow(t *testing.T) {
 			t.Fatalf("단계 %q, CheckSteps %q", got, want)
 		}
 	})
-	t.Run("단계 이름과 거부 응답의 큰따옴표는 #quot;로 바꿔 쓴다", func(t *testing.T) {
-		flow := checksFlow([]policy.CheckStep{{
-			Name:      `"a" 단계`,
-			Responses: []policy.Response{{Status: 400, Body: `{"error":{"id":"x\"y"}}`}},
-		}})
-		for _, want := range []string{`s1["1. #quot;a#quot; 단계"]`, `r1["400 x#quot;y"]`, `s1 -->|"통과"| done`, `s1 -.->|"거부"| r1`} {
-			if !strings.Contains(flow, want) {
-				t.Errorf("%s가 없다:\n%s", want, flow)
-			}
+	t.Run("단계를 위에서 아래로 한 줄로 잇고 거부 응답과 환경 변수를 노드에 적으며 거부 노드를 두지 않는다", func(t *testing.T) {
+		setting := policy.EnvVar{Name: "A_ENABLED"}
+		flow := checksFlow([]policy.CheckStep{
+			{Name: `"a" 단계`, Responses: []policy.Response{{Status: 400, Body: `{"error":{"id":"x\"y"}}`}, {Status: 502, Body: `{}`}}},
+			{Name: "b", Responses: []policy.Response{{Status: 429, Body: `{}`}}, Setting: &setting},
+		})
+		want := "```mermaid\nflowchart TB\n" +
+			"    start([\"Kratos로 가는 요청\"])\n" +
+			"    s1[\"<b>1. #quot;a#quot; 단계</b><br/>거부 시 400 x#quot;y · 502\"]\n" +
+			"    s2[\"<b>2. b</b><br/>거부 시 429<br/>A_ENABLED\"]\n" +
+			"    done([\"Kratos로 전달\"])\n" +
+			"    start --> s1\n" +
+			"    s1 --> s2\n" +
+			"    s2 --> done\n" +
+			"    classDef step fill:transparent,stroke:#00ADD8,stroke-width:2px\n" +
+			"    classDef edge fill:transparent,stroke:#607D8B,stroke-width:2px\n" +
+			"    class s1,s2 step\n" +
+			"    class start,done edge\n" +
+			"```\n"
+		if flow != want {
+			t.Fatalf("순서도:\n%s", flow)
 		}
 	})
 }

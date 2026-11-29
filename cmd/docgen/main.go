@@ -359,43 +359,33 @@ func checks() [][]string {
 	return rows
 }
 
-// checksFlow는 steps의 순서를 Mermaid 순서도로 그린 코드 블록이다. 단계마다 통과하면 다음 단계로, 거부하면 그 단계의 거부
-// 응답으로 간다.
+// checksFlow는 steps의 순서를 Mermaid 순서도로 그린 코드 블록이다. 단계를 위에서 아래로 한 줄로 잇고, 단계마다 이름, 거부 응답,
+// 관련 환경 변수를 적는다.
 func checksFlow(steps []policy.CheckStep) string {
-	var nodes, edges, stepIDs, refuseIDs []string
+	lines := []string{"flowchart TB", `start(["Kratos로 가는 요청"])`}
+	ids := []string{"start"}
 	for i, step := range steps {
 		n := strconv.Itoa(i + 1)
-		name := n + ". " + step.Name
-		if step.Setting != nil {
-			name += "<br/>" + step.Setting.Name
-		}
 		var refusals []string
 		for _, r := range step.Responses {
 			refusals = append(refusals, strings.ReplaceAll(status(r), "`", ""))
 		}
-		nodes = append(nodes, "s"+n+`["`+label(name)+`"]`, "r"+n+`["`+label(strings.Join(refusals, "<br/>"))+`"]`)
-		if i == 0 {
-			edges = append(edges, "start --> s1")
-		} else {
-			edges = append(edges, "s"+strconv.Itoa(i)+` -->|"통과"| s`+n)
+		text := "<b>" + n + ". " + step.Name + "</b><br/>거부 시 " + strings.Join(refusals, " · ")
+		if step.Setting != nil {
+			text += "<br/>" + step.Setting.Name
 		}
-		stepIDs, refuseIDs = append(stepIDs, "s"+n), append(refuseIDs, "r"+n)
+		lines = append(lines, "s"+n+`["`+label(text)+`"]`)
+		ids = append(ids, "s"+n)
 	}
-	edges = append(edges, stepIDs[len(stepIDs)-1]+` -->|"통과"| done`)
-	for i := range steps {
-		n := strconv.Itoa(i + 1)
-		edges = append(edges, "s"+n+` -.->|"거부"| r`+n)
-	}
-	lines := []string{"flowchart TB", `start(["Kratos로 가는 요청"])`}
-	lines = append(lines, nodes...)
 	lines = append(lines, `done(["Kratos로 전달"])`)
-	lines = append(lines, edges...)
+	ids = append(ids, "done")
+	for i := 1; i < len(ids); i++ {
+		lines = append(lines, ids[i-1]+" --> "+ids[i])
+	}
 	lines = append(lines,
 		"classDef step fill:transparent,stroke:#00ADD8,stroke-width:2px",
-		"classDef refuse fill:transparent,stroke:#E53935,stroke-width:2px,stroke-dasharray:5 4",
 		"classDef edge fill:transparent,stroke:#607D8B,stroke-width:2px",
-		"class "+strings.Join(stepIDs, ",")+" step",
-		"class "+strings.Join(refuseIDs, ",")+" refuse",
+		"class "+strings.Join(ids[1:len(ids)-1], ",")+" step",
 		"class start,done edge",
 	)
 	return "```mermaid\n" + lines[0] + "\n    " + strings.Join(lines[1:], "\n    ") + "\n```\n"
