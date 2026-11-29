@@ -31,6 +31,10 @@ const (
 	// KratosAdminHost와 KratosAdminPort는 Kratos 관리 API의 주소다.
 	KratosAdminHost = "127.0.0.1"
 	KratosAdminPort = 4434
+
+	// HydraAdminHost와 HydraAdminPort는 Hydra 관리 API의 주소다. Kratos가 API 토큰의 서명 키를 이곳에서 읽는다.
+	HydraAdminHost = "127.0.0.1"
+	HydraAdminPort = 4445
 )
 
 // AdminPrefix로 시작하는 경로 중 AdminOperations에 있는 요청만 관리 리스너와 토큰을 확인하는 공개 리스너의 관리 경로가

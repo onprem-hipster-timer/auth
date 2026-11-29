@@ -54,15 +54,38 @@ func TestWriteConfig(t *testing.T) {
 			t.Fatalf("파일 정보 %v %v", info, err)
 		}
 	})
-	t.Run("설정 값이 잘못되면 파일을 쓰지 않고 오류를 반환한다", func(t *testing.T) {
+}
+
+func TestWriteConfigSettings(t *testing.T) {
+	t.Run("API_TOKEN_AUDIENCE를 설정하면 kratos.json에 tokenizer template api를 쓴다", func(t *testing.T) {
 		clearConfigEnv(t)
-		t.Setenv("KRATOS_HOOK_URL", "http://app/hooks")
+		t.Setenv("AUTH_PUBLIC_URL", "https://auth.example.com")
+		t.Setenv("API_TOKEN_AUDIENCE", "app-api")
 		dir := t.TempDir()
-		if err := writeConfig(dir); err == nil {
-			t.Fatal("오류 없음")
+		if err := writeConfig(dir); err != nil {
+			t.Fatal(err)
 		}
-		if entries, _ := os.ReadDir(dir); len(entries) != 0 {
-			t.Fatalf("디렉터리의 파일 %d개", len(entries))
+		kratos, err := os.ReadFile(dir + "/kratos.json")
+		if err != nil || !bytes.Contains(kratos, []byte(`"api": {`)) || !bytes.Contains(kratos, []byte(`"ttl": "600s"`)) {
+			t.Fatalf("kratos.json %s %v", kratos, err)
 		}
 	})
+	for name, env := range map[string]map[string]string{
+		"훅 설정 값이 잘못되면":      {"KRATOS_HOOK_URL": "http://app/hooks"},
+		"API 토큰 설정 값이 잘못되면": {"API_TOKEN_AUDIENCE": "app-api", "AUTH_PUBLIC_URL": "https://auth.example.com", "API_TOKEN_TTL": "0s"},
+	} {
+		t.Run(name+" 파일을 쓰지 않고 오류를 반환한다", func(t *testing.T) {
+			clearConfigEnv(t)
+			for k, v := range env {
+				t.Setenv(k, v)
+			}
+			dir := t.TempDir()
+			if err := writeConfig(dir); err == nil {
+				t.Fatal("오류 없음")
+			}
+			if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+				t.Fatalf("디렉터리의 파일 %d개", len(entries))
+			}
+		})
+	}
 }

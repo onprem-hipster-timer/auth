@@ -1,5 +1,5 @@
 // Package kratosconfig는 deploy/kratos/kratos.yml 뒤에 읽는 Kratos 추가 설정을 만든다. policy 이미지(cmd/policy config)가
-// 시작할 때 환경 변수로 읽은 Hooks로 만들어 Kratos와 공유하는 볼륨에 쓴다. Kratos는 뒤에 읽은 파일의 목록으로 앞 파일의 목록을
+// 시작할 때 환경 변수로 읽은 Hooks와 APIToken으로 만들어 Kratos와 공유하는 볼륨에 쓴다. Kratos는 뒤에 읽은 파일의 목록으로 앞 파일의 목록을
 // 통째로 바꾸므로, 훅을 추가하는 목록에는 kratos.yml의 훅도 같은 순서로 다시 적는다.
 package kratosconfig
 
@@ -85,9 +85,16 @@ var (
 	settingsAfterPassword = map[string]any{hookKey: "revoke_active_sessions"}
 )
 
-// Render는 h로 만든 Kratos 추가 설정(JSON)이다. h.URL이 비어 있으면 빈 객체다.
-func Render(h Hooks) ([]byte, error) {
+// Render는 h와 token으로 만든 Kratos 추가 설정(JSON)이다. h.URL과 token.Audience가 모두 비어 있으면 빈 객체다.
+func Render(h Hooks, token APIToken) ([]byte, error) {
 	config := map[string]any{}
+	tokenizer, err := tokenizer(token)
+	if err != nil {
+		return nil, err
+	}
+	if tokenizer != nil {
+		config["session"] = map[string]any{"whoami": map[string]any{"tokenizer": tokenizer}}
+	}
 	if h.URL != "" {
 		schema, err := json.Marshal(h.SchemaID)
 		if err != nil {

@@ -107,11 +107,15 @@ func writeConfig(dir string) error {
 	if err != nil {
 		return err
 	}
+	token, err := kratosconfig.APITokenFromEnv()
+	if err != nil {
+		return err
+	}
 	envoy, err := envoyconfig.Render(settings)
 	if err != nil {
 		return err
 	}
-	kratos, err := kratosconfig.Render(hooks)
+	kratos, err := kratosconfig.Render(hooks, token)
 	if err != nil {
 		return err
 	}
