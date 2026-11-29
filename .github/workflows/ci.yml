@@ -23,6 +23,7 @@ jobs:
         with:
           go-version-file: go.mod
 
+      # docs:static:start
       - name: gofmt
         run: test -z "$(gofmt -l . | tee /dev/stderr)"
 
@@ -46,6 +47,7 @@ jobs:
 
       - name: actionlint
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      # docs:static:end
 
   integration:
     runs-on: ubuntu-latest
@@ -56,6 +58,7 @@ jobs:
           persist-credentials: false
 
       # deploy/compose.yaml에 적힌 Envoy 이미지로 검사한다
+      # docs:integration:start
       - name: envoy --mode validate
         run: docker compose -p auth-skel -f integration/compose.yaml run --rm --no-deps envoy --mode validate -c /etc/envoy/envoy.json
 
@@ -71,6 +74,7 @@ jobs:
       - name: down
         if: always()
         run: docker compose -p auth-skel -f integration/compose.yaml down --volumes
+      # docs:integration:end
 
   image:
     runs-on: ubuntu-latest
@@ -85,8 +89,10 @@ jobs:
           go-version-file: go.mod
 
       # Dockerfile 없이 ko의 기본 베이스 이미지에 정적 바이너리를 얹어 로컬 Docker에 넣는다. 레지스트리에 올리지 않는다
+      # docs:image:start
       - name: ko build
         run: go run github.com/google/ko@v0.19.1 build --local --base-import-paths ./cmd/policy
+      # docs:image:end
 
   docs:
     runs-on: ubuntu-latest
