@@ -120,7 +120,7 @@ func TestProcessGuestSettingsMethod(t *testing.T) {
 			}
 		})
 	}
-	for _, body := range []string{passwordChange, `{"method":"oidc","link":"google"}`} {
+	for _, body := range []string{passwordChange, `{"method":"oidc","link":"example"}`} {
 		t.Run("비밀번호로 로그인한 게스트 세션의 "+body+" 제출은 403 settings_require_email_recovery로 답한다", func(t *testing.T) {
 			kratos := &whoami{sessions: map[string]string{"st": guestSession}}
 			assertForbidden(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, &siteverify{}, nil, "guest"), jsonType, body, "x-turnstile-token", "t"))

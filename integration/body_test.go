@@ -116,10 +116,10 @@ func TestEnvoyWithPolicySubmitRules(t *testing.T) {
 
 	t.Run("JSON 소셜 가입 제출은 traits.email을 뺀 본문과 그 길이의 Content-Length로 Kratos에 닿고 courier를 한 번 부른다", func(t *testing.T) {
 		resp := do(t, "POST", "/identity/self-service/registration?flow=a", "application/json",
-			`{"method":"oidc","provider":"google","traits":{"email":"a@example.com","name":"홍길동"}}`)
+			`{"method":"oidc","provider":"example","traits":{"email":"a@example.com","name":"홍길동"}}`)
 		got := env.kratos.take()
 		t.Logf("응답: %d, Kratos가 받은 요청: %+v", resp.status, got)
-		want := `{"method":"oidc","provider":"google","traits":{"name":"홍길동"}}`
+		want := `{"method":"oidc","provider":"example","traits":{"name":"홍길동"}}`
 		if resp.status != 200 || len(got) != 1 || got[0].body != want ||
 			got[0].contentLength != strconv.Itoa(len(want)) || got[0].transferEncoding != "" {
 			t.Fatalf("Kratos가 받은 요청이 다름: %+v", got)
@@ -130,10 +130,10 @@ func TestEnvoyWithPolicySubmitRules(t *testing.T) {
 	})
 
 	t.Run("폼 소셜 로그인 제출은 traits.email을 뺀 본문과 그 길이의 Content-Length로 Kratos에 닿는다", func(t *testing.T) {
-		do(t, "POST", "/identity/self-service/login?flow=a", "application/x-www-form-urlencoded", "method=oidc&provider=google&traits.email=a%40example.com")
+		do(t, "POST", "/identity/self-service/login?flow=a", "application/x-www-form-urlencoded", "method=oidc&provider=example&traits.email=a%40example.com")
 		got := env.kratos.take()
 		t.Logf("Kratos가 받은 요청: %+v", got)
-		want := "method=oidc&provider=google"
+		want := "method=oidc&provider=example"
 		if len(got) != 1 || got[0].body != want || got[0].contentLength != strconv.Itoa(len(want)) {
 			t.Fatalf("Kratos가 받은 요청이 다름: %+v", got)
 		}

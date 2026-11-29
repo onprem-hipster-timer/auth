@@ -123,8 +123,8 @@ func TestProcessSettingsMethod(t *testing.T) {
 	}
 	otherMethods := []string{
 		`{"method":"profile","traits":{"email":"other@example.com"}}`,
-		`{"method":"oidc","link":"google"}`,
-		`{"method":"oidc","unlink":"google"}`,
+		`{"method":"oidc","link":"example"}`,
+		`{"method":"oidc","unlink":"example"}`,
 		`{"method":"totp","totp_code":"123456"}`,
 		`{"password":"no-method"}`,
 		`{"Method":"password","password":"x"}`,

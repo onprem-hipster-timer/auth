@@ -295,6 +295,6 @@ func TestProcessRuleOrder(t *testing.T) {
 	})
 	t.Run("ASCII 밖의 식별자가 있는 소셜 가입 제출은 traits.email을 빼기 전에 400 invalid_identifier로 답한다", func(t *testing.T) {
 		assertInvalidIdentifier(t, submitBody(t, open(t, &fakeCourier{}), "POST", "/identity/self-service/registration?flow=a", jsonType,
-			`{"method":"oidc","provider":"google","traits":{"email":"mémber@example.com"}}`))
+			`{"method":"oidc","provider":"example","traits":{"email":"mémber@example.com"}}`))
 	})
 }

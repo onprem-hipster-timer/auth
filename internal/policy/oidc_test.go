@@ -31,7 +31,7 @@ func runWithoutOIDCEmail(t *testing.T, cases []oidcEmailCase) {
 func TestWithoutOIDCEmailForm(t *testing.T) {
 	runWithoutOIDCEmail(t, []oidcEmailCase{
 		{"폼 소셜 제출이면 traits.email을 빼고 다시 인코딩한다", formType,
-			"method=oidc&provider=google&traits.email=a%40b.c&traits.name=%ED%99%8D+x", "method=oidc&provider=google&traits.name=%ED%99%8D+x", true},
+			"method=oidc&provider=example&traits.email=a%40b.c&traits.name=%ED%99%8D+x", "method=oidc&provider=example&traits.name=%ED%99%8D+x", true},
 		{"Content-Type에 대소문자·공백·charset이 붙은 폼도 폼으로 읽는다", " Application/X-WWW-Form-Urlencoded ; charset=utf-8",
 			"method=oidc&traits.email=a", "method=oidc", true},
 		{"폼 소셜 제출에 traits.email이 두 번 오면 모두 뺀다", formType,
@@ -56,7 +56,7 @@ func TestWithoutOIDCEmailForm(t *testing.T) {
 func TestWithoutOIDCEmailJSON(t *testing.T) {
 	runWithoutOIDCEmail(t, []oidcEmailCase{
 		{"JSON 소셜 제출이면 traits의 email을 뺀다", jsonType,
-			`{"method":"oidc","provider":"google","traits":{"email":"a@b.c","name":"홍"}}`, `{"method":"oidc","provider":"google","traits":{"name":"홍"}}`, true},
+			`{"method":"oidc","provider":"example","traits":{"email":"a@b.c","name":"홍"}}`, `{"method":"oidc","provider":"example","traits":{"name":"홍"}}`, true},
 		{"JSON 키는 대소문자 구분 없이 method·traits·email을 찾는다", jsonType,
 			`{"Method":"oidc","TRAITS":{"Email":"a","name":"n"}}`, `{"Method":"oidc","TRAITS":{"name":"n"}}`, true},
 		{"JSON traits가 객체가 아니면 traits를 통째로 뺀다", jsonType,

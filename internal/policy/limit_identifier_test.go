@@ -166,7 +166,7 @@ func TestProcessIdentifierLimitNotCounted(t *testing.T) {
 	t.Run("식별자가 없는 가입 제출은 식별자로 세지 않아 10번 넘긴다", func(t *testing.T) {
 		stream, _ := newIdentifierLimitStreams(t)
 		for i := range 10 {
-			if resp := loginFrom(t, stream, "/identity/self-service/registration", "203.0.113.1", `{"method":"oidc","provider":"google"}`); !passedBody(resp) {
+			if resp := loginFrom(t, stream, "/identity/self-service/registration", "203.0.113.1", `{"method":"oidc","provider":"example"}`); !passedBody(resp) {
 				t.Fatalf("%d번째를 거절함: %v", i+1, resp)
 			}
 		}
