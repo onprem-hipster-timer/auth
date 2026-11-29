@@ -33,3 +33,4 @@
 | `TURNSTILE_VERIFY_URL` | 아니요 | 없음 | Turnstile 토큰 검증 주소. 비워 두면 기본 주소를 사용한다 |
 | `ORIGIN_HEADER_NAME` | 아니요 | 없음 | 앞단 프록시가 모든 요청에 붙이는 헤더의 이름. 설정하면 이 헤더가 없거나 값이 다른 요청에 403으로 응답한다 |
 | `ORIGIN_HEADER_VALUE` | 아니요 | 없음 | ORIGIN_HEADER_NAME 헤더에 요구하는 값 |
+| `CORS_ALLOWED_ORIGINS` | 아니요 | 없음 | 교차 출처 요청을 허용할 웹 클라이언트의 출처(쉼표로 구분, 예: https://app.example.com). 비워 두면 CORS 헤더를 추가하지 않는다 |

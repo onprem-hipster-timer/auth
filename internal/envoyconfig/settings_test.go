@@ -46,3 +46,30 @@ func TestFromEnvOrigin(t *testing.T) {
 		})
 	}
 }
+
+func TestFromEnvCORS(t *testing.T) {
+	t.Run("쉼표로 구분한 출처를 앞뒤 공백을 제거해 순서대로 읽는다", func(t *testing.T) {
+		setEnv(t, map[string]string{"CORS_ALLOWED_ORIGINS": " https://app.example.com , http://localhost:3100"})
+		s, err := FromEnv()
+		if err != nil || len(s.CORSOrigins) != 2 || s.CORSOrigins[0] != "https://app.example.com" || s.CORSOrigins[1] != "http://localhost:3100" {
+			t.Fatalf("%+v %v", s, err)
+		}
+	})
+	t.Run("설정하지 않으면 출처가 없다", func(t *testing.T) {
+		setEnv(t, nil)
+		if s, err := FromEnv(); err != nil || s.CORSOrigins != nil {
+			t.Fatalf("%+v %v", s, err)
+		}
+	})
+	for _, item := range []string{
+		"https://app.example.com/", "https://app.example.com/path", "https://app.example.com?x=1", "app.example.com",
+		"ftp://app.example.com", "https://user@app.example.com", "https://App.example.com", "*", "https://a.example.com,,https://b.example.com",
+	} {
+		t.Run(item+"는 출처 형식이 아니므로 변수 이름이 담긴 오류를 반환한다", func(t *testing.T) {
+			setEnv(t, map[string]string{"CORS_ALLOWED_ORIGINS": item})
+			if _, err := FromEnv(); err == nil || !strings.Contains(err.Error(), "CORS_ALLOWED_ORIGINS") {
+				t.Fatalf("오류 %v", err)
+			}
+		})
+	}
+}

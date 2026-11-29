@@ -17,3 +17,4 @@
 | `TURNSTILE_VERIFY_URL` | policy 서비스 | `https://challenges.cloudflare.com/turnstile/v0/siteverify` | Turnstile 토큰을 검증하는 siteverify 주소. 게스트 기능을 활성화했을 때만 사용한다. 시작 시 검증하지 않는다. 연결할 수 없는 주소이면 게스트 요청마다 `guest_verification_unavailable`로 응답하고 `Turnstile 확인 실패` 로그를 남긴다 |
 | `ORIGIN_HEADER_NAME` | config(Envoy 설정 생성) | 없음 | Envoy가 모든 요청에 요구하는 헤더의 이름. 설정하면 이 헤더의 값이 `ORIGIN_HEADER_VALUE`와 정확히 같지 않은 요청에 policy 서비스를 호출하지 않고 403으로 응답하며(`/healthz` 제외), Kratos와 Hydra로 전달하기 전에 이 헤더를 제거한다. `ORIGIN_HEADER_VALUE`와 함께 설정해야 한다. 헤더 이름으로 사용할 수 없는 값이면 실행되지 않는다 |
 | `ORIGIN_HEADER_VALUE` | config(Envoy 설정 생성) | 없음 | `ORIGIN_HEADER_NAME` 헤더에 요구하는 값. `ORIGIN_HEADER_NAME`과 함께 설정해야 한다. 헤더 값으로 사용할 수 없는 값이면 실행되지 않는다 |
+| `CORS_ALLOWED_ORIGINS` | config(Envoy 설정 생성) | 없음 | 교차 출처 요청을 허용할 출처(쉼표로 구분, 예: `https://app.example.com`). 설정하면 Envoy가 허용한 출처의 사전 요청(preflight)에 직접 응답하고 Kratos, Hydra 경로의 모든 응답에 CORS 헤더를 추가한다. 설정하지 않으면 CORS 헤더를 추가하지 않는다. `스킴://호스트[:포트]` 형식이 아닌 항목이나 빈 항목이 있으면 실행되지 않는다 |

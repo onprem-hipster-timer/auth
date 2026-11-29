@@ -16,6 +16,11 @@ var variantsDir = flag.String("variants", "", "환경 변수 조합별 설정을
 var variants = map[string]Settings{
 	"default": {},
 	"origin":  {OriginHeader: "x-origin-verify", OriginValue: "variant-origin-value"},
+	"cors":    {CORSOrigins: []string{"https://app.example.com", "http://localhost:3100"}},
+	"origin-cors": {
+		OriginHeader: "x-origin-verify", OriginValue: "variant-origin-value",
+		CORSOrigins: []string{"https://app.example.com"},
+	},
 }
 
 func TestVariants(t *testing.T) {

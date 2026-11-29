@@ -17,6 +17,7 @@ services:
     environment:
       ORIGIN_HEADER_NAME: ${ORIGIN_HEADER_NAME:-}
       ORIGIN_HEADER_VALUE: ${ORIGIN_HEADER_VALUE:-}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
     volumes:
       - config:/config
   # docs:config:end

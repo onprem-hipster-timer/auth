@@ -35,6 +35,7 @@ import (
 	listenerv3 "github.com/envoyproxy/go-control-plane/envoy/config/listener/v3"
 	routev3 "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
 	bufferv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/buffer/v3"
+	corsv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/cors/v3"
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
 	healthcheckv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/health_check/v3"
 	routerv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/router/v3"
@@ -67,6 +68,8 @@ type Settings struct {
 	// 요청에는 403으로 응답한다(layout.HealthPath 제외). Kratos와 Hydra로 전달하기 전에 이 헤더를 제거한다.
 	// OriginHeader는 소문자다
 	OriginHeader, OriginValue string
+	// CORSOrigins가 비어 있지 않으면 이 출처의 교차 출처 요청을 허용한다(corsPolicy). 비어 있으면 CORS 응답 헤더를 붙이지 않는다
+	CORSOrigins []string
 }
 
 // Render는 s로 만든 부트스트랩 설정을 들여쓴 JSON으로 반환한다.
@@ -101,6 +104,10 @@ func listener(s Settings) *listenerv3.Listener {
 	filters := []*hcmv3.HttpFilter{{Name: "envoy.filters.http.health_check", ConfigType: typed(healthEndpoint())}}
 	if s.OriginHeader != "" {
 		filters = append(filters, originFilter(s.OriginHeader, s.OriginValue))
+	}
+	if len(s.CORSOrigins) > 0 {
+		// 사전 요청은 요청 제한과 policy 서비스보다 앞에서 응답한다
+		filters = append(filters, &hcmv3.HttpFilter{Name: corsFilter, ConfigType: typed(&corsv3.Cors{})})
 	}
 	filters = append(filters,
 		&hcmv3.HttpFilter{Name: bufferFilter, ConfigType: typed(&bufferv3.Buffer{
@@ -142,6 +149,9 @@ func routes(s Settings) *routev3.RouteConfiguration {
 	}
 	if s.OriginHeader != "" {
 		host.RequestHeadersToRemove = []string{s.OriginHeader}
+	}
+	if len(s.CORSOrigins) > 0 {
+		host.TypedPerFilterConfig = map[string]*anypb.Any{corsFilter: mustAny(corsPolicy(s.CORSOrigins))}
 	}
 	return &routev3.RouteConfiguration{
 		Name:         ingressName,

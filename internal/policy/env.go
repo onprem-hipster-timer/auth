@@ -100,6 +100,12 @@ var (
 		Effect: "`ORIGIN_HEADER_NAME` 헤더에 요구하는 값. `ORIGIN_HEADER_NAME`과 함께 설정해야 한다. " +
 			"헤더 값으로 사용할 수 없는 값이면 실행되지 않는다",
 	}
+	CORSAllowedOriginsEnv = EnvVar{
+		Name: "CORS_ALLOWED_ORIGINS",
+		Effect: "교차 출처 요청을 허용할 출처(쉼표로 구분, 예: `https://app.example.com`). 설정하면 Envoy가 허용한 출처의 " +
+			"사전 요청(preflight)에 직접 응답하고 Kratos, Hydra 경로의 모든 응답에 CORS 헤더를 추가한다. " +
+			"설정하지 않으면 CORS 헤더를 추가하지 않는다. `스킴://호스트[:포트]` 형식이 아닌 항목이나 빈 항목이 있으면 실행되지 않는다",
+	}
 )
 
 // EnvVars는 policy 서비스가 읽는 환경 변수 전부다.
@@ -123,6 +129,7 @@ var EnvVars = []EnvVar{
 var ConfigEnvVars = []EnvVar{
 	OriginHeaderNameEnv,
 	OriginHeaderValueEnv,
+	CORSAllowedOriginsEnv,
 }
 
 // Value는 환경 변수의 값이다. 없으면 Default다(빈 값으로 두면 빈 값이다).
