@@ -11,6 +11,8 @@ auth는 컨테이너 네 개로 이루어집니다. 네 컨테이너는 한 인�
 | Kratos | `oryd/kratos` | 가입, 로그인, 인증, 복구, 설정, 세션을 맡습니다 |
 | Hydra | `oryd/hydra` | OAuth 2.0과 OpenID Connect를 맡습니다 |
 
+이 저장소가 확인하는 이미지 버전은 `integration/compose.yaml`의 `image:` 줄에 있습니다. 파일 전체는 [네 프로세스 띄우기](running.md#compose-파일)에 실려 있습니다.
+
 ```mermaid
 flowchart LR
     client[클라이언트] --> envoy
@@ -30,7 +32,18 @@ flowchart LR
 
 {% include-markdown "../_generated/ports.md" %}
 
-Envoy만 인스턴스 바깥에서 받습니다. Envoy는 Kratos와 Hydra의 관리 API로 넘기는 경로가 없습니다. Envoy 관리 인터페이스는 켜지 않습니다.
+Envoy만 인스턴스 바깥에서 받습니다. Envoy는 Kratos와 Hydra의 관리 API로 넘기는 경로가 없습니다([관리 API](running.md#관리-api)). Envoy 관리 인터페이스는 켜지 않습니다.
+
+## TLS와 전달 헤더
+
+Envoy는 평문 HTTP로 받습니다. Envoy 설정에는 TLS가 없으므로, TLS는 Envoy 앞에서 끝냅니다.
+
+| 헤더 | Kratos로 가는 요청 | Hydra로 가는 요청 |
+| --- | --- | --- |
+| `X-Forwarded-Proto` | 클라이언트가 보낸 값을 그대로 넘깁니다. 없으면 Envoy가 `http`를 붙입니다 | Kratos 쪽과 같습니다 |
+| `X-Forwarded-For` | policy 서비스가 맨 왼쪽 값을 [클라이언트 IP](#클라이언트-ip)로 쓰고, Kratos로는 넘기지 않습니다 | 보낸 값 그대로 넘깁니다. Envoy가 값을 덧붙이지 않습니다 |
+
+Envoy 앞의 프록시가 `X-Forwarded-For`와 `X-Forwarded-Proto`를 붙이면 그 값이 위처럼 쓰입니다.
 
 ## 경로 나누기
 

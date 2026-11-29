@@ -7,6 +7,7 @@ auth는 한 인스턴스 안에서 Envoy, policy 서비스, Ory Kratos, Ory Hydr
 이 서비스를 띄우고 운영하는 사람을 위한 문서입니다.
 
 - [구성과 요청 경로](operate/architecture.md): 컨테이너 네 개, 포트, 경로 나누기, 요청 하나가 지나는 길
+- [네 프로세스 띄우기](operate/running.md): 한 네임스페이스에 네 프로세스를 띄우는 통합 테스트의 배치, 운영에서 바꿀 것
 - [설정](operate/configuration.md): policy 서비스의 환경 변수, Kratos·Hydra에 필요한 설정
 - [상한과 응답](operate/limits.md): 시간·본문 상한, 검사 순서, 요청 한도, 거절 응답
 - [로그와 바깥 호출](operate/logs-and-outbound.md): 접근 기록, 오류 로그, policy 서비스가 바깥으로 보내는 요청

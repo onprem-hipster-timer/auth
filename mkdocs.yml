@@ -53,6 +53,7 @@ nav:
   - 소개: index.md
   - 적용 가이드:
     - 구성과 요청 경로: operate/architecture.md
+    - 네 프로세스 띄우기: operate/running.md
     - 설정: operate/configuration.md
     - 상한과 응답: operate/limits.md
     - 로그와 바깥 호출: operate/logs-and-outbound.md
