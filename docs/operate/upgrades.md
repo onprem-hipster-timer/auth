@@ -6,7 +6,7 @@ Envoy, Kratos, Hydra의 버전은 템플릿 `deploy/compose.yaml`의 `image:` �
 diff -r deploy "$DEPLOY"
 ```
 
-`.env`와 `env.example`의 차이는 채운 값입니다. `env.example`에 새 변수가 생겼으면 `.env`에도 넣습니다.
+바뀐 것이 없으면 배포 디렉터리에만 있는 `.env` 한 줄이 나옵니다. `env.example`이 바뀌었으면 새 변수를 `.env`에도 넣습니다.
 
 옮긴 뒤 `docker compose -f "$DEPLOY/compose.yaml" up -d`로 다시 띄웁니다. `kratos-migrate`와 `hydra-migrate`가 띄울 때마다 데이터베이스 스키마를 그 버전에 맞춥니다.
 
