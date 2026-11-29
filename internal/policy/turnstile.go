@@ -27,7 +27,7 @@ const (
 	SpentTokenMax = 50_000
 )
 
-// Cloudflare 테스트용 비밀 키(항상 통과, 항상 실패, 이미 쓴 토큰). 테스트 키의 위젯은 늘 같은 더미 토큰을 주므로 받은 토큰을 기록하지 않는다.
+// Turnstile의 테스트용 비밀 키(항상 통과, 항상 실패, 이미 쓴 토큰). 테스트 키의 위젯은 늘 같은 더미 토큰을 주므로 받은 토큰을 기록하지 않는다.
 var testingSecretKeys = map[string]bool{
 	"1x0000000000000000000000000000000AA": true,
 	"2x0000000000000000000000000000000AA": true,
@@ -37,7 +37,7 @@ var testingSecretKeys = map[string]bool{
 // errTurnstileUnavailable은 확인 엔드포인트에 닿지 않거나 200이 아니거나 응답을 읽을 수 없다는 뜻이다.
 var errTurnstileUnavailable = errors.New("Turnstile 확인을 할 수 없음")
 
-// Turnstile은 Cloudflare Turnstile siteverify로 토큰을 확인한다. 연결은 3초, 응답은 5초까지 기다린다.
+// Turnstile은 siteverify 엔드포인트로 토큰을 확인한다. 연결은 3초, 응답은 5초까지 기다린다.
 // 리다이렉트는 따라가지 않는다. 클라이언트 IP는 보내지 않는다.
 //
 // 토큰은 한 번만 받는다. siteverify를 부르기 전에 토큰의 SHA-256을 330초 동안 기록하고, 이미 기록한 토큰이면 부르지 않고
