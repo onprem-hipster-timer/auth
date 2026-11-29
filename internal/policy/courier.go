@@ -78,7 +78,7 @@ func (c *JobCourier) do(req *http.Request, out any) error {
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode/100 != 2 {
 		return fmt.Errorf("%s %s: %s", req.Method, req.URL, resp.Status)
 	}
