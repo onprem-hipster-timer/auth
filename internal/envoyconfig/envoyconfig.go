@@ -1,20 +1,23 @@
 // Package envoyconfig는 Envoy 부트스트랩 설정을 만든다. cmd/envoyconfig는 기본 설정(Settings{})을 deploy/envoy.json에 쓰고,
 // policy 이미지(cmd/policy config)는 시작할 때 환경 변수로 읽은 Settings로 만든 설정을 Envoy와 공유하는 볼륨에 쓴다.
 //
-// 0.0.0.0:8080에서 받아 layout.IdentityPrefix로 시작하는 경로는 접두사를 뗀 경로로 Kratos에, 그 밖은 경로 그대로 Hydra로 넘긴다.
-// 모든 요청은 넘기기 전에 ext_proc로 policy 서비스에 묻고, policy 서비스에 닿지 않으면 넘기지 않는다.
-// policy 서비스에는 source.address(X-Forwarded-For가 없으면 클라이언트가 붙은 주소)도 보낸다. router는 x-envoy-* 헤더를 붙이지 않는다.
+// 0.0.0.0:8080에서 받아 layout.IdentityPrefix로 시작하는 경로는 접두사를 제거한 경로로 Kratos에, 그 밖은 경로 그대로 Hydra로
+// 전달한다. 모든 요청은 전달하기 전에 ext_proc로 policy 서비스를 호출하고, policy 서비스에 연결할 수 없으면 전달하지 않는다.
+// policy 서비스에는 source.address(X-Forwarded-For가 없으면 클라이언트가 연결한 주소)도 보낸다. router는 x-envoy-* 헤더를
+// 추가하지 않는다.
 //
 // Kratos로 가는 요청은 Host를 Kratos 주소로 바꾸고 layout.KratosRemovedHeaders를 제거하며, 설정 변경의 GET 이외 요청은
-// layout.SettingsSubmitRemovedHeaders도 제거한다. Kratos 응답의 Set-Cookie는 지운다. 연결은 3초, 응답은 15초까지 기다린다.
-// 리다이렉트는 따라가지 않고 그대로 돌려준다. Kratos로 가는 요청은 본문을 1 MiB까지 다 받은 뒤에 policy 서비스에 묻고,
-// 넘으면 413으로 답한다.
+// layout.SettingsSubmitRemovedHeaders도 제거한다. Kratos 응답의 Set-Cookie는 제거한다. 연결은 3초, 응답은 15초까지 기다린다.
+// 리다이렉트는 따라가지 않고 그대로 반환한다. Kratos로 가는 요청은 본문을 1 MiB까지 모두 받은 뒤에 policy 서비스를 호출하고,
+// 초과하면 413으로 응답한다.
 //
-// 요청은 시작부터 Kratos·Hydra로 다 넘길 때까지(policy 서비스를 기다리는 시간 포함) 60초 안에 끝나야 하고, 넘으면 408로 답한다.
+// 요청은 수신 시작부터 Kratos·Hydra로 전달 완료까지(policy 서비스 대기 시간 포함) 60초 안에 끝나야 하고, 초과하면 408로 응답한다.
 //
 // Envoy는 policy 서비스(gRPC 상태 확인), Kratos와 Hydra(GET layout.UpstreamHealthPath)를 검사하고, :path가 layout.HealthPath인
-// 요청에는 policy 서비스에 묻지 않고 직접 응답한다(세 대상이 모두 정상이면 200, 아니면 503). 대상이 비정상이어도 그 대상으로 가는
-// 요청은 전과 같이 넘긴다(대상마다 호스트가 하나라 패닉 임계값 아래에서 모든 호스트로 보낸다).
+// 요청에는 policy 서비스를 호출하지 않고 직접 응답한다(세 대상이 모두 정상이면 200, 아니면 503). 대상이 비정상이어도 그 대상으로
+// 가는 요청은 전과 같이 전달한다(대상마다 호스트가 하나라 패닉 임계값 아래에서 모든 호스트로 보낸다).
+//
+// Settings의 선택 기능: 헤더 값 확인(origin.go), CORS(cors.go), 관리 리스너와 토큰을 확인하는 관리 경로(admin.go).
 package envoyconfig
 
 import (

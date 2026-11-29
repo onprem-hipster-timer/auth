@@ -58,7 +58,7 @@ func TestEnvoyWithPolicyGuestLogin(t *testing.T) {
 func TestEnvoyWithPolicyGuestAddress(t *testing.T) {
 	env := startPolicy(t)
 
-	t.Run("게스트 주소로 보낸 복구 제출은 Kratos에 닿지 않고 400 address_not_accepted로 답하며 courier를 부르지 않는다", func(t *testing.T) {
+	t.Run("게스트 주소로 보낸 복구 제출은 Kratos로 전달하지 않고 400 address_not_accepted로 응답하며 courier를 호출하지 않는다", func(t *testing.T) {
 		env.mail.count()
 		resp := do(t, "POST", "/identity/self-service/recovery?flow=a", "application/x-www-form-urlencoded", "method=code&email=+X%40Guest.Invalid+")
 		got := env.kratos.take()
