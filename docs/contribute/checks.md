@@ -117,10 +117,6 @@ python3 -m venv "$VENV"
 "$VENV/bin/mkdocs" serve -a 127.0.0.1:8000
 ```
 
-### 문서의 값 표기
+### 문서가 싣는 파일
 
-포트, 경로, 환경 변수, 상한, 요청 한도, 검사 순서, 거절 응답 같은 값은 `cmd/docgen`이 코드에서 만든 표(`docs/_generated/`)를 싣습니다. 페이지에는 값을 직접 적지 않고, include-markdown 플러그인의 `include-markdown` 지시문으로 표를 싣거나 표가 있는 페이지로 잇습니다. `docs/_generated/`는 `mkdocs.yml`의 `exclude_docs`로 따로 된 페이지가 되지 않습니다.
-
-저장소의 다른 파일(compose 파일, Kratos·Hydra 설정, `env.example`, CI 단계)에 있는 내용은 `include` 지시문으로 그 파일에서 싣습니다. 파일의 일부만 실을 때는 그 파일에 `# docs:<이름>:start`와 `# docs:<이름>:end` 주석을 두고 `start`·`end`로 가리킵니다. 표시 주석이 없어지면 `mkdocs build --strict`가 실패합니다. `docs/operate/running.md`가 그 예입니다.
-
-다이어그램은 mermaid로 그립니다.
+문서 페이지는 저장소의 다른 파일에서 내용을 실어 옵니다. 값 표는 `cmd/docgen`이 만든 `docs/_generated/`에서, 설정과 명령은 그 파일의 `docs:<이름>:start` 주석과 `docs:<이름>:end` 주석 사이에서 옵니다. 이 주석을 지우거나 이름을 바꾸면 `mkdocs build --strict`가 실패하므로, 그 줄을 싣는 페이지를 함께 고칩니다.
