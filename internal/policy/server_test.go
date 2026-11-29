@@ -203,7 +203,7 @@ func TestProcessOIDCBody(t *testing.T) {
 	})
 }
 
-func TestProcessCourier(t *testing.T) {
+func TestProcessCourierStatus(t *testing.T) {
 	statuses := []struct {
 		status string
 		calls  int
@@ -242,6 +242,9 @@ func TestProcessCourier(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestProcessCourierRefused(t *testing.T) {
 	t.Run("응답 헤더를 받지 않은 로그인 POST에 응답 헤더가 와도 courier를 부르지 않는다", func(t *testing.T) {
 		courier := &fakeCourier{}
 		stream := open(t, courier)
@@ -272,6 +275,9 @@ func TestProcessCourier(t *testing.T) {
 			t.Fatalf("courier 호출 %d번", courier.count())
 		}
 	})
+}
+
+func TestProcessCourierFailure(t *testing.T) {
 	t.Run("courier가 실패해도 응답은 그대로 내보낸다", func(t *testing.T) {
 		courier := &fakeCourier{err: errors.New("실패")}
 		stream := open(t, courier)
@@ -313,21 +319,23 @@ func TestProcessCourier(t *testing.T) {
 	})
 }
 
+// sentHeaders는 path로 가는 GET의 요청 헤더다. 허용 목록 안팎의 헤더, 겹친 헤더와 대소문자가 다른 헤더를 담는다.
+func sentHeaders(path string) *extprocv3.ProcessingRequest {
+	return &extprocv3.ProcessingRequest{Request: &extprocv3.ProcessingRequest_RequestHeaders{
+		RequestHeaders: &extprocv3.HttpHeaders{EndOfStream: true, Headers: headerMap(
+			":method", "GET", ":path", path, ":authority", "api.example.com",
+			"x-session-token", "ory_st_a", "authorization", "Bearer a", "accept", "application/json",
+			"content-type", "application/json", "x-forwarded-host", "api.example.com", "x-forwarded-proto", "https",
+			"x-client-ip", "203.0.113.7", "content-length", "0",
+			"cookie", "a=1", "cookie", "b=2", "Cookie", "c=3", "x-origin-verify", "s", "x-turnstile-token", "t",
+			"x-forwarded-for", "203.0.113.9", "user-agent", "u", "x-request-id", "r", "x-envoy-original-path", "/identity/x",
+		)},
+	}}
+}
+
 func TestProcessHeaders(t *testing.T) {
-	sent := func(path string) *extprocv3.ProcessingRequest {
-		return &extprocv3.ProcessingRequest{Request: &extprocv3.ProcessingRequest_RequestHeaders{
-			RequestHeaders: &extprocv3.HttpHeaders{EndOfStream: true, Headers: headerMap(
-				":method", "GET", ":path", path, ":authority", "api.example.com",
-				"x-session-token", "ory_st_a", "authorization", "Bearer a", "accept", "application/json",
-				"content-type", "application/json", "x-forwarded-host", "api.example.com", "x-forwarded-proto", "https",
-				"x-client-ip", "203.0.113.7", "content-length", "0",
-				"cookie", "a=1", "cookie", "b=2", "Cookie", "c=3", "x-origin-verify", "s", "x-turnstile-token", "t",
-				"x-forwarded-for", "203.0.113.9", "user-agent", "u", "x-request-id", "r", "x-envoy-original-path", "/identity/x",
-			)},
-		}}
-	}
 	t.Run("Kratos로 가는 요청은 허용 목록 밖의 헤더를 겹친 것과 대소문자가 다른 것까지 지우고 가상 헤더는 두고 넘긴다", func(t *testing.T) {
-		resp := exchange(t, open(t, &fakeCourier{}), sent("/identity/sessions/whoami"))
+		resp := exchange(t, open(t, &fakeCourier{}), sentHeaders("/identity/sessions/whoami"))
 		got := resp.GetRequestHeaders().GetResponse().GetHeaderMutation().GetRemoveHeaders()
 		want := []string{"x-client-ip", "cookie", "cookie", "cookie", "x-origin-verify", "x-turnstile-token", "x-forwarded-for", "user-agent", "x-request-id", "x-envoy-original-path"}
 		if !slices.Equal(got, want) {
@@ -339,7 +347,7 @@ func TestProcessHeaders(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		resp := exchange(t, streams(t, &Server{Courier: &fakeCourier{}, ForwardHeaders: forward})(), sent("/identity/sessions/whoami"))
+		resp := exchange(t, streams(t, &Server{Courier: &fakeCourier{}, ForwardHeaders: forward})(), sentHeaders("/identity/sessions/whoami"))
 		got := resp.GetRequestHeaders().GetResponse().GetHeaderMutation().GetRemoveHeaders()
 		want := []string{"cookie", "cookie", "cookie", "x-origin-verify", "x-turnstile-token", "x-forwarded-for", "x-request-id", "x-envoy-original-path"}
 		if !slices.Equal(got, want) {
@@ -347,13 +355,16 @@ func TestProcessHeaders(t *testing.T) {
 		}
 	})
 	t.Run("클라이언트 주소 헤더를 정해도 ForwardHeaders에 없으면 지운다", func(t *testing.T) {
-		resp := exchange(t, streams(t, &Server{Courier: &fakeCourier{}, ClientIPHeader: "x-client-ip"})(), sent("/identity/sessions/whoami"))
+		resp := exchange(t, streams(t, &Server{Courier: &fakeCourier{}, ClientIPHeader: "x-client-ip"})(), sentHeaders("/identity/sessions/whoami"))
 		if got := resp.GetRequestHeaders().GetResponse().GetHeaderMutation().GetRemoveHeaders(); !slices.Contains(got, "x-client-ip") {
 			t.Fatalf("지우는 헤더: %v", got)
 		}
 	})
+}
+
+func TestProcessHeadersPrefix(t *testing.T) {
 	t.Run("Hydra로 가는 요청은 헤더를 지우지 않고 넘긴다", func(t *testing.T) {
-		resp := exchange(t, open(t, &fakeCourier{}), sent("/oauth2/token"))
+		resp := exchange(t, open(t, &fakeCourier{}), sentHeaders("/oauth2/token"))
 		if resp.GetRequestHeaders() == nil || resp.GetRequestHeaders().GetResponse() != nil || resp.GetModeOverride() != nil {
 			t.Fatalf("Hydra 요청을 바꿈: %v", resp)
 		}
