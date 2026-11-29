@@ -56,7 +56,7 @@ func TestEnvoyWithPolicyRoutes(t *testing.T) {
 func TestEnvoyWithPolicyHeaders(t *testing.T) {
 	env := startPolicy(t)
 
-	t.Run("Kratos로 가는 요청은 Cookie와 지정하지 않은 클라이언트 주소 헤더를 제거하고 나머지는 Kratos 주소의 Host로 전달한다", func(t *testing.T) {
+	t.Run("Kratos로 가는 요청은 Cookie, X-Turnstile-Token, 지정하지 않은 클라이언트 주소 헤더를 제거하고 나머지는 Kratos 주소의 Host로 전달한다", func(t *testing.T) {
 		resp := send(t, "GET", "/identity/sessions/whoami", http.Header{
 			"X-Session-Token":       {"ory_st_abc"},
 			"Authorization":         {"Bearer ory_st_abc"},
@@ -81,14 +81,14 @@ func TestEnvoyWithPolicyHeaders(t *testing.T) {
 		if resp.status != 200 || len(got) != 1 || got[0].host != "127.0.0.1:4433" {
 			t.Fatalf("Kratos가 받은 요청이 다름: %+v", got)
 		}
-		for _, name := range []string{"Cookie", "X-Forwarded-For", "X-Real-Ip", "Cf-Connecting-Ip", "Cf-Ipcity", "Cf-Ipcountry"} {
+		for _, name := range []string{"Cookie", "X-Turnstile-Token", "X-Forwarded-For", "X-Real-Ip", "Cf-Connecting-Ip", "Cf-Ipcity", "Cf-Ipcountry"} {
 			if v, ok := got[0].header[name]; ok {
 				t.Errorf("%s가 전달됨: %q", name, v)
 			}
 		}
 		for name, want := range map[string]string{
 			"X-Session-Token": "ory_st_abc", "Authorization": "Bearer ory_st_abc", "Accept": "application/json", "X-Forwarded-Host": "api.example.com",
-			"X-Forwarded-Proto": "https", "X-Client-Ip": "203.0.113.7", "X-Origin-Verify": "secret", "X-Turnstile-Token": "t1",
+			"X-Forwarded-Proto": "https", "X-Client-Ip": "203.0.113.7", "X-Origin-Verify": "secret",
 			"True-Client-Ip": "203.0.113.10", "User-Agent": "test", "X-Envoy-Original-Path": "/x",
 		} {
 			if v := got[0].header.Values(name); len(v) != 1 || v[0] != want {

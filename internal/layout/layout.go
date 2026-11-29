@@ -47,9 +47,10 @@ const (
 )
 
 // Envoy가 Kratos로 가는 요청에서 제거하는 헤더. SettingsSubmitRemovedHeaders는 설정 변경의 GET 이외 요청에서 추가로
-// 제거한다(설정 변경은 policy 서비스가 검사한 X-Session-Token의 세션으로만 처리된다).
+// 제거한다(설정 변경은 policy 서비스가 검사한 X-Session-Token의 세션으로만 처리된다). X-Turnstile-Token은 policy 서비스가
+// 확인한 뒤 Envoy가 제거한다.
 var (
-	KratosRemovedHeaders         = []string{"cookie"}
+	KratosRemovedHeaders         = []string{"cookie", "x-turnstile-token"}
 	SettingsSubmitRemovedHeaders = []string{"authorization"}
 )
 
