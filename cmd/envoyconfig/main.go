@@ -21,7 +21,6 @@ import (
 	"net"
 	"os"
 	"strconv"
-	"time"
 
 	bootstrapv3 "github.com/envoyproxy/go-control-plane/envoy/config/bootstrap/v3"
 	clusterv3 "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
@@ -43,23 +42,6 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
-
-// policy 서비스가 한 메시지에 답하기까지 기다리는 가장 긴 시간보다 길게 둔다: 게스트 세션의 설정 제출은 whoami(연결 3초 + 응답 15초)
-// 다음에 Turnstile 확인(연결 3초 + 응답 5초)을 한다. 응답 단계의 courier 잡 실행 요청은 최대 10초다
-const messageTimeout = 27 * time.Second
-
-// Kratos에 연결하는 시간과 응답을 기다리는 시간
-const (
-	kratosConnectTimeout  = 3 * time.Second
-	kratosResponseTimeout = 15 * time.Second
-)
-
-// Kratos로 가는 요청 본문의 상한. policy 서비스가 본문을 모아 받는 Envoy 버퍼 한도(연결마다 1 MiB)와 같다.
-// 본문을 policy 서비스에 묻기 전에 다 받아 두므로, policy 서비스가 요청 헤더에 답하기 전에 한도를 넘는 본문이 와도 413으로 끝난다
-const kratosMaxRequestBytes = 1 << 20
-
-// 요청을 다 받아 넘기기까지 기다리는 시간: policy 서비스의 한 메시지(messageTimeout)에 본문을 보내는 시간의 여유를 더한다
-const requestTimeout = 60 * time.Second
 
 const bufferFilter = "envoy.filters.http.buffer"
 
@@ -107,10 +89,10 @@ func listener() *listenerv3.Listener {
 	manager := &hcmv3.HttpConnectionManager{
 		StatPrefix:     "ingress",
 		NormalizePath:  wrapperspb.Bool(true),
-		RequestTimeout: durationpb.New(requestTimeout),
+		RequestTimeout: durationpb.New(layout.RequestTimeout),
 		RouteSpecifier: &hcmv3.HttpConnectionManager_RouteConfig{RouteConfig: routes()},
 		HttpFilters: []*hcmv3.HttpFilter{
-			{Name: bufferFilter, ConfigType: typed(&bufferv3.Buffer{MaxRequestBytes: wrapperspb.UInt32(kratosMaxRequestBytes)})},
+			{Name: bufferFilter, ConfigType: typed(&bufferv3.Buffer{MaxRequestBytes: wrapperspb.UInt32(layout.KratosMaxRequestBytes)})},
 			{Name: "envoy.filters.http.ext_proc", ConfigType: typed(extProc())},
 			{Name: "envoy.filters.http.router", ConfigType: typed(&routerv3.Router{SuppressEnvoyHeaders: true})},
 		},
@@ -160,14 +142,14 @@ func kratosRoute() *routev3.Route {
 	action.HostRewriteSpecifier = &routev3.RouteAction_HostRewriteLiteral{
 		HostRewriteLiteral: net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort)),
 	}
-	action.Timeout = durationpb.New(kratosResponseTimeout)
+	action.Timeout = durationpb.New(layout.KratosResponseTimeout)
 	r.ResponseHeadersToRemove = []string{"set-cookie"}
 	return r
 }
 
 func kratosCluster() *clusterv3.Cluster {
 	c := cluster("kratos", layout.KratosHost, layout.KratosPort)
-	c.ConnectTimeout = durationpb.New(kratosConnectTimeout)
+	c.ConnectTimeout = durationpb.New(layout.KratosConnectTimeout)
 	return c
 }
 
@@ -186,7 +168,7 @@ func extProc() *extprocv3.ExternalProcessor {
 			ResponseTrailerMode: extprocv3.ProcessingMode_SKIP,
 		},
 		AllowModeOverride: true,
-		MessageTimeout:    durationpb.New(messageTimeout),
+		MessageTimeout:    durationpb.New(layout.MessageTimeout),
 		RequestAttributes: []string{"source.address"},
 		MutationRules:     &mutationrulesv3.HeaderMutationRules{AllowEnvoy: wrapperspb.Bool(true)},
 	}
