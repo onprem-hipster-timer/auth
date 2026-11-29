@@ -101,7 +101,7 @@ func ports() [][]string {
 }
 
 func paths() [][]string {
-	rows := [][]string{{"클라이언트가 보낸 경로", "가는 곳", "받는 경로"}}
+	rows := [][]string{{"요청 경로", "대상", "대상 경로"}}
 	for _, path := range []string{
 		"/identity/self-service/login/api",
 		"/identity/self-service/login?flow=f",
@@ -164,7 +164,7 @@ func env() [][]string {
 
 func envoy() [][]string {
 	return [][]string{
-		{"구간", "상한", "넘으면"},
+		{"구간", "상한", "초과 시"},
 		{"요청을 받기 시작해 Kratos·Hydra로 다 넘길 때까지(policy 서비스를 기다리는 시간 포함)", seconds(layout.RequestTimeout), "Envoy가 408로 답한다"},
 		{"policy 서비스가 메시지 하나에 답하기까지", seconds(layout.MessageTimeout), "요청을 넘기지 않고 Envoy가 504로 답한다"},
 		{"Kratos에 연결하기까지", seconds(layout.KratosConnectTimeout), "Envoy가 503으로 답한다"},
@@ -176,7 +176,7 @@ func envoy() [][]string {
 func outbound() [][]string {
 	kratos := "http://" + net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort))
 	return [][]string{
-		{"요청", "보내는 때", "시간 상한", "닿지 않거나 늦으면"},
+		{"요청", "보내는 시점", "시간 상한", "실패 시"},
 		{code("GET "+kratos+"/sessions/whoami") + "(X-Session-Token)", "GET 밖의 설정 제출",
 			"연결 " + seconds(policy.WhoamiConnectTimeout) + ", 응답 " + seconds(policy.WhoamiTimeout), "제출을 넘기지 않는다"},
 		{code("POST <"+policy.TurnstileVerifyURLEnv.Name+">") + "(secret, response 폼)", "게스트 제출",
@@ -221,7 +221,7 @@ func status(r policy.Response) string {
 }
 
 func checks() [][]string {
-	rows := [][]string{{"순서", "단계", "보는 요청과 하는 일", "거절 응답", "켜고 끄는 환경 변수"}}
+	rows := [][]string{{"순서", "단계", "대상 요청과 처리", "거절 응답", "설정 환경 변수"}}
 	for i, step := range policy.CheckSteps {
 		var refusals []string
 		for _, r := range step.Responses {

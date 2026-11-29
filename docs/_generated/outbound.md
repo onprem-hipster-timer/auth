@@ -1,6 +1,6 @@
 <!-- go run ./cmd/docgen docs/_generated 가 만든다. 손으로 고치지 않는다 -->
 
-| 요청 | 보내는 때 | 시간 상한 | 닿지 않거나 늦으면 |
+| 요청 | 보내는 시점 | 시간 상한 | 실패 시 |
 | --- | --- | --- | --- |
 | `GET http://127.0.0.1:4433/sessions/whoami`(X-Session-Token) | GET 밖의 설정 제출 | 연결 3초, 응답 15초 | 제출을 넘기지 않는다 |
 | `POST <TURNSTILE_VERIFY_URL>`(secret, response 폼) | 게스트 제출 | 연결 3초, 응답 5초 | 제출을 넘기지 않는다 |
