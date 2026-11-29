@@ -125,16 +125,9 @@ func TestEnvoyWithKratosGuestAddress(t *testing.T) {
 		if sent := submit(t, "/identity/self-service/recovery?flow="+newFlow(t, "recovery"), nil, `{"method":"code","email":"`+email+`"}`); sent.status != 200 {
 			t.Fatalf("회원 복구 응답: %d %s", sent.status, sent.body)
 		}
-		recoveryCode(t, email)
+		mailCode(t, email, recoveryMail)
 		if n := mailCount(t, handle); n != 0 {
 			t.Fatalf("%s로 보낸 메일 %d개", handle, n)
-		}
-	})
-
-	t.Run("이메일 인증 플로우를 만들면 Kratos가 400으로 응답한다", func(t *testing.T) {
-		resp := send(t, "GET", "/identity/self-service/verification/api", http.Header{"Accept": {"application/json"}}, "")
-		if resp.err != nil || resp.status != 400 || !strings.Contains(resp.body, "Verification is not allowed because it was disabled") {
-			t.Fatalf("응답: %+v", resp)
 		}
 	})
 }

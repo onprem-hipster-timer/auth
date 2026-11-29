@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -51,19 +52,33 @@ func getJSON(t *testing.T, url string, out any) {
 	}
 }
 
-// recoveryCode는 Kratos courier가 SMTP로 보내 수신 서버가 받은 email의 메일에서 복구 코드를 읽는다. 메일이 올 때까지 20초 기다린다.
-func recoveryCode(t *testing.T, email string) string {
+// 수신 서버가 받은 메일의 제목에 들어 있는 말. 이메일 인증 코드 메일과 계정 복구 코드 메일을 구분한다.
+const (
+	verificationMail = "to verify your account"
+	recoveryMail     = "to recover access to your account"
+)
+
+// usedMails는 mailCode가 이미 반환한 메일의 id다.
+var usedMails sync.Map
+
+// mailCode는 Kratos courier가 SMTP로 보내 수신 서버가 받은 email의 메일 중 제목에 subject가 들어 있고 아직 읽지 않은 메일에서
+// 6자리 코드를 읽는다. 메일이 올 때까지 20초 기다린다.
+func mailCode(t *testing.T, email, subject string) string {
 	t.Helper()
 	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
 		var list struct {
 			Messages []struct {
-				ID string
-				To []struct{ Address string }
+				ID      string
+				Subject string
+				To      []struct{ Address string }
 			}
 		}
 		getJSON(t, mailSink+"/api/v1/messages", &list)
 		for _, m := range list.Messages {
-			if len(m.To) != 1 || m.To[0].Address != email {
+			if len(m.To) != 1 || m.To[0].Address != email || !strings.Contains(m.Subject, subject) {
+				continue
+			}
+			if _, used := usedMails.LoadOrStore(m.ID, true); used {
 				continue
 			}
 			var message struct{ Text string }
@@ -73,7 +88,7 @@ func recoveryCode(t *testing.T, email string) string {
 			}
 		}
 	}
-	t.Fatalf("%s로 보낸 복구 코드 메일이 수신 서버에 없음", email)
+	t.Fatalf("%s로 보낸 %q 메일이 수신 서버에 없음", email, subject)
 	return ""
 }
 
@@ -171,16 +186,44 @@ func memberEmail() string {
 	return "member-" + strconv.FormatInt(time.Now().UnixNano(), 36) + "@example.com"
 }
 
-// newMember는 Envoy로 API 플로우 비밀번호 가입을 제출해 pw로 로그인하는 회원을 만들고 그 이메일을 돌려준다.
+// newMember는 Envoy로 API 플로우 비밀번호 가입을 제출하고 메일로 받은 코드로 이메일 인증을 마쳐 pw로 로그인하는 회원을 만들고
+// 그 이메일을 반환한다.
 func newMember(t *testing.T, pw string) string {
 	t.Helper()
 	email := memberEmail()
+	verifyEmail(t, email, register(t, email, pw))
+	return email
+}
+
+// register는 Envoy로 API 플로우 비밀번호 가입을 제출하고 응답의 continue_with에 있는 이메일 인증 플로우 id를 반환한다.
+// 응답에 세션 토큰이 있으면 실패한다.
+func register(t *testing.T, email, pw string) string {
+	t.Helper()
 	resp := submit(t, "/identity/self-service/registration?flow="+newFlow(t, "registration"), nil,
 		`{"method":"password","traits":{"email":"`+email+`"},"password":"`+pw+`"}`)
-	if resp.status != 200 || sessionToken(resp.body) == "" {
+	var result struct {
+		ContinueWith []struct {
+			Action string `json:"action"`
+			Flow   struct {
+				ID string `json:"id"`
+			} `json:"flow"`
+		} `json:"continue_with"`
+	}
+	if resp.status != 200 || sessionToken(resp.body) != "" || json.Unmarshal([]byte(resp.body), &result) != nil ||
+		len(result.ContinueWith) != 1 || result.ContinueWith[0].Action != "show_verification_ui" || result.ContinueWith[0].Flow.ID == "" {
 		t.Fatalf("가입 응답: %d %s", resp.status, resp.body)
 	}
-	return email
+	return result.ContinueWith[0].Flow.ID
+}
+
+// verifyEmail은 email로 온 이메일 인증 코드를 Envoy로 인증 플로우 flow에 제출하고 인증이 완료되었는지 검사한다.
+func verifyEmail(t *testing.T, email, flow string) {
+	t.Helper()
+	code := mailCode(t, email, verificationMail)
+	resp := submit(t, "/identity/self-service/verification?flow="+flow, nil, `{"method":"code","code":"`+code+`"}`)
+	if resp.status != 200 || !strings.Contains(resp.body, `"state":"passed_challenge"`) {
+		t.Fatalf("인증 코드 제출 응답: %d %s", resp.status, resp.body)
+	}
 }
 
 // loginToken은 Envoy로 API 플로우 비밀번호 로그인을 제출해 받은 세션 토큰을 돌려준다.
@@ -204,7 +247,7 @@ func recoverySession(t *testing.T, email string) (recoveryToken, settingsFlow st
 	if sent.status != 200 {
 		t.Fatalf("복구 코드 요청 응답: %d %s", sent.status, sent.body)
 	}
-	code := recoveryCode(t, email)
+	code := mailCode(t, email, recoveryMail)
 	recovered := submit(t, "/identity/self-service/recovery?flow="+flow, nil, `{"method":"code","code":"`+code+`"}`)
 	var result struct {
 		ContinueWith []struct {
@@ -237,13 +280,35 @@ func TestEnvoyWithKratosPasswordLogin(t *testing.T) {
 	access, _ := startKratosPolicy(t)
 	email := memberEmail()
 
-	t.Run("API 플로우로 비밀번호 가입을 제출하면 Envoy를 거쳐 세션 토큰을 받는다", func(t *testing.T) {
-		flow := newFlow(t, "registration")
-		resp := submit(t, "/identity/self-service/registration?flow="+flow, nil,
-			`{"method":"password","traits":{"email":"`+email+`"},"password":"`+password+`"}`)
-		if resp.status != 200 || sessionToken(resp.body) == "" {
-			t.Fatalf("가입 응답: %d %s", resp.status, resp.body)
+	t.Run("API 플로우로 비밀번호 가입을 제출하면 세션 토큰 없이 이메일 인증 플로우를 받는다", func(t *testing.T) {
+		register(t, email, password)
+	})
+
+	var verification string
+	t.Run("이메일 인증 전의 비밀번호 로그인은 세션 토큰 없이 403 session_verified_address_required와 새 이메일 인증 플로우로 응답한다", func(t *testing.T) {
+		resp := submit(t, "/identity/self-service/login?flow="+newFlow(t, "login"), nil,
+			`{"method":"password","identifier":"`+email+`","password":"`+password+`"}`)
+		var refusal struct {
+			Error struct {
+				ID      string `json:"id"`
+				Details struct {
+					ContinueWith []struct {
+						Flow struct {
+							ID string `json:"id"`
+						} `json:"flow"`
+					} `json:"continue_with"`
+				} `json:"details"`
+			} `json:"error"`
 		}
+		if resp.status != 403 || sessionToken(resp.body) != "" || json.Unmarshal([]byte(resp.body), &refusal) != nil ||
+			refusal.Error.ID != "session_verified_address_required" || len(refusal.Error.Details.ContinueWith) != 1 {
+			t.Fatalf("로그인 응답: %d %s", resp.status, resp.body)
+		}
+		verification = refusal.Error.Details.ContinueWith[0].Flow.ID
+	})
+
+	t.Run("로그인 응답의 이메일 인증 플로우에 메일로 받은 코드를 Envoy로 제출하면 이메일 인증이 완료된다", func(t *testing.T) {
+		verifyEmail(t, email, verification)
 	})
 
 	t.Run("Cookie가 붙은 API 플로우 로그인 제출을 Kratos에 바로 보내면 Kratos가 400으로 답한다", func(t *testing.T) {
