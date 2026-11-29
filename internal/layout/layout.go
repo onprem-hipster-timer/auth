@@ -18,8 +18,11 @@ const (
 	HydraPort  = 4444
 )
 
-// HydraPrefixes로 시작하는 경로는 Hydra로, 그 밖의 경로는 Kratos로 간다
-var HydraPrefixes = []string{"/oauth2/", "/.well-known/", "/userinfo"}
+// HydraPrefixes로 시작하는 경로와 HydraPaths와 같은 경로는 Hydra로, 그 밖의 경로는 Kratos로 간다
+var (
+	HydraPrefixes = []string{"/oauth2/", "/.well-known/"}
+	HydraPaths    = []string{"/userinfo"}
+)
 
 // Kratos 셀프서비스 제출 경로. policy 서비스는 요청 경로를 소문자·끝 슬래시 없이 바꿔 이 값과 비교한다
 const (

@@ -2,7 +2,7 @@
 //
 //	go run ./cmd/envoyconfig deploy/envoy.json
 //
-// 0.0.0.0:8080에서 받아 layout.HydraPrefixes로 시작하는 경로는 Hydra로, 그 밖은 Kratos로 넘긴다.
+// 0.0.0.0:8080에서 받아 layout.HydraPrefixes로 시작하는 경로와 layout.HydraPaths와 같은 경로는 Hydra로, 그 밖은 Kratos로 넘긴다.
 // 모든 요청은 넘기기 전에 ext_proc로 policy 서비스에 묻고, policy 서비스에 닿지 않으면 넘기지 않는다.
 package main
 
@@ -100,9 +100,12 @@ func listener() *listenerv3.Listener {
 func routes() *routev3.RouteConfiguration {
 	var list []*routev3.Route
 	for _, prefix := range layout.HydraPrefixes {
-		list = append(list, prefixRoute(prefix, "hydra"))
+		list = append(list, route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: prefix}}, "hydra"))
 	}
-	list = append(list, prefixRoute("/", "kratos"))
+	for _, path := range layout.HydraPaths {
+		list = append(list, route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Path{Path: path}}, "hydra"))
+	}
+	list = append(list, route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: "/"}}, "kratos"))
 	return &routev3.RouteConfiguration{
 		Name: "ingress",
 		VirtualHosts: []*routev3.VirtualHost{{
@@ -113,9 +116,9 @@ func routes() *routev3.RouteConfiguration {
 	}
 }
 
-func prefixRoute(prefix, cluster string) *routev3.Route {
+func route(match *routev3.RouteMatch, cluster string) *routev3.Route {
 	return &routev3.Route{
-		Match: &routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: prefix}},
+		Match: match,
 		Action: &routev3.Route_Route{Route: &routev3.RouteAction{
 			ClusterSpecifier: &routev3.RouteAction_Cluster{Cluster: cluster},
 		}},
