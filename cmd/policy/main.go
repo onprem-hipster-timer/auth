@@ -6,6 +6,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net"
 	"strconv"
@@ -18,7 +19,8 @@ import (
 )
 
 func main() {
-	lis, err := net.Listen("tcp", net.JoinHostPort(layout.PolicyHost, strconv.Itoa(layout.PolicyPort)))
+	var lc net.ListenConfig
+	lis, err := lc.Listen(context.Background(), "tcp", net.JoinHostPort(layout.PolicyHost, strconv.Itoa(layout.PolicyPort)))
 	if err != nil {
 		log.Fatal(err)
 	}
