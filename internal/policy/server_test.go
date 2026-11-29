@@ -287,7 +287,7 @@ func TestProcessCourier(t *testing.T) {
 	t.Run("courier가 늦으면 끝날 때까지 응답을 내보내지 않는다", func(t *testing.T) {
 		courier := &fakeCourier{release: make(chan struct{})}
 		stream := open(t, courier)
-		exchange(t, stream, requestHeaders("POST", "/identity/self-service/settings?flow=a", formType, true))
+		exchange(t, stream, requestHeaders("POST", "/identity/self-service/verification?flow=a", formType, true))
 		if err := stream.Send(responseHeaders("200")); err != nil {
 			t.Fatal(err)
 		}

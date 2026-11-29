@@ -1,0 +1,141 @@
+package policy
+
+import (
+	"context"
+	"encoding/json/v2"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"net/url"
+	"time"
+
+	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
+	typev3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
+)
+
+const (
+	whoamiConnectTimeout = 3 * time.Second
+	whoamiTimeout        = 15 * time.Second
+	// 메일로 받은 복구 코드로 만든 세션의 인증 방법 (whoami의 authentication_methods)
+	emailRecoveryMethod = "code_recovery"
+)
+
+// SessionLookup은 Kratos 공개 API의 /sessions/whoami로 세션 토큰의 세션을 찾는다.
+// 연결은 3초, 응답은 15초까지 기다린다. 리다이렉트는 따라가지 않는다
+type SessionLookup struct {
+	url    string
+	client *http.Client
+}
+
+// NewSessionLookup은 publicURL(예: http://127.0.0.1:4433)의 /sessions/whoami를 묻는 SessionLookup이다
+func NewSessionLookup(publicURL string) *SessionLookup {
+	return &SessionLookup{
+		url: publicURL + "/sessions/whoami",
+		client: &http.Client{
+			Transport: &http.Transport{
+				DialContext:           (&net.Dialer{Timeout: whoamiConnectTimeout}).DialContext,
+				ResponseHeaderTimeout: whoamiTimeout,
+			},
+			Timeout: whoamiConnectTimeout + whoamiTimeout,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		},
+	}
+}
+
+// session은 token의 세션이다. Kratos가 200이 아니거나 JSON이 아닌 본문으로 답하면 nil이다.
+// Kratos에 닿지 않거나 시간 안에 답하지 않으면 err다
+func (l *SessionLookup) session(ctx context.Context, token string) (any, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, l.url, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("X-Session-Token", token)
+	req.Header.Set("Accept", "application/json")
+	resp, err := l.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, nil
+	}
+	var session any
+	if json.Unmarshal(body, &session) != nil {
+		return nil, nil
+	}
+	return session, nil
+}
+
+// settingsRefusal은 GET 밖의 설정 제출이 메일 복구 코드로 본인 확인한 세션의 비밀번호 변경이 아니면 거절 응답을 돌려준다.
+// 넘길 제출이면 그 세션의 identity id(없으면 빈 값)를 돌려준다.
+//
+//   - 본문의 method(키는 대소문자까지 같게)가 password 하나가 아니면 403 settings_require_email_recovery
+//   - X-Session-Token이 없거나 비면 Kratos에 묻지 않고 403
+//   - whoami 세션의 authentication_methods 마지막 방법이 code_recovery가 아니면 403
+//     (세션이 없거나 끝났거나 whoami가 JSON 객체가 아닌 경우 포함)
+//   - Kratos에 닿지 않거나 시간 안에 답하지 않으면 502
+func (s *Server) settingsRefusal(ctx context.Context, r *request, body []byte) (*extprocv3.ProcessingResponse, string) {
+	if submittedMethod(r.contentType, body) != "password" || r.sessionToken == "" {
+		return settingsForbidden(), ""
+	}
+	session, err := s.Sessions.session(ctx, r.sessionToken)
+	if err != nil {
+		log.Printf("Kratos 공개 API에 닿지 않음: %v", err)
+		return errorResponse(typev3.StatusCode_BadGateway, unavailableJSON), ""
+	}
+	if lastAuthenticationMethod(session) != emailRecoveryMethod {
+		log.Printf("메일 복구 세션이 아닌 설정 제출을 거절함")
+		return settingsForbidden(), ""
+	}
+	return nil, sessionIdentityID(session)
+}
+
+// submittedMethod는 읽을 수 있는 본문(readableBody)의 method다. 폼은 method 필드가 하나일 때, JSON은 최상위 method가
+// 문자열일 때만 그 값이고, 아니면 빈 값이다
+func submittedMethod(contentType string, body []byte) string {
+	if mediaType(contentType) == formMediaType {
+		values, _ := url.ParseQuery(string(body))
+		if len(values["method"]) == 1 {
+			return values["method"][0]
+		}
+		return ""
+	}
+	data, _ := decodeJSON(body)
+	top, _ := data.(map[string]any)
+	method, _ := top["method"].(string)
+	return method
+}
+
+func lastAuthenticationMethod(session any) any {
+	top, _ := session.(map[string]any)
+	methods, _ := top["authentication_methods"].([]any)
+	if len(methods) == 0 {
+		return nil
+	}
+	last, _ := methods[len(methods)-1].(map[string]any)
+	return last["method"]
+}
+
+// sessionIdentityID는 whoami 세션의 identity.id다. 비었거나 문자열이 아니면 빈 값이다
+func sessionIdentityID(session any) string {
+	top, _ := session.(map[string]any)
+	identity, _ := top["identity"].(map[string]any)
+	id, _ := identity["id"].(string)
+	return id
+}
+
+const (
+	settingsForbiddenJSON = `{"error":{"id":"settings_require_email_recovery","code":403,"status":"Forbidden","reason":"비밀번호는 메일로 받은 코드로 본인 확인을 마친 뒤에만 바꿀 수 있습니다."}}`
+	unavailableJSON       = `{"detail":"Authentication service unavailable"}`
+)
+
+func settingsForbidden() *extprocv3.ProcessingResponse {
+	return errorResponse(typev3.StatusCode_Forbidden, settingsForbiddenJSON)
+}

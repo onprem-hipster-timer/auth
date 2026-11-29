@@ -242,12 +242,12 @@ func TestProcessLimit(t *testing.T) {
 		{"Hydra로 가는 POST", "POST", "/oauth2/token"},
 	}
 	for _, n := range notCounted {
-		t.Run(n.name+"는 세지 않아 POST 한도에 닿은 IP에서 61번 보내도 넘긴다", func(t *testing.T) {
+		t.Run(n.name+"는 IP로 세지 않아 POST 한도에 닿은 IP에서 61번 보내도 429로 답하지 않는다", func(t *testing.T) {
 			stream := streams(t, newServer())
 			exhaust(t, stream, "203.0.113.1")
 			for range 61 {
-				if resp := exchange(t, stream(), fromIP(n.method, n.path, formType, "203.0.113.1", true)); resp.GetRequestHeaders() == nil {
-					t.Fatalf("거절함: %v", resp)
+				if resp := exchange(t, stream(), fromIP(n.method, n.path, formType, "203.0.113.1", true)); resp.GetImmediateResponse().GetStatus().GetCode() == 429 {
+					t.Fatalf("429로 답함: %v", resp)
 				}
 			}
 		})

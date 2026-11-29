@@ -59,6 +59,14 @@ func (u *upstream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	case "/slow":
 		time.Sleep(16 * time.Second)
+	case "/sessions/whoami":
+		switch r.Header.Get("X-Session-Token") {
+		case "recovery":
+			w.Write([]byte(`{"identity":{"id":"identity-1"},"authentication_methods":[{"method":"code_recovery"}]}`))
+			return
+		case "slow":
+			time.Sleep(16 * time.Second)
+		}
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Write([]byte(`{"upstream":true}`))
@@ -139,7 +147,11 @@ func TestEnvoyWithPolicy(t *testing.T) {
 
 	mail := newCourier()
 	policyServer := grpc.NewServer()
-	extprocv3.RegisterExternalProcessorServer(policyServer, &policy.Server{Courier: mail, Limiter: policy.NewSubmitLimiter()})
+	extprocv3.RegisterExternalProcessorServer(policyServer, &policy.Server{
+		Courier:  mail,
+		Limiter:  policy.NewSubmitLimiter(),
+		Sessions: policy.NewSessionLookup("http://127.0.0.1:" + strconv.Itoa(layout.KratosPort)),
+	})
 	go policyServer.Serve(listen(t, layout.PolicyPort))
 	t.Cleanup(policyServer.Stop)
 
@@ -334,6 +346,35 @@ func TestEnvoyWithPolicy(t *testing.T) {
 		want := `{"error":{"id":"invalid_request_body","code":400,"status":"Bad Request","reason":"요청 본문을 읽을 수 없습니다."}}`
 		if resp.status != 400 || resp.body != want || len(got) != 0 {
 			t.Fatalf("응답 %+v, Kratos가 받은 요청: %+v", resp, got)
+		}
+	})
+
+	t.Run("메일 복구 세션의 설정 제출은 whoami를 거쳐 Authorization 없이 Kratos에 닿고 courier를 한 번 부른다", func(t *testing.T) {
+		resp := send("POST", "/identity/self-service/settings?flow=a", http.Header{
+			"Content-Type": {"application/json"}, "X-Session-Token": {"recovery"}, "Authorization": {"Bearer other"},
+		}, `{"method":"password","password":"New-Pass-123"}`)
+		got := kratos.take()
+		t.Logf("응답 %d, Kratos가 받은 요청: %+v", resp.status, got)
+		if resp.status != 200 || len(got) != 2 || got[0].uri != "/sessions/whoami" || got[1].uri != "/self-service/settings?flow=a" ||
+			got[1].header.Get("Authorization") != "" || got[1].header.Get("X-Session-Token") != "recovery" {
+			t.Fatalf("응답 %d, Kratos가 받은 요청: %+v", resp.status, got)
+		}
+		if n := mail.count(); n != 1 {
+			t.Fatalf("courier 호출 %d번", n)
+		}
+	})
+
+	t.Run("whoami가 15초 안에 답하지 않으면 설정 제출은 Kratos에 닿지 않고 15초쯤에 502로 답한다", func(t *testing.T) {
+		sent := time.Now()
+		resp := send("POST", "/identity/self-service/settings?flow=a", http.Header{
+			"Content-Type": {"application/json"}, "X-Session-Token": {"slow"},
+		}, `{"method":"password","password":"New-Pass-123"}`)
+		took := time.Since(sent)
+		got := kratos.take()
+		t.Logf("응답 %d %s, %s 걸림", resp.status, resp.body, took)
+		if resp.status != 502 || resp.body != `{"detail":"Authentication service unavailable"}` || took < 15*time.Second || took > 17*time.Second ||
+			len(got) != 1 || got[0].uri != "/sessions/whoami" {
+			t.Fatalf("응답 %d %s, %s 걸림, Kratos가 받은 요청: %+v", resp.status, resp.body, took, got)
 		}
 	})
 

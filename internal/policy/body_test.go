@@ -210,12 +210,14 @@ func TestProcessBodyRules(t *testing.T) {
 				assertUnreadableBody(t, submitBody(t, open(t, &fakeCourier{}), method, path, jsonType, `{"method":"password","traits.email":"a@example.com"}`))
 			})
 		}
-		t.Run("POST "+path+"에 읽을 수 있는 본문을 보내면 본문을 바꾸지 않고 넘긴다", func(t *testing.T) {
-			resp := submitBody(t, open(t, &fakeCourier{}), "POST", path, jsonType, `{"method":"password","traits":{"email":"a@example.com"}}`)
-			if resp.GetRequestBody() == nil || resp.GetRequestBody().GetResponse().GetBodyMutation() != nil {
-				t.Fatalf("응답이 다름: %v", resp)
-			}
-		})
+		if !strings.Contains(path, "settings") { // 설정 제출은 세션도 본다(TestProcessSettings)
+			t.Run("POST "+path+"에 읽을 수 있는 본문을 보내면 본문을 바꾸지 않고 넘긴다", func(t *testing.T) {
+				resp := submitBody(t, open(t, &fakeCourier{}), "POST", path, jsonType, `{"method":"password","traits":{"email":"a@example.com"}}`)
+				if resp.GetRequestBody() == nil || resp.GetRequestBody().GetResponse().GetBodyMutation() != nil {
+					t.Fatalf("응답이 다름: %v", resp)
+				}
+			})
+		}
 		t.Run("GET "+path+"는 본문을 받지 않고 넘긴다", func(t *testing.T) {
 			resp := exchange(t, open(t, &fakeCourier{}), requestHeaders("GET", path, "text/plain", false))
 			if resp.GetRequestHeaders() == nil || resp.GetModeOverride().GetRequestBodyMode() != extprocconfigv3.ProcessingMode_NONE {

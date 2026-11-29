@@ -3,6 +3,8 @@
 // KRATOS_COURIER_JOB(예: projects/<project>/locations/<region>/jobs/kratos-courier)이 있으면 메일 제출이 성공할 때
 // 그 Cloud Run 잡의 실행을 요청한다. 비어 있으면 요청하지 않는다.
 //
+// 설정 제출의 세션은 같은 인스턴스의 Kratos 공개 API(layout.KratosHost:KratosPort)의 /sessions/whoami로 찾는다.
+//
 // RATE_LIMIT_ENABLED가 false(strconv.ParseBool로 읽는다)면 제출을 클라이언트 IP마다 세지 않는다. 없으면 센다.
 package main
 
@@ -36,8 +38,9 @@ func main() {
 	}
 	server := grpc.NewServer()
 	extprocv3.RegisterExternalProcessorServer(server, &policy.Server{
-		Courier: policy.NewJobCourier(os.Getenv("KRATOS_COURIER_JOB")),
-		Limiter: limiter,
+		Courier:  policy.NewJobCourier(os.Getenv("KRATOS_COURIER_JOB")),
+		Limiter:  limiter,
+		Sessions: policy.NewSessionLookup("http://" + net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort))),
 	})
 	log.Fatal(server.Serve(lis))
 }

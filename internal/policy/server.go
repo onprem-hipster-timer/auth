@@ -9,6 +9,8 @@
 //     3. 식별자: GET 밖의 로그인·가입·인증·복구 제출의 식별자가 ASCII 밖의 문자를 담으면 400 invalid_identifier(identifierRefused)
 //     4. 식별자의 요청 한도: GET 밖의 로그인·가입·인증·복구 제출을 같은 IP·경로·식별자마다 60초에 5번까지 받는다(identifierKey)
 //     5. 쿼리 문자열: 셀프서비스 제출 경로의 쿼리 문자열에 flow 밖의 키가 있으면 400 invalid_request_body(queryRefused)
+//     6. 설정 제출의 세션: GET 밖의 설정 제출은 메일 복구 코드로 만든 세션의 비밀번호 변경만 넘긴다(settingsRefusal)
+//     7. 설정 제출의 요청 한도: 6을 통과한 설정 제출을 세션의 identity(없으면 클라이언트 IP)마다 60초에 10번까지 받는다
 //   - 소셜 로그인 제출: 검사를 통과한 GET 밖의 가입·로그인 제출 본문에서 traits.email을 빼고 넘긴다.
 //     본문을 읽을 수 없으면 400 invalid_request_body(withoutOIDCEmail)
 //   - 메일 제출: 메일을 큐에 넣는 POST에 Kratos가 200이나 303으로 답하면 응답을 내보내기 전에 Courier.Start를 부른다.
@@ -55,6 +57,8 @@ type Server struct {
 	Courier Courier
 	// Limiter가 nil이면 제출을 세지 않는다
 	Limiter *SubmitLimiter
+	// Sessions는 설정 제출의 세션을 찾는다
+	Sessions *SessionLookup
 }
 
 // request는 ext_proc 스트림 하나가 받은 Kratos 요청이다
@@ -62,7 +66,13 @@ type request struct {
 	method, path, contentType string
 	submitPath                string // 쿼리 문자열을 뗀 경로의 검사 경로(submitPath)
 	clientIP                  string
+	sessionToken              string // X-Session-Token
 	startsCourier             bool
+}
+
+// settingsSubmit은 GET 밖의 설정 제출인지 답한다
+func (r *request) settingsSubmit() bool {
+	return r.method != "GET" && r.submitPath == layout.SettingsSubmitPath
 }
 
 // readsBody는 본문을 다 받은 뒤에 검사할 요청인지 답한다
@@ -100,16 +110,17 @@ func (s *Server) Process(stream extprocv3.ExternalProcessor_ProcessServer) error
 				contentType:   header(headers, "content-type"),
 				submitPath:    submitPath(pathOnly),
 				clientIP:      clientIP(headers, req.GetAttributes()),
+				sessionToken:  header(headers, "x-session-token"),
 				startsCourier: method == "POST" && mailFlowSubmitPaths[pathOnly],
 			}
-			resp = s.onRequestHeaders(&r, m.RequestHeaders.GetEndOfStream())
+			resp = s.onRequestHeaders(stream.Context(), &r, m.RequestHeaders.GetEndOfStream())
 			if continued := resp.GetRequestHeaders(); continued != nil {
 				continued.Response = &extprocv3.CommonResponse{HeaderMutation: &extprocv3.HeaderMutation{
-					RemoveHeaders: removedHeaders(headers),
+					RemoveHeaders: removedHeaders(headers, r.settingsSubmit()),
 				}}
 			}
 		case *extprocv3.ProcessingRequest_RequestBody:
-			resp = s.onRequestBody(&r, m.RequestBody.GetBody())
+			resp = s.onRequestBody(stream.Context(), &r, m.RequestBody.GetBody())
 		case *extprocv3.ProcessingRequest_ResponseHeaders:
 			if r.startsCourier && courierStatus(header(m.ResponseHeaders.GetHeaders(), ":status")) {
 				if err := s.Courier.Start(stream.Context()); err != nil {
@@ -132,11 +143,11 @@ func (s *Server) Process(stream extprocv3.ExternalProcessor_ProcessServer) error
 	}
 }
 
-func (s *Server) onRequestHeaders(r *request, endOfStream bool) *extprocv3.ProcessingResponse {
+func (s *Server) onRequestHeaders(ctx context.Context, r *request, endOfStream bool) *extprocv3.ProcessingResponse {
 	mode := &extprocconfigv3.ProcessingMode{}
 	if r.readsBody() && !endOfStream {
 		mode.RequestBodyMode = extprocconfigv3.ProcessingMode_BUFFERED
-	} else if refusal, _ := s.check(r, nil); refusal != nil {
+	} else if refusal, _ := s.check(ctx, r, nil); refusal != nil {
 		// 본문이 없는 제출은 빈 본문으로 본다
 		return refusal
 	}
@@ -149,8 +160,8 @@ func (s *Server) onRequestHeaders(r *request, endOfStream bool) *extprocv3.Proce
 	}
 }
 
-func (s *Server) onRequestBody(r *request, body []byte) *extprocv3.ProcessingResponse {
-	refusal, cleaned := s.check(r, body)
+func (s *Server) onRequestBody(ctx context.Context, r *request, body []byte) *extprocv3.ProcessingResponse {
+	refusal, cleaned := s.check(ctx, r, body)
 	if refusal != nil {
 		return refusal
 	}
@@ -168,7 +179,7 @@ func (s *Server) onRequestBody(r *request, body []byte) *extprocv3.ProcessingRes
 }
 
 // check는 요청을 검사해 넘기지 않을 요청이면 거절 응답을, 넘길 요청이면 넘길 본문을 돌려준다
-func (s *Server) check(r *request, body []byte) (refusal *extprocv3.ProcessingResponse, forwarded []byte) {
+func (s *Server) check(ctx context.Context, r *request, body []byte) (refusal *extprocv3.ProcessingResponse, forwarded []byte) {
 	if s.Limiter != nil && counted(r) {
 		if refusal := s.Limiter.refusal(r.method+" "+r.clientIP, submitLimit); refusal != nil {
 			return refusal, nil
@@ -189,6 +200,21 @@ func (s *Server) check(r *request, body []byte) (refusal *extprocv3.ProcessingRe
 	}
 	if queryRefused(r.method, r.path) {
 		return unreadableBody(), nil
+	}
+	if r.settingsSubmit() {
+		refusal, identityID := s.settingsRefusal(ctx, r, body)
+		if refusal != nil {
+			return refusal, nil
+		}
+		key := r.method + " settings ip " + r.clientIP
+		if identityID != "" {
+			key = r.method + " settings identity " + identityID
+		}
+		if s.Limiter != nil && submitMethods[r.method] {
+			if refusal := s.Limiter.refusal(key, settingsSubmitLimit); refusal != nil {
+				return refusal, nil
+			}
+		}
 	}
 	if r.method != "GET" && oidcSubmitPaths[r.submitPath] {
 		cleaned, ok := withoutOIDCEmail(r.contentType, body)

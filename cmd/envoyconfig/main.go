@@ -40,8 +40,9 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
-// policy 서비스가 응답 단계에서 courier 잡 실행을 기다리는 시간(최대 10초)보다 길게 둔다
-const messageTimeout = 11 * time.Second
+// policy 서비스가 한 메시지에 답하기까지 기다리는 가장 긴 시간보다 길게 둔다: 설정 제출의 whoami(연결 3초 + 응답 15초),
+// 응답 단계의 courier 잡 실행 요청(최대 10초)
+const messageTimeout = 19 * time.Second
 
 // Kratos에 연결하는 시간과 응답을 기다리는 시간
 const (

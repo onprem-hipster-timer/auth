@@ -19,12 +19,13 @@ var forwardedHeaders = map[string]bool{
 	"content-length":    true,
 }
 
-// removedHeaders는 Kratos로 넘기지 않고 지울 요청 헤더의 이름이다
-func removedHeaders(headers *corev3.HeaderMap) []string {
+// removedHeaders는 Kratos로 넘기지 않고 지울 요청 헤더의 이름이다. settingsSubmit이면 Authorization도 지운다
+// (설정 제출은 검사한 X-Session-Token의 세션으로만 처리된다)
+func removedHeaders(headers *corev3.HeaderMap, settingsSubmit bool) []string {
 	var removed []string
 	for _, h := range headers.GetHeaders() {
 		key := strings.ToLower(h.GetKey())
-		if !strings.HasPrefix(key, ":") && !forwardedHeaders[key] {
+		if !strings.HasPrefix(key, ":") && (!forwardedHeaders[key] || settingsSubmit && key == "authorization") {
 			removed = append(removed, key)
 		}
 	}
