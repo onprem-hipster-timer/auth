@@ -54,7 +54,7 @@ policy 서비스는 요청 본문의 정해진 필드에서 식별자를 읽습�
 - 게스트 계정은 [관리 API](architecture.md#관리-api-접근)로 생성합니다. 인증된 주소(`verifiable_addresses`)를 함께 지정해야 로그인할 수 있습니다.
 - 게스트의 로그인 요청과 설정 변경 요청에는 Turnstile 토큰이 필요합니다([Turnstile](limits.md#turnstile)).
 
-게스트 계정 생성 요청(`POST /identity/admin/identities`)의 본문은 다음과 같습니다. `<게스트 id>`는 ASCII 문자로 된 50자 이하의 고유한 값이어야 하며(UUID 권장), 대소문자만 다른 값은 같은 것으로 취급됩니다.
+게스트 계정 생성 요청(`POST /identity/admin/identities`)의 본문은 다음과 같습니다. `<게스트 id>`는 50자 이하의 고유한 값이어야 하며(UUID 권장), 대소문자만 다른 값은 같은 것으로 취급됩니다. ASCII가 아닌 문자가 포함된 id로도 계정은 생성되지만 로그인이 400(`invalid_identifier`)으로 거부되므로 ASCII 문자만 사용하세요.
 
 ```json
 {
@@ -90,7 +90,7 @@ policy 서비스는 요청 본문의 정해진 필드에서 식별자를 읽습�
 거부하면 Kratos는 로그인이나 설정 변경을 처리하지 않고, 클라이언트에 상태 400과 함께 위 메시지가 담긴 플로우를 반환합니다.
 
 !!! warning "훅 응답 형식 오류"
-    상태 200에 본문이 비어 있거나 JSON이 아니면, 그리고 거부 응답에 위 형식의 본문이 없으면 Kratos가 요청을 실패로 처리합니다. 애플리케이션이 5xx로 응답하거나 연결할 수 없는 경우에는 Kratos의 오류 응답에 훅 주소가 포함됩니다.
+    상태 200에 본문이 비어 있거나 JSON이 아닌 경우, 거부 응답에 위 형식의 본문이 없는 경우, 애플리케이션이 5xx로 응답하는 경우에는 로그인이나 설정 변경이 처리되지 않고 클라이언트가 상태 400과 오류 본문(`error.code`가 500)을 받습니다. 5xx의 경우 Kratos는 세 번까지 다시 호출하며, 오류 본문에 훅 주소가 포함됩니다.
 
 ### 메일
 
@@ -118,13 +118,15 @@ Kratos의 메일 발송 프로세스(courier)를 별도 프로세스로 분리�
 curl -s -H "X-Session-Token: $SESSION_TOKEN" "$URL/identity/sessions/whoami?tokenize_as=api"
 ```
 
+`ORIGIN_HEADER_NAME`을 설정했다면 `-H '<이름>: <값>'`을 추가해야 합니다.
+
 | 클레임 | 값 |
 | --- | --- |
 | `iss` | `AUTH_PUBLIC_URL` 뒤에 `/`를 붙인 값(Hydra의 issuer와 동일) |
 | `aud` | `API_TOKEN_AUDIENCE` |
 | `sub` | 계정의 identity id |
 | `schema_id` | 계정의 identity schema id(게스트는 `KRATOS_GUEST_SCHEMA_ID`) |
-| `email`, `email_verified`, `name` | 계정 정보. 게스트 토큰에는 `email`이 없습니다 |
+| `email`, `email_verified`, `name` | 계정 정보. `email`과 `name`은 계정에 값이 있을 때만 포함됩니다. 게스트 토큰에는 `email`이 없고 `email_verified`는 `false`입니다 |
 | `exp` | 발급 시각에 `API_TOKEN_TTL`을 더한 값 |
 | `iat`, `nbf`, `jti`, `sid` | 발급 시각, 토큰 id, 세션 id |
 
