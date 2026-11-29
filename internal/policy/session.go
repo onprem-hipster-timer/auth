@@ -73,28 +73,48 @@ func (l *SessionLookup) session(ctx context.Context, token string) (any, error) 
 	return session, nil
 }
 
-// settingsRefusal은 GET 밖의 설정 제출이 메일 복구 코드로 본인 확인한 세션의 비밀번호 변경이 아니면 거절 응답을 돌려준다.
-// 넘길 제출이면 그 세션의 identity id(없으면 빈 값)를 돌려준다.
+// settingsRefusal은 GET 밖의 설정 제출이 메일 복구 코드로 본인 확인한 세션의 비밀번호 변경이나, Guest가 켜져 있을 때
+// 게스트 세션의 profile 제출이 아니면 거절 응답을 돌려준다. 넘길 제출이면 그 세션의 identity id(없으면 빈 값)와
+// 게스트 세션인지(Guest가 켜져 있을 때만 true)를 돌려준다.
 //
-//   - 본문의 method(키는 대소문자까지 같게)가 password 하나가 아니면 403 settings_require_email_recovery
+//   - 본문의 method(키는 대소문자까지 같게)가 password 하나가 아니고, Guest가 켜져 있을 때 profile 하나도 아니면
+//     403 settings_require_email_recovery
 //   - X-Session-Token이 없거나 비면 Kratos에 묻지 않고 403
-//   - whoami 세션의 authentication_methods 마지막 방법이 code_recovery가 아니면 403
+//   - profile: whoami 세션의 identity.schema_id가 Guest.SchemaID이고 identity.id가 있으면 넘긴다(인증 방법은 보지 않는다).
+//     아니면 403
+//   - password: whoami 세션의 authentication_methods 마지막 방법이 code_recovery가 아니면 403
 //     (세션이 없거나 끝났거나 whoami가 JSON 객체가 아닌 경우 포함)
 //   - Kratos에 닿지 않거나 시간 안에 답하지 않으면 502
-func (s *Server) settingsRefusal(ctx context.Context, r *request, body []byte) (*extprocv3.ProcessingResponse, string) {
-	if submittedMethod(r.contentType, body) != "password" || r.sessionToken == "" {
-		return settingsForbidden(), ""
+func (s *Server) settingsRefusal(ctx context.Context, r *request, body []byte) (refusal *extprocv3.ProcessingResponse, identityID string, guest bool) {
+	method := submittedMethod(r.contentType, body)
+	guestProfile := method == "profile" && s.Guest != nil
+	if method != "password" && !guestProfile || r.sessionToken == "" {
+		return settingsForbidden(), "", false
 	}
 	session, err := s.Sessions.session(ctx, r.sessionToken)
 	if err != nil {
 		log.Printf("Kratos 공개 API에 닿지 않음: %v", err)
-		return errorResponse(typev3.StatusCode_BadGateway, unavailableJSON), ""
+		return errorResponse(typev3.StatusCode_BadGateway, unavailableJSON), "", false
+	}
+	if guestProfile {
+		if id := sessionIdentityID(session); id != "" && s.guestSession(session) {
+			return nil, id, true
+		}
+		return settingsForbidden(), "", false
 	}
 	if lastAuthenticationMethod(session) != emailRecoveryMethod {
 		log.Printf("메일 복구 세션이 아닌 설정 제출을 거절함")
-		return settingsForbidden(), ""
+		return settingsForbidden(), "", false
 	}
-	return nil, sessionIdentityID(session)
+	return nil, sessionIdentityID(session), s.Guest != nil && s.guestSession(session)
+}
+
+// guestSession은 whoami 세션의 identity.schema_id가 Guest.SchemaID인지 답한다
+func (s *Server) guestSession(session any) bool {
+	top, _ := session.(map[string]any)
+	identity, _ := top["identity"].(map[string]any)
+	schemaID, isString := identity["schema_id"].(string)
+	return isString && schemaID == s.Guest.SchemaID
 }
 
 // submittedMethod는 읽을 수 있는 본문(readableBody)의 method다. 폼은 method 필드가 하나일 때, JSON은 최상위 method가

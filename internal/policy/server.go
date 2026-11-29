@@ -11,7 +11,8 @@
 //     5. 쿼리 문자열: 셀프서비스 제출 경로의 쿼리 문자열에 flow 밖의 키가 있으면 400 invalid_request_body(queryRefused)
 //     6. 게스트 handle 로그인: Guest가 켜져 있으면 GET 밖의 로그인 제출의 식별자가 둘 이상일 때 400 invalid_request_body,
 //     식별자가 게스트 handle 도메인 주소면 게스트 제출로 본다(guestLoginRefusal)
-//     7. 설정 제출의 세션: GET 밖의 설정 제출은 메일 복구 코드로 만든 세션의 비밀번호 변경만 넘긴다(settingsRefusal)
+//     7. 설정 제출의 세션: GET 밖의 설정 제출은 메일 복구 코드로 만든 세션의 비밀번호 변경과, Guest가 켜져 있으면
+//     게스트 세션의 profile 제출만 넘긴다. Guest가 켜져 있으면 게스트 세션의 설정 제출을 게스트 제출로 본다(settingsRefusal)
 //     8. 설정 제출의 요청 한도: 7을 통과한 설정 제출을 세션의 identity(없으면 클라이언트 IP)마다 60초에 10번까지 받는다
 //     9. Turnstile: 게스트 제출은 X-Turnstile-Token이 Turnstile 확인을 통과해야 넘긴다(turnstileRefusal)
 //     10. 게스트 주소: GET 밖의 인증·복구 제출의 email이 게스트 handle 도메인(guest.invalid) 주소면
@@ -238,10 +239,11 @@ func (s *Server) check(ctx context.Context, r *request, body []byte) (refusal *e
 		return refusal, nil
 	}
 	if r.settingsSubmit() {
-		refusal, identityID := s.settingsRefusal(ctx, r, body)
+		refusal, identityID, guest := s.settingsRefusal(ctx, r, body)
 		if refusal != nil {
 			return refusal, nil
 		}
+		r.guest = guest
 		key := r.method + " settings ip " + r.clientIP
 		if identityID != "" {
 			key = r.method + " settings identity " + identityID
