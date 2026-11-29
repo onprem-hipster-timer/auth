@@ -14,7 +14,7 @@ Envoy, Kratos, Hydra의 버전은 `integration/compose.yaml`의 이미지 태그
 3. Envoy API의 Go 모듈(`github.com/envoyproxy/go-control-plane/envoy`)을 함께 올렸다면 Envoy 설정을 다시 만들고 바뀐 내용을 봅니다.
 
     ```bash
-    go run ./cmd/envoyconfig deploy/envoy.json && git diff --exit-code deploy/envoy.json
+    go run ./cmd/envoyconfig deploy/envoy.json && git diff deploy/envoy.json
     ```
 
 ## Kratos

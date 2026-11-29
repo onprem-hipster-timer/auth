@@ -12,14 +12,14 @@ go vet ./... && go vet -tags integration ./...
 go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run --build-tags integration ./...
 go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./... && go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 -tags integration ./...
 go test -count=1 ./...
-go run ./cmd/envoyconfig deploy/envoy.json && git diff --exit-code deploy/envoy.json
-go run ./cmd/docgen docs/_generated && git diff --exit-code docs/_generated
+go run ./cmd/envoyconfig deploy/envoy.json && test -z "$(git status --porcelain -- deploy/envoy.json | tee /dev/stderr)"
+go run ./cmd/docgen docs/_generated && test -z "$(git status --porcelain -- docs/_generated | tee /dev/stderr)"
 go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 ```
 
 - `go vet`과 golangci-lint는 `integration` 태그를 붙여 통합 테스트 코드도 봅니다.
 - `go test ./...`는 통합 테스트를 빼고 돌립니다. 통합 테스트 파일에는 `//go:build integration`이 붙어 있습니다.
-- 생성 파일 두 단계는 다시 만든 결과가 저장소의 파일과 다르면 실패합니다. 실패하면 생성기를 돌린 결과를 커밋합니다.
+- 생성 파일 두 단계는 다시 만든 뒤 `git status`에 바뀐 파일이나 커밋하지 않은 새 파일이 보이면 그 이름을 출력하고 실패합니다. 실패하면 생성기를 돌린 결과를 커밋합니다.
 
 ## 통합 테스트
 
