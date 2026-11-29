@@ -7,7 +7,8 @@
 //     2. 본문의 표현: 셀프서비스 제출 경로(inspectedSubmitPaths)로 가는 GET 밖의 제출 본문이 policy가 값을 읽는 표현이
 //     아니면 400 invalid_request_body(readableBody)
 //     3. 식별자: GET 밖의 로그인·가입·인증·복구 제출의 식별자가 ASCII 밖의 문자를 담으면 400 invalid_identifier(identifierRefused)
-//     4. 쿼리 문자열: 셀프서비스 제출 경로의 쿼리 문자열에 flow 밖의 키가 있으면 400 invalid_request_body(queryRefused)
+//     4. 식별자의 요청 한도: GET 밖의 로그인·가입·인증·복구 제출을 같은 IP·경로·식별자마다 60초에 5번까지 받는다(identifierKey)
+//     5. 쿼리 문자열: 셀프서비스 제출 경로의 쿼리 문자열에 flow 밖의 키가 있으면 400 invalid_request_body(queryRefused)
 //   - 소셜 로그인 제출: 검사를 통과한 GET 밖의 가입·로그인 제출 본문에서 traits.email을 빼고 넘긴다.
 //     본문을 읽을 수 없으면 400 invalid_request_body(withoutOIDCEmail)
 //   - 메일 제출: 메일을 큐에 넣는 POST에 Kratos가 200이나 303으로 답하면 응답을 내보내기 전에 Courier.Start를 부른다.
@@ -178,6 +179,13 @@ func (s *Server) check(r *request, body []byte) (refusal *extprocv3.ProcessingRe
 	}
 	if r.readsBody() && identifierRefused(r.submitPath, r.contentType, body) {
 		return errorResponse(typev3.StatusCode_BadRequest, invalidIdentifierJSON), nil
+	}
+	if s.Limiter != nil && submitMethods[r.method] {
+		if key, ok := identifierKey(r, body); ok {
+			if refusal := s.Limiter.refusal(key, identifierSubmitLimit); refusal != nil {
+				return refusal, nil
+			}
+		}
 	}
 	if queryRefused(r.method, r.path) {
 		return unreadableBody(), nil

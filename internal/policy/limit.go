@@ -31,14 +31,14 @@ const (
 // counted는 클라이언트 IP마다 세는 제출인지 답한다. POST·PUT·PATCH·DELETE는 모든 경로를 세되 설정 제출은 세지 않고,
 // GET은 검사하는 제출 경로(inspectedSubmitPaths)만 센다
 func counted(r *request) bool {
-	switch r.method {
-	case "GET":
+	if r.method == "GET" {
 		return inspectedSubmitPaths[r.submitPath]
-	case "POST", "PUT", "PATCH", "DELETE":
-		return r.submitPath != layout.SettingsSubmitPath
 	}
-	return false
+	return submitMethods[r.method] && r.submitPath != layout.SettingsSubmitPath
 }
+
+// 요청 한도가 세는 GET 밖의 메서드
+var submitMethods = map[string]bool{"POST": true, "PUT": true, "PATCH": true, "DELETE": true}
 
 // clientIP는 제출을 세는 클라이언트 주소다. X-Forwarded-For의 맨 왼쪽 값(앞뒤 공백 없이)이고, X-Forwarded-For가 없거나
 // 맨 왼쪽 값이 비었으면 Envoy가 보낸 source.address의 IP다. Envoy는 X-Forwarded-For가 여럿이면 쉼표로 이어 하나로 보낸다
