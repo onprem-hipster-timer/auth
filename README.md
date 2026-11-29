@@ -26,8 +26,8 @@ flowchart TB
     end
 
     client -->|"1. 요청"| envoy
-    envoy -->|"3. 전달: 나머지 경로"| hydra
-    envoy -->|"3. 전달: /identity/ 하위 경로"| kratos
+    envoy -->|"3. 전달(나머지 경로)"| hydra
+    envoy -->|"3. 전달(/identity/ 하위 경로)"| kratos
     envoy <-->|"2. 요청 허용 여부 확인"| policy
     policy ~~~ hydra
     policy -->|"세션 조회"| kratos
@@ -52,12 +52,12 @@ flowchart TB
     style external fill:transparent,stroke:#B0BEC5,stroke-width:1px,stroke-dasharray:3 3
 ```
 
-- **게스트 계정**: 이메일 없이 만드는 임시 계정입니다. 게스트 로그인에는 Turnstile 검증을 요구하고, 게스트는 이름만 변경할 수 있으며, 게스트 주소로는 이메일 인증이나 계정 복구를 요청할 수 없습니다.
-- **회원 계정 보호**: 비밀번호는 메일로 받은 복구 코드로 본인 확인을 마친 세션에서만 변경할 수 있습니다. IP, 식별자, 계정 단위로 요청 횟수를 제한하고, 로그인과 회원 가입 기록을 남깁니다.
-- **토큰 방식**: 쿠키를 사용하지 않습니다. 클라이언트는 Kratos의 API 플로우와 세션 토큰을 사용합니다.
+- **게스트 계정**(이메일 없이 만드는 임시 계정)을 지원합니다. 게스트 로그인에는 Turnstile 검증을 요구하고, 게스트는 이름만 변경할 수 있으며, 게스트 주소로는 이메일 인증이나 계정 복구를 요청할 수 없습니다.
+- **회원 계정**의 비밀번호는 메일로 받은 복구 코드로 본인 확인을 마친 세션에서만 변경할 수 있습니다. IP, 식별자, 계정 단위로 요청 횟수를 제한하고, 로그인과 회원 가입 기록을 남깁니다.
+- **토큰 방식**(쿠키 미사용)으로 동작합니다. 클라이언트는 Kratos의 API 플로우와 세션 토큰을 사용합니다.
 <!-- docs:end -->
 
 ## 문서
 
-- [적용 가이드](docs/operate/running.md): 설치, 설정, 운영
-- [기여 가이드](docs/contribute/structure.md): 저장소 구조, 검사 실행, 규칙 추가
+- [적용 가이드](docs/operate/running.md) (설치, 설정, 운영)
+- [기여 가이드](docs/contribute/structure.md) (저장소 구조, 검사 실행, 규칙 추가)

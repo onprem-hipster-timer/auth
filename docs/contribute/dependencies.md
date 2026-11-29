@@ -14,9 +14,9 @@ Go 모듈, Compose 파일의 이미지, GitHub Actions는 Dependabot이 갱신�
 
 ## PR 확인 항목
 
-- Go 모듈: `github.com/envoyproxy/go-control-plane/envoy`가 갱신되면 생성되는 Envoy 설정이 달라질 수 있습니다. 생성 결과 비교 단계가 실패하면 `go run ./cmd/envoyconfig deploy/envoy.json`으로 다시 생성해 커밋하세요.
-- Envoy 이미지: `integration` 작업이 새 이미지로 `envoy --mode validate`와 `test`를 실행합니다.
-- Kratos, Hydra 이미지: `integration` 작업의 `test-ory`가 새 이미지로 `deploy/`를 실행해 검증합니다. Kratos를 갱신할 때는 `deploy/kratos/kratos.yml`의 `version`도 이미지 버전에 맞춰 변경하세요.
+- `github.com/envoyproxy/go-control-plane/envoy` 모듈이 갱신되면 생성되는 Envoy 설정이 달라질 수 있습니다. 생성 결과 비교 단계가 실패하면 `go run ./cmd/envoyconfig deploy/envoy.json`으로 다시 생성해 커밋하세요.
+- Envoy 이미지가 갱신되면 `integration` 작업이 새 이미지로 `envoy --mode validate`와 `test`를 실행합니다.
+- Kratos나 Hydra 이미지가 갱신되면 `integration` 작업의 `test-ory`가 새 이미지로 `deploy/`를 실행해 검증합니다. Kratos를 갱신할 때는 `deploy/kratos/kratos.yml`의 `version`도 이미지 버전에 맞춰 변경하세요.
 
 policy 서비스는 Kratos의 다음 동작에 의존합니다. 릴리스 노트에 이와 관련된 변경이 있다면 policy 서비스 코드도 함께 수정해야 합니다.
 
