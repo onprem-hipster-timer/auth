@@ -40,6 +40,14 @@ func TestAPITokenFromEnv(t *testing.T) {
 			t.Fatalf("%+v %v", token, err)
 		}
 	})
+	for value, want := range map[string]time.Duration{"90s": 90 * time.Second, "1h30m": 90 * time.Minute, "1.5m": 90 * time.Second} {
+		t.Run("API_TOKEN_TTL "+value+"는 "+want.String()+"이다", func(t *testing.T) {
+			withTokenEnv(t, "API_TOKEN_TTL", value)
+			if token, err := APITokenFromEnv(); err != nil || token.TTL != want {
+				t.Fatalf("%+v %v", token, err)
+			}
+		})
+	}
 	t.Run("API_TOKEN_TTL이 비어 있으면 10분이다", func(t *testing.T) {
 		withTokenEnv(t, "API_TOKEN_TTL", "")
 		if token, err := APITokenFromEnv(); err != nil || token.TTL != 10*time.Minute {
@@ -50,7 +58,7 @@ func TestAPITokenFromEnv(t *testing.T) {
 		{"AUTH_PUBLIC_URL이 비어 있으면", "AUTH_PUBLIC_URL", "", "AUTH_PUBLIC_URL"},
 		{"유효 시간이 0이면", "API_TOKEN_TTL", "0s", "API_TOKEN_TTL"},
 		{"유효 시간이 음수이면", "API_TOKEN_TTL", "-5m", "API_TOKEN_TTL"},
-		{"유효 시간이 초 단위가 아니면", "API_TOKEN_TTL", "1500ms", "API_TOKEN_TTL"},
+		{"유효 시간이 1초의 정수배가 아니면", "API_TOKEN_TTL", "1500ms", "API_TOKEN_TTL"},
 		{"유효 시간을 해석할 수 없으면", "API_TOKEN_TTL", "10", "API_TOKEN_TTL"},
 		{"aud가 UTF-8 문자열이 아니면", "API_TOKEN_AUDIENCE", "app\xff", "API_TOKEN_AUDIENCE"},
 	} {
@@ -110,7 +118,7 @@ func TestRenderAPIToken(t *testing.T) {
 			t.Fatalf("훅 설정이 없음: %s", out)
 		}
 	})
-	t.Run("유효 시간이 초 단위의 양수가 아니면 오류를 반환한다", func(t *testing.T) {
+	t.Run("유효 시간이 1초의 정수배인 양수가 아니면 오류를 반환한다", func(t *testing.T) {
 		for _, ttl := range []time.Duration{0, -time.Second, 1500 * time.Millisecond} {
 			if _, err := Render(Hooks{}, APIToken{Issuer: "https://a/", Audience: "x", TTL: ttl}); err == nil {
 				t.Fatalf("%v에 오류 없음", ttl)

@@ -42,4 +42,4 @@
 | `KRATOS_HOOK_URL` | 아니요 | 없음 | Kratos가 게스트 로그인 직후와 설정 변경 저장 전에 호출할 애플리케이션 훅 주소의 기준. 비워 두면 호출하지 않는다 |
 | `KRATOS_HOOK_AUTHORIZATION` | 아니요 | 없음 | 훅 요청의 Authorization 헤더 값(예: Bearer <키>) |
 | `API_TOKEN_AUDIENCE` | 아니요 | 없음 | Kratos가 세션을 JWT로 변환해 반환하는 API 토큰의 aud. 비워 두면 /identity/sessions/whoami?tokenize_as=api를 사용할 수 없다 |
-| `API_TOKEN_TTL` | 아니요 | `10m` | API 토큰의 유효 시간(초 단위, 예: 10m) |
+| `API_TOKEN_TTL` | 아니요 | `10m` | API 토큰의 유효 시간(숫자와 단위 h, m, s로 지정, 예: 90s, 10m, 1h30m). 0보다 크고 1초의 정수배여야 한다 |

@@ -150,8 +150,8 @@ var (
 	APITokenTTLEnv = EnvVar{
 		Name:    "API_TOKEN_TTL",
 		Default: "10m",
-		Effect: "API 토큰의 유효 시간(예: `10m`, `1h`). 초 단위의 양수 시간이어야 하며 " +
-			"`API_TOKEN_AUDIENCE`를 설정한 상태에서 해석할 수 없는 값이면 실행되지 않는다",
+		Effect: "API 토큰의 유효 시간. 숫자와 단위(`h`, `m`, `s`)로 지정한다(예: `90s`, `10m`, `1h30m`). " +
+			"0보다 크고 1초의 정수배여야 하며, `API_TOKEN_AUDIENCE`를 설정한 상태에서 이 형식이 아니면 실행되지 않는다",
 	}
 	CORSAllowedOriginsEnv = EnvVar{
 		Name: "CORS_ALLOWED_ORIGINS",

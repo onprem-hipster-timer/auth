@@ -31,7 +31,7 @@ type APIToken struct {
 	Issuer string
 	// Audience는 aud다
 	Audience string
-	// TTL은 유효 시간(초 단위)이다
+	// TTL은 유효 시간이다(1초의 정수배)
 	TTL time.Duration
 }
 
@@ -55,7 +55,7 @@ func APITokenFromEnv() (APIToken, error) {
 	}
 	d, err := time.ParseDuration(ttl)
 	if err != nil || d <= 0 || d%time.Second != 0 {
-		return APIToken{}, fmt.Errorf("%s가 초 단위의 양수 시간이 아님: %q", policy.APITokenTTLEnv.Name, ttl)
+		return APIToken{}, fmt.Errorf("%s가 1초의 정수배인 양수 시간이 아님: %q", policy.APITokenTTLEnv.Name, ttl)
 	}
 	return APIToken{Issuer: publicURL + "/", Audience: audience, TTL: d}, nil
 }
@@ -100,7 +100,7 @@ func tokenizer(t APIToken) (map[string]any, error) {
 		return nil, nil
 	}
 	if t.TTL <= 0 || t.TTL%time.Second != 0 {
-		return nil, errors.New("API 토큰의 유효 시간이 초 단위의 양수가 아님")
+		return nil, errors.New("API 토큰의 유효 시간이 1초의 정수배인 양수가 아님")
 	}
 	mapper, err := ClaimsMapper(t)
 	if err != nil {

@@ -28,4 +28,4 @@
 | `KRATOS_GUEST_SCHEMA_ID` | config(Envoy 설정 생성) | `guest` | 게스트 계정의 Kratos identity schema id. 게스트 기능을 활성화한 상태에서 빈 값으로 지정하면 실행되지 않는다 |
 | `AUTH_PUBLIC_URL` | config(Envoy 설정 생성) | 없음 | 클라이언트가 접속하는 외부 주소. API 토큰의 iss를 이 값 뒤에 `/`를 붙인 값(Hydra의 issuer와 같은 값)으로 설정한다. `API_TOKEN_AUDIENCE`를 설정한 상태에서 비어 있으면 실행되지 않는다 |
 | `API_TOKEN_AUDIENCE` | config(Envoy 설정 생성) | 없음 | API 토큰의 aud. 설정하면 Kratos에 tokenizer template `api`를 추가해 `/identity/sessions/whoami?tokenize_as=api` 요청에 세션을 JWT(ES256, Hydra의 키 세트 `app.api-token`으로 서명)로 변환해 반환한다. 설정하지 않으면 template을 추가하지 않는다 |
-| `API_TOKEN_TTL` | config(Envoy 설정 생성) | `10m` | API 토큰의 유효 시간(예: `10m`, `1h`). 초 단위의 양수 시간이어야 하며 `API_TOKEN_AUDIENCE`를 설정한 상태에서 해석할 수 없는 값이면 실행되지 않는다 |
+| `API_TOKEN_TTL` | config(Envoy 설정 생성) | `10m` | API 토큰의 유효 시간. 숫자와 단위(`h`, `m`, `s`)로 지정한다(예: `90s`, `10m`, `1h30m`). 0보다 크고 1초의 정수배여야 하며, `API_TOKEN_AUDIENCE`를 설정한 상태에서 이 형식이 아니면 실행되지 않는다 |
