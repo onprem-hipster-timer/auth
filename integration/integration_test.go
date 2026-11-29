@@ -397,6 +397,17 @@ func TestEnvoyWithPolicy(t *testing.T) {
 		}
 	})
 
+	t.Run("policy 서비스가 요청 헤더에 27초 안에 답하지 않으면 Kratos에 닿지 않고 Envoy가 504로 답한다", func(t *testing.T) {
+		sent := time.Now()
+		resp := send("GET", "/identity/sessions/whoami", http.Header{"X-Test-Policy-Delay": {(layout.MessageTimeout + time.Second).String()}}, "")
+		took := time.Since(sent)
+		got := kratos.take()
+		t.Logf("응답 %d %s, %s 걸림", resp.status, resp.body, took)
+		if resp.err != nil || resp.status != 504 || took < layout.MessageTimeout-time.Second || took > layout.MessageTimeout+time.Second || len(got) != 0 {
+			t.Fatalf("응답 %d, %s 걸림, Kratos가 받은 요청 %d개", resp.status, took, len(got))
+		}
+	})
+
 	t.Run("같은 X-Forwarded-For 맨 왼쪽 IP의 POST는 60번까지 Kratos에 닿고 61번째는 Envoy가 429로 답한다", func(t *testing.T) {
 		from := http.Header{"X-Forwarded-For": {"203.0.113.50, 10.0.0.1"}}
 		for i := range 60 {
