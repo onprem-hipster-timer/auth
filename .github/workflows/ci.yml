@@ -1,0 +1,86 @@
+name: CI
+
+# 각 단계의 run은 저장소 루트에서 그대로 실행할 수 있는 명령이다.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: gofmt
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+
+      - name: go vet
+        run: go vet ./... && go vet -tags integration ./...
+
+      - name: golangci-lint
+        run: go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run --build-tags integration ./...
+
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./... && go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 -tags integration ./...
+
+      - name: go test
+        run: go test -count=1 ./...
+
+      - name: deploy/envoy.json은 envoyconfig가 만든 것과 같다
+        run: go run ./cmd/envoyconfig deploy/envoy.json && git diff --exit-code deploy/envoy.json
+
+      - name: actionlint
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # compose 파일에 적힌 Envoy 이미지로 검사한다
+      - name: envoy --mode validate
+        run: docker compose -p auth-skel -f integration/compose.yaml run --rm --no-deps envoy --mode validate -c /etc/envoy/envoy.json
+
+      - name: 통합 테스트(기록용 서버)
+        run: docker compose -p auth-skel -f integration/compose.yaml run --rm test
+
+      - name: down
+        run: docker compose -p auth-skel -f integration/compose.yaml down --volumes
+
+      - name: 통합 테스트(Kratos·Hydra 이미지)
+        run: docker compose -p auth-skel -f integration/compose.yaml --profile ory run --rm test-ory
+
+      - name: down
+        if: always()
+        run: docker compose -p auth-skel -f integration/compose.yaml --profile ory down --volumes
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # Dockerfile 없이 ko의 기본 베이스 이미지에 정적 바이너리를 얹어 로컬 Docker에 넣는다. 레지스트리에 올리지 않는다
+      - name: ko build
+        run: go run github.com/google/ko@v0.19.1 build --local --base-import-paths ./cmd/policy
