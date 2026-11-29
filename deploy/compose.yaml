@@ -7,7 +7,7 @@
 # 외부에 여는 포트는 envoy의 포트 하나이고, AUTH_ADMIN_LISTEN을 설정하면 관리 리스너의 포트도 연다.
 services:
   # docs:config:start
-  # policy 이미지로 Envoy 설정(/config/envoy.json)을 생성한 뒤 종료한다
+  # policy 이미지로 Envoy 설정(/config/envoy.json)과 Kratos 추가 설정(/config/kratos.json)을 생성한 뒤 종료한다
   config:
     image: ${POLICY_IMAGE:?POLICY_IMAGE가 필요함}
     network_mode: none
@@ -23,6 +23,9 @@ services:
       ADMIN_JWT_JWKS_URI: ${ADMIN_JWT_JWKS_URI:-}
       ADMIN_JWT_AUDIENCE: ${ADMIN_JWT_AUDIENCE:-}
       ADMIN_JWT_SUBJECTS: ${ADMIN_JWT_SUBJECTS:-}
+      KRATOS_HOOK_URL: ${KRATOS_HOOK_URL:-}
+      KRATOS_HOOK_AUTHORIZATION: ${KRATOS_HOOK_AUTHORIZATION:-}
+      KRATOS_GUEST_SCHEMA_ID: ${KRATOS_GUEST_SCHEMA_ID:-guest}
     volumes:
       - config:/config
   # docs:config:end
@@ -95,6 +98,8 @@ services:
     depends_on:
       kratos-migrate:
         condition: service_completed_successfully
+      config:
+        condition: service_completed_successfully
     environment:
       DSN: ${KRATOS_DSN:?KRATOS_DSN이 필요함}
       # Kratos가 생성하는 주소(ui.action 등)의 기준. Envoy가 /identity/ 하위 경로를 Kratos로 전달하므로 접두사를 포함한다
@@ -115,7 +120,9 @@ services:
       COURIER_SMTP_CONNECTION_URI: ${KRATOS_SMTP_URI:?KRATOS_SMTP_URI가 필요함}
     volumes:
       - ./kratos:/etc/config/kratos:ro
-    command: ["serve", "-c", "/etc/config/kratos/kratos.yml", "--watch-courier", "--sqa-opt-out"]
+      - config:/config:ro
+    # /config/kratos.json은 KRATOS_HOOK_URL을 설정했을 때 훅 목록을 담고, 설정하지 않았으면 빈 객체다
+    command: ["serve", "-c", "/etc/config/kratos/kratos.yml", "-c", "/config/kratos.json", "--watch-courier", "--sqa-opt-out"]
   # docs:kratos:end
 
   # docs:hydra:start
@@ -146,5 +153,5 @@ services:
   # docs:hydra:end
 
 volumes:
-  # config가 생성한 Envoy 설정
+  # config가 생성한 Envoy 설정과 Kratos 추가 설정
   config:

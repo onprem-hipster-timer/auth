@@ -5,7 +5,8 @@
 //
 // 설정 제출의 세션은 같은 인스턴스의 Kratos 공개 API(layout.KratosHost:KratosPort)의 /sessions/whoami로 찾는다.
 //
-// policy config는 서버를 실행하지 않고 환경 변수로 읽은 Envoy 설정을 configDir/envoy.json에 쓰고 종료한다.
+// policy config는 서버를 실행하지 않고 환경 변수로 읽은 Envoy 설정과 Kratos 추가 설정을 configDir/envoy.json,
+// configDir/kratos.json에 쓰고 종료한다.
 package main
 
 import (
@@ -17,6 +18,7 @@ import (
 	"strconv"
 
 	"github.com/onprem-hipster-timer/auth/internal/envoyconfig"
+	"github.com/onprem-hipster-timer/auth/internal/kratosconfig"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
@@ -94,18 +96,29 @@ func flag(v policy.EnvVar) bool {
 // configDir는 policy config가 설정 파일을 쓰는 디렉터리다. deploy/compose.yaml이 Envoy와 공유하는 볼륨을 이 경로에 연결한다.
 const configDir = "/config"
 
-// writeConfig는 Envoy 설정을 dir/envoy.json에 쓴다. 같은 디렉터리의 임시 파일에 쓴 뒤 이름을 바꿔, 읽는 쪽이 쓰는 중인 파일을
-// 읽지 않게 한다.
+// writeConfig는 Envoy 설정을 dir/envoy.json에, Kratos 추가 설정을 dir/kratos.json에 쓴다. 같은 디렉터리의 임시 파일에 쓴 뒤
+// 이름을 바꿔, 읽는 쪽이 쓰는 중인 파일을 읽지 않게 한다.
 func writeConfig(dir string) error {
 	settings, err := envoyconfig.FromEnv()
 	if err != nil {
 		return err
 	}
-	out, err := envoyconfig.Render(settings)
+	hooks, err := kratosconfig.FromEnv()
 	if err != nil {
 		return err
 	}
-	return writeFile(filepath.Join(dir, "envoy.json"), out)
+	envoy, err := envoyconfig.Render(settings)
+	if err != nil {
+		return err
+	}
+	kratos, err := kratosconfig.Render(hooks)
+	if err != nil {
+		return err
+	}
+	if err := writeFile(filepath.Join(dir, "envoy.json"), envoy); err != nil {
+		return err
+	}
+	return writeFile(filepath.Join(dir, "kratos.json"), kratos)
 }
 
 // writeFile은 data를 path에 0644 권한으로 쓴다. 임시 파일에 쓴 뒤 이름을 바꾼다.

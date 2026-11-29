@@ -87,7 +87,7 @@ var (
 	}
 )
 
-// policy 이미지가 Envoy 설정을 생성할 때(cmd/policy config) 읽는 환경 변수.
+// policy 이미지가 Envoy 설정과 Kratos 추가 설정을 생성할 때(cmd/policy config) 읽는 환경 변수.
 var (
 	OriginHeaderNameEnv = EnvVar{
 		Name: "ORIGIN_HEADER_NAME",
@@ -125,6 +125,18 @@ var (
 		Name:   "ADMIN_JWT_SUBJECTS",
 		Effect: "관리 경로를 호출할 수 있는 토큰의 sub(쉼표로 구분). 빈 항목이 있으면 실행되지 않는다",
 	}
+	KratosHookURLEnv = EnvVar{
+		Name: "KRATOS_HOOK_URL",
+		Effect: "Kratos가 게스트 identity의 로그인 직후와 설정 변경 저장 전에 호출할 애플리케이션 훅 주소의 기준(예: " +
+			"`http://app:8000/internal/kratos/hooks`). 뒤에 `/login`, `/settings/profile`, `/settings/password`, " +
+			"`/settings/oidc`를 붙여 POST로 호출한다. `KRATOS_HOOK_AUTHORIZATION`과 함께 설정해야 하며 " +
+			"설정하지 않으면 훅을 호출하지 않는다. http, https 주소가 아니면 실행되지 않는다",
+	}
+	KratosHookAuthorizationEnv = EnvVar{
+		Name: "KRATOS_HOOK_AUTHORIZATION",
+		Effect: "훅 요청의 Authorization 헤더 값(예: `Bearer <키>`). Kratos는 로그에 이 헤더의 값을 남기지 않는다. " +
+			"헤더 값으로 사용할 수 없는 값이면 실행되지 않는다",
+	}
 	CORSAllowedOriginsEnv = EnvVar{
 		Name: "CORS_ALLOWED_ORIGINS",
 		Effect: "교차 출처 요청을 허용할 출처(쉼표로 구분, 예: `https://app.example.com`). 설정하면 Envoy가 허용한 출처의 " +
@@ -150,7 +162,7 @@ var EnvVars = []EnvVar{
 	TurnstileVerifyURLEnv,
 }
 
-// ConfigEnvVars는 policy 이미지가 Envoy 설정을 생성할 때(cmd/policy config) 읽는 환경 변수 전부다.
+// ConfigEnvVars는 policy 이미지가 Envoy 설정과 Kratos 추가 설정을 생성할 때(cmd/policy config) 읽는 환경 변수 전부다.
 var ConfigEnvVars = []EnvVar{
 	OriginHeaderNameEnv,
 	OriginHeaderValueEnv,
@@ -160,6 +172,9 @@ var ConfigEnvVars = []EnvVar{
 	AdminJWTJWKSURIEnv,
 	AdminJWTAudienceEnv,
 	AdminJWTSubjectsEnv,
+	KratosHookURLEnv,
+	KratosHookAuthorizationEnv,
+	GuestSchemaIDEnv,
 }
 
 // Value는 환경 변수의 값이다. 없으면 Default다(빈 값으로 두면 빈 값이다).

@@ -196,6 +196,7 @@ func testAdminRefusals(t *testing.T, a adminAccess, extra []struct{ method, path
 func TestEnvoyWithFeaturesKratosAdminListener(t *testing.T) {
 	startIssuer(t)
 	startKratosPolicy(t)
+	startHooks(t)
 	listener := adminAccess{name: "관리 리스너", base: adminURL, header: http.Header{}}
 	testAdminOperations(t, listener)
 	testAdminRefusals(t, listener, []struct{ method, path string }{
@@ -227,6 +228,7 @@ func waitForJWKS(t *testing.T, token string) {
 func TestEnvoyWithFeaturesKratosAdminToken(t *testing.T) {
 	issuer := startIssuer(t)
 	startKratosPolicy(t)
+	startHooks(t)
 	token := issuer.token(t, claims(nil))
 	waitForJWKS(t, token)
 	public := adminAccess{name: "공개 리스너의 관리 경로", base: envoyURL, header: bearer(token)}
