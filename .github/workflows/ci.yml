@@ -41,6 +41,9 @@ jobs:
       - name: deploy/envoy.json은 envoyconfig가 만든 것과 같다
         run: go run ./cmd/envoyconfig deploy/envoy.json && git diff --exit-code deploy/envoy.json
 
+      - name: docs/_generated는 docgen이 만든 것과 같다
+        run: go run ./cmd/docgen docs/_generated && git diff --exit-code docs/_generated
+
       - name: actionlint
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
 
