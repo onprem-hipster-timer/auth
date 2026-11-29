@@ -18,7 +18,8 @@ import (
 func TestEnvoyWithHydra(t *testing.T) {
 	policyServer := grpc.NewServer()
 	extprocv3.RegisterExternalProcessorServer(policyServer, &policy.Server{Courier: policy.NewJobCourier(""), Limiter: policy.NewSubmitLimiter()})
-	go policyServer.Serve(listen(t, layout.PolicyPort))
+	policyListener := listen(t, layout.PolicyPort)
+	go func() { _ = policyServer.Serve(policyListener) }()
 	t.Cleanup(policyServer.Stop)
 	waitForEnvoy(t, "/health/ready")
 	waitForEnvoy(t, "/identity/health/ready")

@@ -95,13 +95,13 @@ func (u *upstream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if r.URL.Query().Get("flow") == "rejected" {
 				w.WriteHeader(http.StatusBadRequest)
 			}
-			w.Write([]byte(body))
+			_, _ = w.Write([]byte(body))
 			return
 		}
 	case "/sessions/whoami":
 		switch r.Header.Get("X-Session-Token") {
 		case "recovery":
-			w.Write([]byte(`{"identity":{"id":"identity-1"},"authentication_methods":[{"method":"code_recovery"}]}`))
+			_, _ = w.Write([]byte(`{"identity":{"id":"identity-1"},"authentication_methods":[{"method":"code_recovery"}]}`))
 			return
 		case "slow":
 			time.Sleep(16 * time.Second)
@@ -109,12 +109,12 @@ func (u *upstream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			time.Sleep(14500 * time.Millisecond)
 			fallthrough
 		case "guest":
-			w.Write([]byte(`{"identity":{"id":"guest-1","schema_id":"guest"},"authentication_methods":[{"method":"password"}]}`))
+			_, _ = w.Write([]byte(`{"identity":{"id":"guest-1","schema_id":"guest"},"authentication_methods":[{"method":"password"}]}`))
 			return
 		}
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.Write([]byte(`{"upstream":true}`))
+	_, _ = w.Write([]byte(`{"upstream":true}`))
 }
 
 // take는 지금까지 받은 요청을 돌려주고 비운다
@@ -172,7 +172,7 @@ func (s *siteverify) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		time.Sleep(4700 * time.Millisecond)
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.Write([]byte(`{"success":` + strconv.FormatBool(!strings.HasPrefix(token, "reject")) + `}`))
+	_, _ = w.Write([]byte(`{"success":` + strconv.FormatBool(!strings.HasPrefix(token, "reject")) + `}`))
 }
 
 // take는 지금까지 받은 토큰을 돌려주고 비운다
@@ -190,8 +190,8 @@ func newSiteverify(t *testing.T) (*siteverify, string) {
 	sv := &siteverify{}
 	lis := listen(t, 0)
 	server := &http.Server{Handler: sv}
-	go server.Serve(lis)
-	t.Cleanup(func() { server.Close() })
+	go func() { _ = server.Serve(lis) }()
+	t.Cleanup(func() { _ = server.Close() })
 	return sv, "http://" + lis.Addr().String() + "/turnstile/v0/siteverify"
 }
 
@@ -251,13 +251,15 @@ func listen(t *testing.T, port int) net.Listener {
 func TestEnvoyWithPolicy(t *testing.T) {
 	kratos := &upstream{}
 	kratosServer := &http.Server{Handler: kratos}
-	go kratosServer.Serve(listen(t, layout.KratosPort))
-	t.Cleanup(func() { kratosServer.Close() })
+	kratosListener := listen(t, layout.KratosPort)
+	go func() { _ = kratosServer.Serve(kratosListener) }()
+	t.Cleanup(func() { _ = kratosServer.Close() })
 
 	hydra := &upstream{}
 	hydraServer := &http.Server{Handler: hydra}
-	go hydraServer.Serve(listen(t, layout.HydraPort))
-	t.Cleanup(func() { hydraServer.Close() })
+	hydraListener := listen(t, layout.HydraPort)
+	go func() { _ = hydraServer.Serve(hydraListener) }()
+	t.Cleanup(func() { _ = hydraServer.Close() })
 
 	mail := newCourier()
 	access := &lines{}
@@ -270,7 +272,8 @@ func TestEnvoyWithPolicy(t *testing.T) {
 		AccessLog: access,
 		Guest:     &policy.Guest{SchemaID: "guest", Turnstile: policy.NewTurnstile(verifyURL, "integration-secret")},
 	})
-	go policyServer.Serve(listen(t, layout.PolicyPort))
+	policyListener := listen(t, layout.PolicyPort)
+	go func() { _ = policyServer.Serve(policyListener) }()
 	t.Cleanup(policyServer.Stop)
 
 	waitForEnvoy(t, "/identity/health/ready")
@@ -436,7 +439,7 @@ func TestEnvoyWithPolicy(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 		data, _ := io.ReadAll(resp.Body)
 		return reply{status: resp.StatusCode, body: string(data)}
 	}
@@ -497,8 +500,8 @@ func TestEnvoyWithPolicy(t *testing.T) {
 
 	t.Run("본문을 보내다 멈춘 제출은 Kratos에 닿지 않고 60초쯤에 Envoy가 408로 답한다", func(t *testing.T) {
 		body, writer := io.Pipe()
-		defer writer.Close()
-		go writer.Write([]byte(`{"method":"password",`))
+		defer func() { _ = writer.Close() }()
+		go func() { _, _ = writer.Write([]byte(`{"method":"password",`)) }()
 		req, err := http.NewRequest("POST", envoyURL+"/identity/self-service/login?flow=a", body)
 		if err != nil {
 			t.Fatal(err)
@@ -511,7 +514,7 @@ func TestEnvoyWithPolicy(t *testing.T) {
 			t.Fatal(err)
 		}
 		data, _ := io.ReadAll(resp.Body)
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		got := kratos.take()
 		t.Logf("응답 %d %s, %s 걸림", resp.StatusCode, data, took)
 		// Envoy의 타이머는 밀리초 단위로 맞춰 조금 일찍 끝날 수 있어, 60초 앞뒤 1초 안에 답했는지 본다
@@ -760,7 +763,7 @@ func send(method, path string, header http.Header, body string) reply {
 	if err != nil {
 		return reply{err: err}
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	data, err := io.ReadAll(resp.Body)
 	return reply{resp.StatusCode, resp.Header.Get("Content-Type"), string(data), resp.Header, err}
 }

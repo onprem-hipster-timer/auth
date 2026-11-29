@@ -42,7 +42,7 @@ func recoveryCode(t *testing.T, email string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	var messages []struct {
 		Body         string `json:"body"`
 		TemplateType string `json:"template_type"`
@@ -77,7 +77,7 @@ func newGuestIdentity(t *testing.T, handle, name string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	var identity struct{ ID string }
 	if err := json.NewDecoder(resp.Body).Decode(&identity); err != nil || resp.StatusCode != 201 || identity.ID == "" {
 		t.Fatalf("게스트 identity를 만들지 못함: %d %v", resp.StatusCode, err)
@@ -92,7 +92,7 @@ func sessionCount(t *testing.T, identityID string) int {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	var sessions []any
 	if err := json.NewDecoder(resp.Body).Decode(&sessions); err != nil {
 		t.Fatalf("세션 목록: %d %v", resp.StatusCode, err)
@@ -111,7 +111,8 @@ func TestEnvoyWithKratos(t *testing.T) {
 		AccessLog: access,
 		Guest:     &policy.Guest{SchemaID: "guest", Turnstile: policy.NewTurnstile(verifyURL, "integration-secret")},
 	})
-	go policyServer.Serve(listen(t, layout.PolicyPort))
+	policyListener := listen(t, layout.PolicyPort)
+	go func() { _ = policyServer.Serve(policyListener) }()
 	t.Cleanup(policyServer.Stop)
 	waitForEnvoy(t, "/identity/health/ready")
 
@@ -138,7 +139,7 @@ func TestEnvoyWithKratos(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		if resp.StatusCode != 400 {
 			t.Fatalf("Kratos 응답 %d", resp.StatusCode)
 		}
@@ -196,7 +197,9 @@ func TestEnvoyWithKratos(t *testing.T) {
 				} `json:"flow"`
 			} `json:"continue_with"`
 		}
-		json.Unmarshal([]byte(recovered.body), &result)
+		if err := json.Unmarshal([]byte(recovered.body), &result); err != nil {
+			t.Fatal(err)
+		}
 		var recoveryToken, settingsFlow string
 		for _, c := range result.ContinueWith {
 			switch c.Action {
@@ -377,6 +380,8 @@ func sessionToken(body string) string {
 	var data struct {
 		SessionToken string `json:"session_token"`
 	}
-	json.Unmarshal([]byte(body), &data)
+	if json.Unmarshal([]byte(body), &data) != nil {
+		return ""
+	}
 	return data.SessionToken
 }
