@@ -11,6 +11,8 @@
 //     5. 쿼리 문자열: 셀프서비스 제출 경로의 쿼리 문자열에 flow 밖의 키가 있으면 400 invalid_request_body(queryRefused)
 //     6. 설정 제출의 세션: GET 밖의 설정 제출은 메일 복구 코드로 만든 세션의 비밀번호 변경만 넘긴다(settingsRefusal)
 //     7. 설정 제출의 요청 한도: 6을 통과한 설정 제출을 세션의 identity(없으면 클라이언트 IP)마다 60초에 10번까지 받는다
+//     8. 게스트 주소: GET 밖의 인증·복구 제출의 email이 게스트 handle 도메인(guest.invalid) 주소면
+//     400 address_not_accepted(guestAddressRefused, GUEST_ENABLED와 상관없이)
 //   - 소셜 로그인 제출: 검사를 통과한 GET 밖의 가입·로그인 제출 본문에서 traits.email을 빼고 넘긴다.
 //     본문을 읽을 수 없으면 400 invalid_request_body(withoutOIDCEmail)
 //   - 메일 제출: 메일을 큐에 넣는 POST에 Kratos가 200이나 303으로 답하면 응답을 내보내기 전에 Courier.Start를 부른다.
@@ -238,6 +240,9 @@ func (s *Server) check(ctx context.Context, r *request, body []byte) (refusal *e
 				return refusal, nil
 			}
 		}
+	}
+	if guestAddressRefused(r, body) {
+		return errorResponse(typev3.StatusCode_BadRequest, addressNotAcceptedJSON), nil
 	}
 	if r.method != "GET" && oidcSubmitPaths[r.submitPath] {
 		cleaned, ok := withoutOIDCEmail(r.contentType, body)
