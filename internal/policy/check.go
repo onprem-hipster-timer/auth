@@ -10,7 +10,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
-// Response 는 Kratos로 넘기지 않고 바로 답하는 응답의 상태와 JSON 본문이다.
+// Response는 Kratos로 넘기지 않고 바로 답하는 응답의 상태와 JSON 본문이다.
 type Response struct {
 	Status typev3.StatusCode
 	Body   string
@@ -28,7 +28,7 @@ var (
 	guestVerifyUnavailable = Response{typev3.StatusCode_ServiceUnavailable, guestVerificationUnavailableJSON}
 )
 
-// CheckStep 은 제출 검사(check)의 한 단계다. Requests는 단계가 보는 요청과 하는 일, Responses는 거절할 때 답하는 응답,
+// CheckStep은 제출 검사(check)의 한 단계다. Requests는 단계가 보는 요청과 하는 일, Responses는 거절할 때 답하는 응답,
 // Setting은 단계를 켜고 끄는 환경 변수다(nil이면 늘 본다).
 type CheckStep struct {
 	Name      string
@@ -38,7 +38,7 @@ type CheckStep struct {
 	refuse    func(s *Server, ctx context.Context, r *request, body *[]byte) *extprocv3.ProcessingResponse
 }
 
-// CheckSteps 는 check가 보는 순서대로 둔 단계다. check는 처음 걸린 단계의 응답으로 답하고, 모두 지나면 본문을 넘긴다.
+// CheckSteps는 check가 보는 순서대로 둔 단계다. check는 처음 걸린 단계의 응답으로 답하고, 모두 지나면 본문을 넘긴다.
 var CheckSteps = []CheckStep{
 	{
 		Name: "요청 한도",

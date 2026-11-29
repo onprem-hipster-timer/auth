@@ -21,14 +21,14 @@ const (
 	emailRecoveryMethod = "code_recovery"
 )
 
-// SessionLookup 은 Kratos 공개 API의 /sessions/whoami로 세션 토큰의 세션을 찾는다.
+// SessionLookup은 Kratos 공개 API의 /sessions/whoami로 세션 토큰의 세션을 찾는다.
 // 연결은 3초, 응답은 15초까지 기다린다. 리다이렉트는 따라가지 않는다.
 type SessionLookup struct {
 	url    string
 	client *http.Client
 }
 
-// NewSessionLookup 은 publicURL(예: http://127.0.0.1:4433)의 /sessions/whoami를 묻는 SessionLookup이다.
+// NewSessionLookup은 publicURL(예: http://127.0.0.1:4433)의 /sessions/whoami를 묻는 SessionLookup이다.
 func NewSessionLookup(publicURL string) *SessionLookup {
 	return &SessionLookup{
 		url: publicURL + "/sessions/whoami",

@@ -5,7 +5,7 @@ import (
 	"strconv"
 )
 
-// EnvVar 는 policy 서비스(cmd/policy)가 읽는 환경 변수다. Default는 변수가 없을 때 쓰는 값이다.
+// EnvVar는 policy 서비스(cmd/policy)가 읽는 환경 변수다. Default는 변수가 없을 때 쓰는 값이다.
 type EnvVar struct {
 	Name, Default, Effect string
 }
@@ -59,7 +59,7 @@ var (
 	}
 )
 
-// EnvVars 는 policy 서비스가 읽는 환경 변수 전부다.
+// EnvVars는 policy 서비스가 읽는 환경 변수 전부다.
 var EnvVars = []EnvVar{
 	MailSubmitHookURLEnv,
 	MailSubmitHookHeaderEnv,
@@ -72,7 +72,7 @@ var EnvVars = []EnvVar{
 	TurnstileVerifyURLEnv,
 }
 
-// Value 는 환경 변수의 값이다. 없으면 Default다(빈 값으로 두면 빈 값이다).
+// Value는 환경 변수의 값이다. 없으면 Default다(빈 값으로 두면 빈 값이다).
 func (v EnvVar) Value() string {
 	if value, ok := os.LookupEnv(v.Name); ok {
 		return value
@@ -80,7 +80,7 @@ func (v EnvVar) Value() string {
 	return v.Default
 }
 
-// Bool 은 환경 변수를 strconv.ParseBool로 읽는다. 없거나 비었으면 Default를 읽는다.
+// Bool은 환경 변수를 strconv.ParseBool로 읽는다. 없거나 비었으면 Default를 읽는다.
 func (v EnvVar) Bool() (bool, error) {
 	value := os.Getenv(v.Name)
 	if value == "" {

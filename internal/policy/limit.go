@@ -63,7 +63,7 @@ func clientIP(headers *corev3.HeaderMap, attributes map[string]*structpb.Struct,
 	return address
 }
 
-// SubmitLimiter 는 키마다 지난 SubmitWindow 안의 제출 시각을 기억해 한도만큼 받는다.
+// SubmitLimiter는 키마다 지난 SubmitWindow 안의 제출 시각을 기억해 한도만큼 받는다.
 // 받은 제출만 센다(거절한 제출은 세지 않는다).
 type SubmitLimiter struct {
 	mu       sync.Mutex
@@ -72,7 +72,7 @@ type SubmitLimiter struct {
 	swept    time.Time
 }
 
-// NewSubmitLimiter 는 기록이 비어 있는 SubmitLimiter 다.
+// NewSubmitLimiter는 기록이 비어 있는 SubmitLimiter다.
 func NewSubmitLimiter() *SubmitLimiter {
 	return &SubmitLimiter{now: time.Now, requests: map[string][]time.Time{}}
 }

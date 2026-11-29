@@ -21,9 +21,9 @@ import (
 const (
 	TurnstileConnectTimeout = 3 * time.Second
 	TurnstileTimeout        = 5 * time.Second
-	// SpentTokenTTL 은 토큰 유효 시간(300초)에 시계 차이 여유를 더한 기록 유지 시간이다.
+	// SpentTokenTTL은 토큰 유효 시간(300초)에 시계 차이 여유를 더한 기록 유지 시간이다.
 	SpentTokenTTL = 330 * time.Second
-	// SpentTokenMax 는 기록 수 상한이다. 넘치면 가장 오래된 기록부터 지운다.
+	// SpentTokenMax는 기록 수 상한이다. 넘치면 가장 오래된 기록부터 지운다.
 	SpentTokenMax = 50_000
 )
 
@@ -37,7 +37,7 @@ var testingSecretKeys = map[string]bool{
 // errTurnstileUnavailable은 확인 엔드포인트에 닿지 않거나 200이 아니거나 응답을 읽을 수 없다는 뜻이다.
 var errTurnstileUnavailable = errors.New("Turnstile 확인을 할 수 없음")
 
-// Turnstile 은 Cloudflare Turnstile siteverify로 토큰을 확인한다. 연결은 3초, 응답은 5초까지 기다린다.
+// Turnstile은 Cloudflare Turnstile siteverify로 토큰을 확인한다. 연결은 3초, 응답은 5초까지 기다린다.
 // 리다이렉트는 따라가지 않는다. 클라이언트 IP는 보내지 않는다.
 //
 // 토큰은 한 번만 받는다. siteverify를 부르기 전에 토큰의 SHA-256을 330초 동안 기록하고, 이미 기록한 토큰이면 부르지 않고
@@ -53,7 +53,7 @@ type Turnstile struct {
 	order [][sha256.Size]byte             // 기록한 순서(끝나는 순서와 같다)
 }
 
-// NewTurnstile 은 verifyURL(TURNSTILE_VERIFY_URL)에 secret(TURNSTILE_SECRET_KEY)으로 묻는 Turnstile이다.
+// NewTurnstile은 verifyURL(TURNSTILE_VERIFY_URL)에 secret(TURNSTILE_SECRET_KEY)으로 묻는 Turnstile이다.
 func NewTurnstile(verifyURL, secret string) *Turnstile {
 	return &Turnstile{
 		url:    verifyURL,
