@@ -1,0 +1,48 @@
+# 통합 테스트용 Kratos 설정. Envoy(127.0.0.1:8080)와 같은 네트워크 네임스페이스에서 127.0.0.1:4433으로 받는다.
+# 비밀번호 가입이 바로 세션을 만들고, 가입한 주소의 인증 없이 로그인할 수 있다. 저장소는 메모리(DSN=memory)다.
+version: v26.2.0
+
+serve:
+  public:
+    base_url: http://127.0.0.1:8080/
+    host: 127.0.0.1
+    port: 4433
+  admin:
+    host: 127.0.0.1
+    port: 4434
+
+selfservice:
+  default_browser_return_url: http://127.0.0.1:8080/
+  methods:
+    password:
+      enabled: true
+      config:
+        haveibeenpwned_enabled: false
+  flows:
+    registration:
+      enabled: true
+      after:
+        password:
+          hooks:
+            - hook: session
+
+identity:
+  default_schema_id: default
+  schemas:
+    - id: default
+      url: file:///etc/config/kratos/identity.schema.json
+
+secrets:
+  default:
+    - integration-only-default-secret-01
+  cookie:
+    - integration-only-cookie-secret-001
+  cipher:
+    - integration-only-cipher-32-chars
+
+courier:
+  smtp:
+    connection_uri: smtp://127.0.0.1:1025/?disable_starttls=true
+
+log:
+  level: warning

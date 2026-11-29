@@ -1,12 +1,10 @@
 //go:build integration
 
 // Envoy 이미지와 deploy/envoy.json으로 policy 서비스를 거치는 요청을 확인한다.
-// Envoy와 같은 네트워크 네임스페이스에서 돌아야 한다(integration/compose.yaml):
+// Envoy와 같은 네트워크 네임스페이스에서 돌아야 한다(integration/compose.yaml에 실행 명령이 있다).
 //
-//	docker compose -p auth-skel -f integration/compose.yaml run --rm test
-//	docker compose -p auth-skel -f integration/compose.yaml down
-//
-// 테스트가 policy 서비스(127.0.0.1:9000)와 Kratos·Hydra 자리의 기록용 서버(127.0.0.1:4433, 127.0.0.1:4444)를 띄우고 127.0.0.1:8080의 Envoy로 요청한다.
+// 테스트가 policy 서비스(127.0.0.1:9000)를 띄우고 127.0.0.1:8080의 Envoy로 요청한다. TestEnvoyWithPolicy는 Kratos·Hydra 자리에
+// 기록용 서버(127.0.0.1:4433, 127.0.0.1:4444)를 띄우고, TestEnvoyWithKratos는 127.0.0.1:4433의 Kratos 이미지로 요청한다.
 package integration
 
 import (
@@ -246,24 +244,35 @@ func TestEnvoyWithPolicy(t *testing.T) {
 type reply struct {
 	status            int
 	contentType, body string
+	header            http.Header
 	err               error
 }
 
+// client는 리다이렉트를 따라가지 않는다
+var client = &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+
 func doQuietly(method, path, contentType, body string) reply {
+	header := http.Header{}
+	if contentType != "" {
+		header.Set("Content-Type", contentType)
+	}
+	return send(method, path, header, body)
+}
+
+// send는 header를 붙여 Envoy로 요청한다
+func send(method, path string, header http.Header, body string) reply {
 	req, err := http.NewRequest(method, envoyURL+path, strings.NewReader(body))
 	if err != nil {
 		return reply{err: err}
 	}
-	if contentType != "" {
-		req.Header.Set("Content-Type", contentType)
-	}
-	resp, err := http.DefaultClient.Do(req)
+	req.Header = header
+	resp, err := client.Do(req)
 	if err != nil {
 		return reply{err: err}
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(resp.Body)
-	return reply{resp.StatusCode, resp.Header.Get("Content-Type"), string(data), err}
+	return reply{resp.StatusCode, resp.Header.Get("Content-Type"), string(data), resp.Header, err}
 }
 
 func do(t *testing.T, method, path, contentType, body string) reply {
