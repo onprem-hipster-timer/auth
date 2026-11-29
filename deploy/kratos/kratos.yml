@@ -6,6 +6,9 @@ serve:
   public:
     host: 127.0.0.1
     port: 4433
+    # /health/alive, /health/ready 요청은 요청 로그에 남기지 않는다(Envoy가 주기적으로 /health/ready를 검사한다)
+    request_log:
+      disable_for_health: true
   # 관리 API. 같은 네트워크 네임스페이스 안에서만 접근할 수 있으며 Envoy는 이곳으로 전달하지 않는다
   admin:
     host: 127.0.0.1
