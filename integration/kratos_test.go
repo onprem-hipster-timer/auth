@@ -5,6 +5,8 @@ package integration
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -17,11 +19,57 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
-const password = "Kx9!vQ2#mPz7Lw4$"
+const (
+	password    = "Kx9!vQ2#mPz7Lw4$"
+	newPassword = "Rt5@wN8!cLq3Zy6&"
+)
+
+// newSettingsFlow는 token의 세션으로 API 설정 플로우를 만들고 그 id를 돌려준다
+func newSettingsFlow(t *testing.T, token string) string {
+	t.Helper()
+	resp := send("GET", "/identity/self-service/settings/api", http.Header{"Accept": {"application/json"}, "X-Session-Token": {token}}, "")
+	var flow struct{ ID string }
+	if resp.err != nil || resp.status != 200 || json.Unmarshal([]byte(resp.body), &flow) != nil || flow.ID == "" {
+		t.Fatalf("설정 플로우를 만들지 못함: %+v", resp)
+	}
+	return flow.ID
+}
+
+// recoveryCode는 Kratos 관리 API의 courier 메시지에서 email로 보낸 마지막 복구 코드를 읽는다
+func recoveryCode(t *testing.T, email string) string {
+	t.Helper()
+	resp, err := client.Get("http://127.0.0.1:4434/admin/courier/messages?recipient=" + url.QueryEscape(email))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var messages []struct {
+		Body         string `json:"body"`
+		TemplateType string `json:"template_type"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&messages); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range messages {
+		if m.TemplateType == "recovery_code_valid" {
+			if code := regexp.MustCompile(`\b[0-9]{6}\b`).FindString(m.Body); code != "" {
+				return code
+			}
+		}
+	}
+	t.Fatalf("복구 코드 메시지가 없음: %+v", messages)
+	return ""
+}
 
 func TestEnvoyWithKratos(t *testing.T) {
 	policyServer := grpc.NewServer()
-	extprocv3.RegisterExternalProcessorServer(policyServer, &policy.Server{Courier: policy.NewJobCourier(""), Limiter: policy.NewSubmitLimiter()})
+	access := &lines{}
+	extprocv3.RegisterExternalProcessorServer(policyServer, &policy.Server{
+		Courier:   policy.NewJobCourier(""),
+		Limiter:   policy.NewSubmitLimiter(),
+		Sessions:  policy.NewSessionLookup("http://127.0.0.1:" + strconv.Itoa(layout.KratosPort)),
+		AccessLog: access,
+	})
 	go policyServer.Serve(listen(t, layout.PolicyPort))
 	t.Cleanup(policyServer.Stop)
 	waitForEnvoy(t, "/identity/health/ready")
@@ -56,17 +104,81 @@ func TestEnvoyWithKratos(t *testing.T) {
 	})
 
 	var token string
-	t.Run("Cookie가 붙은 API 플로우 비밀번호 로그인을 Envoy로 제출하면 세션 토큰을 받고, 그 토큰으로 whoami가 200이다", func(t *testing.T) {
+	t.Run("Cookie가 붙은 API 플로우 비밀번호 로그인을 Envoy로 제출하면 세션 토큰을 받고, whoami의 identity id로 접근 기록 한 줄이 남는다", func(t *testing.T) {
+		access.take()
 		flow := newFlow(t, "login")
-		resp := submit(t, "/identity/self-service/login?flow="+flow, http.Header{"Cookie": {"a=1"}},
+		resp := submit(t, "/identity/self-service/login?flow="+flow, http.Header{"Cookie": {"a=1"}, "X-Forwarded-For": {"203.0.113.5"}},
 			`{"method":"password","identifier":"`+email+`","password":"`+password+`"}`)
 		token = sessionToken(resp.body)
 		if resp.status != 200 || token == "" {
 			t.Fatalf("로그인 응답: %d %s", resp.status, resp.body)
 		}
 		whoami := send("GET", "/identity/sessions/whoami", http.Header{"X-Session-Token": {token}}, "")
-		if whoami.err != nil || whoami.status != 200 || !strings.Contains(whoami.body, email) {
+		var session struct {
+			Identity struct{ ID string }
+		}
+		if whoami.err != nil || whoami.status != 200 || !strings.Contains(whoami.body, email) ||
+			json.Unmarshal([]byte(whoami.body), &session) != nil || session.Identity.ID == "" {
 			t.Fatalf("whoami 응답: %+v", whoami)
+		}
+		got := access.take()
+		t.Logf("접근 기록: %q", got)
+		if len(got) != 1 || !strings.Contains(got[0], `"event":"login","identity_id":"`+session.Identity.ID+`","ip":"203.0.113.5"`) {
+			t.Fatalf("접근 기록: %q", got)
+		}
+	})
+
+	t.Run("비밀번호 로그인 세션의 비밀번호 변경 제출은 Kratos에 닿지 않고 403 settings_require_email_recovery로 답한다", func(t *testing.T) {
+		flow := newSettingsFlow(t, token)
+		resp := submit(t, "/identity/self-service/settings?flow="+flow, http.Header{"X-Session-Token": {token}},
+			`{"method":"password","password":"`+newPassword+`"}`)
+		want := `{"error":{"id":"settings_require_email_recovery","code":403,"status":"Forbidden","reason":"비밀번호는 메일로 받은 코드로 본인 확인을 마친 뒤에만 바꿀 수 있습니다."}}`
+		if resp.status != 403 || resp.body != want {
+			t.Fatalf("설정 응답: %d %s", resp.status, resp.body)
+		}
+	})
+
+	t.Run("메일 복구 코드로 만든 세션은 비밀번호를 바꾸고, 바꾼 비밀번호로 로그인한다", func(t *testing.T) {
+		flow := newFlow(t, "recovery")
+		sent := submit(t, "/identity/self-service/recovery?flow="+flow, nil, `{"method":"code","email":"`+email+`"}`)
+		if sent.status != 200 {
+			t.Fatalf("복구 코드 요청 응답: %d %s", sent.status, sent.body)
+		}
+		code := recoveryCode(t, email)
+		recovered := submit(t, "/identity/self-service/recovery?flow="+flow, nil, `{"method":"code","code":"`+code+`"}`)
+		var result struct {
+			ContinueWith []struct {
+				Action          string `json:"action"`
+				OrySessionToken string `json:"ory_session_token"`
+				Flow            struct {
+					ID string `json:"id"`
+				} `json:"flow"`
+			} `json:"continue_with"`
+		}
+		json.Unmarshal([]byte(recovered.body), &result)
+		var recoveryToken, settingsFlow string
+		for _, c := range result.ContinueWith {
+			switch c.Action {
+			case "set_ory_session_token":
+				recoveryToken = c.OrySessionToken
+			case "show_settings_ui":
+				settingsFlow = c.Flow.ID
+			}
+		}
+		t.Logf("복구 코드 제출 응답 %d, 설정 플로우 %q", recovered.status, settingsFlow)
+		if recoveryToken == "" || settingsFlow == "" {
+			t.Fatalf("복구 코드 제출 응답: %d %s", recovered.status, recovered.body)
+		}
+		changed := submit(t, "/identity/self-service/settings?flow="+settingsFlow,
+			http.Header{"X-Session-Token": {recoveryToken}, "Authorization": {"Bearer " + token}},
+			`{"method":"password","password":"`+newPassword+`"}`)
+		if changed.status != 200 || !strings.Contains(changed.body, `"state":"success"`) {
+			t.Fatalf("설정 응답: %d %s", changed.status, changed.body)
+		}
+		login := submit(t, "/identity/self-service/login?flow="+newFlow(t, "login"), nil,
+			`{"method":"password","identifier":"`+email+`","password":"`+newPassword+`"}`)
+		if login.status != 200 || sessionToken(login.body) == "" {
+			t.Fatalf("바꾼 비밀번호 로그인 응답: %d %s", login.status, login.body)
 		}
 	})
 
@@ -84,7 +196,7 @@ func TestEnvoyWithKratos(t *testing.T) {
 			t.Fatalf("ui.action %q", flow.UI.Action)
 		}
 		login := submit(t, strings.TrimPrefix(flow.UI.Action, envoyURL), nil,
-			`{"method":"password","identifier":"`+email+`","password":"`+password+`"}`)
+			`{"method":"password","identifier":"`+email+`","password":"`+newPassword+`"}`)
 		if login.status != 200 || sessionToken(login.body) == "" {
 			t.Fatalf("로그인 응답: %d %s", login.status, login.body)
 		}
@@ -128,12 +240,13 @@ func TestEnvoyWithKratos(t *testing.T) {
 		{"//identity/self-service/login", false},
 		{"/Identity/self-service/login", false},
 	}
-	for _, s := range spellings {
+	for i, s := range spellings {
 		want := map[bool]string{true: "policy 서비스가 400으로 거절한다", false: "로그인 제출로 처리되지 않는다"}[s.checked]
 		t.Run(s.path+"로 맞는 비밀번호와 flow 밖의 쿼리 키를 보내면 "+want, func(t *testing.T) {
 			flow := newFlow(t, "login")
-			resp := submit(t, s.path+"?flow="+flow+"&x=1", nil,
-				`{"method":"password","identifier":"`+email+`","password":"`+password+`"}`)
+			// 표기마다 IP를 달리해 같은 식별자의 요청 한도에 닿지 않게 한다
+			resp := submit(t, s.path+"?flow="+flow+"&x=1", http.Header{"X-Forwarded-For": {"198.51.100." + strconv.Itoa(i+1)}},
+				`{"method":"password","identifier":"`+email+`","password":"`+newPassword+`"}`)
 			t.Logf("%s → %d Location=%q %s", s.path, resp.status, resp.header.Get("Location"), resp.body)
 			refused := resp.status == 400 && resp.body == unreadableBodyJSON
 			processed := sessionToken(resp.body) != "" || strings.Contains(resp.body, flow)

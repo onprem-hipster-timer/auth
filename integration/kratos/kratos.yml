@@ -1,6 +1,8 @@
 # 통합 테스트용 Kratos 설정. Envoy(127.0.0.1:8080)와 같은 네트워크 네임스페이스에서 127.0.0.1:4433으로 받는다.
 # Envoy는 /identity/ 아래 요청을 접두사를 떼고 넘기므로, Kratos가 만드는 주소(base_url)에는 접두사를 붙인다.
 # 비밀번호 가입이 바로 세션을 만들고, 가입한 주소의 인증 없이 로그인할 수 있다. 저장소는 메모리(DSN=memory)다.
+# 복구는 메일 코드로 한다. courier를 돌리지 않으므로 메일은 큐에 남고, 관리 API(/admin/courier/messages)로 읽는다.
+# API 플로우 복구가 세션 토큰과 설정 플로우를 continue_with로 돌려주게 use_continue_with_transitions를 켠다.
 version: v26.2.0
 
 serve:
@@ -19,7 +21,12 @@ selfservice:
       enabled: true
       config:
         haveibeenpwned_enabled: false
+    code:
+      enabled: true
   flows:
+    recovery:
+      enabled: true
+      use: code
     registration:
       enabled: true
       after:
@@ -47,3 +54,6 @@ courier:
 
 log:
   level: warning
+
+feature_flags:
+  use_continue_with_transitions: true
