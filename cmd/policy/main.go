@@ -8,7 +8,6 @@ package main
 import (
 	"log"
 	"net"
-	"os"
 	"strconv"
 
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
@@ -30,28 +29,28 @@ func main() {
 	var guest *policy.Guest
 	if flag(policy.GuestEnabledEnv) {
 		guest = &policy.Guest{
-			SchemaID: setting(policy.GuestSchemaIDEnv),
+			SchemaID: policy.GuestSchemaIDEnv.Value(),
 			Turnstile: policy.NewTurnstile(
-				setting(policy.TurnstileVerifyURLEnv),
-				os.Getenv(policy.TurnstileSecretKeyEnv.Name),
+				policy.TurnstileVerifyURLEnv.Value(),
+				policy.TurnstileSecretKeyEnv.Value(),
 			),
 		}
 		if guest.SchemaID == "" {
 			log.Fatalf("%s=true에는 %s를 빈 값으로 둘 수 없음", policy.GuestEnabledEnv.Name, policy.GuestSchemaIDEnv.Name)
 		}
-		if os.Getenv(policy.TurnstileSecretKeyEnv.Name) == "" {
+		if policy.TurnstileSecretKeyEnv.Value() == "" {
 			log.Fatalf("%s=true에는 %s 값이 필요함", policy.GuestEnabledEnv.Name, policy.TurnstileSecretKeyEnv.Name)
 		}
 	}
-	hook, err := policy.NewMailSubmitHook(os.Getenv(policy.MailSubmitHookURLEnv.Name), os.Getenv(policy.MailSubmitHookHeaderEnv.Name))
+	hook, err := policy.NewMailSubmitHook(policy.MailSubmitHookURLEnv.Value(), policy.MailSubmitHookHeaderEnv.Value())
 	if err != nil {
 		log.Fatalf("%s를 읽을 수 없음: %v", policy.MailSubmitHookHeaderEnv.Name, err)
 	}
-	clientIPHeader, err := policy.ParseClientIPHeader(os.Getenv(policy.ClientIPHeaderEnv.Name))
+	clientIPHeader, err := policy.ParseClientIPHeader(policy.ClientIPHeaderEnv.Value())
 	if err != nil {
 		log.Fatalf("%s를 읽을 수 없음: %v", policy.ClientIPHeaderEnv.Name, err)
 	}
-	forwardHeaders, err := policy.ParseForwardHeaders(os.Getenv(policy.KratosForwardHeadersEnv.Name))
+	forwardHeaders, err := policy.ParseForwardHeaders(policy.KratosForwardHeadersEnv.Value())
 	if err != nil {
 		log.Fatalf("%s를 읽을 수 없음: %v", policy.KratosForwardHeadersEnv.Name, err)
 	}
@@ -67,23 +66,11 @@ func main() {
 	log.Fatal(server.Serve(lis))
 }
 
-// flag는 환경 변수 v를 strconv.ParseBool로 읽는다. 없거나 비었으면 v.Default다.
+// flag는 환경 변수 v를 EnvVar.Bool로 읽는다. 읽을 수 없으면 시작하지 않는다.
 func flag(v policy.EnvVar) bool {
-	value := os.Getenv(v.Name)
-	if value == "" {
-		value = v.Default
-	}
-	enabled, err := strconv.ParseBool(value)
+	enabled, err := v.Bool()
 	if err != nil {
 		log.Fatalf("%s를 읽을 수 없음: %v", v.Name, err)
 	}
 	return enabled
-}
-
-// setting은 환경 변수 v의 값이다. 없으면 v.Default다(빈 값으로 두면 빈 값이다).
-func setting(v policy.EnvVar) string {
-	if value, ok := os.LookupEnv(v.Name); ok {
-		return value
-	}
-	return v.Default
 }
