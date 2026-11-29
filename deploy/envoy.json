@@ -28,6 +28,41 @@
                         "routes": [
                           {
                             "match": {
+                              "prefix": "/identity/",
+                              "headers": [
+                                {
+                                  "name": ":method",
+                                  "stringMatch": {
+                                    "exact": "GET"
+                                  },
+                                  "invertMatch": true
+                                },
+                                {
+                                  "name": ":path",
+                                  "stringMatch": {
+                                    "safeRegex": {
+                                      "regex": "/identity/(?i:self-service/settings)/*(\\?.*)?"
+                                    }
+                                  }
+                                }
+                              ]
+                            },
+                            "route": {
+                              "cluster": "kratos",
+                              "prefixRewrite": "/",
+                              "hostRewriteLiteral": "127.0.0.1:4433",
+                              "timeout": "15s"
+                            },
+                            "requestHeadersToRemove": [
+                              "cookie",
+                              "authorization"
+                            ],
+                            "responseHeadersToRemove": [
+                              "set-cookie"
+                            ]
+                          },
+                          {
+                            "match": {
                               "prefix": "/identity/"
                             },
                             "route": {
@@ -36,6 +71,9 @@
                               "hostRewriteLiteral": "127.0.0.1:4433",
                               "timeout": "15s"
                             },
+                            "requestHeadersToRemove": [
+                              "cookie"
+                            ],
                             "responseHeadersToRemove": [
                               "set-cookie"
                             ]
@@ -111,9 +149,6 @@
                           "source.address"
                         ],
                         "messageTimeout": "27s",
-                        "mutationRules": {
-                          "allowEnvoy": true
-                        },
                         "allowModeOverride": true
                       }
                     },

@@ -24,6 +24,12 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
+// 표에 적는 프로세스 이름.
+const (
+	envoyName  = "Envoy"
+	policyName = "policy 서비스"
+)
+
 const header = "<!-- go run ./cmd/docgen docs/_generated 가 만든다. 손으로 고치지 않는다 -->\n\n"
 
 func main() {
@@ -109,8 +115,8 @@ func ports() [][]string {
 	kratos := "http://" + net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort))
 	return [][]string{
 		{"프로세스", "수신 주소", "수신하는 요청"},
-		{"Envoy", address(layout.ListenHost, layout.ListenPort), "클라이언트의 모든 HTTP 요청"},
-		{"policy 서비스", address(layout.PolicyHost, layout.PolicyPort), "Envoy의 ext_proc gRPC(HTTP/2)"},
+		{envoyName, address(layout.ListenHost, layout.ListenPort), "클라이언트의 모든 HTTP 요청"},
+		{policyName, address(layout.PolicyHost, layout.PolicyPort), "Envoy의 ext_proc gRPC(HTTP/2)"},
 		{"Kratos 공개 API", address(layout.KratosHost, layout.KratosPort),
 			code(layout.IdentityPrefix) + "로 시작하는 요청(접두사 제거), policy 서비스의 " + code(kratos+"/sessions/whoami")},
 		{"Hydra 공개 API", address(layout.HydraHost, layout.HydraPort), "나머지 요청(경로 유지)"},
@@ -143,20 +149,18 @@ func paths() [][]string {
 }
 
 func headers() [][]string {
-	var names []string
-	for name := range policy.ForwardedHeaders {
-		names = append(names, name)
+	rows := [][]string{{"Kratos로 전달하지 않는 요청 헤더", "제거하는 곳", "대상 요청"}}
+	for _, name := range layout.KratosRemovedHeaders {
+		rows = append(rows, []string{code(name), envoyName, code(layout.IdentityPrefix) + "로 시작하는 모든 요청"})
 	}
-	slices.Sort(names)
-	rows := [][]string{{"Kratos로 전달하는 요청 헤더"}}
-	for _, name := range names {
-		cell := code(name)
-		if name == "authorization" {
-			cell += "(설정 변경의 GET 이외 요청에서는 제거)"
-		}
-		rows = append(rows, []string{cell})
+	for _, name := range layout.SettingsSubmitRemovedHeaders {
+		rows = append(rows, []string{code(name), envoyName, "설정 변경의 GET 이외 요청"})
 	}
-	return append(rows, []string{code(policy.KratosForwardHeadersEnv.Name) + "에 지정한 헤더"})
+	for _, name := range policy.ClientAddressHeaders {
+		rows = append(rows, []string{code(name), policyName,
+			code(layout.IdentityPrefix) + "로 시작하는 모든 요청(" + code(policy.KratosForwardHeadersEnv.Name) + "에 지정한 헤더 제외)"})
+	}
+	return rows
 }
 
 func submitPaths() [][]string {
@@ -275,7 +279,7 @@ func health() [][]string {
 	healthy := "연속 " + strconv.Itoa(layout.HealthCheckHealthyAt) + "회 성공"
 	rows := [][]string{
 		{"검사 대상", "검사 요청", "간격", "응답 제한 시간", "비정상 판정", "정상 판정"},
-		{"policy 서비스", "gRPC 상태 확인(" + code("grpc.health.v1.Health/Check") + ", 전체 서비스)",
+		{policyName, "gRPC 상태 확인(" + code("grpc.health.v1.Health/Check") + ", 전체 서비스)",
 			interval, timeout, failures, healthy},
 	}
 	for _, name := range []string{"Kratos", "Hydra"} {

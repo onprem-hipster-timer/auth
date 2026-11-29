@@ -401,3 +401,32 @@ func sessionToken(body string) string {
 	}
 	return data.SessionToken
 }
+
+func TestEnvoyWithKratosClientAddress(t *testing.T) {
+	startKratosPolicy(t)
+	email := newMember(t, password)
+
+	t.Run("클라이언트 주소 헤더를 붙여 로그인하면 세션 기기 정보에 Envoy가 연결한 주소가 기록되고 위치는 비어 있다", func(t *testing.T) {
+		header := http.Header{"User-Agent": {"client-address-test"}}
+		for i, name := range policy.ClientAddressHeaders {
+			header.Set(name, "198.51.100."+strconv.Itoa(i+1))
+		}
+		resp := submit(t, "/identity/self-service/login?flow="+newFlow(t, "login"), header,
+			`{"method":"password","identifier":"`+email+`","password":"`+password+`"}`)
+		whoami := send(t, "GET", "/identity/sessions/whoami", http.Header{"X-Session-Token": {sessionToken(resp.body)}}, "")
+		var session struct {
+			Devices []struct {
+				IPAddress string `json:"ip_address"`
+				Location  string `json:"location"`
+				UserAgent string `json:"user_agent"`
+			} `json:"devices"`
+		}
+		if resp.status != 200 || json.Unmarshal([]byte(whoami.body), &session) != nil || len(session.Devices) != 1 {
+			t.Fatalf("로그인 응답 %d, whoami: %s", resp.status, whoami.body)
+		}
+		d := session.Devices[0]
+		if !strings.HasPrefix(d.IPAddress, "127.0.0.1:") || d.Location != "" || d.UserAgent != "client-address-test" {
+			t.Fatalf("기기 정보: %+v", d)
+		}
+	})
+}

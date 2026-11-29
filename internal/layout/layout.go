@@ -46,6 +46,13 @@ const (
 	RecoverySubmitPath     = "/self-service/recovery"
 )
 
+// Envoy가 Kratos로 가는 요청에서 제거하는 헤더. SettingsSubmitRemovedHeaders는 설정 변경의 GET 이외 요청에서 추가로
+// 제거한다(설정 변경은 policy 서비스가 검사한 X-Session-Token의 세션으로만 처리된다).
+var (
+	KratosRemovedHeaders         = []string{"cookie"}
+	SettingsSubmitRemovedHeaders = []string{"authorization"}
+)
+
 // MessageTimeout은 Envoy가 policy 서비스의 한 메시지 답을 기다리는 시간이다. policy 서비스가 한 메시지에 답하기까지 걸리는 가장 긴 시간보다 길게 둔다:
 // 게스트 세션의 설정 제출은 whoami(연결 3초 + 응답 15초) 다음에 Turnstile 확인(연결 3초 + 응답 5초)을 한다.
 // 응답 단계의 메일 제출 훅 요청은 최대 10초다.

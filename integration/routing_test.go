@@ -3,7 +3,6 @@
 package integration
 
 import (
-	"maps"
 	"net/http"
 	"slices"
 	"testing"
@@ -57,7 +56,7 @@ func TestEnvoyWithPolicyRoutes(t *testing.T) {
 func TestEnvoyWithPolicyHeaders(t *testing.T) {
 	env := startPolicy(t)
 
-	t.Run("Kratos로 가는 요청은 허용 목록의 헤더만 Kratos 주소의 Host로 닿는다", func(t *testing.T) {
+	t.Run("Kratos로 가는 요청은 Cookie와 지정하지 않은 클라이언트 주소 헤더를 제거하고 나머지는 Kratos 주소의 Host로 전달한다", func(t *testing.T) {
 		resp := send(t, "GET", "/identity/sessions/whoami", http.Header{
 			"X-Session-Token":       {"ory_st_abc"},
 			"Authorization":         {"Bearer ory_st_abc"},
@@ -69,30 +68,40 @@ func TestEnvoyWithPolicyHeaders(t *testing.T) {
 			"X-Origin-Verify":       {"secret"},
 			"X-Turnstile-Token":     {"t1"},
 			"X-Forwarded-For":       {"203.0.113.9"},
-			"X-Request-Id":          {"r1"},
+			"True-Client-Ip":        {"203.0.113.10"},
+			"X-Real-Ip":             {"203.0.113.11"},
+			"Cf-Connecting-Ip":      {"203.0.113.12"},
+			"Cf-Ipcity":             {"c"},
+			"Cf-Ipcountry":          {"k"},
 			"X-Envoy-Original-Path": {"/x"},
 			"User-Agent":            {"test"},
 		}, "")
 		got := env.kratos.take()
 		t.Logf("응답 %d, Kratos가 받은 요청: %+v", resp.status, got)
-		want := http.Header{
-			"X-Session-Token":   {"ory_st_abc"},
-			"Authorization":     {"Bearer ory_st_abc"},
-			"Accept":            {"application/json"},
-			"X-Forwarded-Host":  {"api.example.com"},
-			"X-Forwarded-Proto": {"https"},
-			"X-Client-Ip":       {"203.0.113.7"},
-		}
-		if resp.status != 200 || len(got) != 1 || got[0].host != "127.0.0.1:4433" || !maps.EqualFunc(got[0].header, want, slices.Equal) {
+		if resp.status != 200 || len(got) != 1 || got[0].host != "127.0.0.1:4433" {
 			t.Fatalf("Kratos가 받은 요청이 다름: %+v", got)
+		}
+		for _, name := range []string{"Cookie", "X-Forwarded-For", "X-Real-Ip", "Cf-Connecting-Ip", "Cf-Ipcity", "Cf-Ipcountry"} {
+			if v, ok := got[0].header[name]; ok {
+				t.Errorf("%s가 전달됨: %q", name, v)
+			}
+		}
+		for name, want := range map[string]string{
+			"X-Session-Token": "ory_st_abc", "Authorization": "Bearer ory_st_abc", "Accept": "application/json", "X-Forwarded-Host": "api.example.com",
+			"X-Forwarded-Proto": "https", "X-Client-Ip": "203.0.113.7", "X-Origin-Verify": "secret", "X-Turnstile-Token": "t1",
+			"True-Client-Ip": "203.0.113.10", "User-Agent": "test", "X-Envoy-Original-Path": "/x",
+		} {
+			if v := got[0].header.Values(name); len(v) != 1 || v[0] != want {
+				t.Errorf("%s: %q", name, v)
+			}
 		}
 	})
 
-	t.Run("X-Forwarded-Proto 없이 보낸 요청은 Envoy가 붙인 X-Forwarded-Proto: http 하나만 지닌 채 Kratos에 닿는다", func(t *testing.T) {
+	t.Run("X-Forwarded-Proto 없이 보낸 요청은 Envoy가 붙인 X-Forwarded-Proto: http로 Kratos에 전달된다", func(t *testing.T) {
 		send(t, "GET", "/identity/sessions/whoami", http.Header{}, "")
 		got := env.kratos.take()
 		t.Logf("Kratos가 받은 요청: %+v", got)
-		if len(got) != 1 || !maps.EqualFunc(got[0].header, http.Header{"X-Forwarded-Proto": {"http"}}, slices.Equal) {
+		if len(got) != 1 || !slices.Equal(got[0].header.Values("X-Forwarded-Proto"), []string{"http"}) {
 			t.Fatalf("Kratos가 받은 요청이 다름: %+v", got)
 		}
 	})
@@ -105,6 +114,35 @@ func TestEnvoyWithPolicyHeaders(t *testing.T) {
 			t.Fatalf("Hydra가 받은 요청이 다름: %+v", got)
 		}
 	})
+}
+
+func TestEnvoyWithPolicySettingsAuthorization(t *testing.T) {
+	env := startPolicy(t)
+
+	for _, c := range []struct {
+		method, path string
+		removed      bool
+	}{
+		{"POST", "/identity/self-service/settings?flow=a", true},
+		{"PUT", "/identity/Self-Service/Settings/?flow=a", true},
+		{"POST", "/identity/self-service/settings//", true},
+		{"GET", "/identity/self-service/settings?flow=a", false},
+		{"POST", "/identity/self-service/settings/api", false},
+		{"POST", "/identity/self-service/login?flow=a", false},
+	} {
+		name := map[bool]string{true: "제거하고", false: "유지하고"}[c.removed]
+		t.Run(c.method+" "+c.path+" 요청은 Authorization을 "+name+" Kratos에 전달한다", func(t *testing.T) {
+			resp := send(t, c.method, c.path, http.Header{
+				"Content-Type": {"application/json"}, "X-Session-Token": {"recovery"}, "Authorization": {"Bearer other"},
+			}, `{"method":"password","password":"New-Pass-123"}`)
+			got := env.kratos.take()
+			last := got[len(got)-1]
+			t.Logf("응답 %d, Kratos가 받은 요청: %+v", resp.status, got)
+			if resp.status != 200 || last.method != c.method || (last.header.Get("Authorization") == "") != c.removed {
+				t.Fatalf("응답 %d, Kratos가 받은 요청: %+v", resp.status, got)
+			}
+		})
+	}
 }
 
 func TestEnvoyWithPolicyResponses(t *testing.T) {

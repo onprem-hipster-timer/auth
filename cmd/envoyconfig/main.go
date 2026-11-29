@@ -4,10 +4,10 @@
 //
 // 0.0.0.0:8080에서 받아 layout.IdentityPrefix로 시작하는 경로는 접두사를 뗀 경로로 Kratos에, 그 밖은 경로 그대로 Hydra로 넘긴다.
 // 모든 요청은 넘기기 전에 ext_proc로 policy 서비스에 묻고, policy 서비스에 닿지 않으면 넘기지 않는다.
-// policy 서비스에는 source.address(X-Forwarded-For가 없으면 클라이언트가 붙은 주소)도 보내고, policy 서비스가 x-envoy-* 헤더도
-// 지울 수 있게 한다. router는 x-envoy-* 헤더를 붙이지 않는다.
+// policy 서비스에는 source.address(X-Forwarded-For가 없으면 클라이언트가 붙은 주소)도 보낸다. router는 x-envoy-* 헤더를 붙이지 않는다.
 //
-// Kratos로 가는 요청은 Host를 Kratos 주소로 바꾸고, Kratos 응답의 Set-Cookie는 지운다. 연결은 3초, 응답은 15초까지 기다린다.
+// Kratos로 가는 요청은 Host를 Kratos 주소로 바꾸고 layout.KratosRemovedHeaders를 제거하며, 설정 변경의 GET 이외 요청은
+// layout.SettingsSubmitRemovedHeaders도 제거한다. Kratos 응답의 Set-Cookie는 지운다. 연결은 3초, 응답은 15초까지 기다린다.
 // 리다이렉트는 따라가지 않고 그대로 돌려준다. Kratos로 가는 요청은 본문을 1 MiB까지 다 받은 뒤에 policy 서비스에 묻고,
 // 넘으면 413으로 답한다.
 //
@@ -23,12 +23,15 @@ import (
 	"encoding/json"
 	"log"
 	"net"
+	"net/http"
 	"os"
+	"regexp"
+	"slices"
 	"strconv"
+	"strings"
 
 	bootstrapv3 "github.com/envoyproxy/go-control-plane/envoy/config/bootstrap/v3"
 	clusterv3 "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
-	mutationrulesv3 "github.com/envoyproxy/go-control-plane/envoy/config/common/mutation_rules/v3"
 	corev3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	endpointv3 "github.com/envoyproxy/go-control-plane/envoy/config/endpoint/v3"
 	listenerv3 "github.com/envoyproxy/go-control-plane/envoy/config/listener/v3"
@@ -134,7 +137,7 @@ func routes() *routev3.RouteConfiguration {
 	hydra.TypedPerFilterConfig = map[string]*anypb.Any{
 		bufferFilter: mustAny(&bufferv3.BufferPerRoute{Override: &bufferv3.BufferPerRoute_Disabled{Disabled: true}}),
 	}
-	list := []*routev3.Route{kratosRoute(), hydra}
+	list := []*routev3.Route{settingsSubmitRoute(), kratosRoute(), hydra}
 	return &routev3.RouteConfiguration{
 		Name: ingressName,
 		VirtualHosts: []*routev3.VirtualHost{{
@@ -162,7 +165,33 @@ func kratosRoute() *routev3.Route {
 		HostRewriteLiteral: net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort)),
 	}
 	action.Timeout = durationpb.New(layout.KratosResponseTimeout)
+	r.RequestHeadersToRemove = slices.Clone(layout.KratosRemovedHeaders)
 	r.ResponseHeadersToRemove = []string{"set-cookie"}
+	return r
+}
+
+// settingsSubmitRoute는 설정 변경의 GET 이외 요청을 받는 Kratos 경로다. policy 서비스와 같이 접두사 뒤의 경로를 대소문자 구분 없이,
+// 끝 슬래시를 무시하고 layout.SettingsSubmitPath와 비교한다.
+func settingsSubmitRoute() *routev3.Route {
+	r := kratosRoute()
+	submit := regexp.QuoteMeta(strings.TrimPrefix(layout.SettingsSubmitPath, "/"))
+	settings := regexp.QuoteMeta(layout.IdentityPrefix) + "(?i:" + submit + `)/*(\?.*)?`
+	r.Match.Headers = []*routev3.HeaderMatcher{
+		{
+			Name: ":method",
+			HeaderMatchSpecifier: &routev3.HeaderMatcher_StringMatch{StringMatch: &matcherv3.StringMatcher{
+				MatchPattern: &matcherv3.StringMatcher_Exact{Exact: http.MethodGet},
+			}},
+			InvertMatch: true,
+		},
+		{
+			Name: ":path",
+			HeaderMatchSpecifier: &routev3.HeaderMatcher_StringMatch{StringMatch: &matcherv3.StringMatcher{
+				MatchPattern: &matcherv3.StringMatcher_SafeRegex{SafeRegex: &matcherv3.RegexMatcher{Regex: settings}},
+			}},
+		},
+	}
+	r.RequestHeadersToRemove = append(r.RequestHeadersToRemove, layout.SettingsSubmitRemovedHeaders...)
 	return r
 }
 
@@ -231,7 +260,6 @@ func extProc() *extprocv3.ExternalProcessor {
 		AllowModeOverride: true,
 		MessageTimeout:    durationpb.New(layout.MessageTimeout),
 		RequestAttributes: []string{"source.address"},
-		MutationRules:     &mutationrulesv3.HeaderMutationRules{AllowEnvoy: wrapperspb.Bool(true)},
 	}
 }
 

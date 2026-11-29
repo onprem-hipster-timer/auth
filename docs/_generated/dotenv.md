@@ -13,7 +13,7 @@
 | `HYDRA_SECRETS_SYSTEM` | 예 | 없음 | Hydra 시스템 비밀 값(16자 이상) |
 | `KRATOS_SMTP_URI` | 예 | 없음 | Kratos가 인증, 복구 메일을 발송할 SMTP 서버(예: smtps://user:password@smtp.example.com:465/) |
 | `CLIENT_IP_HEADER` | 아니요 | 없음 | 앞단 프록시가 클라이언트 주소를 담아 보내는 헤더 이름. 비워 두면 Envoy에 연결한 상대의 주소를 사용한다 |
-| `KRATOS_FORWARD_HEADERS` | 아니요 | 없음 | 기본 목록 외에 Kratos로 추가 전달할 헤더 이름(쉼표로 구분) |
+| `KRATOS_FORWARD_HEADERS` | 아니요 | 없음 | Kratos로 전달할 클라이언트 주소 헤더 이름(쉼표로 구분). 지정하지 않은 클라이언트 주소 헤더는 제거한다 |
 | `RATE_LIMIT_ENABLED` | 아니요 | `true` | 요청 제한 사용 여부 |
 | `RATE_LIMIT_PER_IP` | 아니요 | `60` | 클라이언트 IP별 요청 제한의 허용 횟수 |
 | `RATE_LIMIT_PER_IDENTIFIER` | 아니요 | `5` | 클라이언트 IP, 제출 경로, 식별자별 요청 제한의 허용 횟수 |

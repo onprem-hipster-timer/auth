@@ -237,24 +237,6 @@ func TestProcessSettingsRequests(t *testing.T) {
 			t.Fatalf("whoami %d번", n)
 		}
 	})
-	t.Run("GET 밖의 설정 제출은 요청 헤더에서 Authorization도 지우고, 다른 제출은 Authorization을 남긴다", func(t *testing.T) {
-		stream := newSettingsServer(t, &whoami{}, nil)
-		settings := exchange(t, stream(), &extprocv3.ProcessingRequest{Request: &extprocv3.ProcessingRequest_RequestHeaders{RequestHeaders: &extprocv3.HttpHeaders{
-			Headers: headerMap(":method", "POST", ":path", settingsPath, "authorization", "Bearer a", "x-session-token", "st"),
-		}}})
-		login := exchange(t, stream(), &extprocv3.ProcessingRequest{Request: &extprocv3.ProcessingRequest_RequestHeaders{RequestHeaders: &extprocv3.HttpHeaders{
-			Headers: headerMap(":method", "POST", ":path", "/identity/self-service/login", "authorization", "Bearer a"),
-		}}})
-		get := exchange(t, stream(), &extprocv3.ProcessingRequest{Request: &extprocv3.ProcessingRequest_RequestHeaders{RequestHeaders: &extprocv3.HttpHeaders{
-			Headers: headerMap(":method", "GET", ":path", "/identity/self-service/settings/api", "authorization", "Bearer a"), EndOfStream: true,
-		}}})
-		removed := func(resp *extprocv3.ProcessingResponse) []string {
-			return resp.GetRequestHeaders().GetResponse().GetHeaderMutation().GetRemoveHeaders()
-		}
-		if !slices.Equal(removed(settings), []string{"authorization"}) || len(removed(login)) != 0 || len(removed(get)) != 0 {
-			t.Fatalf("지우는 헤더: 설정 %v, 로그인 %v, GET %v", removed(settings), removed(login), removed(get))
-		}
-	})
 	t.Run("넘긴 설정 제출에 Kratos가 200으로 답하면 courier를 부른다", func(t *testing.T) {
 		kratos := &whoami{sessions: map[string]string{"st": recoverySession}}
 		httpServer := httptest.NewServer(kratos)

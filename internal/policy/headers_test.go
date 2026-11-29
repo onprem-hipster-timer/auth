@@ -6,9 +6,9 @@ import (
 )
 
 func TestParseForwardHeaders(t *testing.T) {
-	t.Run("쉼표로 나눈 이름을 앞뒤 공백 없이 소문자로 읽는다", func(t *testing.T) {
-		got, err := ParseForwardHeaders(" X-Client-IP ,user-agent")
-		if err != nil || !maps.Equal(got, map[string]bool{"x-client-ip": true, "user-agent": true}) {
+	t.Run("쉼표로 나눈 클라이언트 주소 헤더 이름을 앞뒤 공백 없이 소문자로 읽는다", func(t *testing.T) {
+		got, err := ParseForwardHeaders(" X-Forwarded-For ,TRUE-client-ip")
+		if err != nil || !maps.Equal(got, map[string]bool{"x-forwarded-for": true, "true-client-ip": true}) {
 			t.Fatalf("%v, %v", got, err)
 		}
 	})
@@ -19,7 +19,7 @@ func TestParseForwardHeaders(t *testing.T) {
 			}
 		})
 	}
-	for _, value := range []string{"x-a,,x-b", "x-a,", ":path", ":authority", "x a", "x-a,Connection", "Transfer-Encoding", "upgrade", "te", "keep-alive", "proxy-authorization"} {
+	for _, value := range []string{"x-forwarded-for,,x-real-ip", "x-real-ip,", "x-client-ip", "user-agent", ":path", "x-forwarded-for,cookie"} {
 		t.Run(value+"은 오류다", func(t *testing.T) {
 			if got, err := ParseForwardHeaders(value); err == nil {
 				t.Fatalf("오류가 아님: %v", got)

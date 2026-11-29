@@ -29,11 +29,11 @@ func TestProcessGuestLoginToken(t *testing.T) {
 			t.Fatalf("siteverify 요청: %+v", calls)
 		}
 	})
-	t.Run("X-Turnstile-Token은 Kratos로 넘기지 않는다", func(t *testing.T) {
+	t.Run("X-Turnstile-Token은 제거하지 않고 전달한다", func(t *testing.T) {
 		resp := exchange(t, newGuestStreams(t, &siteverify{}, nil)(), &extprocv3.ProcessingRequest{Request: &extprocv3.ProcessingRequest_RequestHeaders{
 			RequestHeaders: &extprocv3.HttpHeaders{Headers: headerMap(":method", "POST", ":path", loginPath, "content-type", jsonType, "x-turnstile-token", "t")},
 		}})
-		if removed := resp.GetRequestHeaders().GetResponse().GetHeaderMutation().GetRemoveHeaders(); len(removed) != 1 || removed[0] != "x-turnstile-token" {
+		if removed := resp.GetRequestHeaders().GetResponse().GetHeaderMutation().GetRemoveHeaders(); len(removed) != 0 {
 			t.Fatalf("지우는 헤더: %v", removed)
 		}
 	})

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -34,9 +35,9 @@ var (
 	}
 	KratosForwardHeadersEnv = EnvVar{
 		Name: "KRATOS_FORWARD_HEADERS",
-		Effect: "기본 목록 외에 Kratos로 추가 전달할 요청 헤더 이름(쉼표로 구분, 대소문자 구분 없음). " +
-			"설정하지 않으면 기본 목록만 전달한다. 헤더 이름으로 사용할 수 없는 값, 가상 헤더, hop-by-hop 헤더, " +
-			"빈 항목이 포함되어 있으면 실행되지 않는다",
+		Effect: "Kratos로 전달할 클라이언트 주소 헤더 이름(쉼표로 구분, 대소문자 구분 없음). policy 서비스는 " +
+			strings.Join(ClientAddressHeaders, ", ") + " 중 지정하지 않은 헤더를 제거한다. " +
+			"설정하지 않으면 모두 제거한다. 이 목록에 없는 이름이나 빈 항목이 있으면 실행되지 않는다",
 	}
 	RateLimitEnabledEnv = EnvVar{
 		Name:    "RATE_LIMIT_ENABLED",

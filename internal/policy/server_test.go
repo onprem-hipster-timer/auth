@@ -325,7 +325,7 @@ func TestProcessCourierFailure(t *testing.T) {
 	})
 }
 
-// sentHeaders는 path로 가는 GET의 요청 헤더다. 허용 목록 안팎의 헤더, 겹친 헤더와 대소문자가 다른 헤더를 담는다.
+// sentHeaders는 path로 가는 GET의 요청 헤더다. 클라이언트 주소 헤더와 그 밖의 헤더, 겹친 헤더와 대소문자가 다른 헤더를 담는다.
 func sentHeaders(path string) *extprocv3.ProcessingRequest {
 	return &extprocv3.ProcessingRequest{Request: &extprocv3.ProcessingRequest_RequestHeaders{
 		RequestHeaders: &extprocv3.HttpHeaders{EndOfStream: true, Headers: headerMap(
@@ -335,35 +335,37 @@ func sentHeaders(path string) *extprocv3.ProcessingRequest {
 			"x-client-ip", "203.0.113.7", "content-length", "0",
 			"cookie", "a=1", "cookie", "b=2", "Cookie", "c=3", "x-origin-verify", "s", "x-turnstile-token", "t",
 			"x-forwarded-for", "203.0.113.9", "user-agent", "u", "x-request-id", "r", "x-envoy-original-path", "/identity/x",
+			"true-client-ip", "203.0.113.10", "X-Real-IP", "203.0.113.11", "x-real-ip", "203.0.113.12", "cf-connecting-ip", "203.0.113.13",
+			"cf-ipcity", "c", "cf-ipcountry", "k",
 		)},
 	}}
 }
 
 func TestProcessHeaders(t *testing.T) {
-	t.Run("Kratos로 가는 요청은 허용 목록 밖의 헤더를 겹친 것과 대소문자가 다른 것까지 지우고 가상 헤더는 두고 넘긴다", func(t *testing.T) {
+	t.Run("Kratos로 가는 요청은 클라이언트 주소 헤더만 겹친 것과 대소문자가 다른 것까지 제거한다", func(t *testing.T) {
 		resp := exchange(t, open(t, &fakeCourier{}), sentHeaders("/identity/sessions/whoami"))
 		got := resp.GetRequestHeaders().GetResponse().GetHeaderMutation().GetRemoveHeaders()
-		want := []string{"x-client-ip", "cookie", "cookie", "cookie", "x-origin-verify", "x-turnstile-token", "x-forwarded-for", "user-agent", "x-request-id", "x-envoy-original-path"}
+		want := []string{"x-forwarded-for", "true-client-ip", "x-real-ip", "x-real-ip", "cf-connecting-ip", "cf-ipcity", "cf-ipcountry"}
 		if !slices.Equal(got, want) {
-			t.Fatalf("지우는 헤더: %v", got)
+			t.Fatalf("제거하는 헤더: %v", got)
 		}
 	})
-	t.Run("ForwardHeaders에 둔 헤더는 지우지 않고 넘긴다", func(t *testing.T) {
-		forward, err := ParseForwardHeaders("X-Client-IP, user-agent")
+	t.Run("ForwardHeaders에 지정한 클라이언트 주소 헤더는 제거하지 않는다", func(t *testing.T) {
+		forward, err := ParseForwardHeaders("True-Client-IP, x-real-ip")
 		if err != nil {
 			t.Fatal(err)
 		}
 		resp := exchange(t, streams(t, &Server{Courier: &fakeCourier{}, ForwardHeaders: forward})(), sentHeaders("/identity/sessions/whoami"))
 		got := resp.GetRequestHeaders().GetResponse().GetHeaderMutation().GetRemoveHeaders()
-		want := []string{"cookie", "cookie", "cookie", "x-origin-verify", "x-turnstile-token", "x-forwarded-for", "x-request-id", "x-envoy-original-path"}
+		want := []string{"x-forwarded-for", "cf-connecting-ip", "cf-ipcity", "cf-ipcountry"}
 		if !slices.Equal(got, want) {
-			t.Fatalf("지우는 헤더: %v", got)
+			t.Fatalf("제거하는 헤더: %v", got)
 		}
 	})
-	t.Run("클라이언트 주소 헤더를 정해도 ForwardHeaders에 없으면 지운다", func(t *testing.T) {
-		resp := exchange(t, streams(t, &Server{Courier: &fakeCourier{}, ClientIPHeader: "x-client-ip"})(), sentHeaders("/identity/sessions/whoami"))
-		if got := resp.GetRequestHeaders().GetResponse().GetHeaderMutation().GetRemoveHeaders(); !slices.Contains(got, "x-client-ip") {
-			t.Fatalf("지우는 헤더: %v", got)
+	t.Run("클라이언트 주소를 읽는 헤더를 설정해도 제거하는 헤더는 같다", func(t *testing.T) {
+		resp := exchange(t, streams(t, &Server{Courier: &fakeCourier{}, ClientIPHeader: "x-forwarded-for"})(), sentHeaders("/identity/sessions/whoami"))
+		if got := resp.GetRequestHeaders().GetResponse().GetHeaderMutation().GetRemoveHeaders(); !slices.Contains(got, "x-forwarded-for") || slices.Contains(got, "x-client-ip") {
+			t.Fatalf("제거하는 헤더: %v", got)
 		}
 	})
 }
@@ -401,14 +403,14 @@ func TestProcessHeadersPrefix(t *testing.T) {
 	t.Run("접두사 아래의 로그인 제출은 쿼리 문자열 규칙으로 거절한다", func(t *testing.T) {
 		assertUnreadableBody(t, exchange(t, open(t, &fakeCourier{}), requestHeaders("POST", "/identity/self-service/login?x=1", formType, true)))
 	})
-	t.Run("본문을 모아 받는 소셜 가입 제출도 요청 헤더 단계에서 헤더를 지운다", func(t *testing.T) {
+	t.Run("본문을 모아 받는 소셜 가입 제출도 요청 헤더 단계에서 헤더를 제거한다", func(t *testing.T) {
 		resp := exchange(t, open(t, &fakeCourier{}), &extprocv3.ProcessingRequest{Request: &extprocv3.ProcessingRequest_RequestHeaders{
 			RequestHeaders: &extprocv3.HttpHeaders{Headers: headerMap(
-				":method", "POST", ":path", "/identity/self-service/registration?flow=a", "content-type", jsonType, "cookie", "a=1",
+				":method", "POST", ":path", "/identity/self-service/registration?flow=a", "content-type", jsonType, "x-forwarded-for", "203.0.113.1",
 			)},
 		}})
 		got := resp.GetRequestHeaders().GetResponse().GetHeaderMutation().GetRemoveHeaders()
-		if resp.GetModeOverride().GetRequestBodyMode() != extprocconfigv3.ProcessingMode_BUFFERED || !slices.Equal(got, []string{"cookie"}) {
+		if resp.GetModeOverride().GetRequestBodyMode() != extprocconfigv3.ProcessingMode_BUFFERED || !slices.Equal(got, []string{"x-forwarded-for"}) {
 			t.Fatalf("응답이 다름: %v", resp)
 		}
 	})
