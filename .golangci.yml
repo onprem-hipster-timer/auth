@@ -1,0 +1,81 @@
+version: "2"
+
+linters:
+  # 기본 린터(errcheck, govet, ineffassign, staticcheck, unused)에 더해 켠다.
+  enable:
+    - bodyclose
+    - depguard
+    - dupl
+    - errorlint
+    - forbidigo
+    - funlen
+    - gocognit
+    - goconst
+    - gocritic
+    - godot
+    - gosec
+    - lll
+    - misspell
+    - nestif
+    - nilerr
+    - noctx
+    - revive
+    - unparam
+
+  settings:
+    # docs:depguard:start
+    depguard:
+      rules:
+        main:
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/onprem-hipster-timer/auth
+            - github.com/envoyproxy/go-control-plane/envoy
+            - golang.org/x/net
+            - golang.org/x/text
+            - google.golang.org/grpc
+            - google.golang.org/protobuf
+    # docs:depguard:end
+
+    # docs:forbidigo:start
+    forbidigo:
+      forbid:
+        - pattern: ^os\.(Getenv|LookupEnv|Environ)$
+          msg: 환경 변수는 internal/policy/env.go의 EnvVar로 읽는다
+    # docs:forbidigo:end
+
+  exclusions:
+    rules:
+      # docs:forbidigo-exclusion:start
+      # 환경 변수를 읽는 한 곳.
+      - path: ^internal/policy/env\.go$
+        linters:
+          - forbidigo
+      # docs:forbidigo-exclusion:end
+
+      # docs:exclusions:start
+      # 테스트의 표는 한국어 이름과 요청 값을 한 줄에 그대로 적는다.
+      - path: _test\.go$
+        linters:
+          - lll
+          - goconst
+      # 테스트는 고정된 시험용 값과 테스트 안에서만 뜨는 서버를 쓴다.
+      - path: _test\.go$
+        linters:
+          - gosec
+      # 생성 명령은 실행하는 사람이 준 경로에 저장소에 커밋하는 파일을 쓴다.
+      - path: ^cmd/(docgen|envoyconfig)/main\.go$
+        linters:
+          - gosec
+        text: "G306|G703"
+      # 헤더 이름이고 비밀 값이 아니다.
+      - path: ^internal/policy/guest\.go$
+        linters:
+          - gosec
+        text: "G101"
+      # 한국어 주석은 이름 뒤에 조사를 붙여 쓴다. 주석이 없는 내보낸 이름은 그대로 잡는다.
+      - linters:
+          - revive
+        text: "should be of the form"
+      # docs:exclusions:end
