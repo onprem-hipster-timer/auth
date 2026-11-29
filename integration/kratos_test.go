@@ -5,7 +5,6 @@ package integration
 import (
 	"encoding/json"
 	"net/http"
-	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -35,29 +34,45 @@ func newSettingsFlow(t *testing.T, token string) string {
 	return flow.ID
 }
 
-// recoveryCode는 Kratos 관리 API의 courier 메시지에서 email로 보낸 마지막 복구 코드를 읽는다
-func recoveryCode(t *testing.T, email string) string {
+// mailSink는 통합 테스트의 SMTP 수신 서버(mailpit)의 HTTP API다
+const mailSink = "http://127.0.0.1:8025"
+
+// getJSON은 url의 JSON 응답을 out에 읽는다
+func getJSON(t *testing.T, url string, out any) {
 	t.Helper()
-	resp, err := client.Get("http://127.0.0.1:4434/admin/courier/messages?recipient=" + url.QueryEscape(email))
+	resp, err := client.Get(url)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	var messages []struct {
-		Body         string `json:"body"`
-		TemplateType string `json:"template_type"`
+	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+		t.Fatalf("%s: %v", url, err)
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&messages); err != nil {
-		t.Fatal(err)
-	}
-	for _, m := range messages {
-		if m.TemplateType == "recovery_code_valid" {
-			if code := regexp.MustCompile(`\b[0-9]{6}\b`).FindString(m.Body); code != "" {
+}
+
+// recoveryCode는 Kratos courier가 SMTP로 보내 수신 서버가 받은 email의 메일에서 복구 코드를 읽는다. 메일이 올 때까지 20초 기다린다
+func recoveryCode(t *testing.T, email string) string {
+	t.Helper()
+	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
+		var list struct {
+			Messages []struct {
+				ID string
+				To []struct{ Address string }
+			}
+		}
+		getJSON(t, mailSink+"/api/v1/messages", &list)
+		for _, m := range list.Messages {
+			if len(m.To) != 1 || m.To[0].Address != email {
+				continue
+			}
+			var message struct{ Text string }
+			getJSON(t, mailSink+"/api/v1/message/"+m.ID, &message)
+			if code := regexp.MustCompile(`\b[0-9]{6}\b`).FindString(message.Text); code != "" {
 				return code
 			}
 		}
 	}
-	t.Fatalf("복구 코드 메시지가 없음: %+v", messages)
+	t.Fatalf("%s로 보낸 복구 코드 메일이 수신 서버에 없음", email)
 	return ""
 }
 
@@ -180,7 +195,7 @@ func TestEnvoyWithKratos(t *testing.T) {
 		}
 	})
 
-	t.Run("메일 복구 코드로 만든 세션은 비밀번호를 바꾸고, 바꾼 비밀번호로 로그인한다", func(t *testing.T) {
+	t.Run("Kratos courier가 SMTP로 보낸 복구 코드로 만든 세션은 비밀번호를 바꾸고, 바꾼 비밀번호로 로그인한다", func(t *testing.T) {
 		flow := newFlow(t, "recovery")
 		sent := submit(t, "/identity/self-service/recovery?flow="+flow, nil, `{"method":"code","email":"`+email+`"}`)
 		if sent.status != 200 {

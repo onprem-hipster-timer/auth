@@ -23,7 +23,7 @@ updates:
           - "minor"
           - "patch"
 
-  # deploy/compose.yaml의 이미지(envoy, kratos, hydra)와 integration/compose.yaml의 golang 이미지. 태그와 digest를 함께 올린다.
+  # deploy/compose.yaml의 이미지(envoy, kratos, hydra)와 integration/compose.yaml·compose.override.yaml의 이미지(golang, mailpit). 태그와 digest를 함께 올린다.
   # policy 이미지는 POLICY_IMAGE 변수라 올리지 않는다
   - package-ecosystem: "docker-compose"
     directories:
