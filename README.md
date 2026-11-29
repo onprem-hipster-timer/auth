@@ -57,6 +57,35 @@ flowchart TB
 - **토큰 방식**(쿠키 미사용)으로 동작합니다. 클라이언트는 Kratos의 API 플로우와 세션 토큰을 사용합니다.
 <!-- docs:end -->
 
+## 프로젝트 구조
+
+<!-- structure:start -->
+```text
+auth/
+├── cmd/
+│   ├── policy/           # policy 서비스 실행 파일(ext_proc gRPC 서버)
+│   ├── envoyconfig/      # Envoy 설정 파일 생성
+│   └── docgen/           # 문서에 들어가는 표 생성
+├── internal/
+│   ├── policy/           # 요청 검사, 요청 제한, 접근 기록
+│   └── layout/           # 주소, 포트, 경로, Envoy 제한 값
+├── deploy/               # 배포 파일
+│   ├── compose.yaml      # 컨테이너 구성
+│   ├── env.example       # 설정 항목
+│   ├── envoy.json        # Envoy 설정(생성 파일)
+│   ├── kratos/           # Kratos 설정, identity schema
+│   └── hydra/            # Hydra 설정
+├── integration/          # 통합 테스트(실제 Envoy, Kratos, Hydra)
+├── docs/                 # 문서
+│   ├── operate/          # 적용 가이드
+│   ├── contribute/       # 기여 가이드
+│   └── _generated/       # 표(생성 파일)
+├── .github/              # CI, 의존성 자동 갱신
+├── .golangci.yml         # 린터 설정
+└── mkdocs.yml            # 문서 사이트 설정
+```
+<!-- structure:end -->
+
 ## 문서
 
 - [적용 가이드](docs/operate/running.md) (설치, 설정, 운영)

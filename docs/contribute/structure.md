@@ -2,30 +2,13 @@
 
 ## 디렉터리
 
-| 경로 | 내용 |
-| --- | --- |
-| `cmd/policy` | policy 서비스의 진입점. 환경 변수를 읽고 ext_proc gRPC 서버를 실행합니다 |
-| `cmd/envoyconfig` | Envoy 설정 파일(`deploy/envoy.json`)을 생성합니다 |
-| `cmd/docgen` | 문서에 들어가는 표(`docs/_generated/`)를 생성합니다 |
-| `internal/layout` | 여러 실행 파일이 공유하는 주소, 포트, 경로, Envoy 제한 값 |
-| `internal/policy` | ext_proc 서버와 검사 규칙 |
-| `deploy/` | 배포 파일. Compose 파일, 환경 변수 예시(`env.example`), Kratos와 Hydra 설정, identity schema, Envoy 설정 |
-| `integration/` | 통합 테스트. `deploy/compose.yaml`에 테스트용 값을 적용해 실행합니다 |
-| `docs/`, `mkdocs.yml` | 문서 사이트 |
-| `requirements-docs.in`, `requirements-docs.txt` | 문서 빌드 도구와 고정된 버전 |
-| `.github/workflows/ci.yml` | CI |
-| `.github/dependabot.yml` | 의존성 자동 갱신 |
+{%
+   include-markdown "../../README.md"
+   start="<!-- structure:start -->"
+   end="<!-- structure:end -->"
+%}
 
-## 프로세스
-
-| 프로세스 | 관련 파일 | 역할 |
-| --- | --- | --- |
-| Envoy | `deploy/envoy.json` | 요청을 받아 policy 서비스의 검사를 거친 뒤 Kratos나 Hydra로 전달합니다 |
-| policy 서비스 | `cmd/policy`, `internal/policy` | Kratos로 가는 요청을 검사하고, 메일 제출 훅을 호출하고, 접근 기록을 남깁니다 |
-| Kratos | `deploy/kratos/` | 계정과 셀프서비스 플로우, 메일 발송 |
-| Hydra | `deploy/hydra/` | OAuth 2.0, OpenID Connect |
-
-요청이 처리되는 과정은 [구성과 요청 경로](../operate/architecture.md)를 참고하세요.
+각 프로세스의 역할과 요청 처리 과정은 [구성과 요청 경로](../operate/architecture.md)를 참고하세요.
 
 ## 요청 제한 저장소
 
