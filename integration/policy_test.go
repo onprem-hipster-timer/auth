@@ -88,7 +88,7 @@ func (u *upstream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			time.Sleep(14500 * time.Millisecond)
 			fallthrough
 		case "guest":
-			_, _ = w.Write([]byte(`{"identity":{"id":"guest-1","schema_id":"guest"},"authentication_methods":[{"method":"password"}]}`))
+			_, _ = w.Write([]byte(`{"identity":{"id":"guest-1","schema_id":"guest","traits":{"handle":"g1@guest.invalid","name":"민수"}},"authentication_methods":[{"method":"password"}]}`))
 			return
 		}
 	}
