@@ -2,6 +2,7 @@ package policy
 
 import (
 	"fmt"
+	"log"
 	"net/netip"
 	"strconv"
 	"strings"
@@ -16,10 +17,15 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
-// 제출은 키(메서드와 클라이언트 IP)마다 지난 submitWindow 안에 submitLimit번까지 받는다
+// 제출은 키마다 지난 submitWindow 안에 한도만큼 받는다. 키와 한도는 셋이다
+//   - 메서드와 클라이언트 IP: submitLimit번
+//   - 메서드, 클라이언트 IP, 제출 경로, 식별자(normalizeIdentifier): identifierSubmitLimit번
+//   - 메서드와 설정 제출 세션의 identity(identity id가 없으면 클라이언트 IP): settingsSubmitLimit번
 const (
-	submitLimit  = 60
-	submitWindow = 60 * time.Second
+	submitLimit           = 60
+	identifierSubmitLimit = 5
+	settingsSubmitLimit   = 10
+	submitWindow          = 60 * time.Second
 )
 
 // counted는 클라이언트 IP마다 세는 제출인지 답한다. POST·PUT·PATCH·DELETE는 모든 경로를 세되 설정 제출은 세지 않고,
@@ -48,7 +54,7 @@ func clientIP(headers *corev3.HeaderMap, attributes map[string]*structpb.Struct)
 	return address
 }
 
-// SubmitLimiter는 키마다 지난 submitWindow 안의 제출 시각을 기억해 submitLimit번까지 받는다.
+// SubmitLimiter는 키마다 지난 submitWindow 안의 제출 시각을 기억해 한도만큼 받는다.
 // 받은 제출만 센다(거절한 제출은 세지 않는다)
 type SubmitLimiter struct {
 	mu       sync.Mutex
@@ -61,9 +67,9 @@ func NewSubmitLimiter() *SubmitLimiter {
 	return &SubmitLimiter{now: time.Now, requests: map[string][]time.Time{}}
 }
 
-// record는 key로 제출 하나를 센다. 한도 안이면 allowed가 true다. resetAfter는 창 안의 가장 오래된 제출이
+// record는 key로 제출 하나를 센다. limit번 안이면 allowed가 true다. resetAfter는 창 안의 가장 오래된 제출이
 // 창을 벗어날 때까지 남은 초를 버림해 1을 더한 값이다
-func (l *SubmitLimiter) record(key string) (allowed bool, resetAfter int) {
+func (l *SubmitLimiter) record(key string, limit int) (allowed bool, resetAfter int) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
@@ -80,7 +86,7 @@ func (l *SubmitLimiter) record(key string) (allowed bool, resetAfter int) {
 	for len(times) > 0 && !inWindow(times[0], now) {
 		times = times[1:]
 	}
-	allowed = len(times) < submitLimit
+	allowed = len(times) < limit
 	if allowed {
 		times = append(times, now)
 	}
@@ -94,13 +100,23 @@ func inWindow(t, now time.Time) bool {
 
 const rateLimitedJSON = `{"detail":"요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요.","retry_after":%d}`
 
-func rateLimited(resetAfter int) *extprocv3.ProcessingResponse {
+// refusal은 key로 제출 하나를 세고, limit번을 넘으면 429 응답을 돌려준다
+func (l *SubmitLimiter) refusal(key string, limit int) *extprocv3.ProcessingResponse {
+	allowed, resetAfter := l.record(key, limit)
+	if allowed {
+		return nil
+	}
+	log.Printf("요청 한도(%d초에 %d번)를 넘은 제출을 거절함", int(submitWindow.Seconds()), limit)
+	return rateLimited(resetAfter, limit)
+}
+
+func rateLimited(resetAfter, limit int) *extprocv3.ProcessingResponse {
 	reset := strconv.Itoa(resetAfter)
 	var headers []*corev3.HeaderValueOption
 	for _, h := range [][2]string{
 		{"content-type", "application/json"},
 		{"retry-after", reset},
-		{"x-ratelimit-limit", strconv.Itoa(submitLimit)},
+		{"x-ratelimit-limit", strconv.Itoa(limit)},
 		{"x-ratelimit-remaining", "0"},
 		{"x-ratelimit-reset", reset},
 	} {

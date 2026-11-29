@@ -25,7 +25,7 @@ func newTestLimiter() (*SubmitLimiter, *clock) {
 func recordTimes(l *SubmitLimiter, key string, n int) int {
 	allowed := 0
 	for range n {
-		if ok, _ := l.record(key); ok {
+		if ok, _ := l.record(key, submitLimit); ok {
 			allowed++
 		}
 	}
@@ -38,13 +38,13 @@ func TestSubmitLimiter(t *testing.T) {
 		if n := recordTimes(l, "k", 60); n != 60 {
 			t.Fatalf("받은 수 %d", n)
 		}
-		if ok, reset := l.record("k"); ok || reset != 61 {
+		if ok, reset := l.record("k", submitLimit); ok || reset != 61 {
 			t.Fatalf("61번째: %v, %d", ok, reset)
 		}
 	})
 	t.Run("처음 받은 제출의 다시 할 때까지 남은 초는 61이다", func(t *testing.T) {
 		l, _ := newTestLimiter()
-		if ok, reset := l.record("k"); !ok || reset != 61 {
+		if ok, reset := l.record("k", submitLimit); !ok || reset != 61 {
 			t.Fatalf("첫 제출: %v, %d", ok, reset)
 		}
 	})
@@ -52,7 +52,7 @@ func TestSubmitLimiter(t *testing.T) {
 		l, c := newTestLimiter()
 		recordTimes(l, "k", 60)
 		c.t = c.t.Add(10500 * time.Millisecond)
-		if ok, reset := l.record("k"); ok || reset != 50 {
+		if ok, reset := l.record("k", submitLimit); ok || reset != 50 {
 			t.Fatalf("거절: %v, %d", ok, reset)
 		}
 	})
@@ -61,7 +61,7 @@ func TestSubmitLimiter(t *testing.T) {
 		start := c.t
 		recordTimes(l, "k", 60)
 		c.t = start.Add(submitWindow - time.Millisecond)
-		if ok, reset := l.record("k"); ok || reset != 1 {
+		if ok, reset := l.record("k", submitLimit); ok || reset != 1 {
 			t.Fatalf("59.999초: %v, %d", ok, reset)
 		}
 		c.t = start.Add(submitWindow)
@@ -96,15 +96,15 @@ func TestSubmitLimiter(t *testing.T) {
 	t.Run("한 키가 한도에 닿아도 다른 키는 받는다", func(t *testing.T) {
 		l, _ := newTestLimiter()
 		recordTimes(l, "a", 61)
-		if ok, _ := l.record("b"); !ok {
+		if ok, _ := l.record("b", submitLimit); !ok {
 			t.Fatal("다른 키를 거절함")
 		}
 	})
 	t.Run("창을 벗어난 키는 창 길이만큼 지난 뒤 다른 키를 셀 때 지운다", func(t *testing.T) {
 		l, c := newTestLimiter()
-		l.record("a")
+		l.record("a", submitLimit)
 		c.t = c.t.Add(submitWindow)
-		l.record("b")
+		l.record("b", submitLimit)
 		if _, ok := l.requests["a"]; ok || len(l.requests) != 1 {
 			t.Fatalf("남은 키: %v", l.requests)
 		}

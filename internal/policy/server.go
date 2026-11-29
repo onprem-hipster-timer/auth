@@ -169,9 +169,8 @@ func (s *Server) onRequestBody(r *request, body []byte) *extprocv3.ProcessingRes
 // check는 요청을 검사해 넘기지 않을 요청이면 거절 응답을, 넘길 요청이면 넘길 본문을 돌려준다
 func (s *Server) check(r *request, body []byte) (refusal *extprocv3.ProcessingResponse, forwarded []byte) {
 	if s.Limiter != nil && counted(r) {
-		if allowed, resetAfter := s.Limiter.record(r.method + " " + r.clientIP); !allowed {
-			log.Printf("요청 한도(%d초에 %d번)를 넘은 제출을 거절함", int(submitWindow.Seconds()), submitLimit)
-			return rateLimited(resetAfter), nil
+		if refusal := s.Limiter.refusal(r.method+" "+r.clientIP, submitLimit); refusal != nil {
+			return refusal, nil
 		}
 	}
 	if r.readsBody() && !readableBody(r.contentType, body) {
