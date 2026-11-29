@@ -168,7 +168,7 @@ func (s *Server) onRequestBody(r *request, body []byte) *extprocv3.ProcessingRes
 func (s *Server) check(r *request, body []byte) (refusal *extprocv3.ProcessingResponse, forwarded []byte) {
 	if s.Limiter != nil && counted(r) {
 		if allowed, resetAfter := s.Limiter.record(r.method + " " + r.clientIP); !allowed {
-			log.Printf("요청 한도를 넘은 제출을 거절함: %d/%d", submitLimit, submitLimit)
+			log.Printf("요청 한도(%d초에 %d번)를 넘은 제출을 거절함", int(submitWindow.Seconds()), submitLimit)
 			return rateLimited(resetAfter), nil
 		}
 	}
