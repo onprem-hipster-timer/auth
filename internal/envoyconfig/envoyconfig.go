@@ -62,7 +62,12 @@ const (
 )
 
 // Settings는 배포마다 다른 Envoy 설정 값이다. 빈 값이면 deploy/envoy.json과 같은 설정을 만든다.
-type Settings struct{}
+type Settings struct {
+	// OriginHeader가 비어 있지 않으면 공개 리스너는 OriginHeader 헤더의 값이 OriginValue인 요청만 처리하고, 그 밖의
+	// 요청에는 403으로 응답한다(layout.HealthPath 제외). Kratos와 Hydra로 전달하기 전에 이 헤더를 제거한다.
+	// OriginHeader는 소문자다
+	OriginHeader, OriginValue string
+}
 
 // Render는 s로 만든 부트스트랩 설정을 들여쓴 JSON으로 반환한다.
 func Render(s Settings) ([]byte, error) {
@@ -78,10 +83,10 @@ func Render(s Settings) ([]byte, error) {
 	return indented.Bytes(), nil
 }
 
-func bootstrap(Settings) *bootstrapv3.Bootstrap {
+func bootstrap(s Settings) *bootstrapv3.Bootstrap {
 	return &bootstrapv3.Bootstrap{
 		StaticResources: &bootstrapv3.Bootstrap_StaticResources{
-			Listeners: []*listenerv3.Listener{listener()},
+			Listeners: []*listenerv3.Listener{listener(s)},
 			Clusters: []*clusterv3.Cluster{
 				kratosCluster(),
 				hydraCluster(),
@@ -91,21 +96,25 @@ func bootstrap(Settings) *bootstrapv3.Bootstrap {
 	}
 }
 
-func listener() *listenerv3.Listener {
+func listener(s Settings) *listenerv3.Listener {
+	// policy 서비스에 묻는 ext_proc보다 앞에서 응답한다
+	filters := []*hcmv3.HttpFilter{{Name: "envoy.filters.http.health_check", ConfigType: typed(healthEndpoint())}}
+	if s.OriginHeader != "" {
+		filters = append(filters, originFilter(s.OriginHeader, s.OriginValue))
+	}
+	filters = append(filters,
+		&hcmv3.HttpFilter{Name: bufferFilter, ConfigType: typed(&bufferv3.Buffer{
+			MaxRequestBytes: wrapperspb.UInt32(layout.KratosMaxRequestBytes),
+		})},
+		&hcmv3.HttpFilter{Name: "envoy.filters.http.ext_proc", ConfigType: typed(extProc())},
+		&hcmv3.HttpFilter{Name: "envoy.filters.http.router", ConfigType: typed(&routerv3.Router{SuppressEnvoyHeaders: true})},
+	)
 	manager := &hcmv3.HttpConnectionManager{
 		StatPrefix:     ingressName,
 		NormalizePath:  wrapperspb.Bool(true),
 		RequestTimeout: durationpb.New(layout.RequestTimeout),
-		RouteSpecifier: &hcmv3.HttpConnectionManager_RouteConfig{RouteConfig: routes()},
-		HttpFilters: []*hcmv3.HttpFilter{
-			// policy 서비스에 묻는 ext_proc보다 앞에서 응답한다
-			{Name: "envoy.filters.http.health_check", ConfigType: typed(healthEndpoint())},
-			{Name: bufferFilter, ConfigType: typed(&bufferv3.Buffer{
-				MaxRequestBytes: wrapperspb.UInt32(layout.KratosMaxRequestBytes),
-			})},
-			{Name: "envoy.filters.http.ext_proc", ConfigType: typed(extProc())},
-			{Name: "envoy.filters.http.router", ConfigType: typed(&routerv3.Router{SuppressEnvoyHeaders: true})},
-		},
+		RouteSpecifier: &hcmv3.HttpConnectionManager_RouteConfig{RouteConfig: routes(s)},
+		HttpFilters:    filters,
 	}
 	return &listenerv3.Listener{
 		Name:    ingressName,
@@ -119,20 +128,24 @@ func listener() *listenerv3.Listener {
 	}
 }
 
-func routes() *routev3.RouteConfiguration {
+func routes(s Settings) *routev3.RouteConfiguration {
 	hydra := route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: "/"}}, hydraName)
 	// Hydra로 가는 요청은 본문을 모으지 않고 그대로 흘려 넘긴다
 	hydra.TypedPerFilterConfig = map[string]*anypb.Any{
 		bufferFilter: mustAny(&bufferv3.BufferPerRoute{Override: &bufferv3.BufferPerRoute_Disabled{Disabled: true}}),
 	}
 	list := []*routev3.Route{settingsSubmitRoute(), kratosRoute(), hydra}
+	host := &routev3.VirtualHost{
+		Name:    "all",
+		Domains: []string{"*"},
+		Routes:  list,
+	}
+	if s.OriginHeader != "" {
+		host.RequestHeadersToRemove = []string{s.OriginHeader}
+	}
 	return &routev3.RouteConfiguration{
-		Name: ingressName,
-		VirtualHosts: []*routev3.VirtualHost{{
-			Name:    "all",
-			Domains: []string{"*"},
-			Routes:  list,
-		}},
+		Name:         ingressName,
+		VirtualHosts: []*routev3.VirtualHost{host},
 	}
 }
 

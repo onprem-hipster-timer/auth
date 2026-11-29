@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/onprem-hipster-timer/auth/internal/layout"
+	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
 var envoyURL = "http://127.0.0.1:" + strconv.Itoa(layout.ListenPort)
@@ -112,8 +113,24 @@ func doQuietly(t *testing.T, method, path, contentType, body string) reply {
 	return send(t, method, path, header, body)
 }
 
-// send는 header를 붙여 t의 컨텍스트로 Envoy에 요청한다.
+// originHeader는 ORIGIN_HEADER_NAME을 설정한 실행(compose.features.yaml)에서 send가 모든 요청에 붙이는 헤더다.
+var originHeader = policy.OriginHeaderNameEnv.Value()
+
+// send는 header를 붙여 t의 컨텍스트로 Envoy에 요청한다. originHeader가 있고 header에 그 헤더가 없으면
+// ORIGIN_HEADER_VALUE 값으로 붙인다.
 func send(t *testing.T, method, path string, header http.Header, body string) reply {
+	if originHeader != "" && header.Values(originHeader) == nil {
+		header = header.Clone()
+		if header == nil {
+			header = http.Header{}
+		}
+		header.Set(originHeader, policy.OriginHeaderValueEnv.Value())
+	}
+	return sendRaw(t, method, path, header, body)
+}
+
+// sendRaw는 header만 붙여 t의 컨텍스트로 Envoy에 요청한다.
+func sendRaw(t *testing.T, method, path string, header http.Header, body string) reply {
 	req, err := http.NewRequestWithContext(t.Context(), method, envoyURL+path, strings.NewReader(body))
 	if err != nil {
 		return reply{err: err}

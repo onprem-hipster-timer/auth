@@ -97,7 +97,11 @@ const configDir = "/config"
 // writeConfig는 Envoy 설정을 dir/envoy.json에 쓴다. 같은 디렉터리의 임시 파일에 쓴 뒤 이름을 바꿔, 읽는 쪽이 쓰는 중인 파일을
 // 읽지 않게 한다.
 func writeConfig(dir string) error {
-	out, err := envoyconfig.Render(envoyconfig.Settings{})
+	settings, err := envoyconfig.FromEnv()
+	if err != nil {
+		return err
+	}
+	out, err := envoyconfig.Render(settings)
 	if err != nil {
 		return err
 	}

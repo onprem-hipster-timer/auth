@@ -31,3 +31,5 @@
 | `KRATOS_GUEST_SCHEMA_ID` | 아니요 | `guest` | 게스트 계정의 Kratos identity schema id |
 | `TURNSTILE_SECRET_KEY` | 아니요 | 없음 | Turnstile 비밀 키 |
 | `TURNSTILE_VERIFY_URL` | 아니요 | 없음 | Turnstile 토큰 검증 주소. 비워 두면 기본 주소를 사용한다 |
+| `ORIGIN_HEADER_NAME` | 아니요 | 없음 | 앞단 프록시가 모든 요청에 붙이는 헤더의 이름. 설정하면 이 헤더가 없거나 값이 다른 요청에 403으로 응답한다 |
+| `ORIGIN_HEADER_VALUE` | 아니요 | 없음 | ORIGIN_HEADER_NAME 헤더에 요구하는 값 |

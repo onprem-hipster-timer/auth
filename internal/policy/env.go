@@ -87,6 +87,21 @@ var (
 	}
 )
 
+// policy 이미지가 Envoy 설정을 생성할 때(cmd/policy config) 읽는 환경 변수.
+var (
+	OriginHeaderNameEnv = EnvVar{
+		Name: "ORIGIN_HEADER_NAME",
+		Effect: "Envoy가 모든 요청에 요구하는 헤더의 이름. 설정하면 이 헤더의 값이 `" + "ORIGIN_HEADER_VALUE" + "`와 정확히 같지 않은 요청에 " +
+			"policy 서비스를 호출하지 않고 403으로 응답하며(`/healthz` 제외), Kratos와 Hydra로 전달하기 전에 이 헤더를 제거한다. " +
+			"`ORIGIN_HEADER_VALUE`와 함께 설정해야 한다. 헤더 이름으로 사용할 수 없는 값이면 실행되지 않는다",
+	}
+	OriginHeaderValueEnv = EnvVar{
+		Name: "ORIGIN_HEADER_VALUE",
+		Effect: "`ORIGIN_HEADER_NAME` 헤더에 요구하는 값. `ORIGIN_HEADER_NAME`과 함께 설정해야 한다. " +
+			"헤더 값으로 사용할 수 없는 값이면 실행되지 않는다",
+	}
+)
+
 // EnvVars는 policy 서비스가 읽는 환경 변수 전부다.
 var EnvVars = []EnvVar{
 	MailSubmitHookURLEnv,
@@ -102,6 +117,12 @@ var EnvVars = []EnvVar{
 	GuestSchemaIDEnv,
 	TurnstileSecretKeyEnv,
 	TurnstileVerifyURLEnv,
+}
+
+// ConfigEnvVars는 policy 이미지가 Envoy 설정을 생성할 때(cmd/policy config) 읽는 환경 변수 전부다.
+var ConfigEnvVars = []EnvVar{
+	OriginHeaderNameEnv,
+	OriginHeaderValueEnv,
 }
 
 // Value는 환경 변수의 값이다. 없으면 Default다(빈 값으로 두면 빈 값이다).

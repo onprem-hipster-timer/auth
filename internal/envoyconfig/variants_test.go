@@ -15,6 +15,7 @@ var variantsDir = flag.String("variants", "", "환경 변수 조합별 설정을
 // variants는 envoy --mode validate로 검사할 설정 조합이다.
 var variants = map[string]Settings{
 	"default": {},
+	"origin":  {OriginHeader: "x-origin-verify", OriginValue: "variant-origin-value"},
 }
 
 func TestVariants(t *testing.T) {

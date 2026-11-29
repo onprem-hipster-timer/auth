@@ -1,17 +1,19 @@
 <!-- go run ./cmd/docgen docs/_generated 가 만든다. 손으로 고치지 않는다 -->
 
-| 이름 | 기본값 | 설명 |
-| --- | --- | --- |
-| `MAIL_SUBMIT_HOOK_URL` | 없음 | 메일 발송이 필요한 요청이 성공했을 때 POST 요청(본문 `{}`)을 보낼 URL. 설정하지 않으면 호출하지 않는다. 시작 시 검증하지 않는다. 연결할 수 없거나 2xx 이외의 응답이 오면 `메일 제출 훅 요청 실패` 로그를 남기며 클라이언트 응답에는 영향이 없다 |
-| `MAIL_SUBMIT_HOOK_HEADER` | 없음 | 메일 제출 훅 요청에 추가할 헤더(`이름: 값` 형식). 설정하지 않으면 추가하지 않는다. 형식이 잘못되면 실행되지 않는다 |
-| `CLIENT_IP_HEADER` | 없음 | 클라이언트 주소가 담긴 요청 헤더의 이름. 요청 제한과 접근 기록에서 이 헤더의 값을 클라이언트 주소로 사용한다. 값이 쉼표로 구분되어 있으면 마지막 항목을 사용한다. 설정하지 않으면 요청 헤더를 신뢰하지 않고 Envoy에 연결한 상대의 주소를 사용한다. 요청에 해당 헤더가 없거나 마지막 항목이 비어 있는 경우에도 마찬가지다. 헤더 이름으로 사용할 수 없는 값이면 실행되지 않는다 |
-| `KRATOS_FORWARD_HEADERS` | 없음 | Kratos로 전달할 클라이언트 주소 헤더 이름(쉼표로 구분, 대소문자 구분 없음). policy 서비스는 x-forwarded-for, true-client-ip, x-real-ip, cf-connecting-ip, cf-ipcity, cf-ipcountry 중 지정하지 않은 헤더를 제거한다. 설정하지 않으면 모두 제거한다. 이 목록에 없는 이름이나 빈 항목이 있으면 실행되지 않는다 |
-| `RATE_LIMIT_ENABLED` | `true` | 요청 제한 사용 여부. `true`, `false`, `1`, `0` 등을 지정한다. 해석할 수 없는 값이면 실행되지 않는다 |
-| `RATE_LIMIT_PER_IP` | `60` | 메서드, 클라이언트 IP 단위 요청 제한의 집계 기간당 허용 횟수. 1 이상의 정수를 지정한다. 해석할 수 없거나 1보다 작은 값이면 실행되지 않는다 |
-| `RATE_LIMIT_PER_IDENTIFIER` | `5` | 메서드, 클라이언트 IP, 제출 경로, 식별자 단위 요청 제한의 집계 기간당 허용 횟수. 1 이상의 정수를 지정한다. 해석할 수 없거나 1보다 작은 값이면 실행되지 않는다 |
-| `RATE_LIMIT_PER_IDENTITY` | `10` | 메서드, 설정 변경 세션의 identity 단위 요청 제한의 집계 기간당 허용 횟수. 1 이상의 정수를 지정한다. 해석할 수 없거나 1보다 작은 값이면 실행되지 않는다 |
-| `RATE_LIMIT_WINDOW_SECONDS` | `60` | 요청 제한의 집계 기간(초). 세 요청 제한에 함께 적용한다. 1 이상의 정수를 지정한다. 해석할 수 없거나 1보다 작은 값이면 실행되지 않는다 |
-| `GUEST_ENABLED` | `false` | 게스트 기능 사용 여부. `true`, `false`, `1`, `0` 등을 지정한다. 해석할 수 없는 값이면 실행되지 않는다 |
-| `KRATOS_GUEST_SCHEMA_ID` | `guest` | 게스트 계정의 Kratos identity schema id. 게스트 기능을 활성화한 상태에서 빈 값으로 지정하면 실행되지 않는다 |
-| `TURNSTILE_SECRET_KEY` | 없음 | Turnstile siteverify에 전송하는 비밀 키. 게스트 기능을 활성화한 상태에서 설정하지 않으면 실행되지 않는다 |
-| `TURNSTILE_VERIFY_URL` | `https://challenges.cloudflare.com/turnstile/v0/siteverify` | Turnstile 토큰을 검증하는 siteverify 주소. 게스트 기능을 활성화했을 때만 사용한다. 시작 시 검증하지 않는다. 연결할 수 없는 주소이면 게스트 요청마다 `guest_verification_unavailable`로 응답하고 `Turnstile 확인 실패` 로그를 남긴다 |
+| 이름 | 읽는 곳 | 기본값 | 설명 |
+| --- | --- | --- | --- |
+| `MAIL_SUBMIT_HOOK_URL` | policy 서비스 | 없음 | 메일 발송이 필요한 요청이 성공했을 때 POST 요청(본문 `{}`)을 보낼 URL. 설정하지 않으면 호출하지 않는다. 시작 시 검증하지 않는다. 연결할 수 없거나 2xx 이외의 응답이 오면 `메일 제출 훅 요청 실패` 로그를 남기며 클라이언트 응답에는 영향이 없다 |
+| `MAIL_SUBMIT_HOOK_HEADER` | policy 서비스 | 없음 | 메일 제출 훅 요청에 추가할 헤더(`이름: 값` 형식). 설정하지 않으면 추가하지 않는다. 형식이 잘못되면 실행되지 않는다 |
+| `CLIENT_IP_HEADER` | policy 서비스 | 없음 | 클라이언트 주소가 담긴 요청 헤더의 이름. 요청 제한과 접근 기록에서 이 헤더의 값을 클라이언트 주소로 사용한다. 값이 쉼표로 구분되어 있으면 마지막 항목을 사용한다. 설정하지 않으면 요청 헤더를 신뢰하지 않고 Envoy에 연결한 상대의 주소를 사용한다. 요청에 해당 헤더가 없거나 마지막 항목이 비어 있는 경우에도 마찬가지다. 헤더 이름으로 사용할 수 없는 값이면 실행되지 않는다 |
+| `KRATOS_FORWARD_HEADERS` | policy 서비스 | 없음 | Kratos로 전달할 클라이언트 주소 헤더 이름(쉼표로 구분, 대소문자 구분 없음). policy 서비스는 x-forwarded-for, true-client-ip, x-real-ip, cf-connecting-ip, cf-ipcity, cf-ipcountry 중 지정하지 않은 헤더를 제거한다. 설정하지 않으면 모두 제거한다. 이 목록에 없는 이름이나 빈 항목이 있으면 실행되지 않는다 |
+| `RATE_LIMIT_ENABLED` | policy 서비스 | `true` | 요청 제한 사용 여부. `true`, `false`, `1`, `0` 등을 지정한다. 해석할 수 없는 값이면 실행되지 않는다 |
+| `RATE_LIMIT_PER_IP` | policy 서비스 | `60` | 메서드, 클라이언트 IP 단위 요청 제한의 집계 기간당 허용 횟수. 1 이상의 정수를 지정한다. 해석할 수 없거나 1보다 작은 값이면 실행되지 않는다 |
+| `RATE_LIMIT_PER_IDENTIFIER` | policy 서비스 | `5` | 메서드, 클라이언트 IP, 제출 경로, 식별자 단위 요청 제한의 집계 기간당 허용 횟수. 1 이상의 정수를 지정한다. 해석할 수 없거나 1보다 작은 값이면 실행되지 않는다 |
+| `RATE_LIMIT_PER_IDENTITY` | policy 서비스 | `10` | 메서드, 설정 변경 세션의 identity 단위 요청 제한의 집계 기간당 허용 횟수. 1 이상의 정수를 지정한다. 해석할 수 없거나 1보다 작은 값이면 실행되지 않는다 |
+| `RATE_LIMIT_WINDOW_SECONDS` | policy 서비스 | `60` | 요청 제한의 집계 기간(초). 세 요청 제한에 함께 적용한다. 1 이상의 정수를 지정한다. 해석할 수 없거나 1보다 작은 값이면 실행되지 않는다 |
+| `GUEST_ENABLED` | policy 서비스 | `false` | 게스트 기능 사용 여부. `true`, `false`, `1`, `0` 등을 지정한다. 해석할 수 없는 값이면 실행되지 않는다 |
+| `KRATOS_GUEST_SCHEMA_ID` | policy 서비스 | `guest` | 게스트 계정의 Kratos identity schema id. 게스트 기능을 활성화한 상태에서 빈 값으로 지정하면 실행되지 않는다 |
+| `TURNSTILE_SECRET_KEY` | policy 서비스 | 없음 | Turnstile siteverify에 전송하는 비밀 키. 게스트 기능을 활성화한 상태에서 설정하지 않으면 실행되지 않는다 |
+| `TURNSTILE_VERIFY_URL` | policy 서비스 | `https://challenges.cloudflare.com/turnstile/v0/siteverify` | Turnstile 토큰을 검증하는 siteverify 주소. 게스트 기능을 활성화했을 때만 사용한다. 시작 시 검증하지 않는다. 연결할 수 없는 주소이면 게스트 요청마다 `guest_verification_unavailable`로 응답하고 `Turnstile 확인 실패` 로그를 남긴다 |
+| `ORIGIN_HEADER_NAME` | config(Envoy 설정 생성) | 없음 | Envoy가 모든 요청에 요구하는 헤더의 이름. 설정하면 이 헤더의 값이 `ORIGIN_HEADER_VALUE`와 정확히 같지 않은 요청에 policy 서비스를 호출하지 않고 403으로 응답하며(`/healthz` 제외), Kratos와 Hydra로 전달하기 전에 이 헤더를 제거한다. `ORIGIN_HEADER_VALUE`와 함께 설정해야 한다. 헤더 이름으로 사용할 수 없는 값이면 실행되지 않는다 |
+| `ORIGIN_HEADER_VALUE` | config(Envoy 설정 생성) | 없음 | `ORIGIN_HEADER_NAME` 헤더에 요구하는 값. `ORIGIN_HEADER_NAME`과 함께 설정해야 한다. 헤더 값으로 사용할 수 없는 값이면 실행되지 않는다 |

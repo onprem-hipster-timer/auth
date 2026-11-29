@@ -175,13 +175,18 @@ func submitPaths() [][]string {
 }
 
 func env() [][]string {
-	rows := [][]string{{"이름", "기본값", "설명"}}
-	for _, v := range policy.EnvVars {
-		def := "없음"
-		if v.Default != "" {
-			def = code(v.Default)
+	rows := [][]string{{"이름", "읽는 곳", "기본값", "설명"}}
+	for _, list := range []struct {
+		reader string
+		vars   []policy.EnvVar
+	}{{policyName, policy.EnvVars}, {"config(Envoy 설정 생성)", policy.ConfigEnvVars}} {
+		for _, v := range list.vars {
+			def := "없음"
+			if v.Default != "" {
+				def = code(v.Default)
+			}
+			rows = append(rows, []string{code(v.Name), list.reader, def, v.Effect})
 		}
-		rows = append(rows, []string{code(v.Name), def, v.Effect})
 	}
 	return rows
 }
