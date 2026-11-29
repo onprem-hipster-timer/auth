@@ -18,7 +18,7 @@ policy 서비스의 검사 규칙은 `internal/policy`의 `CheckSteps`에 순서
 - 경로는 `r.submitPath`(쿼리 문자열을 떼고 소문자로 바꾸고 끝 슬래시를 뗀 값)를 `internal/layout`의 제출 경로 상수와 비교합니다. 다른 실행 파일도 쓸 경로나 값은 `internal/layout`에 둡니다.
 - 본문은 셀프서비스 제출 경로로 가는 GET 밖의 요청(`readsBody`)에서만 옵니다. 그 밖의 요청에서 `refuse`가 받는 본문은 비어 있습니다.
 - Kratos 응답을 봐야 하면 `onRequestHeaders`에서 그 요청의 응답 단계를 켭니다(`ModeOverride`).
-- 새 환경 변수는 `env.go`의 `EnvVars`에 이름, 기본값, 효과와 함께 넣고 `cmd/policy`에서 그 값으로 읽습니다.
+- 새 환경 변수는 `env.go`의 `EnvVars`에 이름, 기본값, 효과와 함께 넣고 `cmd/policy`에서 그 값으로 읽습니다. 운영자가 정해야 하는 값이면 `deploy/compose.yaml`의 `policy` 서비스와 `deploy/env.example`에도 더합니다.
 - 새 상한이나 한도 같은 값은 숫자를 상수로 둡니다. 여러 실행 파일이 쓰면 `internal/layout`에, policy 서비스만 쓰면 `internal/policy`에 내보낸 상수로 둡니다. 문서에 실을 값이면 [새 값의 표 만들기](#새-값의-표-만들기)를 따릅니다.
 
 ## 3. 테스트 쓰기

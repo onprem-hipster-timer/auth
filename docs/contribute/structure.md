@@ -11,8 +11,8 @@
 | `cmd/docgen` | 문서 사이트의 값 표를 만들어 `docs/_generated/`에 씁니다 |
 | `internal/layout` | 여러 실행 파일이 함께 쓰는 주소, 포트, 경로 접두사, 제출 경로, Envoy의 시간·본문 상한 |
 | `internal/policy` | ext_proc 서버와 검사 규칙 |
-| `deploy/envoy.json` | `cmd/envoyconfig`가 만든 Envoy 설정 |
-| `integration/` | Envoy, Kratos, Hydra 이미지로 돌리는 통합 테스트와 그 compose 파일, Kratos·Hydra 설정 |
+| `deploy/` | 배포 템플릿. compose 파일, 값 예시(`env.example`), Kratos·Hydra 설정과 identity schema, `cmd/envoyconfig`가 만든 `envoy.json` |
+| `integration/` | 통합 테스트. `compose.yaml`이 `deploy/compose.yaml`에 테스트 값(`test.env`)과 덧씌울 것(`compose.override.yaml`)을 얹어 띄웁니다 |
 | `docs/`, `mkdocs.yml` | 이 문서 사이트 |
 | `requirements-docs.in`, `requirements-docs.txt` | 문서 빌드 도구와 그 고정 버전 |
 | `.github/workflows/ci.yml` | CI |
@@ -23,9 +23,9 @@
 | 프로세스 | 코드 | 역할 |
 | --- | --- | --- |
 | Envoy | `deploy/envoy.json` | 요청을 받아 policy 서비스에 묻고 Kratos나 Hydra로 넘깁니다 |
-| policy 서비스 | `cmd/policy`, `internal/policy` | Kratos로 가는 요청을 검사하고, 메일 제출 뒤 courier 잡 실행을 요청하고, 접근 기록을 남깁니다 |
-| Kratos | `integration/kratos/` (테스트 설정) | identity와 셀프서비스 플로우 |
-| Hydra | `integration/hydra/` (테스트 설정) | OAuth 2.0, OpenID Connect |
+| policy 서비스 | `cmd/policy`, `internal/policy` | Kratos로 가는 요청을 검사하고, 메일 제출 뒤 메일 제출 훅을 부르고, 접근 기록을 남깁니다 |
+| Kratos | `deploy/kratos/` | identity와 셀프서비스 플로우, 메일 보내기(courier) |
+| Hydra | `deploy/hydra/` | OAuth 2.0, OpenID Connect |
 
 요청이 지나는 길은 [구성과 요청 경로](../operate/architecture.md)에 있습니다.
 
@@ -35,7 +35,7 @@
 | --- | --- |
 | `server.go` | ext_proc 스트림 처리. 요청 헤더·본문, 응답 헤더·본문 단계마다 할 일 |
 | `check.go` | 검사 단계 `CheckSteps`와 거절 응답 |
-| `headers.go` | Kratos로 넘기는 요청 헤더 |
+| `headers.go` | Kratos로 넘기는 요청 헤더, 헤더 이름 설정 읽기 |
 | `query.go` | 셀프서비스 제출 경로와 쿼리 문자열 검사 |
 | `body.go` | 본문 표현 검사, 식별자 찾기와 맞추기 |
 | `limit.go` | 요청 한도와 클라이언트 IP |
@@ -43,11 +43,11 @@
 | `guest.go` | 게스트 handle 로그인, Turnstile 단계, 게스트 주소 검사 |
 | `turnstile.go` | Turnstile siteverify 호출과 받은 토큰 기록 |
 | `oidc.go` | 소셜 로그인 제출의 `traits.email` 빼기 |
-| `courier.go` | Cloud Run 잡 실행 요청 |
+| `mailhook.go` | 메일 제출 훅 요청 |
 | `audit.go` | 접근 기록 |
 | `env.go` | policy 서비스가 읽는 환경 변수 |
 
-테스트 파일은 같은 이름에 `_test.go`를 붙인 파일입니다(`server_test.go`, `body_test.go`, `query_test.go`, `limit_test.go`, `session_test.go`, `guest_test.go`, `turnstile_test.go`, `oidc_test.go`, `courier_test.go`, `audit_test.go`). `check.go`, `headers.go`, `env.go`의 동작은 ext_proc 스트림으로 보는 다른 파일의 테스트가 확인합니다. 여러 파일이 함께 쓰는 테스트 도우미와 그 파일은 [테스트 쓰기](rules.md#3-테스트-쓰기)에 있습니다.
+테스트 파일은 같은 이름에 `_test.go`를 붙인 파일입니다(`server_test.go`, `body_test.go`, `query_test.go`, `limit_test.go`, `session_test.go`, `guest_test.go`, `turnstile_test.go`, `oidc_test.go`, `mailhook_test.go`, `audit_test.go`, `headers_test.go`). `check.go`, `env.go`의 동작은 ext_proc 스트림으로 보는 다른 파일의 테스트가 확인합니다. 여러 파일이 함께 쓰는 테스트 도우미와 그 파일은 [테스트 쓰기](rules.md#3-테스트-쓰기)에 있습니다.
 
 ## 코드가 따르는 규칙
 
@@ -57,7 +57,7 @@
 
 ### 만든 파일은 손으로 고치지 않는다
 
-`deploy/envoy.json`과 `docs/_generated/`는 생성기가 만듭니다. 바꾸려면 생성기나 그 생성기가 읽는 코드를 고치고 다시 만듭니다. `go test`가 저장소의 파일과 생성 결과를 비교합니다(`cmd/envoyconfig/main_test.go`, `cmd/docgen/main_test.go`).
+`deploy/envoy.json`과 `docs/_generated/`는 생성기가 만듭니다. 바꾸려면 생성기나 그 생성기가 읽는 코드를 고치고, 아래 명령으로 다시 만들어 함께 커밋합니다. 그러지 않으면 `go test`(`cmd/envoyconfig/main_test.go`, `cmd/docgen/main_test.go`)와 CI의 생성 결과 비교 단계가 실패합니다.
 
 ```bash
 go run ./cmd/envoyconfig deploy/envoy.json
@@ -66,7 +66,7 @@ go run ./cmd/docgen docs/_generated
 
 ### 읽기는 표준 라이브러리로 한다
 
-경로, 쿼리 문자열, 폼, 미디어 타입, JSON, IP 주소는 표준 라이브러리(`net/url`, `mime`, `encoding/json/v2`, `net/netip`)로 읽습니다. 직접 쪼개는 파서는 쓰지 않습니다.
+경로, 쿼리 문자열, 폼, 미디어 타입, JSON, IP 주소는 표준 라이브러리(`net/url`, `mime`, `encoding/json/v2`, `net/netip`)로, 헤더 이름은 `golang.org/x/net/http/httpguts`로 읽습니다. 직접 쪼개는 파서는 쓰지 않습니다.
 
 ### 버리는 오류는 코드에 적는다
 
