@@ -118,19 +118,22 @@ func exchange(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, re
 	return resp
 }
 
-func assertUnreadableBody(t *testing.T, resp *extprocv3.ProcessingResponse) {
+// assertResponse는 resp가 want의 상태와 본문, Content-Type: application/json으로 바로 응답하는지 검사한다.
+func assertResponse(t *testing.T, resp *extprocv3.ProcessingResponse, want Response) {
 	t.Helper()
 	immediate := resp.GetImmediateResponse()
-	if immediate == nil {
-		t.Fatalf("바로 답하지 않음: %v", resp)
-	}
-	if immediate.GetStatus().GetCode() != 400 || string(immediate.GetBody()) != unreadableBodyJSON {
-		t.Fatalf("응답이 다름: %v", immediate)
+	if immediate.GetStatus().GetCode() != want.Status || string(immediate.GetBody()) != want.Body {
+		t.Fatalf("%d %s로 응답하지 않음: %v", want.Status, want.Body, resp)
 	}
 	set := immediate.GetHeaders().GetSetHeaders()
 	if len(set) != 1 || set[0].GetHeader().GetKey() != "content-type" || string(set[0].GetHeader().GetRawValue()) != "application/json" {
 		t.Fatalf("헤더가 다름: %v", set)
 	}
+}
+
+func assertUnreadableBody(t *testing.T, resp *extprocv3.ProcessingResponse) {
+	t.Helper()
+	assertResponse(t, resp, invalidRequestBody)
 }
 
 func TestProcessQuery(t *testing.T) {

@@ -211,18 +211,20 @@ func TestProcessAccessRecordNotLogged(t *testing.T) {
 }
 
 func TestProcessAccessRecordMode(t *testing.T) {
-	t.Run("로그인 POST는 응답 헤더를 받고 응답 본문을 버퍼 한도까지 모아 받는다", func(t *testing.T) {
-		resp := exchange(t, open(t, &fakeCourier{}), requestHeaders("POST", "/identity/self-service/login?flow=a", formType, true))
-		mode := resp.GetModeOverride()
-		if mode.GetResponseHeaderMode() != extprocconfigv3.ProcessingMode_SEND || mode.GetResponseBodyMode() != extprocconfigv3.ProcessingMode_BUFFERED_PARTIAL {
-			t.Fatalf("처리 모드: %v", mode)
-		}
-	})
-	t.Run("본문을 모아 받는 가입 POST도 요청 헤더 단계에서 응답 본문을 받게 한다", func(t *testing.T) {
-		resp := exchange(t, open(t, &fakeCourier{}), requestHeaders("POST", "/identity/self-service/registration?flow=a", jsonType, false))
-		mode := resp.GetModeOverride()
-		if mode.GetRequestBodyMode() != extprocconfigv3.ProcessingMode_BUFFERED || mode.GetResponseBodyMode() != extprocconfigv3.ProcessingMode_BUFFERED_PARTIAL {
-			t.Fatalf("처리 모드: %v", mode)
-		}
-	})
+	for _, c := range []struct {
+		name, path, contentType string
+		endOfStream             bool
+		requestBody             extprocconfigv3.ProcessingMode_BodySendMode
+	}{
+		{"본문 없는 로그인 POST는", "/identity/self-service/login?flow=a", formType, true, extprocconfigv3.ProcessingMode_NONE},
+		{"본문을 모아 받는 가입 POST도 요청 헤더 단계에서", "/identity/self-service/registration?flow=a", jsonType, false, extprocconfigv3.ProcessingMode_BUFFERED},
+	} {
+		t.Run(c.name+" 응답 헤더를 받고 응답 본문을 버퍼 한도까지 모아 받는다", func(t *testing.T) {
+			mode := exchange(t, open(t, &fakeCourier{}), requestHeaders("POST", c.path, c.contentType, c.endOfStream)).GetModeOverride()
+			if mode.GetRequestBodyMode() != c.requestBody || mode.GetResponseHeaderMode() != extprocconfigv3.ProcessingMode_SEND ||
+				mode.GetResponseBodyMode() != extprocconfigv3.ProcessingMode_BUFFERED_PARTIAL {
+				t.Fatalf("처리 모드: %v", mode)
+			}
+		})
+	}
 }

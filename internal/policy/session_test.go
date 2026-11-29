@@ -86,9 +86,17 @@ func settingsSubmit(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClie
 
 func assertForbidden(t *testing.T, resp *extprocv3.ProcessingResponse) {
 	t.Helper()
-	immediate := resp.GetImmediateResponse()
-	if immediate.GetStatus().GetCode() != 403 || string(immediate.GetBody()) != settingsForbiddenJSON {
-		t.Fatalf("403으로 답하지 않음: %v", resp)
+	assertResponse(t, resp, settingsForbidden)
+}
+
+// assertRefusedBeforeWhoami는 sessions로 응답하는 whoami에 X-Session-Token token과 body의 설정 제출을 보내면 whoami를
+// 호출하지 않고 403으로 응답하는지 검사한다.
+func assertRefusedBeforeWhoami(t *testing.T, sessions map[string]string, token, body string) {
+	t.Helper()
+	kratos := &whoami{sessions: sessions}
+	assertForbidden(t, settingsSubmit(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, token, body))
+	if n := len(kratos.calls()); n != 0 {
+		t.Fatalf("whoami %d번", n)
 	}
 }
 
@@ -132,11 +140,7 @@ func TestProcessSettingsMethod(t *testing.T) {
 	}
 	for _, body := range otherMethods {
 		t.Run("메일 복구 세션이어도 "+body+" 제출은 whoami를 묻지 않고 403으로 답한다", func(t *testing.T) {
-			kratos := &whoami{sessions: map[string]string{"st": recoverySession}}
-			assertForbidden(t, settingsSubmit(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, "st", body))
-			if n := len(kratos.calls()); n != 0 {
-				t.Fatalf("whoami %d번", n)
-			}
+			assertRefusedBeforeWhoami(t, map[string]string{"st": recoverySession}, "st", body)
 		})
 	}
 }
@@ -147,11 +151,7 @@ func TestProcessSettingsToken(t *testing.T) {
 		assertUnreadableBody(t, settingsSubmit(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, formType, "st", "method=password&method=password"))
 	})
 	t.Run("X-Session-Token이 비면 whoami를 묻지 않고 403으로 답한다", func(t *testing.T) {
-		kratos := &whoami{sessions: map[string]string{"": recoverySession}}
-		assertForbidden(t, settingsSubmit(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, "", passwordChange))
-		if n := len(kratos.calls()); n != 0 {
-			t.Fatalf("whoami %d번", n)
-		}
+		assertRefusedBeforeWhoami(t, map[string]string{"": recoverySession}, "", passwordChange)
 	})
 	t.Run("X-Session-Token 헤더가 없으면 whoami를 묻지 않고 403으로 답한다", func(t *testing.T) {
 		kratos := &whoami{sessions: map[string]string{"": recoverySession}}

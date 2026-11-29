@@ -23,6 +23,9 @@ linters:
     - unparam
 
   settings:
+    dupl:
+      threshold: 50
+
     # docs:depguard:start
     depguard:
       rules:

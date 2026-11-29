@@ -200,8 +200,13 @@ func TestIdentifierRefusedKeys(t *testing.T) {
 
 func assertInvalidIdentifier(t *testing.T, resp *extprocv3.ProcessingResponse) {
 	t.Helper()
-	immediate := resp.GetImmediateResponse()
-	if immediate.GetStatus().GetCode() != 400 || string(immediate.GetBody()) != invalidIdentifierJSON {
+	assertResponse(t, resp, invalidIdentifier)
+}
+
+// assertHeadersOnly는 resp가 요청 헤더 단계에서 본문을 받지 않고 계속 진행하는지 검사한다.
+func assertHeadersOnly(t *testing.T, resp *extprocv3.ProcessingResponse) {
+	t.Helper()
+	if resp.GetRequestHeaders() == nil || resp.GetModeOverride().GetRequestBodyMode() != extprocconfigv3.ProcessingMode_NONE {
 		t.Fatalf("응답이 다름: %v", resp)
 	}
 }
@@ -234,10 +239,7 @@ func TestProcessBodyRules(t *testing.T) {
 			})
 		}
 		t.Run("GET "+path+"는 본문을 받지 않고 넘긴다", func(t *testing.T) {
-			resp := exchange(t, open(t, &fakeCourier{}), requestHeaders("GET", path, "text/plain", false))
-			if resp.GetRequestHeaders() == nil || resp.GetModeOverride().GetRequestBodyMode() != extprocconfigv3.ProcessingMode_NONE {
-				t.Fatalf("응답이 다름: %v", resp)
-			}
+			assertHeadersOnly(t, exchange(t, open(t, &fakeCourier{}), requestHeaders("GET", path, "text/plain", false)))
 		})
 	}
 	spellings := []string{"/identity/self-service/Registration/?flow=a", "/identity/self-service/LOGIN", "/identity/Self-Service/Settings//"}
@@ -248,10 +250,7 @@ func TestProcessBodyRules(t *testing.T) {
 	}
 	for _, path := range []string{"/identity/self-service/logout/api", "/identity/self-service/login/api", "/identity/self-service/methods/oidc/callback/google", "/identity/unknown"} {
 		t.Run("검사하지 않는 경로 "+path+"의 POST는 본문을 받지 않고 넘긴다", func(t *testing.T) {
-			resp := exchange(t, open(t, &fakeCourier{}), requestHeaders("POST", path, "text/plain", false))
-			if resp.GetRequestHeaders() == nil || resp.GetModeOverride().GetRequestBodyMode() != extprocconfigv3.ProcessingMode_NONE {
-				t.Fatalf("응답이 다름: %v", resp)
-			}
+			assertHeadersOnly(t, exchange(t, open(t, &fakeCourier{}), requestHeaders("POST", path, "text/plain", false)))
 		})
 	}
 	t.Run("본문 없는 JSON 설정 제출은 빈 본문으로 보고 요청 헤더에서 400 invalid_request_body로 답한다", func(t *testing.T) {

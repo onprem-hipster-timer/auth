@@ -44,10 +44,7 @@ func submitWith(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, 
 
 func assertGuestVerificationFailed(t *testing.T, resp *extprocv3.ProcessingResponse) {
 	t.Helper()
-	immediate := resp.GetImmediateResponse()
-	if immediate.GetStatus().GetCode() != 403 || string(immediate.GetBody()) != guestVerificationFailedJSON {
-		t.Fatalf("403 guest_verification_failed로 답하지 않음: %v", resp)
-	}
+	assertResponse(t, resp, guestVerifyFailed)
 }
 
 func TestGuestSchemaHandlePattern(t *testing.T) {

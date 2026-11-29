@@ -35,16 +35,21 @@ func passwordBody(size int) string {
 	return `{"method":"password","identifier":"member@example.com","password":"` + strings.Repeat("p", size) + `"}`
 }
 
+// assertDelivered는 payload를 chunked로 path에 보내면 200으로 응답하고 to가 같은 바이트의 요청 하나를 받는지 검사한다.
+func assertDelivered(t *testing.T, path, payload string, to *upstream) {
+	t.Helper()
+	resp := sendChunked(t, path, payload, nil)
+	got := to.take()
+	if resp.status != 200 || len(got) != 1 || got[0].body != payload {
+		t.Fatalf("응답 %d, 받은 요청 %d개", resp.status, len(got))
+	}
+}
+
 func TestEnvoyWithPolicyBodySize(t *testing.T) {
 	env := startPolicy(t)
 
 	t.Run("300KB chunked 로그인 제출은 바이트 그대로 Kratos에 닿는다", func(t *testing.T) {
-		payload := passwordBody(300_000)
-		resp := sendChunked(t, "/identity/self-service/login?flow=a", payload, nil)
-		got := env.kratos.take()
-		if resp.status != 200 || len(got) != 1 || got[0].body != payload {
-			t.Fatalf("응답 %d, Kratos가 받은 요청 %d개", resp.status, len(got))
-		}
+		assertDelivered(t, "/identity/self-service/login?flow=a", passwordBody(300_000), env.kratos)
 	})
 
 	t.Run("2MB chunked 로그인 제출은 Kratos에 닿지 않고 Envoy가 413으로 답한다", func(t *testing.T) {
@@ -81,12 +86,7 @@ func TestEnvoyWithPolicyBodySize(t *testing.T) {
 	}
 
 	t.Run("Hydra로 가는 2MB chunked 제출은 본문을 모으지 않고 바이트 그대로 Hydra에 닿는다", func(t *testing.T) {
-		payload := passwordBody(2_000_000)
-		resp := sendChunked(t, "/oauth2/token", payload, nil)
-		got := env.hydra.take()
-		if resp.status != 200 || len(got) != 1 || got[0].body != payload {
-			t.Fatalf("응답 %d, Hydra가 받은 요청 %d개", resp.status, len(got))
-		}
+		assertDelivered(t, "/oauth2/token", passwordBody(2_000_000), env.hydra)
 	})
 }
 
