@@ -1,0 +1,28 @@
+# 통합 테스트: test가 envoy의 네트워크 네임스페이스에서 policy 서비스와 기록용 Kratos를 띄우고 Envoy로 요청한다.
+# 호스트에 여는 포트는 없다.
+#
+#   docker compose -p auth-skel -f integration/compose.yaml run --rm test
+#   docker compose -p auth-skel -f integration/compose.yaml down --volumes
+services:
+  envoy:
+    image: envoyproxy/envoy:v1.40.2
+    command: ["-c", "/etc/envoy/envoy.json", "--log-level", "warn"]
+    volumes:
+      - ../deploy/envoy.json:/etc/envoy/envoy.json:ro
+
+  test:
+    image: golang:1.27.4
+    network_mode: service:envoy
+    depends_on: [envoy]
+    working_dir: /src
+    environment:
+      GOFLAGS: -buildvcs=false
+    volumes:
+      - ..:/src:ro
+      - gocache:/root/.cache/go-build
+      - gomod:/go/pkg/mod
+    command: ["go", "test", "-tags", "integration", "-count=1", "-v", "./integration/"]
+
+volumes:
+  gocache:
+  gomod:
