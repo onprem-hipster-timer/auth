@@ -29,6 +29,7 @@ import (
 	extprocconfigv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 	typev3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
+	"google.golang.org/protobuf/types/known/structpb"
 
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
@@ -99,59 +100,9 @@ func (s *Server) Process(stream extprocv3.ExternalProcessor_ProcessServer) error
 		if err != nil {
 			return err
 		}
-		var resp *extprocv3.ProcessingResponse
-		switch m := req.Request.(type) {
-		case *extprocv3.ProcessingRequest_RequestHeaders:
-			headers := m.RequestHeaders.GetHeaders()
-			method := header(headers, ":method")
-			path, toKratos := layout.KratosPath(header(headers, ":path"))
-			if !toKratos {
-				resp = &extprocv3.ProcessingResponse{Response: &extprocv3.ProcessingResponse_RequestHeaders{
-					RequestHeaders: &extprocv3.HeadersResponse{},
-				}}
-				break
-			}
-			pathOnly := strings.SplitN(path, "?", 2)[0]
-			r = request{
-				method:         method,
-				path:           path,
-				contentType:    header(headers, contentTypeHeader),
-				submitPath:     submitPath(pathOnly),
-				clientIP:       clientIP(headers, req.GetAttributes(), s.ClientIPHeader),
-				sessionToken:   header(headers, "x-session-token"),
-				turnstileToken: header(headers, turnstileTokenHeader),
-				startsCourier:  method == http.MethodPost && mailFlowSubmitPaths[pathOnly],
-			}
-			if method == http.MethodPost {
-				r.accessEvent = accessEvents[r.submitPath]
-			}
-			resp = s.onRequestHeaders(stream.Context(), &r, m.RequestHeaders.GetEndOfStream())
-			if continued := resp.GetRequestHeaders(); continued != nil {
-				continued.Response = &extprocv3.CommonResponse{HeaderMutation: &extprocv3.HeaderMutation{
-					RemoveHeaders: removedHeaders(headers, r.settingsSubmit(), s.ForwardHeaders),
-				}}
-			}
-		case *extprocv3.ProcessingRequest_RequestBody:
-			resp = s.onRequestBody(stream.Context(), &r, m.RequestBody.GetBody())
-		case *extprocv3.ProcessingRequest_ResponseHeaders:
-			r.status = header(m.ResponseHeaders.GetHeaders(), ":status")
-			if r.startsCourier && courierStatus(r.status) {
-				if err := s.Courier.Start(stream.Context()); err != nil {
-					log.Printf("메일 제출 훅 요청 실패: %v", err)
-				}
-			}
-			resp = &extprocv3.ProcessingResponse{Response: &extprocv3.ProcessingResponse_ResponseHeaders{
-				ResponseHeaders: &extprocv3.HeadersResponse{},
-			}}
-		case *extprocv3.ProcessingRequest_ResponseBody:
-			if r.accessEvent != "" && r.status == "200" && m.ResponseBody.GetEndOfStream() {
-				s.recordAccess(&r, m.ResponseBody.GetBody())
-			}
-			resp = &extprocv3.ProcessingResponse{Response: &extprocv3.ProcessingResponse_ResponseBody{
-				ResponseBody: &extprocv3.BodyResponse{},
-			}}
-		default:
-			return fmt.Errorf("처리하지 않는 메시지: %T", m)
+		resp, err := s.respond(stream.Context(), &r, req)
+		if err != nil {
+			return err
 		}
 		if resp.GetImmediateResponse() != nil {
 			// 거절한 요청은 Kratos에 닿지 않았다
@@ -161,6 +112,84 @@ func (s *Server) Process(stream extprocv3.ExternalProcessor_ProcessServer) error
 			return err
 		}
 	}
+}
+
+// respond는 스트림의 메시지 하나에 답한다. r은 스트림이 받은 Kratos 요청이다.
+func (s *Server) respond(
+	ctx context.Context, r *request, req *extprocv3.ProcessingRequest,
+) (*extprocv3.ProcessingResponse, error) {
+	switch m := req.Request.(type) {
+	case *extprocv3.ProcessingRequest_RequestHeaders:
+		return s.onRequestHeadersMessage(ctx, r, m.RequestHeaders, req.GetAttributes()), nil
+	case *extprocv3.ProcessingRequest_RequestBody:
+		return s.onRequestBody(ctx, r, m.RequestBody.GetBody()), nil
+	case *extprocv3.ProcessingRequest_ResponseHeaders:
+		return s.onResponseHeaders(ctx, r, m.ResponseHeaders.GetHeaders()), nil
+	case *extprocv3.ProcessingRequest_ResponseBody:
+		return s.onResponseBody(r, m.ResponseBody), nil
+	default:
+		return nil, fmt.Errorf("처리하지 않는 메시지: %T", m)
+	}
+}
+
+// onRequestHeadersMessage는 요청 헤더로 r을 채워 검사한다. Kratos로 가지 않는 요청은 r을 채우지 않고 그대로 넘긴다.
+func (s *Server) onRequestHeadersMessage(
+	ctx context.Context, r *request, msg *extprocv3.HttpHeaders, attributes map[string]*structpb.Struct,
+) *extprocv3.ProcessingResponse {
+	headers := msg.GetHeaders()
+	method := header(headers, ":method")
+	path, toKratos := layout.KratosPath(header(headers, ":path"))
+	if !toKratos {
+		return &extprocv3.ProcessingResponse{Response: &extprocv3.ProcessingResponse_RequestHeaders{
+			RequestHeaders: &extprocv3.HeadersResponse{},
+		}}
+	}
+	pathOnly := strings.SplitN(path, "?", 2)[0]
+	*r = request{
+		method:         method,
+		path:           path,
+		contentType:    header(headers, contentTypeHeader),
+		submitPath:     submitPath(pathOnly),
+		clientIP:       clientIP(headers, attributes, s.ClientIPHeader),
+		sessionToken:   header(headers, "x-session-token"),
+		turnstileToken: header(headers, turnstileTokenHeader),
+		startsCourier:  method == http.MethodPost && mailFlowSubmitPaths[pathOnly],
+	}
+	if method == http.MethodPost {
+		r.accessEvent = accessEvents[r.submitPath]
+	}
+	resp := s.onRequestHeaders(ctx, r, msg.GetEndOfStream())
+	if continued := resp.GetRequestHeaders(); continued != nil {
+		continued.Response = &extprocv3.CommonResponse{HeaderMutation: &extprocv3.HeaderMutation{
+			RemoveHeaders: removedHeaders(headers, r.settingsSubmit(), s.ForwardHeaders),
+		}}
+	}
+	return resp
+}
+
+// onResponseHeaders는 Kratos 응답 상태를 기억하고, 메일 제출이 성공했으면 Courier.Start를 부른다.
+func (s *Server) onResponseHeaders(
+	ctx context.Context, r *request, headers *corev3.HeaderMap,
+) *extprocv3.ProcessingResponse {
+	r.status = header(headers, ":status")
+	if r.startsCourier && courierStatus(r.status) {
+		if err := s.Courier.Start(ctx); err != nil {
+			log.Printf("메일 제출 훅 요청 실패: %v", err)
+		}
+	}
+	return &extprocv3.ProcessingResponse{Response: &extprocv3.ProcessingResponse_ResponseHeaders{
+		ResponseHeaders: &extprocv3.HeadersResponse{},
+	}}
+}
+
+// onResponseBody는 Kratos가 200으로 답한 로그인·가입 응답 본문을 다 받으면 접근 기록을 남긴다.
+func (s *Server) onResponseBody(r *request, body *extprocv3.HttpBody) *extprocv3.ProcessingResponse {
+	if r.accessEvent != "" && r.status == "200" && body.GetEndOfStream() {
+		s.recordAccess(r, body.GetBody())
+	}
+	return &extprocv3.ProcessingResponse{Response: &extprocv3.ProcessingResponse_ResponseBody{
+		ResponseBody: &extprocv3.BodyResponse{},
+	}}
 }
 
 func (s *Server) onRequestHeaders(ctx context.Context, r *request, endOfStream bool) *extprocv3.ProcessingResponse {
