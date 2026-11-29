@@ -7,7 +7,8 @@
 //
 // policy config는 서버를 실행하지 않고 환경 변수로 읽은 Envoy 설정과 Kratos 추가 설정을 configDir/envoy.json,
 // configDir/kratos.json에 쓰고 종료한다. 쓰기 전에 policy.EnvVars를 서버 시작과 같은 함수(policy.ServerFromEnv)로 검사하고,
-// 값 하나라도 사용할 수 없으면 파일을 쓰지 않고 종료 코드 1로 종료한다.
+// Kratos, Hydra가 읽는 값 중 실행되지 않는 값(checkServiceEnv)도 검사한다. 값 하나라도 사용할 수 없으면 파일을 쓰지 않고
+// 종료 코드 1로 종료한다.
 package main
 
 import (
@@ -54,6 +55,9 @@ const configDir = "/config"
 // 같은 디렉터리의 임시 파일에 쓴 뒤 이름을 바꿔 읽는 쪽이 쓰는 중인 파일을 읽지 않게 한다.
 func writeConfig(dir string) error {
 	if _, err := policy.ServerFromEnv(); err != nil {
+		return err
+	}
+	if err := checkServiceEnv(); err != nil {
 		return err
 	}
 	settings, err := envoyconfig.FromEnv()
