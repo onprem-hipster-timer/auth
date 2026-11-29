@@ -4,6 +4,8 @@
 #
 # config가 환경 변수로 Envoy 설정을 생성해 config 볼륨에 쓰고 종료하면 envoy가 실행된다.
 # 나머지 컨테이너는 network_mode: service:envoy로 envoy의 네트워크 네임스페이스를 공유하며 127.0.0.1로 통신한다.
+# .env를 바꾼 뒤에도 같은 명령으로 적용한다. config가 읽는 값이 바뀌면 config를 다시 생성하고 envoy와 네임스페이스를 공유하는
+# 컨테이너를 모두 재시작한다(depends_on의 restart: true, Docker Compose 2.17.0 이상).
 # 외부에 여는 포트는 envoy의 포트 하나이고, AUTH_ADMIN_LISTEN을 설정하면 관리 리스너의 포트도 연다.
 services:
   # docs:config:start
@@ -37,8 +39,10 @@ services:
   envoy:
     image: envoyproxy/envoy:v1.40.2@sha256:8de97e654644827d62afdbf7e1d3dc9fee01a8690d410dd1c63a30dc6b6cecbb
     depends_on:
+      # config가 다시 생성되면 재시작해 새 설정을 읽는다
       config:
         condition: service_completed_successfully
+        restart: true
     # policy 서비스가 127.0.0.1:9000에서 연결을 받을 때까지 기다린 뒤 Envoy를 실행한다. 이미지에 있는 bash로 연결을 확인한다
     command:
       - bash
@@ -68,7 +72,14 @@ services:
   policy:
     image: ${POLICY_IMAGE:?POLICY_IMAGE가 필요함}
     network_mode: service:envoy
-    depends_on: [envoy]
+    depends_on:
+      # envoy가 재시작되거나 config가 다시 생성되면 함께 재시작해 envoy의 새 네트워크 네임스페이스에 연결한다
+      envoy:
+        condition: service_started
+        restart: true
+      config:
+        condition: service_completed_successfully
+        restart: true
     environment:
       CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
       KRATOS_FORWARD_HEADERS: ${KRATOS_FORWARD_HEADERS:-}
@@ -101,8 +112,13 @@ services:
     depends_on:
       kratos-migrate:
         condition: service_completed_successfully
+      # envoy가 재시작되거나 config가 다시 생성되면 함께 재시작해 envoy의 새 네트워크 네임스페이스에 연결한다
+      envoy:
+        condition: service_started
+        restart: true
       config:
         condition: service_completed_successfully
+        restart: true
       # API 토큰의 서명 키를 Hydra 관리 API에서 읽는다
       hydra-keys:
         condition: service_completed_successfully
@@ -148,6 +164,13 @@ services:
     depends_on:
       hydra-migrate:
         condition: service_completed_successfully
+      # envoy가 재시작되거나 config가 다시 생성되면 함께 재시작해 envoy의 새 네트워크 네임스페이스에 연결한다
+      envoy:
+        condition: service_started
+        restart: true
+      config:
+        condition: service_completed_successfully
+        restart: true
     environment:
       DSN: ${HYDRA_DSN:?HYDRA_DSN이 필요함}
       # 외부에서 접속하는 Envoy의 루트 주소. http로 시작하면 Hydra가 실행되지 않는다

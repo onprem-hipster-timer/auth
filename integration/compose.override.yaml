@@ -23,7 +23,13 @@ services:
   mail:
     image: axllent/mailpit:v1.33.0@sha256:9b3a463be15354c0f0eba91697d80e3e0d8a5623ef0e627cacc836bc17fd5231
     network_mode: service:envoy
-    depends_on: [envoy]
+    depends_on:
+      envoy:
+        condition: service_started
+        restart: true
+      config:
+        condition: service_completed_successfully
+        restart: true
   kratos:
     depends_on:
       mail:
