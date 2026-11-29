@@ -1,12 +1,20 @@
 # 설정
 
-운영자가 지정하는 값은 모두 `deploy/.env`에 있습니다([설치](running.md#2-값-설정)). 이 문서는 각 값이 어디에 사용되는지와 Kratos, Hydra 설정에서 유의할 점을 설명합니다. 주소와 포트는 코드에 고정되어 있어 변경할 수 없습니다([포트](architecture.md#포트)).
+운영자가 지정하는 값은 모두 `deploy/.env`에 있습니다. 주소와 포트는 코드에 고정되어 있어 변경할 수 없습니다([포트](architecture.md#포트)).
+
+## 설정 항목
+
+`.env`에서 지정할 수 있는 전체 항목입니다. 필수 항목이 비어 있으면 `docker compose`가 실행되지 않습니다.
+
+{% include-markdown "../_generated/dotenv.md" %}
+
+`AUTH_LISTEN`부터 `KRATOS_SMTP_URI`까지는 Envoy, Kratos, Hydra 컨테이너에 전달되고, 나머지는 policy 서비스에 전달됩니다. 각 값이 어느 컨테이너의 어떤 설정으로 들어가는지는 [컨테이너 구성](running.md#컨테이너-구성)의 Compose 정의에서 확인할 수 있습니다.
 
 ## policy 서비스의 환경 변수
 
-{% include-markdown "../_generated/env.md" %}
+policy 서비스가 읽는 환경 변수와 값에 따른 동작입니다. `deploy/compose.yaml`이 `.env`의 같은 이름 항목을 그대로 전달합니다.
 
-`deploy/compose.yaml`은 이 중 `CLIENT_IP_HEADER`, `KRATOS_FORWARD_HEADERS`, `GUEST_ENABLED`, `TURNSTILE_SECRET_KEY`를 `.env`에서 읽어 전달합니다. 나머지 변수는 기본값을 사용합니다.
+{% include-markdown "../_generated/env.md" %}
 
 !!! warning "잘못된 값과 실행 실패"
     표에서 "실행되지 않는다"고 표시한 값이 잘못되어 있으면 policy 서비스는 원인을 한 줄 출력하고 종료 코드 1로 종료합니다. 이 상태에서는 Envoy가 모든 요청에 500으로 응답합니다.
