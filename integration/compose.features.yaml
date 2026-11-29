@@ -7,6 +7,8 @@
 #   docker compose -p auth-skel -f integration/compose.features.yaml run --rm test-features
 #   docker compose -p auth-skel -f integration/compose.features.yaml down --volumes
 #   docker compose -p auth-skel -f integration/compose.features.yaml run --rm test-features-ory
+#   docker compose -p auth-skel -f integration/compose.features.yaml restart kratos
+#   docker compose -p auth-skel -f integration/compose.features.yaml run --rm test-features-ory-restarted
 #   docker compose -p auth-skel -f integration/compose.features.yaml down --volumes
 include:
   - path:
@@ -36,5 +38,27 @@ services:
 
   test-features-ory:
     <<: *test
-    depends_on: [envoy, kratos, hydra]
+    depends_on:
+      envoy:
+        condition: service_started
+      kratos:
+        condition: service_started
+      hydra:
+        condition: service_started
+      hydra-keys-again:
+        condition: service_completed_successfully
     command: ["go", "test", "-tags", "integration", "-count=1", "-v", "-run", "^TestEnvoyWithFeaturesKratos", "./integration/"]
+
+  # hydra-keys를 한 번 더 실행한다. test-features-ory가 서명 키 세트의 키가 하나인지 확인한다
+  hydra-keys-again:
+    extends:
+      service: hydra-keys
+    depends_on:
+      hydra-keys:
+        condition: service_completed_successfully
+
+  # test-features-ory 뒤에 Kratos를 다시 시작하고 실행한다(TestEnvoyWithFeaturesRestartedKratos로 시작하는 테스트)
+  test-features-ory-restarted:
+    <<: *test
+    depends_on: [envoy, kratos, hydra]
+    command: ["go", "test", "-tags", "integration", "-count=1", "-v", "-run", "^TestEnvoyWithFeaturesRestartedKratos", "./integration/"]
