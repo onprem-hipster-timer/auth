@@ -22,7 +22,8 @@
 
 코드를 수정하는 분을 위한 문서입니다.
 
-- [저장소 구조](contribute/structure.md) (디렉터리, 프로세스, 요청 제한 저장소)
+- [저장소 구조](contribute/structure.md) (디렉터리 구성)
 - [검사 실행](contribute/checks.md) (CI 검사, 통합 테스트, 문서 빌드)
 - [규칙 추가와 변경](contribute/rules.md) (검사 단계의 순서, 테스트, 변경에 따르는 작업)
+- [요청 제한 저장소](contribute/limit-store.md) (집계 저장소 구현 추가)
 - [의존성 갱신](contribute/dependencies.md) (Dependabot, 수동 갱신 항목)

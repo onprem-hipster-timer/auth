@@ -65,4 +65,5 @@ nav:
     - 저장소 구조: contribute/structure.md
     - 검사 실행: contribute/checks.md
     - 규칙 추가와 변경: contribute/rules.md
+    - 요청 제한 저장소: contribute/limit-store.md
     - 의존성 갱신: contribute/dependencies.md
