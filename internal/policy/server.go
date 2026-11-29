@@ -3,7 +3,10 @@
 //   - 요청 헤더: forwardedHeaders 밖의 헤더(Cookie 포함)는 지우고 넘긴다
 //   - 제출 검사(check): 아래 순서로 보고 처음 걸린 규칙으로 답한다
 //     1. 요청 한도: 제출을 메서드와 클라이언트 IP마다 60초에 60번까지 받고, 넘으면 429로 답한다(counted, SubmitLimiter)
-//     2. 쿼리 문자열: 셀프서비스 제출 경로의 쿼리 문자열에 flow 밖의 키가 있으면 400 invalid_request_body(queryRefused)
+//     2. 본문의 표현: 셀프서비스 제출 경로(inspectedSubmitPaths)로 가는 GET 밖의 제출 본문이 policy가 값을 읽는 표현이
+//     아니면 400 invalid_request_body(readableBody)
+//     3. 식별자: GET 밖의 로그인·가입·인증·복구 제출의 식별자가 ASCII 밖의 문자를 담으면 400 invalid_identifier(identifierRefused)
+//     4. 쿼리 문자열: 셀프서비스 제출 경로의 쿼리 문자열에 flow 밖의 키가 있으면 400 invalid_request_body(queryRefused)
 //   - 소셜 로그인 제출: 검사를 통과한 GET 밖의 가입·로그인 제출 본문에서 traits.email을 빼고 넘긴다.
 //     본문을 읽을 수 없으면 400 invalid_request_body(withoutOIDCEmail)
 //   - 메일 제출: 메일을 큐에 넣는 POST에 Kratos가 200이나 303으로 답하면 응답을 내보내기 전에 Courier.Start를 부른다.
@@ -62,7 +65,7 @@ type request struct {
 
 // readsBody는 본문을 다 받은 뒤에 검사할 요청인지 답한다
 func (r *request) readsBody() bool {
-	return r.method != "GET" && oidcSubmitPaths[r.submitPath]
+	return r.method != "GET" && inspectedSubmitPaths[r.submitPath]
 }
 
 // Process는 HTTP 요청 하나의 ext_proc 스트림을 처리한다
@@ -169,6 +172,12 @@ func (s *Server) check(r *request, body []byte) (refusal *extprocv3.ProcessingRe
 			return rateLimited(resetAfter), nil
 		}
 	}
+	if r.readsBody() && !readableBody(r.contentType, body) {
+		return unreadableBody(), nil
+	}
+	if r.readsBody() && identifierRefused(r.submitPath, r.contentType, body) {
+		return errorResponse(typev3.StatusCode_BadRequest, invalidIdentifierJSON), nil
+	}
 	if queryRefused(r.method, r.path) {
 		return unreadableBody(), nil
 	}
@@ -203,13 +212,18 @@ func header(headers *corev3.HeaderMap, name string) string {
 const unreadableBodyJSON = `{"error":{"id":"invalid_request_body","code":400,"status":"Bad Request","reason":"요청 본문을 읽을 수 없습니다."}}`
 
 func unreadableBody() *extprocv3.ProcessingResponse {
+	return errorResponse(typev3.StatusCode_BadRequest, unreadableBodyJSON)
+}
+
+// errorResponse는 Kratos로 넘기지 않고 status와 JSON 본문으로 바로 답한다
+func errorResponse(status typev3.StatusCode, body string) *extprocv3.ProcessingResponse {
 	return &extprocv3.ProcessingResponse{Response: &extprocv3.ProcessingResponse_ImmediateResponse{
 		ImmediateResponse: &extprocv3.ImmediateResponse{
-			Status: &typev3.HttpStatus{Code: typev3.StatusCode_BadRequest},
+			Status: &typev3.HttpStatus{Code: status},
 			Headers: &extprocv3.HeaderMutation{SetHeaders: []*corev3.HeaderValueOption{{
 				Header: &corev3.HeaderValue{Key: "content-type", RawValue: []byte("application/json")},
 			}}},
-			Body: []byte(unreadableBodyJSON),
+			Body: []byte(body),
 		},
 	}}
 }

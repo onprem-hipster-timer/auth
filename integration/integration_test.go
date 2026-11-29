@@ -275,6 +275,53 @@ func TestEnvoyWithPolicy(t *testing.T) {
 		kratos.take()
 	})
 
+	// chunked는 길이를 모르는 본문으로 Transfer-Encoding: chunked 로그인 제출을 보낸다
+	chunked := func(t *testing.T, payload string) reply {
+		t.Helper()
+		req, err := http.NewRequest("POST", envoyURL+"/self-service/login?flow=a", io.MultiReader(strings.NewReader(payload)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		data, _ := io.ReadAll(resp.Body)
+		return reply{status: resp.StatusCode, body: string(data)}
+	}
+	password := func(size int) string {
+		return `{"method":"password","identifier":"member@example.com","password":"` + strings.Repeat("p", size) + `"}`
+	}
+
+	t.Run("300KB chunked 로그인 제출은 바이트 그대로 Kratos에 닿는다", func(t *testing.T) {
+		payload := password(300_000)
+		resp := chunked(t, payload)
+		got := kratos.take()
+		if resp.status != 200 || len(got) != 1 || got[0].body != payload {
+			t.Fatalf("응답 %d, Kratos가 받은 요청 %d개", resp.status, len(got))
+		}
+	})
+
+	t.Run("2MB chunked 로그인 제출은 Kratos에 닿지 않고 Envoy가 413으로 답한다", func(t *testing.T) {
+		resp := chunked(t, password(2_000_000))
+		got := kratos.take()
+		t.Logf("응답 %d %s", resp.status, resp.body)
+		if resp.status != 413 || len(got) != 0 {
+			t.Fatalf("응답 %d, Kratos가 받은 요청 %d개", resp.status, len(got))
+		}
+	})
+
+	t.Run("최상위 키에 점이 있는 JSON 가입 제출은 Kratos에 닿지 않고 400 invalid_request_body로 거절된다", func(t *testing.T) {
+		resp := do(t, "POST", "/self-service/registration?flow=a", "application/json", `{"method":"password","traits.email":"a@example.com"}`)
+		got := kratos.take()
+		want := `{"error":{"id":"invalid_request_body","code":400,"status":"Bad Request","reason":"요청 본문을 읽을 수 없습니다."}}`
+		if resp.status != 400 || resp.body != want || len(got) != 0 {
+			t.Fatalf("응답 %+v, Kratos가 받은 요청: %+v", resp, got)
+		}
+	})
+
 	t.Run("쿼리 문자열에 flow 밖의 키가 있는 로그인 제출은 Kratos에 닿지 않고 400으로 거절된다", func(t *testing.T) {
 		resp := do(t, "POST", "/self-service/login?flow=a&identifier=b", "application/json", `{"method":"password"}`)
 		t.Logf("응답: %d %s %s", resp.status, resp.contentType, resp.body)

@@ -70,6 +70,25 @@ func TestEnvoyWithKratos(t *testing.T) {
 		}
 	})
 
+	t.Run("ASCII 밖의 문자가 든 식별자로 로그인을 제출하면 Kratos에 닿지 않고 400 invalid_identifier로 답한다", func(t *testing.T) {
+		flow := newFlow(t, "login")
+		resp := submit(t, "/self-service/login?flow="+flow, nil,
+			`{"method":"password","identifier":"mémber@example.com","password":"`+password+`"}`)
+		want := `{"error":{"id":"invalid_identifier","code":400,"status":"Bad Request","reason":"로그인 식별자와 이메일에는 ASCII 문자만 쓸 수 있습니다."}}`
+		if resp.status != 400 || resp.body != want {
+			t.Fatalf("응답: %d %s", resp.status, resp.body)
+		}
+	})
+
+	t.Run("traits를 문자열로 보낸 가입 제출은 Kratos에 닿지 않고 400 invalid_request_body로 답한다", func(t *testing.T) {
+		flow := newFlow(t, "registration")
+		resp := submit(t, "/self-service/registration?flow="+flow, nil,
+			`{"method":"password","traits":"{\"email\":\"other@example.com\"}","password":"`+password+`"}`)
+		if resp.status != 400 || resp.body != unreadableBodyJSON {
+			t.Fatalf("응답: %d %s", resp.status, resp.body)
+		}
+	})
+
 	// 쿼리 문자열의 x=1은 로그인 제출 검사에 걸린다. 검사하는 표기는 policy 서비스가 400으로 답하고,
 	// 검사하지 않고 넘기는 표기는 Kratos가 로그인 제출로 처리하지 않아야 한다(세션 토큰도 플로우도 돌려주지 않는다)
 	spellings := []struct {
