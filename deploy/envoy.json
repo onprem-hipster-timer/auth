@@ -71,7 +71,7 @@
                         "requestAttributes": [
                           "source.address"
                         ],
-                        "messageTimeout": "19s",
+                        "messageTimeout": "27s",
                         "mutationRules": {
                           "allowEnvoy": true
                         },
