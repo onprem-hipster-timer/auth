@@ -11,4 +11,4 @@ diff -r deploy "$DEPLOY"
 반영한 뒤 `docker compose -f "$DEPLOY/compose.yaml" up -d`로 다시 실행합니다. `kratos-migrate`와 `hydra-migrate`가 실행될 때마다 데이터베이스 스키마를 해당 버전에 맞게 갱신합니다.
 
 !!! warning "policy 이미지 동시 갱신"
-    policy 서비스의 코드는 `deploy/compose.yaml`에 지정된 Kratos 버전을 기준으로 작성되어 있습니다. `deploy/`를 갱신할 때는 같은 커밋에서 policy 이미지를 다시 빌드하고 `POLICY_IMAGE`를 변경해야 합니다([3. policy 이미지 빌드](running.md#3-policy-이미지-빌드)).
+    policy 서비스의 코드는 `deploy/compose.yaml`에 지정된 Kratos 버전을 기준으로 작성되어 있습니다. `deploy/`를 갱신할 때는 같은 커밋에서 policy 이미지를 다시 빌드한 뒤 `up -d`를 실행해야 합니다([3. policy 이미지 빌드](running.md#3-policy-이미지-빌드)).

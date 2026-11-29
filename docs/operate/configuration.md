@@ -51,8 +51,19 @@ policy 서비스는 요청 본문의 정해진 필드에서 식별자를 읽습�
 
 - 게스트 schema의 id가 `KRATOS_GUEST_SCHEMA_ID`와 일치해야 합니다. `deploy/kratos/`에 포함된 schema의 id와 변수의 기본값은 모두 `guest`입니다.
 - 게스트의 로그인 식별자(handle)는 `<게스트 id>@guest.invalid` 형식이어야 합니다. 게스트는 handle을 변경할 수 없습니다.
-- 게스트 계정은 [관리 API](architecture.md#관리-api-접근)로 생성합니다.
+- 게스트 계정은 [관리 API](architecture.md#관리-api-접근)로 생성합니다. 인증된 주소(`verifiable_addresses`)를 함께 지정해야 로그인할 수 있습니다.
 - 게스트의 로그인 요청과 설정 변경 요청에는 Turnstile 토큰이 필요합니다([Turnstile](limits.md#turnstile)).
+
+게스트 계정 생성 요청(`POST /identity/admin/identities`)의 본문은 다음과 같습니다. `<게스트 id>`는 ASCII 문자로 된 50자 이하의 고유한 값이어야 하며(UUID 권장), 대소문자만 다른 값은 같은 것으로 취급됩니다.
+
+```json
+{
+  "schema_id": "guest",
+  "traits": {"handle": "<게스트 id>@guest.invalid", "name": "<이름>"},
+  "credentials": {"password": {"config": {"password": "<비밀번호>"}}},
+  "verifiable_addresses": [{"value": "<게스트 id>@guest.invalid", "via": "email", "verified": true}]
+}
+```
 
 ### 애플리케이션 훅(선택)
 
@@ -65,7 +76,32 @@ policy 서비스는 요청 본문의 정해진 필드에서 식별자를 읽습�
 
 훅 요청에는 `KRATOS_HOOK_AUTHORIZATION`의 값이 `Authorization` 헤더로 포함됩니다. 애플리케이션은 이 값으로 요청을 확인해야 합니다.
 
+애플리케이션은 다음과 같이 응답해야 합니다.
+
+| 결과 | 응답 |
+| --- | --- |
+| 허용 | 상태 200과 JSON 본문 `{}`, 또는 본문 없는 204 |
+| 거부 | 상태 400, 403, 422 중 하나와 아래 형식의 JSON 본문 |
+
+```json
+{"messages": [{"instance_ptr": "#/", "messages": [{"id": 4000001, "text": "<사유>", "type": "error", "context": {}}]}]}
+```
+
+거부하면 Kratos는 로그인이나 설정 변경을 처리하지 않고, 클라이언트에 상태 400과 함께 위 메시지가 담긴 플로우를 반환합니다.
+
+!!! warning "훅 응답 형식 오류"
+    상태 200에 본문이 비어 있거나 JSON이 아니면, 그리고 거부 응답에 위 형식의 본문이 없으면 Kratos가 요청을 실패로 처리합니다. 애플리케이션이 5xx로 응답하거나 연결할 수 없는 경우에는 Kratos의 오류 응답에 훅 주소가 포함됩니다.
+
 ### 메일
+
+`KRATOS_SMTP_URI`의 형식은 SMTP 서버의 연결 방식에 따라 다릅니다.
+
+| 연결 방식 | 형식 |
+| --- | --- |
+| TLS(465 포트) | `smtps://user:password@host:465/` |
+| 암호화하지 않는 내부 SMTP 서버 | `smtp://host:25/?disable_starttls=true` |
+
+메일 발송에 실패하면 Kratos의 로그에만 기록되며, 클라이언트 응답에는 나타나지 않습니다.
 
 Kratos의 메일 발송 프로세스(courier)를 별도 프로세스로 분리해 필요할 때만 실행하는 환경이라면 `MAIL_SUBMIT_HOOK_URL`을 설정하세요. 메일 발송이 필요한 요청이 성공할 때마다 policy 서비스가 해당 URL을 호출합니다([외부 호출](logs-and-outbound.md#외부-호출)).
 
@@ -90,8 +126,9 @@ curl -s -H "X-Session-Token: $SESSION_TOKEN" "$URL/identity/sessions/whoami?toke
 | `schema_id` | 계정의 identity schema id(게스트는 `KRATOS_GUEST_SCHEMA_ID`) |
 | `email`, `email_verified`, `name` | 계정 정보. 게스트 토큰에는 `email`이 없습니다 |
 | `exp` | 발급 시각에 `API_TOKEN_TTL`을 더한 값 |
+| `iat`, `nbf`, `jti`, `sid` | 발급 시각, 토큰 id, 세션 id |
 
-애플리케이션 서버는 issuer(`AUTH_PUBLIC_URL` 뒤에 `/`를 붙인 값)와 `API_TOKEN_AUDIENCE`만 설정하면 됩니다. 서명 검증에 필요한 공개 키는 issuer의 OpenID Connect discovery 문서(`/.well-known/openid-configuration`)가 가리키는 JWKS 주소에서 받습니다. 서명 알고리즘은 ES256입니다.
+애플리케이션 서버는 issuer(`AUTH_PUBLIC_URL` 뒤에 `/`를 붙인 값)와 `API_TOKEN_AUDIENCE`만 설정하면 됩니다. 서명 검증에 필요한 공개 키는 issuer의 OpenID Connect discovery 문서(`/.well-known/openid-configuration`)가 가리키는 JWKS 주소에서 받습니다. 서명 알고리즘은 ES256입니다. JWKS에는 Hydra가 사용하는 다른 키도 함께 들어 있으므로 토큰 헤더의 `kid`로 키를 선택해야 합니다.
 
 서명 키는 Hydra가 생성해 데이터베이스에 보관합니다. 처음 실행할 때 `hydra-keys`가 키를 생성하며, 운영자가 준비할 키 파일은 없습니다.
 
@@ -116,7 +153,14 @@ curl -s -H "X-Session-Token: $SESSION_TOKEN" "$URL/identity/sessions/whoami?toke
 !!! warning "교체 순서"
     2단계를 건너뛰고 Kratos를 재시작하면, 기존 공개 키만 보관하고 있는 애플리케이션 서버가 새 키로 서명된 토큰을 거부합니다. Kratos를 재시작하지 않아도 1시간 안에 새 키로 서명하기 시작하므로, 키를 생성했다면 그 전에 2단계가 끝나야 합니다.
 
-기존 키로 서명된 토큰은 만료될 때까지 유효합니다.
+4. 기존 키로 서명된 토큰이 모두 만료된 뒤(`API_TOKEN_TTL` 경과 후) 기존 키를 삭제합니다. 첫 명령은 키 목록을 최신순으로 출력합니다. 맨 위의 키가 현재 서명에 사용되는 키이므로 나머지 키의 `kid`를 지정해 삭제합니다.
+
+    ```bash
+    docker compose -f "$DEPLOY/compose.yaml" exec hydra hydra get jwk app.api-token --public -e http://127.0.0.1:4445
+    docker compose -f "$DEPLOY/compose.yaml" exec hydra sh -c "(printf 'DELETE /admin/keys/app.api-token/<kid> HTTP/1.1\r\nHost: 127.0.0.1:4445\r\nConnection: close\r\n\r\n'; sleep 2) | nc 127.0.0.1 4445"
+    ```
+
+    정상이라면 `HTTP/1.1 204 No Content`가 출력됩니다. 삭제한 키로 서명된 토큰은 더 이상 검증되지 않습니다.
 
 ## Hydra
 
