@@ -13,6 +13,18 @@ services:
       - ./envoy.json:/etc/envoy/envoy.json:ro
     ports:
       - "${AUTH_LISTEN:?AUTH_LISTEN이 필요함}:8080"
+    # Envoy의 /healthz가 200이면 정상이다(policy 서비스, Kratos, Hydra가 모두 정상). 이미지에 있는 bash로 요청한다
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf "GET /healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3 && read -r _ code _ <&3 && test "$$code" = 200'
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
   # docs:envoy:end
 
   # docs:policy:start
