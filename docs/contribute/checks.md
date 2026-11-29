@@ -12,7 +12,7 @@ CI의 `static` 작업입니다. 각 단계의 `run`을 위에서부터 차례로
 
 - `go vet`과 golangci-lint는 `integration` 태그를 붙여 통합 테스트 코드도 봅니다.
 - `go test ./...`는 통합 테스트를 빼고 돌립니다. 통합 테스트 파일에는 `//go:build integration`이 붙어 있습니다.
-- 생성 결과 비교 두 단계는 다시 만든 뒤 `git status`에 바뀐 파일이나 커밋하지 않은 새 파일이 보이면 그 이름을 출력하고 실패합니다([만든 파일은 손으로 고치지 않는다](structure.md#만든-파일은-손으로-고치지-않는다)).
+- 생성 결과 비교 두 단계는 다시 만든 뒤 `git status`에 바뀐 파일이나 커밋하지 않은 새 파일이 보이면 그 이름을 출력하고 실패합니다([생성 파일](structure.md#생성-파일)).
 
 ## 통합 테스트
 
@@ -24,7 +24,7 @@ CI의 `integration` 작업입니다. Docker와 Docker Compose가 필요하고, �
 
 두 실행은 같은 Kratos·Hydra 포트를 쓰므로 사이에 `down`을 합니다.
 
-### 돌아가는 방식
+### 실행 방식
 
 `integration/compose.yaml`은 배포 템플릿 `deploy/compose.yaml`을 `include`하고, 테스트 값(`integration/test.env`: 메모리 저장소, 테스트용 비밀 값)과 덧씌울 것(`integration/compose.override.yaml`)을 얹습니다. 덧씌우는 것은 다음 셋입니다.
 
@@ -41,7 +41,7 @@ CI의 `integration` 작업입니다. Docker와 Docker Compose가 필요하고, �
 
 두 실행 모두 게스트 규칙을 켜고, Turnstile siteverify 자리에 기록용 서버를 띄우며, 클라이언트 주소 헤더를 `X-Client-Ip`로 정합니다. `test`는 시간 상한을 실제로 기다리므로 2분 30초쯤 걸립니다.
 
-!!! tip "하위 테스트 하나만 돌리기"
+!!! tip "하위 테스트 하나만 실행"
     `run`에 명령을 덧붙이면 compose 파일의 명령 대신 돕니다. `-run`에 하위 테스트 이름의 일부를 넣습니다.
 
     ```bash
@@ -73,7 +73,7 @@ python3 -m venv "$VENV"
 "$VENV/bin/mkdocs" serve -a 127.0.0.1:8000
 ```
 
-### 문서에 값을 쓰는 방법
+### 문서의 값 표기
 
 포트, 경로, 환경 변수, 상한, 요청 한도, 검사 순서, 거절 응답 같은 값은 `cmd/docgen`이 코드에서 만든 표(`docs/_generated/`)를 싣습니다. 페이지에는 값을 직접 적지 않고, include-markdown 플러그인의 `include-markdown` 지시문으로 표를 싣거나 표가 있는 페이지로 잇습니다. `docs/_generated/`는 `mkdocs.yml`의 `exclude_docs`로 따로 된 페이지가 되지 않습니다.
 

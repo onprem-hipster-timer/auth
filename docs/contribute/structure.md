@@ -16,7 +16,7 @@
 | `docs/`, `mkdocs.yml` | 이 문서 사이트 |
 | `requirements-docs.in`, `requirements-docs.txt` | 문서 빌드 도구와 그 고정 버전 |
 | `.github/workflows/ci.yml` | CI |
-| `.github/dependabot.yml` | 의존성 자동 올리기 |
+| `.github/dependabot.yml` | 의존성 자동 갱신 |
 
 ## 프로세스
 
@@ -47,31 +47,31 @@
 | `audit.go` | 접근 기록 |
 | `env.go` | policy 서비스가 읽는 환경 변수 |
 
-테스트 파일은 같은 이름에 `_test.go`를 붙인 파일입니다(`server_test.go`, `body_test.go`, `query_test.go`, `limit_test.go`, `session_test.go`, `guest_test.go`, `turnstile_test.go`, `oidc_test.go`, `mailhook_test.go`, `audit_test.go`, `headers_test.go`). `check.go`, `env.go`의 동작은 ext_proc 스트림으로 보는 다른 파일의 테스트가 확인합니다. 여러 파일이 함께 쓰는 테스트 도우미와 그 파일은 [테스트 쓰기](rules.md#3-테스트-쓰기)에 있습니다.
+테스트 파일은 같은 이름에 `_test.go`를 붙인 파일입니다(`server_test.go`, `body_test.go`, `query_test.go`, `limit_test.go`, `session_test.go`, `guest_test.go`, `turnstile_test.go`, `oidc_test.go`, `mailhook_test.go`, `audit_test.go`, `headers_test.go`). `check.go`, `env.go`의 동작은 ext_proc 스트림으로 보는 다른 파일의 테스트가 확인합니다. 여러 파일이 함께 쓰는 테스트 도우미와 그 파일은 [테스트](rules.md#3-테스트)에 있습니다.
 
-## 코드가 따르는 규칙
+## 코드 규칙
 
-### 공통 값은 internal/layout에 둔다
+### 공통 값
 
 주소, 포트, 경로 접두사, 제출 경로, Envoy의 상한처럼 둘 이상의 실행 파일이 쓰는 값은 `internal/layout`의 상수입니다. Envoy 설정, policy 서비스, 문서 표가 같은 상수를 읽습니다.
 
-### 만든 파일은 손으로 고치지 않는다
+### 생성 파일
 
-`deploy/envoy.json`과 `docs/_generated/`는 생성기가 만듭니다. 바꾸려면 생성기나 그 생성기가 읽는 코드를 고치고, 아래 명령으로 다시 만들어 함께 커밋합니다. 그러지 않으면 `go test`(`cmd/envoyconfig/main_test.go`, `cmd/docgen/main_test.go`)와 CI의 생성 결과 비교 단계가 실패합니다.
+`deploy/envoy.json`과 `docs/_generated/`는 생성기가 만든 파일이라 손으로 고치지 않습니다. 바꾸려면 생성기나 그 생성기가 읽는 코드를 고치고, 아래 명령으로 다시 만들어 함께 커밋합니다. 그러지 않으면 `go test`(`cmd/envoyconfig/main_test.go`, `cmd/docgen/main_test.go`)와 CI의 생성 결과 비교 단계가 실패합니다.
 
 ```bash
 go run ./cmd/envoyconfig deploy/envoy.json
 go run ./cmd/docgen docs/_generated
 ```
 
-### 읽기는 표준 라이브러리로 한다
+### 입력 파싱
 
 경로, 쿼리 문자열, 폼, 미디어 타입, JSON, IP 주소는 표준 라이브러리(`net/url`, `mime`, `encoding/json/v2`, `net/netip`)로, 헤더 이름은 `golang.org/x/net/http/httpguts`로 읽습니다. 직접 쪼개는 파서는 쓰지 않습니다.
 
-### 버리는 오류는 코드에 적는다
+### 오류 처리
 
 응답 본문 닫기처럼 쓰지 않는 오류는 `_ =`로 버린다고 적습니다. golangci-lint가 확인하지 않은 오류를 찾습니다.
 
-### 테스트 이름은 한국어 문장이다
+### 테스트 이름
 
 `t.Run`의 이름은 상황과 결과를 담은 한국어 문장입니다. 예: `"2MB chunked 로그인 제출은 Kratos에 닿지 않고 Envoy가 413으로 답한다"`.

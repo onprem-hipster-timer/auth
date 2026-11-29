@@ -11,7 +11,7 @@ auth는 프로세스 네 개로 이루어집니다. 네 프로세스는 한 네�
 | Kratos | `oryd/kratos` | 가입, 로그인, 인증, 복구, 설정, 세션을 맡습니다 |
 | Hydra | `oryd/hydra` | OAuth 2.0과 OpenID Connect를 맡습니다 |
 
-고정한 이미지 버전은 [템플릿의 컨테이너](running.md#템플릿의-컨테이너)에 있습니다.
+고정한 이미지 버전은 [템플릿 컨테이너](running.md#템플릿-컨테이너)에 있습니다.
 
 ```mermaid
 flowchart LR
@@ -32,9 +32,9 @@ flowchart LR
 
 {% include-markdown "../_generated/ports.md" %}
 
-Envoy만 네트워크 네임스페이스 바깥에서 받습니다. Envoy는 Kratos와 Hydra의 관리 API로 넘기는 경로가 없습니다([템플릿의 컨테이너](running.md#템플릿의-컨테이너)). Envoy 관리 인터페이스는 켜지 않습니다.
+Envoy만 네트워크 네임스페이스 바깥에서 받습니다. Envoy는 Kratos와 Hydra의 관리 API로 넘기는 경로가 없습니다([템플릿 컨테이너](running.md#템플릿-컨테이너)). Envoy 관리 인터페이스는 켜지 않습니다.
 
-## 앞단 프록시가 줄 것
+## 앞단 프록시 요구 사항
 
 Envoy는 평문 HTTP로 받고 TLS 설정이 없습니다. TLS는 Envoy 앞에서 끝냅니다.
 
@@ -45,10 +45,10 @@ Envoy는 평문 HTTP로 받고 TLS 설정이 없습니다. TLS는 Envoy 앞에�
 
 `CLIENT_IP_HEADER`를 비워 두면 policy 서비스는 어떤 요청 헤더도 믿지 않고 Envoy에 연결한 쪽 주소를 씁니다. 정했는데 요청에 그 헤더가 없거나 마지막 항목이 비어도 연결한 쪽 주소를 씁니다.
 
-!!! warning "앞단 프록시를 거치면 클라이언트 주소 헤더를 정합니다"
+!!! warning "앞단 프록시 뒤의 클라이언트 주소"
     `CLIENT_IP_HEADER`를 비워 두면 앞단 프록시를 거친 요청은 모두 프록시의 주소 하나로 세어, 요청 한도를 함께 씁니다. 앞단 프록시가 클라이언트 주소를 담아 보내는 헤더의 이름을 `CLIENT_IP_HEADER`에 넣습니다. 프록시가 그 헤더를 덮어쓰거나 값 끝에 덧붙이면, 클라이언트가 같은 헤더를 보내도 프록시가 넣은 값이 쓰입니다.
 
-## 경로 나누기
+## 경로 구분
 
 Envoy는 경로를 정규화한 뒤 `/identity/`로 시작하는지 대소문자까지 같게 봅니다. 시작하면 접두사를 떼고(앞의 `/`는 남깁니다) Kratos로, 아니면 경로 그대로 Hydra로 넘깁니다. 쿼리 문자열은 그대로 따라갑니다.
 
@@ -58,7 +58,7 @@ Envoy는 경로를 정규화한 뒤 `/identity/`로 시작하는지 대소문자
 
 상태 확인은 두 서버의 `/health/ready`를 Envoy로 부릅니다. `/identity/health/ready`는 Kratos가, `/health/ready`는 Hydra가 답합니다.
 
-## 요청 하나가 지나는 길
+## 요청 한 건의 흐름
 
 Envoy는 모든 요청을 넘기기 전에 policy 서비스에 묻습니다. policy 서비스는 Hydra로 가는 요청은 보지 않고 그대로 넘기게 합니다. Kratos로 가는 셀프서비스 제출은 다음 길을 지납니다.
 
@@ -89,7 +89,7 @@ sequenceDiagram
 
 policy 서비스는 셀프서비스 제출 경로로 가는 GET 밖의 요청만 본문까지 받아 검사하고, 나머지 요청은 요청 헤더만으로 검사합니다. 본문 없이 온 제출은 빈 본문으로 봅니다. 검사 단계와 순서는 [상한과 응답](limits.md#검사-순서)에 있습니다.
 
-### Kratos로 가는 요청의 헤더
+### Kratos 요청 헤더
 
 policy 서비스는 아래 헤더만 Kratos로 넘기고 나머지(`Cookie`, `X-Forwarded-For` 포함)는 지웁니다. `CLIENT_IP_HEADER`로 정한 헤더도 `KRATOS_FORWARD_HEADERS`에 두지 않으면 지웁니다.
 
@@ -103,11 +103,11 @@ Kratos는 세션의 기기 기록(`devices[].ip_address`)에 `X-Forwarded-For`, 
 
 Envoy는 Kratos 응답의 `Set-Cookie`를 지우고 내보냅니다. 리다이렉트는 따라가지 않고 `Location`과 함께 그대로 돌려줍니다. 쿠키가 오가지 않으므로 클라이언트는 API 플로우(`/identity/self-service/<플로우>/api`)를 만들고 세션 토큰을 `X-Session-Token`에 담아 보냅니다.
 
-### Hydra로 가는 요청
+### Hydra 요청
 
 Hydra로 가는 요청은 헤더를 지우지 않고, 본문을 모으지 않고 흘려 넘깁니다. Kratos 쪽 본문 상한도 적용하지 않습니다.
 
-### policy 서비스에 닿지 않을 때
+### policy 서비스 연결 실패
 
-!!! danger "policy 서비스가 멈추면 모든 요청이 멈춥니다"
+!!! danger "policy 서비스 중단의 영향"
     Envoy는 모든 요청을 넘기기 전에 policy 서비스에 묻고, 닿지 않으면 요청을 넘기지 않고 500으로 답합니다. Hydra로 가는 요청도 같습니다.

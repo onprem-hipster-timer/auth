@@ -12,7 +12,7 @@ Dockerfile은 없습니다. ko가 기본 베이스 이미지에 정적 바이너
 
 `--local`은 이미지를 로컬 Docker에 `ko.local/policy:<digest>`와 `ko.local/policy:latest`로 넣습니다. 이미지는 사용자 `65532`로 `/ko-app/policy`를 실행하고, [포트](architecture.md#포트) 표의 policy 서비스 주소에서 받습니다. 설정은 [환경 변수](configuration.md#policy-서비스의-환경-변수)로 넘깁니다.
 
-!!! tip "설정 값만 확인하기"
+!!! tip "설정 값 확인"
     네트워크 없이 이미지를 띄우면 환경 변수를 읽는 단계까지 돕니다. 시작하지 못하는 값이면 이유를 한 줄 남기고 바로 끝납니다.
 
     ```bash
@@ -21,7 +21,7 @@ Dockerfile은 없습니다. ko가 기본 베이스 이미지에 정적 바이너
 
 ## Envoy 설정
 
-Envoy는 `deploy/envoy.json` 하나로 돕니다. 배포마다 다른 값이 없으므로 템플릿에 든 파일을 고치지 않고 씁니다. 템플릿은 이 파일을 `/etc/envoy/envoy.json`에 읽기 전용으로 넣고 `-c`로 넘깁니다([템플릿의 컨테이너](running.md#템플릿의-컨테이너)).
+Envoy는 `deploy/envoy.json` 하나로 돕니다. 배포마다 다른 값이 없으므로 템플릿에 든 파일을 고치지 않고 씁니다. 템플릿은 이 파일을 `/etc/envoy/envoy.json`에 읽기 전용으로 넣고 `-c`로 넘깁니다([템플릿 컨테이너](running.md#템플릿-컨테이너)).
 
 쓸 Envoy 이미지로 설정을 읽을 수 있는지는 `--mode validate`로 확인합니다. 배포 디렉터리(`DEPLOY`)의 `.env`를 채운 뒤에 돌립니다.
 

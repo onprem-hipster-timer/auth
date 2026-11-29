@@ -6,13 +6,13 @@ auth는 한 네트워크 네임스페이스 안에서 Envoy, policy 서비스, O
 
 이 서비스를 띄우고 운영하는 사람을 위한 문서입니다.
 
-- [템플릿으로 띄우기](operate/running.md): `deploy/` 템플릿을 복사해 값을 채우고 띄워 확인하기
+- [템플릿 실행](operate/running.md): `deploy/` 템플릿을 복사해 값을 채우고 띄워 확인하기
 - [구성과 요청 경로](operate/architecture.md): 컨테이너 네 개, 포트, 경로 나누기, 요청 하나가 지나는 길
 - [설정](operate/configuration.md): policy 서비스의 환경 변수, 템플릿의 Kratos·Hydra 설정
 - [상한과 응답](operate/limits.md): 시간·본문 상한, 검사 순서, 요청 한도, 거절 응답
 - [로그와 바깥 호출](operate/logs-and-outbound.md): 접근 기록, 오류 로그, policy 서비스가 바깥으로 보내는 요청
 - [이미지와 Envoy 설정](operate/build.md): policy 이미지, Envoy 설정 파일 쓰기와 확인
-- [버전 올리기](operate/upgrades.md): 새 템플릿의 버전을 배포에 옮기기
+- [버전 갱신](operate/upgrades.md): 새 템플릿의 버전을 배포에 옮기기
 
 ## 기여 가이드
 
@@ -21,4 +21,4 @@ auth는 한 네트워크 네임스페이스 안에서 Envoy, policy 서비스, O
 - [저장소 구조](contribute/structure.md): 디렉터리와 프로세스, 코드가 따르는 규칙
 - [검사 실행](contribute/checks.md): CI가 돌리는 검사를 로컬에서 돌리는 방법, 통합 테스트, 문서 빌드
 - [규칙 추가와 변경](contribute/rules.md): 검사 단계를 더하거나 바꾸는 순서
-- [의존성 올리기](contribute/dependencies.md): Dependabot과 손으로 올리는 버전
+- [의존성 갱신](contribute/dependencies.md): Dependabot과 손으로 올리는 버전

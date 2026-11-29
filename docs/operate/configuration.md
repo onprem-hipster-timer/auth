@@ -1,6 +1,6 @@
 # 설정
 
-템플릿에서 운영자가 정하는 값은 `deploy/.env`의 변수입니다([템플릿으로 띄우기](running.md#2-값-채우기)). 이 페이지는 그 값이 어디로 가는지와, 템플릿의 Kratos·Hydra 설정이 무엇을 정하는지 보입니다. 주소와 포트는 코드에 고정돼 있어 바꿀 수 없습니다([포트](architecture.md#포트)).
+템플릿에서 운영자가 정하는 값은 `deploy/.env`의 변수입니다([템플릿 실행](running.md#2-값-설정)). 이 페이지는 그 값이 어디로 가는지와, 템플릿의 Kratos·Hydra 설정이 무엇을 정하는지 보입니다. 주소와 포트는 코드에 고정돼 있어 바꿀 수 없습니다([포트](architecture.md#포트)).
 
 ## policy 서비스의 환경 변수
 
@@ -28,7 +28,7 @@
     {% include "../../deploy/compose.yaml" start="# docs:kratos:start" end="# docs:kratos:end" %}
     ```
 
-### 식별자의 자리
+### 식별자 위치
 
 policy 서비스는 제출의 식별자를 정해진 자리에서 읽습니다. 로그인은 `identifier`(또는 `password_identifier`), 가입은 `traits.email`, 인증과 복구는 `email`입니다. identity schema를 바꿀 때는 이 자리를 지킵니다(`deploy/kratos/identity.schema.json`).
 
@@ -45,7 +45,7 @@ policy 서비스는 제출의 식별자를 정해진 자리에서 읽습니다. 
 
 템플릿의 Kratos는 `--watch-courier`로 큐의 메일을 `KRATOS_SMTP_URI`로 직접 보냅니다. 메일을 보내려고 따로 할 일은 없습니다.
 
-Kratos의 courier를 필요할 때만 띄우는 별도 프로세스로 돌리는 배포에서는 `MAIL_SUBMIT_HOOK_URL`을 정합니다. policy 서비스는 메일을 큐에 넣는 제출이 성공할 때마다 그 URL로 POST를 한 번 보냅니다([바깥으로 보내는 요청](logs-and-outbound.md#바깥으로-보내는-요청)).
+Kratos의 courier를 필요할 때만 띄우는 별도 프로세스로 돌리는 배포에서는 `MAIL_SUBMIT_HOOK_URL`을 정합니다. policy 서비스는 메일을 큐에 넣는 제출이 성공할 때마다 그 URL로 POST를 한 번 보냅니다([바깥 호출](logs-and-outbound.md#바깥-호출)).
 
 ## Hydra
 
