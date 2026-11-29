@@ -229,7 +229,7 @@ func TestProcessCourier(t *testing.T) {
 	}{
 		{"인증 GET은", "GET", "/identity/self-service/verification?flow=a&code=1"},
 		{"설정 PUT은", "PUT", "/identity/self-service/settings?flow=a"},
-		{"로그인 POST는", "POST", "/identity/self-service/login"},
+		{"로그아웃 DELETE는", "DELETE", "/identity/self-service/logout/api"},
 		{"끝에 슬래시가 붙은 복구 POST는", "POST", "/identity/self-service/recovery/"},
 		{"대문자가 섞인 복구 POST는", "POST", "/identity/self-service/Recovery"},
 	}

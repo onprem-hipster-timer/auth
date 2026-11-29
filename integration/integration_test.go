@@ -29,6 +29,36 @@ import (
 
 var envoyURL = "http://127.0.0.1:" + strconv.Itoa(layout.ListenPort)
 
+// 로그인 제출의 flow 값마다 기록용 Kratos가 돌려주는 본문 (rejected는 400으로 답한다)
+var loginResponses = map[string]string{
+	"identity": `{"session_token":"t","session":{"identity":{"id":"identity-1"}}}`,
+	"big":      `{"session":{"identity":{"id":"identity-big"}},"padding":"` + strings.Repeat("p", 300_000) + `"}`,
+	"huge":     `{"session":{"identity":{"id":"identity-huge"}},"padding":"` + strings.Repeat("p", 3_000_000) + `"}`,
+	"text":     "not json",
+	"rejected": `{"session":{"identity":{"id":"identity-rejected"}}}`,
+}
+
+// lines는 접근 기록을 줄 단위로 모은다
+type lines struct {
+	mu  sync.Mutex
+	buf strings.Builder
+}
+
+func (l *lines) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.Write(p)
+}
+
+// take는 지금까지 받은 줄을 돌려주고 비운다
+func (l *lines) take() []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	got := strings.Fields(l.buf.String())
+	l.buf.Reset()
+	return got
+}
+
 // received는 기록용 서버가 받은 요청이다
 type received struct {
 	method, uri, contentLength, transferEncoding, body string
@@ -59,6 +89,14 @@ func (u *upstream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	case "/slow":
 		time.Sleep(16 * time.Second)
+	case "/self-service/login":
+		if body, ok := loginResponses[r.URL.Query().Get("flow")]; ok {
+			if r.URL.Query().Get("flow") == "rejected" {
+				w.WriteHeader(http.StatusBadRequest)
+			}
+			w.Write([]byte(body))
+			return
+		}
 	case "/sessions/whoami":
 		switch r.Header.Get("X-Session-Token") {
 		case "recovery":
@@ -146,11 +184,13 @@ func TestEnvoyWithPolicy(t *testing.T) {
 	t.Cleanup(func() { hydraServer.Close() })
 
 	mail := newCourier()
+	access := &lines{}
 	policyServer := grpc.NewServer()
 	extprocv3.RegisterExternalProcessorServer(policyServer, &policy.Server{
-		Courier:  mail,
-		Limiter:  policy.NewSubmitLimiter(),
-		Sessions: policy.NewSessionLookup("http://127.0.0.1:" + strconv.Itoa(layout.KratosPort)),
+		Courier:   mail,
+		Limiter:   policy.NewSubmitLimiter(),
+		Sessions:  policy.NewSessionLookup("http://127.0.0.1:" + strconv.Itoa(layout.KratosPort)),
+		AccessLog: access,
 	})
 	go policyServer.Serve(listen(t, layout.PolicyPort))
 	t.Cleanup(policyServer.Stop)
@@ -377,6 +417,27 @@ func TestEnvoyWithPolicy(t *testing.T) {
 			t.Fatalf("응답 %d %s, %s 걸림, Kratos가 받은 요청: %+v", resp.status, resp.body, took, got)
 		}
 	})
+
+	for _, flow := range []string{"identity", "big", "huge", "text", "rejected"} {
+		want := map[string]string{"identity": "identity-1", "big": "identity-big"}[flow]
+		name := map[bool]string{true: "접근 기록 한 줄을 " + want + "로 남긴다", false: "접근 기록을 남기지 않는다"}[want != ""]
+		t.Run("Kratos가 "+flow+" 응답으로 답한 로그인 제출은 클라이언트에 같은 바이트가 가고 "+name, func(t *testing.T) {
+			access.take()
+			resp := send("POST", "/identity/self-service/login?flow="+flow, http.Header{
+				"Content-Type": {"application/json"}, "X-Forwarded-For": {"203.0.113.77"},
+			}, `{"method":"password","identifier":"`+flow+`@example.com","password":"x"}`)
+			kratos.take()
+			got := access.take()
+			t.Logf("응답 %d, 본문 %d바이트, 기록 %q", resp.status, len(resp.body), got)
+			if resp.err != nil || resp.body != loginResponses[flow] {
+				t.Fatalf("응답 본문이 다름: %d, %d바이트", resp.status, len(resp.body))
+			}
+			if want == "" && len(got) != 0 ||
+				want != "" && (len(got) != 1 || !strings.Contains(got[0], `"identity_id":"`+want+`"`) || !strings.Contains(got[0], `"ip":"203.0.113.77"`)) {
+				t.Fatalf("기록: %q", got)
+			}
+		})
+	}
 
 	t.Run("쿼리 문자열에 flow 밖의 키가 있는 로그인 제출은 Kratos에 닿지 않고 400으로 거절된다", func(t *testing.T) {
 		resp := do(t, "POST", "/identity/self-service/login?flow=a&identifier=b", "application/json", `{"method":"password"}`)

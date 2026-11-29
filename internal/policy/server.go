@@ -15,6 +15,8 @@
 //     본문을 읽을 수 없으면 400 invalid_request_body(withoutOIDCEmail)
 //   - 메일 제출: 메일을 큐에 넣는 POST에 Kratos가 200이나 303으로 답하면 응답을 내보내기 전에 Courier.Start를 부른다.
 //     실패는 로그로만 남기고 응답은 그대로 내보낸다
+//   - 접근 기록: 로그인·가입 POST에 Kratos가 200으로 답하면 응답 본문의 identity id와 클라이언트 IP로 JSON 한 줄을 남긴다.
+//     응답은 바꾸지 않는다(recordAccess)
 //
 // Envoy는 요청 헤더만 보내도록 설정돼 있다. 본문과 응답 헤더는 요청 헤더에 답하면서 필요한 요청에만 켠다(mode_override).
 // 본문을 읽는 요청은 본문이 다 온 뒤에 검사한다.
@@ -27,8 +29,10 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	corev3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	extprocconfigv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
@@ -59,6 +63,8 @@ type Server struct {
 	Limiter *SubmitLimiter
 	// Sessions는 설정 제출의 세션을 찾는다
 	Sessions *SessionLookup
+	// AccessLog는 접근 기록을 쓰는 곳이다. nil이면 표준 출력이다
+	AccessLog io.Writer
 }
 
 // request는 ext_proc 스트림 하나가 받은 Kratos 요청이다
@@ -67,6 +73,8 @@ type request struct {
 	submitPath                string // 쿼리 문자열을 뗀 경로의 검사 경로(submitPath)
 	clientIP                  string
 	sessionToken              string // X-Session-Token
+	accessEvent               string // Kratos가 200으로 답하면 남길 접근 기록의 이벤트 (없으면 빈 값)
+	status                    string // Kratos 응답 상태
 	startsCourier             bool
 }
 
@@ -113,6 +121,9 @@ func (s *Server) Process(stream extprocv3.ExternalProcessor_ProcessServer) error
 				sessionToken:  header(headers, "x-session-token"),
 				startsCourier: method == "POST" && mailFlowSubmitPaths[pathOnly],
 			}
+			if method == "POST" {
+				r.accessEvent = accessEvents[r.submitPath]
+			}
 			resp = s.onRequestHeaders(stream.Context(), &r, m.RequestHeaders.GetEndOfStream())
 			if continued := resp.GetRequestHeaders(); continued != nil {
 				continued.Response = &extprocv3.CommonResponse{HeaderMutation: &extprocv3.HeaderMutation{
@@ -122,13 +133,21 @@ func (s *Server) Process(stream extprocv3.ExternalProcessor_ProcessServer) error
 		case *extprocv3.ProcessingRequest_RequestBody:
 			resp = s.onRequestBody(stream.Context(), &r, m.RequestBody.GetBody())
 		case *extprocv3.ProcessingRequest_ResponseHeaders:
-			if r.startsCourier && courierStatus(header(m.ResponseHeaders.GetHeaders(), ":status")) {
+			r.status = header(m.ResponseHeaders.GetHeaders(), ":status")
+			if r.startsCourier && courierStatus(r.status) {
 				if err := s.Courier.Start(stream.Context()); err != nil {
 					log.Printf("courier 잡 실행 요청 실패: %v", err)
 				}
 			}
 			resp = &extprocv3.ProcessingResponse{Response: &extprocv3.ProcessingResponse_ResponseHeaders{
 				ResponseHeaders: &extprocv3.HeadersResponse{},
+			}}
+		case *extprocv3.ProcessingRequest_ResponseBody:
+			if r.accessEvent != "" && r.status == "200" && m.ResponseBody.GetEndOfStream() {
+				s.recordAccess(&r, m.ResponseBody.GetBody())
+			}
+			resp = &extprocv3.ProcessingResponse{Response: &extprocv3.ProcessingResponse_ResponseBody{
+				ResponseBody: &extprocv3.BodyResponse{},
 			}}
 		default:
 			return fmt.Errorf("처리하지 않는 메시지: %T", m)
@@ -151,8 +170,12 @@ func (s *Server) onRequestHeaders(ctx context.Context, r *request, endOfStream b
 		// 본문이 없는 제출은 빈 본문으로 본다
 		return refusal
 	}
-	if r.startsCourier {
+	if r.startsCourier || r.accessEvent != "" {
 		mode.ResponseHeaderMode = extprocconfigv3.ProcessingMode_SEND
+	}
+	if r.accessEvent != "" {
+		// 본문은 Envoy의 버퍼 한도까지만 모아 받는다. 한도를 넘는 응답은 나머지를 policy를 거치지 않고 내보낸다
+		mode.ResponseBodyMode = extprocconfigv3.ProcessingMode_BUFFERED_PARTIAL
 	}
 	return &extprocv3.ProcessingResponse{
 		Response:     &extprocv3.ProcessingResponse_RequestHeaders{RequestHeaders: &extprocv3.HeadersResponse{}},
@@ -224,6 +247,21 @@ func (s *Server) check(ctx context.Context, r *request, body []byte) (refusal *e
 		return nil, cleaned
 	}
 	return nil, body
+}
+
+// recordAccess는 Kratos가 200으로 답한 로그인·가입 응답 본문의 identity id로 접근 기록을 남긴다. 응답은 바꾸지 않는다
+func (s *Server) recordAccess(r *request, body []byte) {
+	identityID := responseIdentityID(body)
+	if identityID == "" {
+		return
+	}
+	w := s.AccessLog
+	if w == nil {
+		w = os.Stdout
+	}
+	if err := writeAccessRecord(w, r.accessEvent, identityID, r.clientIP, time.Now()); err != nil {
+		log.Printf("접근 기록 실패: %v", err)
+	}
 }
 
 func courierStatus(status string) bool {
