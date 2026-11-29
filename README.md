@@ -26,9 +26,11 @@ flowchart TB
     end
 
     client -->|"1. 요청"| envoy
-    envoy -->|"2. 검사"| policy
-    policy -->|"3. 전달: 나머지 경로"| hydra
-    policy -->|"3. 전달: /identity/ 하위 경로"| kratos
+    envoy <-->|"2. 검사 요청과 결과"| policy
+    envoy -->|"3. 전달: 나머지 경로"| hydra
+    envoy -->|"3. 전달: /identity/ 하위 경로"| kratos
+    policy ~~~ hydra
+    policy -->|"세션 조회"| kratos
     hydra ~~~ turnstile
     kratos ~~~ hook
     hydra --> db
