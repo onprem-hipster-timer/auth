@@ -34,16 +34,17 @@ func main() {
 // render는 파일 이름마다 그 내용이다
 func render() map[string][]byte {
 	files := map[string][][]string{
-		"ports.md":       ports(),
-		"headers.md":     headers(),
-		"paths.md":       paths(),
-		"env.md":         env(),
-		"envoy.md":       envoy(),
-		"outbound.md":    outbound(),
-		"rate-limits.md": rateLimits(),
-		"turnstile.md":   turnstile(),
-		"checks.md":      checks(),
-		"responses.md":   responses(),
+		"ports.md":        ports(),
+		"headers.md":      headers(),
+		"paths.md":        paths(),
+		"submit-paths.md": submitPaths(),
+		"env.md":          env(),
+		"envoy.md":        envoy(),
+		"outbound.md":     outbound(),
+		"rate-limits.md":  rateLimits(),
+		"turnstile.md":    turnstile(),
+		"checks.md":       checks(),
+		"responses.md":    responses(),
 	}
 	out := map[string][]byte{}
 	for name, rows := range files {
@@ -136,6 +137,17 @@ func headers() [][]string {
 		rows = append(rows, []string{cell})
 	}
 	return rows
+}
+
+func submitPaths() [][]string {
+	return [][]string{
+		{"제출", "Kratos 쪽 경로"},
+		{"로그인", code(layout.LoginSubmitPath)},
+		{"가입", code(layout.RegistrationSubmitPath)},
+		{"인증", code(layout.VerificationSubmitPath)},
+		{"복구", code(layout.RecoverySubmitPath)},
+		{"설정", code(layout.SettingsSubmitPath)},
+	}
 }
 
 func env() [][]string {
