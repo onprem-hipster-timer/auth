@@ -124,9 +124,9 @@ func rateLimited(resetAfter, limit int) *extprocv3.ProcessingResponse {
 	}
 	return &extprocv3.ProcessingResponse{Response: &extprocv3.ProcessingResponse_ImmediateResponse{
 		ImmediateResponse: &extprocv3.ImmediateResponse{
-			Status:  &typev3.HttpStatus{Code: typev3.StatusCode_TooManyRequests},
+			Status:  &typev3.HttpStatus{Code: tooManyRequests.Status},
 			Headers: &extprocv3.HeaderMutation{SetHeaders: headers},
-			Body:    []byte(fmt.Sprintf(rateLimitedJSON, resetAfter)),
+			Body:    []byte(fmt.Sprintf(tooManyRequests.Body, resetAfter)),
 		},
 	}}
 }

@@ -2,23 +2,7 @@
 // 보지 않고 넘긴다. 규칙은 접두사를 뗀 Kratos 쪽 경로로 본다(Envoy는 policy 서비스에 물은 뒤에 접두사를 뗀다).
 //
 //   - 요청 헤더: forwardedHeaders 밖의 헤더(Cookie 포함)는 지우고 넘긴다
-//   - 제출 검사(check): 아래 순서로 보고 처음 걸린 규칙으로 답한다
-//     1. 요청 한도: 제출을 메서드와 클라이언트 IP마다 60초에 60번까지 받고, 넘으면 429로 답한다(counted, SubmitLimiter)
-//     2. 본문의 표현: 셀프서비스 제출 경로(inspectedSubmitPaths)로 가는 GET 밖의 제출 본문이 policy가 값을 읽는 표현이
-//     아니면 400 invalid_request_body(readableBody)
-//     3. 식별자: GET 밖의 로그인·가입·인증·복구 제출의 식별자가 ASCII 밖의 문자를 담으면 400 invalid_identifier(identifierRefused)
-//     4. 식별자의 요청 한도: GET 밖의 로그인·가입·인증·복구 제출을 같은 IP·경로·식별자마다 60초에 5번까지 받는다(identifierKey)
-//     5. 쿼리 문자열: 셀프서비스 제출 경로의 쿼리 문자열에 flow 밖의 키가 있으면 400 invalid_request_body(queryRefused)
-//     6. 게스트 handle 로그인: Guest가 켜져 있으면 GET 밖의 로그인 제출의 식별자가 둘 이상일 때 400 invalid_request_body,
-//     식별자가 게스트 handle 도메인 주소면 게스트 제출로 본다(guestLoginRefusal)
-//     7. 설정 제출의 세션: GET 밖의 설정 제출은 메일 복구 코드로 만든 세션의 비밀번호 변경과, Guest가 켜져 있으면
-//     게스트 세션의 profile 제출만 넘긴다. Guest가 켜져 있으면 게스트 세션의 설정 제출을 게스트 제출로 본다(settingsRefusal)
-//     8. 설정 제출의 요청 한도: 7을 통과한 설정 제출을 세션의 identity(없으면 클라이언트 IP)마다 60초에 10번까지 받는다
-//     9. Turnstile: 게스트 제출은 X-Turnstile-Token이 Turnstile 확인을 통과해야 넘긴다(turnstileRefusal)
-//     10. 게스트 주소: GET 밖의 인증·복구 제출의 email이 게스트 handle 도메인(guest.invalid) 주소면
-//     400 address_not_accepted(guestAddressRefused, Guest와 상관없이)
-//   - 소셜 로그인 제출: 검사를 통과한 GET 밖의 가입·로그인 제출 본문에서 traits.email을 빼고 넘긴다.
-//     본문을 읽을 수 없으면 400 invalid_request_body(withoutOIDCEmail)
+//   - 제출 검사(check): CheckSteps의 순서로 보고 처음 걸린 단계의 응답으로 답한다. 소셜 로그인 제출은 traits.email을 뺀 본문으로 넘긴다
 //   - 메일 제출: 메일을 큐에 넣는 POST에 Kratos가 200이나 303으로 답하면 응답을 내보내기 전에 Courier.Start를 부른다.
 //     실패는 로그로만 남기고 응답은 그대로 내보낸다
 //   - 접근 기록: 로그인·가입 POST에 Kratos가 200으로 답하면 응답 본문의 identity id와 클라이언트 IP로 JSON 한 줄을 남긴다.
@@ -80,6 +64,7 @@ type request struct {
 	method, path, contentType string
 	submitPath                string // 쿼리 문자열을 뗀 경로의 검사 경로(submitPath)
 	clientIP                  string
+	identityID                string // 설정 제출 세션의 identity id (없으면 빈 값)
 	sessionToken              string // X-Session-Token
 	turnstileToken            string // X-Turnstile-Token
 	guest                     bool   // 게스트 handle 로그인이나 게스트 세션의 설정 제출(Turnstile을 확인한다)
@@ -212,64 +197,6 @@ func (s *Server) onRequestBody(ctx context.Context, r *request, body []byte) *ex
 	}}
 }
 
-// check는 요청을 검사해 넘기지 않을 요청이면 거절 응답을, 넘길 요청이면 넘길 본문을 돌려준다
-func (s *Server) check(ctx context.Context, r *request, body []byte) (refusal *extprocv3.ProcessingResponse, forwarded []byte) {
-	if s.Limiter != nil && counted(r) {
-		if refusal := s.Limiter.refusal(r.method+" "+r.clientIP, SubmitLimit); refusal != nil {
-			return refusal, nil
-		}
-	}
-	if r.readsBody() && !readableBody(r.contentType, body) {
-		return unreadableBody(), nil
-	}
-	if r.readsBody() && identifierRefused(r.submitPath, r.contentType, body) {
-		return errorResponse(typev3.StatusCode_BadRequest, invalidIdentifierJSON), nil
-	}
-	if s.Limiter != nil && submitMethods[r.method] {
-		if key, ok := identifierKey(r, body); ok {
-			if refusal := s.Limiter.refusal(key, IdentifierSubmitLimit); refusal != nil {
-				return refusal, nil
-			}
-		}
-	}
-	if queryRefused(r.method, r.path) {
-		return unreadableBody(), nil
-	}
-	if refusal := s.guestLoginRefusal(r, body); refusal != nil {
-		return refusal, nil
-	}
-	if r.settingsSubmit() {
-		refusal, identityID, guest := s.settingsRefusal(ctx, r, body)
-		if refusal != nil {
-			return refusal, nil
-		}
-		r.guest = guest
-		key := r.method + " settings ip " + r.clientIP
-		if identityID != "" {
-			key = r.method + " settings identity " + identityID
-		}
-		if s.Limiter != nil && submitMethods[r.method] {
-			if refusal := s.Limiter.refusal(key, SettingsSubmitLimit); refusal != nil {
-				return refusal, nil
-			}
-		}
-	}
-	if refusal := s.turnstileRefusal(ctx, r); refusal != nil {
-		return refusal, nil
-	}
-	if guestAddressRefused(r, body) {
-		return errorResponse(typev3.StatusCode_BadRequest, addressNotAcceptedJSON), nil
-	}
-	if r.method != "GET" && oidcSubmitPaths[r.submitPath] {
-		cleaned, ok := withoutOIDCEmail(r.contentType, body)
-		if !ok {
-			return unreadableBody(), nil
-		}
-		return nil, cleaned
-	}
-	return nil, body
-}
-
 // recordAccess는 Kratos가 200으로 답한 로그인·가입 응답 본문의 identity id로 접근 기록을 남긴다. 응답은 바꾸지 않는다
 func (s *Server) recordAccess(r *request, body []byte) {
 	identityID := responseIdentityID(body)
@@ -305,19 +232,15 @@ func header(headers *corev3.HeaderMap, name string) string {
 
 const unreadableBodyJSON = `{"error":{"id":"invalid_request_body","code":400,"status":"Bad Request","reason":"요청 본문을 읽을 수 없습니다."}}`
 
-func unreadableBody() *extprocv3.ProcessingResponse {
-	return errorResponse(typev3.StatusCode_BadRequest, unreadableBodyJSON)
-}
-
-// errorResponse는 Kratos로 넘기지 않고 status와 JSON 본문으로 바로 답한다
-func errorResponse(status typev3.StatusCode, body string) *extprocv3.ProcessingResponse {
+// errorResponse는 Kratos로 넘기지 않고 resp의 상태와 JSON 본문으로 바로 답한다
+func errorResponse(resp Response) *extprocv3.ProcessingResponse {
 	return &extprocv3.ProcessingResponse{Response: &extprocv3.ProcessingResponse_ImmediateResponse{
 		ImmediateResponse: &extprocv3.ImmediateResponse{
-			Status: &typev3.HttpStatus{Code: status},
+			Status: &typev3.HttpStatus{Code: resp.Status},
 			Headers: &extprocv3.HeaderMutation{SetHeaders: []*corev3.HeaderValueOption{{
 				Header: &corev3.HeaderValue{Key: "content-type", RawValue: []byte("application/json")},
 			}}},
-			Body: []byte(body),
+			Body: []byte(resp.Body),
 		},
 	}}
 }

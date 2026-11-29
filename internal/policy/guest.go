@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
-	typev3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
 
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
@@ -41,7 +40,7 @@ func (s *Server) guestLoginRefusal(r *request, body []byte) *extprocv3.Processin
 	}
 	found, _ := submittedIdentifiers(r.submitPath, r.contentType, body)
 	if len(found) > 1 {
-		return unreadableBody()
+		return errorResponse(invalidRequestBody)
 	}
 	r.guest = len(found) == 1 && isGuestHandle(found[0])
 	return nil
@@ -57,21 +56,17 @@ func (s *Server) turnstileRefusal(ctx context.Context, r *request) *extprocv3.Pr
 		return nil
 	}
 	if r.turnstileToken == "" || len(r.turnstileToken) > TurnstileTokenMaxLength {
-		return guestVerificationFailed()
+		return errorResponse(guestVerifyFailed)
 	}
 	passed, err := s.Guest.Turnstile.verify(ctx, r.turnstileToken)
 	if err != nil {
 		log.Printf("Turnstile 확인 실패: %s %s: %v", r.method, r.submitPath, err)
-		return errorResponse(typev3.StatusCode_ServiceUnavailable, guestVerificationUnavailableJSON)
+		return errorResponse(guestVerifyUnavailable)
 	}
 	if !passed {
-		return guestVerificationFailed()
+		return errorResponse(guestVerifyFailed)
 	}
 	return nil
-}
-
-func guestVerificationFailed() *extprocv3.ProcessingResponse {
-	return errorResponse(typev3.StatusCode_Forbidden, guestVerificationFailedJSON)
 }
 
 // guestAddressRefused는 GET 밖의 인증·복구 제출의 email이 게스트 handle 도메인 주소인지 답한다

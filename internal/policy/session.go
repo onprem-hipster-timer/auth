@@ -11,7 +11,6 @@ import (
 	"time"
 
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
-	typev3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
 )
 
 const (
@@ -89,22 +88,22 @@ func (s *Server) settingsRefusal(ctx context.Context, r *request, body []byte) (
 	method := submittedMethod(r.contentType, body)
 	guestProfile := method == "profile" && s.Guest != nil
 	if method != "password" && !guestProfile || r.sessionToken == "" {
-		return settingsForbidden(), "", false
+		return errorResponse(settingsForbidden), "", false
 	}
 	session, err := s.Sessions.session(ctx, r.sessionToken)
 	if err != nil {
 		log.Printf("Kratos 공개 API에 닿지 않음: %v", err)
-		return errorResponse(typev3.StatusCode_BadGateway, unavailableJSON), "", false
+		return errorResponse(sessionUnavailable), "", false
 	}
 	if guestProfile {
 		if id := sessionIdentityID(session); id != "" && s.guestSession(session) {
 			return nil, id, true
 		}
-		return settingsForbidden(), "", false
+		return errorResponse(settingsForbidden), "", false
 	}
 	if lastAuthenticationMethod(session) != emailRecoveryMethod {
 		log.Printf("메일 복구 세션이 아닌 설정 제출을 거절함")
-		return settingsForbidden(), "", false
+		return errorResponse(settingsForbidden), "", false
 	}
 	return nil, sessionIdentityID(session), s.Guest != nil && s.guestSession(session)
 }
@@ -155,7 +154,3 @@ const (
 	settingsForbiddenJSON = `{"error":{"id":"settings_require_email_recovery","code":403,"status":"Forbidden","reason":"비밀번호는 메일로 받은 코드로 본인 확인을 마친 뒤에만 바꿀 수 있습니다."}}`
 	unavailableJSON       = `{"detail":"Authentication service unavailable"}`
 )
-
-func settingsForbidden() *extprocv3.ProcessingResponse {
-	return errorResponse(typev3.StatusCode_Forbidden, settingsForbiddenJSON)
-}
