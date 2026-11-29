@@ -122,7 +122,28 @@ func answer(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, meth
 	return exchange(t, stream, responseBody(body, true))
 }
 
-func TestProcessAccessRecord(t *testing.T) {
+// recordKeys는 JSON 객체 한 줄의 최상위 키를 적힌 순서대로 돌려준다.
+func recordKeys(t *testing.T, raw string) []string {
+	t.Helper()
+	var keys []string
+	dec := jsontext.NewDecoder(strings.NewReader(raw))
+	if _, err := dec.ReadToken(); err != nil {
+		t.Fatal(err)
+	}
+	for dec.PeekKind() != '}' {
+		key, err := dec.ReadToken()
+		if err != nil {
+			t.Fatal(err)
+		}
+		keys = append(keys, key.String())
+		if err := dec.SkipValue(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return keys
+}
+
+func TestProcessAccessRecordLogged(t *testing.T) {
 	logged := []struct{ path, body, event, identityID string }{
 		{"/identity/self-service/login?flow=a", loginResponse, "login", "identity-1"},
 		{"/identity/self-service/registration?flow=a", registrationResponse, "registration", "identity-2"},
@@ -146,26 +167,14 @@ func TestProcessAccessRecord(t *testing.T) {
 			if strings.Contains(raw, "example.com") || strings.Contains(raw, "ory_st_secret") {
 				t.Fatalf("기록에 다른 값이 있음: %s", raw)
 			}
-			var keys []string
-			dec := jsontext.NewDecoder(strings.NewReader(raw))
-			if _, err := dec.ReadToken(); err != nil {
-				t.Fatal(err)
-			}
-			for dec.PeekKind() != '}' {
-				key, err := dec.ReadToken()
-				if err != nil {
-					t.Fatal(err)
-				}
-				keys = append(keys, key.String())
-				if err := dec.SkipValue(); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if strings.Join(keys, ",") != "audit,event,identity_id,ip,at" {
+			if keys := recordKeys(t, raw); strings.Join(keys, ",") != "audit,event,identity_id,ip,at" {
 				t.Fatalf("키 순서: %v", keys)
 			}
 		})
 	}
+}
+
+func TestProcessAccessRecordNotLogged(t *testing.T) {
 	notLogged := []struct{ name, method, path, status, body string }{
 		{"400 로그인", "POST", "/identity/self-service/login?flow=a", "400", `{"ui":{"messages":[]}}`},
 		{"422 로그인", "POST", "/identity/self-service/login?flow=a", "422", `{"redirect_browser_to":"https://idp"}`},
@@ -199,6 +208,9 @@ func TestProcessAccessRecord(t *testing.T) {
 			t.Fatalf("응답 %v, 기록 %v", resp, out.lines(t))
 		}
 	})
+}
+
+func TestProcessAccessRecordMode(t *testing.T) {
 	t.Run("로그인 POST는 응답 헤더를 받고 응답 본문을 버퍼 한도까지 모아 받는다", func(t *testing.T) {
 		resp := exchange(t, open(t, &fakeCourier{}), requestHeaders("POST", "/identity/self-service/login?flow=a", formType, true))
 		mode := resp.GetModeOverride()
