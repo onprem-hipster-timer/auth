@@ -24,7 +24,7 @@ type fakeCourier struct {
 	release chan struct{} // 있으면 닫힐 때까지 Start가 돌아오지 않는다
 }
 
-func (c *fakeCourier) Start(ctx context.Context) error {
+func (c *fakeCourier) Start(context.Context) error {
 	c.mu.Lock()
 	c.calls++
 	c.mu.Unlock()

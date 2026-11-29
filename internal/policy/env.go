@@ -1,6 +1,6 @@
 package policy
 
-// EnvVar는 policy 서비스(cmd/policy)가 읽는 환경 변수다. Default는 변수가 없을 때 쓰는 값이다.
+// EnvVar 는 policy 서비스(cmd/policy)가 읽는 환경 변수다. Default는 변수가 없을 때 쓰는 값이다.
 type EnvVar struct {
 	Name, Default, Effect string
 }
@@ -54,7 +54,7 @@ var (
 	}
 )
 
-// EnvVars는 policy 서비스가 읽는 환경 변수 전부다.
+// EnvVars 는 policy 서비스가 읽는 환경 변수 전부다.
 var EnvVars = []EnvVar{
 	MailSubmitHookURLEnv,
 	MailSubmitHookHeaderEnv,

@@ -1,4 +1,4 @@
-// Package policy는 Envoy가 ext_proc로 묻는 Kratos 공개 API 요청 검사다. layout.IdentityPrefix 밖의 요청(Hydra로 간다)은
+// Package policy 는 Envoy가 ext_proc로 묻는 Kratos 공개 API 요청 검사다. layout.IdentityPrefix 밖의 요청(Hydra로 간다)은
 // 보지 않고 넘긴다. 규칙은 접두사를 뗀 Kratos 쪽 경로로 본다(Envoy는 policy 서비스에 물은 뒤에 접두사를 뗀다).
 //
 //   - 요청 헤더: ForwardedHeaders 밖의 헤더(Cookie 포함)는 지우고 넘긴다
@@ -32,7 +32,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
-// Courier는 메일 제출이 성공했을 때 응답을 내보내기 전에 부른다(MailSubmitHook).
+// Courier 는 메일 제출이 성공했을 때 응답을 내보내기 전에 부른다(MailSubmitHook).
 type Courier interface {
 	Start(ctx context.Context) error
 }
@@ -45,7 +45,7 @@ var mailFlowSubmitPaths = map[string]bool{
 	layout.SettingsSubmitPath:     true,
 }
 
-// Server는 ext_proc 서버다.
+// Server 는 ext_proc 서버다.
 type Server struct {
 	extprocv3.UnimplementedExternalProcessorServer
 	Courier Courier
@@ -87,7 +87,7 @@ func (r *request) readsBody() bool {
 	return r.method != "GET" && inspectedSubmitPaths[r.submitPath]
 }
 
-// Process는 HTTP 요청 하나의 ext_proc 스트림을 처리한다.
+// Process 는 HTTP 요청 하나의 ext_proc 스트림을 처리한다.
 func (s *Server) Process(stream extprocv3.ExternalProcessor_ProcessServer) error {
 	var r request
 	for {

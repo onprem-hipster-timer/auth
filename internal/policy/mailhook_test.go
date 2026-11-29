@@ -67,7 +67,7 @@ func TestMailSubmitHook(t *testing.T) {
 		}
 	})
 	t.Run("2xx가 아닌 응답은 실패다", func(t *testing.T) {
-		h, got := hookAt(t, "/mail", "", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusServiceUnavailable) })
+		h, got := hookAt(t, "/mail", "", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusServiceUnavailable) })
 		if err := h.Start(t.Context()); err == nil || len(got()) != 1 {
 			t.Fatalf("err=%v, 요청 %d개", err, len(got()))
 		}
@@ -89,7 +89,7 @@ func TestMailSubmitHook(t *testing.T) {
 		}
 	})
 	t.Run("상한 안에 끝나지 않으면 상한이 지난 뒤 실패한다", func(t *testing.T) {
-		h, _ := hookAt(t, "/mail", "", func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
+		h, _ := hookAt(t, "/mail", "", func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
 		h.timeout = 300 * time.Millisecond
 		started := time.Now()
 		err := h.Start(t.Context())

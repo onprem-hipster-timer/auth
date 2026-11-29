@@ -13,6 +13,7 @@ import (
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 )
 
+// whoami 호출의 연결·응답 시간 상한과 메일 복구 세션의 인증 방법.
 const (
 	WhoamiConnectTimeout = 3 * time.Second
 	WhoamiTimeout        = 15 * time.Second
@@ -20,14 +21,14 @@ const (
 	emailRecoveryMethod = "code_recovery"
 )
 
-// SessionLookup은 Kratos 공개 API의 /sessions/whoami로 세션 토큰의 세션을 찾는다.
+// SessionLookup 은 Kratos 공개 API의 /sessions/whoami로 세션 토큰의 세션을 찾는다.
 // 연결은 3초, 응답은 15초까지 기다린다. 리다이렉트는 따라가지 않는다.
 type SessionLookup struct {
 	url    string
 	client *http.Client
 }
 
-// NewSessionLookup은 publicURL(예: http://127.0.0.1:4433)의 /sessions/whoami를 묻는 SessionLookup이다.
+// NewSessionLookup 은 publicURL(예: http://127.0.0.1:4433)의 /sessions/whoami를 묻는 SessionLookup이다.
 func NewSessionLookup(publicURL string) *SessionLookup {
 	return &SessionLookup{
 		url: publicURL + "/sessions/whoami",
