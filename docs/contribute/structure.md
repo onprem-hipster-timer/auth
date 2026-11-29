@@ -39,6 +39,7 @@
 | `query.go` | 셀프서비스 제출 경로와 쿼리 문자열 검사 |
 | `body.go` | 본문 표현 검사, 식별자 찾기와 맞추기 |
 | `limit.go` | 요청 한도와 클라이언트 IP |
+| `limit_store.go` | 요청 한도가 세는 값을 두는 저장소 `LimitStore`와 메모리 구현 |
 | `session.go` | Kratos whoami와 설정 제출 검사 |
 | `guest.go` | 게스트 handle 로그인, Turnstile 단계, 게스트 주소 검사 |
 | `turnstile.go` | Turnstile siteverify 호출과 받은 토큰 기록 |
@@ -47,7 +48,21 @@
 | `audit.go` | 접근 기록 |
 | `env.go` | policy 서비스가 읽는 환경 변수와 그 값 읽기 |
 
-테스트 파일은 같은 이름에 `_test.go`를 붙인 파일입니다(`server_test.go`, `body_test.go`, `query_test.go`, `limit_test.go`, `session_test.go`, `guest_test.go`, `turnstile_test.go`, `oidc_test.go`, `mailhook_test.go`, `audit_test.go`, `headers_test.go`, `env_test.go`). 주제가 여럿인 파일의 테스트는 주제를 이름에 더한 파일로 나눕니다(`limit_process_test.go`, `limit_identifier_test.go`, `guest_address_test.go`, `guest_login_test.go`, `guest_settings_test.go`). `check.go`의 동작은 ext_proc 스트림으로 보는 다른 파일의 테스트가 확인합니다. 여러 파일이 함께 쓰는 테스트 도우미와 그 파일은 [테스트](rules.md#3-테스트)에 있습니다.
+테스트 파일은 같은 이름에 `_test.go`를 붙인 파일입니다(`server_test.go`, `body_test.go`, `query_test.go`, `limit_test.go`, `limit_store_test.go`, `session_test.go`, `guest_test.go`, `turnstile_test.go`, `oidc_test.go`, `mailhook_test.go`, `audit_test.go`, `headers_test.go`, `env_test.go`). 주제가 여럿인 파일의 테스트는 주제를 이름에 더한 파일로 나눕니다(`limit_process_test.go`, `limit_identifier_test.go`, `guest_address_test.go`, `guest_login_test.go`, `guest_settings_test.go`). `check.go`의 동작은 ext_proc 스트림으로 보는 다른 파일의 테스트가 확인합니다. 여러 파일이 함께 쓰는 테스트 도우미와 그 파일은 [테스트](rules.md#3-테스트)에 있습니다.
+
+## 요청 한도 저장소
+
+`SubmitLimiter`(`limit.go`)는 키와 한도를 정하고 결과를 응답으로 바꿉니다. 세는 값은 `limit_store.go`의 `LimitStore`에 둡니다.
+
+```go
+{% include "../../internal/policy/limit_store.go" start="// docs:limit-store:start" end="// docs:limit-store:end" %}
+```
+
+들어 있는 구현은 세는 값을 프로세스 메모리에 두는 `MemoryLimitStore` 하나입니다. 여러 프로세스가 함께 쓰는 저장소를 더할 때는 다음을 합니다.
+
+1. `LimitStore`를 구현합니다. `Record`는 한 키의 세기와 판정을 한 번에 해서, 여러 프로세스가 같은 키로 함께 불러도 창 안에서 한도보다 많이 받지 않게 합니다. 저장소를 읽거나 쓸 수 없으면 오류를 돌려줍니다. policy 서비스는 그 요청을 Kratos로 넘기지 않고, [검사 순서](../operate/limits.md#검사-순서) 표에 적힌 요청 한도 단계의 응답으로 답하며 로그를 한 줄 남깁니다.
+2. `limit_store_test.go`의 `testLimitStoreContract`를 부르는 테스트를 둡니다. 새 저장소와, 그 저장소가 보는 시각을 옮기는 함수를 넘깁니다(`TestMemoryLimitStoreContract`처럼). 같은 키로 함께 세는 경우도 보므로 `-race`로 돌립니다.
+3. `cmd/policy/main.go`에서 `policy.NewSubmitLimiter`에 넘기는 저장소를 바꿉니다. 새 모듈을 쓰면 [허용한 import](checks.md#허용한-import)를 따릅니다.
 
 ## 코드 규칙
 

@@ -32,7 +32,7 @@ policy 서비스의 검사 규칙은 `internal/policy`의 `CheckSteps`에 순서
 | `submitBody` | `body_test.go` | 요청 헤더를 보내 본문을 모아 받게 한 뒤 본문을 보내고 답을 받습니다 |
 | `submitWith` | `guest_test.go` | 요청 헤더(`X-Forwarded-For`와 덧붙인 헤더 쌍 포함)를 보내고, 헤더 단계에서 거절하지 않으면 본문을 보내 답을 받습니다 |
 | `assertForwarded` | `guest_test.go` | 본문 단계에서 거절하지 않고 넘겼는지 봅니다 |
-| `newTestLimiter`, `clock` | `limit_test.go` | 시각을 손으로 옮기는 `SubmitLimiter` |
+| `newTestLimiter`, `newTestStore`, `clock` | `limit_test.go` | 시각을 손으로 옮기는 `SubmitLimiter`와 `MemoryLimitStore` |
 | `assertRateLimited` | `limit_test.go` | 처음 거절된 요청의 429 응답 본문과 헤더를 봅니다 |
 | `whoami`, `newSettingsServer` | `session_test.go` | 기록용 Kratos whoami와 그것을 부르는 `Server` |
 | `siteverify`, `newGuestStreams` | `turnstile_test.go`, `guest_test.go` | 기록용 Turnstile siteverify와 게스트 규칙을 켠 `Server` |
