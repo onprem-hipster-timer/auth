@@ -86,23 +86,19 @@ func TestJobCourier(t *testing.T) {
 			t.Fatalf("err=%v, 요청 %d개", err, len(got()))
 		}
 	})
-	t.Run("10초 안에 끝나지 않으면 실패한다", func(t *testing.T) {
-		c, _ := courierAt(t, "jobs/j", func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
-		started := time.Now()
-		done := make(chan error, 1)
-		go func() { done <- c.Start(t.Context()) }()
-		select {
-		case err := <-done:
-			t.Fatalf("10초 전에 끝남: %v (%s)", err, time.Since(started))
-		case <-time.After(9500 * time.Millisecond):
+	t.Run("기다리는 시간의 상한은 10초다", func(t *testing.T) {
+		if got := NewJobCourier("jobs/j").timeout; got != 10*time.Second {
+			t.Fatalf("상한 %s", got)
 		}
-		select {
-		case err := <-done:
-			if err == nil {
-				t.Fatal("실패하지 않음")
-			}
-		case <-time.After(2 * time.Second):
-			t.Fatal("10초가 지나도 끝나지 않음")
+	})
+	t.Run("상한 안에 끝나지 않으면 상한이 지난 뒤 실패한다", func(t *testing.T) {
+		c, _ := courierAt(t, "jobs/j", func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
+		c.timeout = 300 * time.Millisecond
+		started := time.Now()
+		err := c.Start(t.Context())
+		elapsed := time.Since(started)
+		if err == nil || elapsed < c.timeout || elapsed > c.timeout+2*time.Second {
+			t.Fatalf("err=%v, %s 걸림", err, elapsed)
 		}
 	})
 }

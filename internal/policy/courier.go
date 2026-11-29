@@ -23,6 +23,7 @@ type JobCourier struct {
 	Job      string
 	runAPI   string
 	tokenURL string
+	timeout  time.Duration
 	client   *http.Client
 }
 
@@ -32,6 +33,7 @@ func NewJobCourier(job string) *JobCourier {
 		Job:      job,
 		runAPI:   runAPI,
 		tokenURL: tokenURL,
+		timeout:  courierTimeout,
 		client: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		}},
@@ -43,7 +45,7 @@ func (c *JobCourier) Start(ctx context.Context) error {
 	if c.Job == "" {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, courierTimeout)
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.tokenURL, nil)
