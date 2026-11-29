@@ -5,6 +5,8 @@ import (
 
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 	typev3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
+
+	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
 // Response는 Kratos로 넘기지 않고 바로 답하는 응답의 상태와 JSON 본문이다
@@ -39,7 +41,7 @@ type CheckStep struct {
 var CheckSteps = []CheckStep{
 	{
 		Name:      "요청 한도",
-		Requests:  "셀프서비스 제출 경로의 GET과, 설정 제출을 뺀 모든 경로의 POST·PUT·PATCH·DELETE. 메서드와 클라이언트 IP마다 센다",
+		Requests:  "`" + layout.IdentityPrefix + "` 아래 요청 가운데 셀프서비스 제출 경로의 GET과, 설정 제출을 뺀 POST·PUT·PATCH·DELETE. 메서드와 클라이언트 IP마다 센다",
 		Responses: []Response{tooManyRequests},
 		Setting:   &RateLimitEnabledEnv,
 		refuse: func(s *Server, _ context.Context, r *request, _ *[]byte) *extprocv3.ProcessingResponse {
@@ -138,7 +140,7 @@ var CheckSteps = []CheckStep{
 	},
 	{
 		Name: "Turnstile",
-		Requests: "게스트 제출. X-Turnstile-Token이 없거나 길이 상한을 넘거나 Turnstile을 통과하지 못하거나 이미 받은 토큰이면 " +
+		Requests: "앞 단계들이 게스트 제출로 본 로그인·설정 제출. X-Turnstile-Token이 없거나 길이 상한을 넘거나 Turnstile을 통과하지 못하거나 이미 받은 토큰이면 " +
 			"guest_verification_failed로, Turnstile에 닿지 않거나 응답을 읽을 수 없으면 guest_verification_unavailable로 답한다",
 		Responses: []Response{guestVerifyFailed, guestVerifyUnavailable},
 		Setting:   &GuestEnabledEnv,
