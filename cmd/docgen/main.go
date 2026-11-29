@@ -66,6 +66,7 @@ func render(root fs.FS) (map[string][]byte, error) {
 		"rate-limits.md":  rateLimits(),
 		"turnstile.md":    turnstile(),
 		"checks.md":       checks(),
+		"admin.md":        admin(),
 		"responses.md":    responses(),
 	}
 	out := map[string][]byte{}
@@ -307,6 +308,16 @@ func outbound() [][]string {
 			"메일 발송이 필요한 POST 요청에 Kratos가 200 또는 303으로 응답했을 때(" + code(policy.MailSubmitHookURLEnv.Name) + " 설정 시)",
 			seconds(policy.MailSubmitHookTimeout), "로그를 남기고 응답은 그대로 전달"},
 	}
+}
+
+func admin() [][]string {
+	rows := [][]string{{"메서드", "요청 경로", "Kratos 관리 API 경로", "쿼리 문자열", "요청"}}
+	for _, op := range layout.AdminOperations {
+		query := map[bool]string{true: "허용", false: "거부"}[op.Query]
+		external := strings.TrimSuffix(layout.IdentityPrefix, "/") + op.Path
+		rows = append(rows, []string{op.Method, code(external), code(op.Path), query, op.Description})
+	}
+	return rows
 }
 
 func rateLimits() [][]string {

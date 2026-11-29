@@ -1,6 +1,9 @@
 package layout
 
-import "testing"
+import (
+	"regexp"
+	"testing"
+)
 
 func TestKratosPath(t *testing.T) {
 	cases := []struct {
@@ -27,6 +30,44 @@ func TestKratosPath(t *testing.T) {
 			got, ok := KratosPath(c.path)
 			if ok != c.toKratos || got != c.kratos {
 				t.Fatalf("KratosPath(%q) = %q, %v", c.path, got, ok)
+			}
+		})
+	}
+}
+
+func TestAdminPathRegex(t *testing.T) {
+	byPath := map[string]AdminOperation{}
+	for _, op := range AdminOperations {
+		byPath[op.Method+" "+op.Path] = op
+	}
+	cases := []struct {
+		op, path string
+		match    bool
+	}{
+		{"GET /admin/identities", "/identity/admin/identities", true},
+		{"GET /admin/identities", "/identity/admin/identities?page_size=2&page_token=x", true},
+		{"GET /admin/identities", "/identity/admin/identities/", false},
+		{"GET /admin/identities", "/identity/admin/Identities", false},
+		{"POST /admin/identities", "/identity/admin/identities", true},
+		{"POST /admin/identities", "/identity/admin/identities?x=1", false},
+		{"DELETE /admin/identities/{id}", "/identity/admin/identities/7f1c", true},
+		{"DELETE /admin/identities/{id}", "/identity/admin/identities/", false},
+		{"DELETE /admin/identities/{id}", "/identity/admin/identities/a/b", false},
+		{"DELETE /admin/identities/{id}", "/identity/admin/identities/a%2Fb", false},
+		{"DELETE /admin/identities/{id}", "/identity/admin/identities/a?x=1", false},
+		{"DELETE /admin/identities/{id}", "/identity/admin/identities//a", false},
+		{"DELETE /admin/identities/{id}/sessions", "/identity/admin/identities/7f1c/sessions", true},
+		{"DELETE /admin/identities/{id}/sessions", "/identity/admin/identities/7f1c/sessions/", false},
+	}
+	for _, c := range cases {
+		name := map[bool]string{true: "에 맞는다", false: "에 맞지 않는다"}[c.match]
+		t.Run(c.path+"는 "+c.op+name, func(t *testing.T) {
+			op, ok := byPath[c.op]
+			if !ok {
+				t.Fatalf("AdminOperations에 %s가 없음", c.op)
+			}
+			if got := regexp.MustCompile(AdminPathRegex(op)).MatchString(c.path); got != c.match {
+				t.Fatalf("%s: %v", AdminPathRegex(op), got)
 			}
 		})
 	}

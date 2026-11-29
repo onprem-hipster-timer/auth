@@ -3,6 +3,7 @@
 package layout
 
 import (
+	"regexp"
 	"strings"
 	"time"
 )
@@ -22,7 +23,47 @@ const (
 	KratosPort = 4433
 	HydraHost  = "127.0.0.1"
 	HydraPort  = 4444
+
+	// AdminListenHost와 AdminListenPort는 관리 리스너(AUTH_ADMIN_LISTEN을 설정했을 때)의 주소다.
+	AdminListenHost = "0.0.0.0"
+	AdminListenPort = 8081
+
+	// KratosAdminHost와 KratosAdminPort는 Kratos 관리 API의 주소다.
+	KratosAdminHost = "127.0.0.1"
+	KratosAdminPort = 4434
 )
+
+// AdminPrefix로 시작하는 경로 중 AdminOperations에 있는 요청만 관리 리스너와 토큰을 확인하는 공개 리스너의 관리 경로가
+// Kratos 관리 API로 전달한다(IdentityPrefix를 뗀 경로). 그 밖의 AdminPrefix 하위 요청에는 Envoy가 404로 응답한다.
+const AdminPrefix = IdentityPrefix + "admin/"
+
+// AdminOperation은 관리 경로가 Kratos 관리 API로 전달하는 요청이다. Path는 Kratos 관리 API 경로이고 {id}는 경로의 한
+// 단계(/, ?, %가 없는 1글자 이상)다. Query가 true이면 쿼리 문자열을 허용한다.
+type AdminOperation struct {
+	Method, Path, Description string
+	Query                     bool
+}
+
+// AdminOperations는 관리 경로가 전달하는 요청 전부다. 메서드와 경로(Envoy가 정규화한 경로, 대소문자 구분)가 모두 같아야 한다.
+var AdminOperations = []AdminOperation{
+	{Method: "POST", Path: "/admin/identities", Description: "identity 생성"},
+	{
+		Method: "GET", Path: "/admin/identities", Query: true,
+		Description: "identity 목록 조회(쿼리 문자열의 page_size, page_token으로 페이지 이동)",
+	},
+	{Method: "DELETE", Path: "/admin/identities/{id}", Description: "identity 삭제"},
+	{Method: "DELETE", Path: "/admin/identities/{id}/sessions", Description: "identity의 세션 모두 만료"},
+}
+
+// AdminPathRegex는 op의 요청 :path(경로?쿼리 문자열)에 맞는 RE2 정규 표현식이다.
+func AdminPathRegex(op AdminOperation) string {
+	pattern := regexp.QuoteMeta(strings.TrimSuffix(IdentityPrefix, "/") + op.Path)
+	pattern = strings.ReplaceAll(pattern, regexp.QuoteMeta("{id}"), `[^/?%#]+`)
+	if op.Query {
+		pattern += `(\?.*)?`
+	}
+	return "^" + pattern + "$"
+}
 
 // IdentityPrefix로 시작하는 경로는 접두사를 뗀 경로(앞의 /는 남긴다)로 Kratos에, 그 밖의 경로는 그대로 Hydra로 간다.
 // Envoy가 정규화한 경로를 대소문자까지 같게 비교한다.
