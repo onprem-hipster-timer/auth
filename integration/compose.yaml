@@ -1,4 +1,4 @@
-# 통합 테스트: test가 envoy의 네트워크 네임스페이스에서 policy 서비스와 기록용 Kratos를 띄우고 Envoy로 요청한다.
+# 통합 테스트: test가 envoy의 네트워크 네임스페이스에서 policy 서비스와 기록용 Kratos·Hydra를 띄우고 Envoy로 요청한다.
 # 호스트에 여는 포트는 없다.
 #
 #   docker compose -p auth-skel -f integration/compose.yaml run --rm test

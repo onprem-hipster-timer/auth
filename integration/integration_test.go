@@ -6,7 +6,7 @@
 //	docker compose -p auth-skel -f integration/compose.yaml run --rm test
 //	docker compose -p auth-skel -f integration/compose.yaml down
 //
-// 테스트가 policy 서비스(127.0.0.1:9000)와 Kratos 자리의 기록용 서버(127.0.0.1:4433)를 띄우고 127.0.0.1:8080의 Envoy로 요청한다.
+// 테스트가 policy 서비스(127.0.0.1:9000)와 Kratos·Hydra 자리의 기록용 서버(127.0.0.1:4433, 127.0.0.1:4444)를 띄우고 127.0.0.1:8080의 Envoy로 요청한다.
 package integration
 
 import (
@@ -118,6 +118,11 @@ func TestEnvoyWithPolicy(t *testing.T) {
 	go kratosServer.Serve(listen(t, layout.KratosPort))
 	t.Cleanup(func() { kratosServer.Close() })
 
+	hydra := &upstream{}
+	hydraServer := &http.Server{Handler: hydra}
+	go hydraServer.Serve(listen(t, layout.HydraPort))
+	t.Cleanup(func() { hydraServer.Close() })
+
 	mail := newCourier()
 	policyServer := grpc.NewServer()
 	extprocv3.RegisterExternalProcessorServer(policyServer, &policy.Server{Courier: mail})
@@ -126,6 +131,32 @@ func TestEnvoyWithPolicy(t *testing.T) {
 
 	waitForEnvoy(t)
 	kratos.take()
+
+	routes := []struct {
+		path    string
+		toHydra bool
+	}{
+		{"/oauth2/token", true},
+		{"/.well-known/jwks.json", true},
+		{"/userinfo", true},
+		{"/userinfox", false},
+		{"/sessions/whoami", false},
+	}
+	for _, r := range routes {
+		name := map[bool]string{true: "Hydra에만", false: "Kratos에만"}[r.toHydra]
+		t.Run(r.path+" GET은 "+name+" 닿는다", func(t *testing.T) {
+			do(t, "GET", r.path, "", "")
+			atHydra, atKratos := hydra.take(), kratos.take()
+			t.Logf("Hydra가 받은 요청: %+v, Kratos가 받은 요청: %+v", atHydra, atKratos)
+			reached, missed := atKratos, atHydra
+			if r.toHydra {
+				reached, missed = atHydra, atKratos
+			}
+			if len(reached) != 1 || reached[0].uri != r.path || len(missed) != 0 {
+				t.Fatalf("Hydra가 받은 요청: %+v, Kratos가 받은 요청: %+v", atHydra, atKratos)
+			}
+		})
+	}
 
 	t.Run("쿼리 문자열에 flow 밖의 키가 있는 로그인 제출은 Kratos에 닿지 않고 400으로 거절된다", func(t *testing.T) {
 		resp := do(t, "POST", "/self-service/login?flow=a&identifier=b", "application/json", `{"method":"password"}`)
