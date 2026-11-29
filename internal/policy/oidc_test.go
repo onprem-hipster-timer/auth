@@ -7,14 +7,29 @@ const (
 	jsonType = "application/json"
 )
 
-func TestWithoutOIDCEmail(t *testing.T) {
-	cases := []struct {
-		name        string
-		contentType string
-		body        string
-		want        string
-		ok          bool
-	}{
+// oidcEmailCase는 withoutOIDCEmail에 넣는 본문과 돌려받을 본문이다.
+type oidcEmailCase struct {
+	name        string
+	contentType string
+	body        string
+	want        string
+	ok          bool
+}
+
+func runWithoutOIDCEmail(t *testing.T, cases []oidcEmailCase) {
+	t.Helper()
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got, ok := withoutOIDCEmail(c.contentType, []byte(c.body))
+			if ok != c.ok || ok && string(got) != c.want {
+				t.Fatalf("withoutOIDCEmail(%q, %q) = %q, %v", c.contentType, c.body, got, ok)
+			}
+		})
+	}
+}
+
+func TestWithoutOIDCEmailForm(t *testing.T) {
+	runWithoutOIDCEmail(t, []oidcEmailCase{
 		{"폼 소셜 제출이면 traits.email을 빼고 다시 인코딩한다", formType,
 			"method=oidc&provider=google&traits.email=a%40b.c&traits.name=%ED%99%8D+x", "method=oidc&provider=google&traits.name=%ED%99%8D+x", true},
 		{"Content-Type에 대소문자·공백·charset이 붙은 폼도 폼으로 읽는다", " Application/X-WWW-Form-Urlencoded ; charset=utf-8",
@@ -35,7 +50,11 @@ func TestWithoutOIDCEmail(t *testing.T) {
 		{"폼에 세미콜론이 있으면 읽을 수 없다", formType, "method=oidc;traits.email=a", "", false},
 		{"Content-Type의 매개변수가 깨져도 미디어 타입이 폼이면 폼으로 읽는다", formType + "; charset",
 			"method=oidc&traits.email=a", "method=oidc", true},
+	})
+}
 
+func TestWithoutOIDCEmailJSON(t *testing.T) {
+	runWithoutOIDCEmail(t, []oidcEmailCase{
 		{"JSON 소셜 제출이면 traits의 email을 뺀다", jsonType,
 			`{"method":"oidc","provider":"google","traits":{"email":"a@b.c","name":"홍"}}`, `{"method":"oidc","provider":"google","traits":{"name":"홍"}}`, true},
 		{"JSON 키는 대소문자 구분 없이 method·traits·email을 찾는다", jsonType,
@@ -60,13 +79,5 @@ func TestWithoutOIDCEmail(t *testing.T) {
 		{"빈 JSON 본문은 읽을 수 없다", jsonType, "", "", false},
 		{"JSON이 UTF-8이 아니면 읽을 수 없다", jsonType, "{\"method\":\"oidc\",\"x\":\"\xff\"}", "", false},
 		{"Content-Type이 없으면 JSON으로 읽는다", "", `{"method":"oidc","traits":{"email":"a"}}`, `{"method":"oidc","traits":{}}`, true},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			got, ok := withoutOIDCEmail(c.contentType, []byte(c.body))
-			if ok != c.ok || ok && string(got) != c.want {
-				t.Fatalf("withoutOIDCEmail(%q, %q) = %q, %v", c.contentType, c.body, got, ok)
-			}
-		})
-	}
+	})
 }

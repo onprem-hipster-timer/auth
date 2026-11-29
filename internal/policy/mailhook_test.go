@@ -66,6 +66,9 @@ func TestMailSubmitHook(t *testing.T) {
 			t.Fatalf("err=%v, 요청 %d개", err, len(got()))
 		}
 	})
+}
+
+func TestMailSubmitHookFailure(t *testing.T) {
 	t.Run("2xx가 아닌 응답은 실패다", func(t *testing.T) {
 		h, got := hookAt(t, "/mail", "", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusServiceUnavailable) })
 		if err := h.Start(t.Context()); err == nil || len(got()) != 1 {
@@ -98,6 +101,9 @@ func TestMailSubmitHook(t *testing.T) {
 			t.Fatalf("err=%v, %s 걸림", err, elapsed)
 		}
 	})
+}
+
+func TestMailSubmitHookHeader(t *testing.T) {
 	for _, header := range []string{"X-Hook-Key", ": k1", "  : k1"} {
 		t.Run("헤더 설정 "+header+"은 이름이나 콜론이 없어 오류다", func(t *testing.T) {
 			if _, err := NewMailSubmitHook("http://127.0.0.1/", header); err == nil {
