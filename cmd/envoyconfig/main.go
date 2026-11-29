@@ -4,17 +4,25 @@
 //
 // 0.0.0.0:8080에서 받아 layout.HydraPrefixes로 시작하는 경로와 layout.HydraPaths와 같은 경로는 Hydra로, 그 밖은 Kratos로 넘긴다.
 // 모든 요청은 넘기기 전에 ext_proc로 policy 서비스에 묻고, policy 서비스에 닿지 않으면 넘기지 않는다.
+// policy 서비스에는 source.address(X-Forwarded-For가 없으면 클라이언트가 붙은 주소)도 보내고, policy 서비스가 x-envoy-* 헤더도
+// 지울 수 있게 한다. router는 x-envoy-* 헤더를 붙이지 않는다.
+//
+// Kratos로 가는 요청은 Host를 Kratos 주소로 바꾸고, Kratos 응답의 Set-Cookie는 지운다. 연결은 3초, 응답은 15초까지 기다린다.
+// 리다이렉트는 따라가지 않고 그대로 돌려준다.
 package main
 
 import (
 	"bytes"
 	"encoding/json"
 	"log"
+	"net"
 	"os"
+	"strconv"
 	"time"
 
 	bootstrapv3 "github.com/envoyproxy/go-control-plane/envoy/config/bootstrap/v3"
 	clusterv3 "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
+	mutationrulesv3 "github.com/envoyproxy/go-control-plane/envoy/config/common/mutation_rules/v3"
 	corev3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	endpointv3 "github.com/envoyproxy/go-control-plane/envoy/config/endpoint/v3"
 	listenerv3 "github.com/envoyproxy/go-control-plane/envoy/config/listener/v3"
@@ -34,6 +42,12 @@ import (
 
 // policy 서비스가 응답 단계에서 courier 잡 실행을 기다리는 시간(최대 10초)보다 길게 둔다
 const messageTimeout = 11 * time.Second
+
+// Kratos에 연결하는 시간과 응답을 기다리는 시간
+const (
+	kratosConnectTimeout  = 3 * time.Second
+	kratosResponseTimeout = 15 * time.Second
+)
 
 func main() {
 	if len(os.Args) != 2 {
@@ -67,7 +81,7 @@ func bootstrap() *bootstrapv3.Bootstrap {
 		StaticResources: &bootstrapv3.Bootstrap_StaticResources{
 			Listeners: []*listenerv3.Listener{listener()},
 			Clusters: []*clusterv3.Cluster{
-				cluster("kratos", layout.KratosHost, layout.KratosPort),
+				kratosCluster(),
 				cluster("hydra", layout.HydraHost, layout.HydraPort),
 				policyCluster(),
 			},
@@ -82,7 +96,7 @@ func listener() *listenerv3.Listener {
 		RouteSpecifier: &hcmv3.HttpConnectionManager_RouteConfig{RouteConfig: routes()},
 		HttpFilters: []*hcmv3.HttpFilter{
 			{Name: "envoy.filters.http.ext_proc", ConfigType: typed(extProc())},
-			{Name: "envoy.filters.http.router", ConfigType: typed(&routerv3.Router{})},
+			{Name: "envoy.filters.http.router", ConfigType: typed(&routerv3.Router{SuppressEnvoyHeaders: true})},
 		},
 	}
 	return &listenerv3.Listener{
@@ -105,7 +119,7 @@ func routes() *routev3.RouteConfiguration {
 	for _, path := range layout.HydraPaths {
 		list = append(list, route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Path{Path: path}}, "hydra"))
 	}
-	list = append(list, route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: "/"}}, "kratos"))
+	list = append(list, kratosRoute())
 	return &routev3.RouteConfiguration{
 		Name: "ingress",
 		VirtualHosts: []*routev3.VirtualHost{{
@@ -125,6 +139,23 @@ func route(match *routev3.RouteMatch, cluster string) *routev3.Route {
 	}
 }
 
+func kratosRoute() *routev3.Route {
+	r := route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: "/"}}, "kratos")
+	action := r.GetRoute()
+	action.HostRewriteSpecifier = &routev3.RouteAction_HostRewriteLiteral{
+		HostRewriteLiteral: net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort)),
+	}
+	action.Timeout = durationpb.New(kratosResponseTimeout)
+	r.ResponseHeadersToRemove = []string{"set-cookie"}
+	return r
+}
+
+func kratosCluster() *clusterv3.Cluster {
+	c := cluster("kratos", layout.KratosHost, layout.KratosPort)
+	c.ConnectTimeout = durationpb.New(kratosConnectTimeout)
+	return c
+}
+
 // 요청 헤더는 항상 보내고, 나머지 단계는 policy 서비스가 요청 헤더에 답하면서 요청마다 켠다(mode_override)
 func extProc() *extprocv3.ExternalProcessor {
 	return &extprocv3.ExternalProcessor{
@@ -141,6 +172,8 @@ func extProc() *extprocv3.ExternalProcessor {
 		},
 		AllowModeOverride: true,
 		MessageTimeout:    durationpb.New(messageTimeout),
+		RequestAttributes: []string{"source.address"},
+		MutationRules:     &mutationrulesv3.HeaderMutationRules{AllowEnvoy: wrapperspb.Bool(true)},
 	}
 }
 

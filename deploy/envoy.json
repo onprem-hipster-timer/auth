@@ -55,8 +55,13 @@
                               "prefix": "/"
                             },
                             "route": {
-                              "cluster": "kratos"
-                            }
+                              "cluster": "kratos",
+                              "hostRewriteLiteral": "127.0.0.1:4433",
+                              "timeout": "15s"
+                            },
+                            "responseHeadersToRemove": [
+                              "set-cookie"
+                            ]
                           }
                         ]
                       }
@@ -78,14 +83,21 @@
                           "requestTrailerMode": "SKIP",
                           "responseTrailerMode": "SKIP"
                         },
+                        "requestAttributes": [
+                          "source.address"
+                        ],
                         "messageTimeout": "11s",
+                        "mutationRules": {
+                          "allowEnvoy": true
+                        },
                         "allowModeOverride": true
                       }
                     },
                     {
                       "name": "envoy.filters.http.router",
                       "typedConfig": {
-                        "@type": "type.googleapis.com/envoy.extensions.filters.http.router.v3.Router"
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.router.v3.Router",
+                        "suppressEnvoyHeaders": true
                       }
                     }
                   ],
@@ -101,6 +113,7 @@
       {
         "name": "kratos",
         "type": "STATIC",
+        "connectTimeout": "3s",
         "loadAssignment": {
           "clusterName": "kratos",
           "endpoints": [

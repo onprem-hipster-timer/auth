@@ -10,8 +10,10 @@ package integration
 import (
 	"context"
 	"io"
+	"maps"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -30,6 +32,8 @@ var envoyURL = "http://127.0.0.1:" + strconv.Itoa(layout.ListenPort)
 // received는 기록용 서버가 받은 요청이다
 type received struct {
 	method, uri, contentLength, transferEncoding, body string
+	host                                               string
+	header                                             http.Header
 }
 
 type upstream struct {
@@ -42,8 +46,20 @@ func (u *upstream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	u.mu.Lock()
 	u.requests = append(u.requests, received{
 		r.Method, r.RequestURI, r.Header.Get("Content-Length"), strings.Join(r.TransferEncoding, ","), string(body),
+		r.Host, r.Header,
 	})
 	u.mu.Unlock()
+	switch r.URL.Path {
+	case "/cookie":
+		w.Header().Add("Set-Cookie", "a=1; Path=/; HttpOnly")
+		w.Header().Add("Set-Cookie", "b=2; Path=/")
+	case "/redirect":
+		w.Header().Set("Location", "https://app.example.com/login?flow=f1")
+		w.WriteHeader(http.StatusSeeOther)
+		return
+	case "/slow":
+		time.Sleep(16 * time.Second)
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Write([]byte(`{"upstream":true}`))
 }
@@ -155,6 +171,82 @@ func TestEnvoyWithPolicy(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("Kratos로 가는 요청은 허용 목록의 헤더만 Kratos 주소의 Host로 닿는다", func(t *testing.T) {
+		resp := send("GET", "/sessions/whoami", http.Header{
+			"X-Session-Token":       {"ory_st_abc"},
+			"Authorization":         {"Bearer ory_st_abc"},
+			"Accept":                {"application/json"},
+			"X-Forwarded-Host":      {"api.example.com"},
+			"X-Forwarded-Proto":     {"https"},
+			"Cf-Connecting-Ip":      {"203.0.113.7"},
+			"Cookie":                {"ory_kratos_session=s1"},
+			"X-Origin-Verify":       {"secret"},
+			"X-Turnstile-Token":     {"t1"},
+			"X-Forwarded-For":       {"203.0.113.9"},
+			"X-Request-Id":          {"r1"},
+			"X-Envoy-Original-Path": {"/x"},
+			"User-Agent":            {"test"},
+		}, "")
+		got := kratos.take()
+		t.Logf("응답 %d, Kratos가 받은 요청: %+v", resp.status, got)
+		want := http.Header{
+			"X-Session-Token":   {"ory_st_abc"},
+			"Authorization":     {"Bearer ory_st_abc"},
+			"Accept":            {"application/json"},
+			"X-Forwarded-Host":  {"api.example.com"},
+			"X-Forwarded-Proto": {"https"},
+			"Cf-Connecting-Ip":  {"203.0.113.7"},
+		}
+		if resp.status != 200 || len(got) != 1 || got[0].host != "127.0.0.1:4433" || !maps.EqualFunc(got[0].header, want, slices.Equal) {
+			t.Fatalf("Kratos가 받은 요청이 다름: %+v", got)
+		}
+	})
+
+	t.Run("X-Forwarded-Proto 없이 보낸 요청은 Envoy가 붙인 X-Forwarded-Proto: http 하나만 지닌 채 Kratos에 닿는다", func(t *testing.T) {
+		send("GET", "/sessions/whoami", http.Header{}, "")
+		got := kratos.take()
+		t.Logf("Kratos가 받은 요청: %+v", got)
+		if len(got) != 1 || !maps.EqualFunc(got[0].header, http.Header{"X-Forwarded-Proto": {"http"}}, slices.Equal) {
+			t.Fatalf("Kratos가 받은 요청이 다름: %+v", got)
+		}
+	})
+
+	t.Run("Hydra로 가는 요청은 헤더를 지우지 않고 넘긴다", func(t *testing.T) {
+		send("POST", "/oauth2/token", http.Header{"Cookie": {"c=1"}, "Authorization": {"Basic YTpi"}}, "grant_type=x")
+		got := hydra.take()
+		t.Logf("Hydra가 받은 요청: %+v", got)
+		if len(got) != 1 || got[0].header.Get("Cookie") != "c=1" || got[0].header.Get("Authorization") != "Basic YTpi" {
+			t.Fatalf("Hydra가 받은 요청이 다름: %+v", got)
+		}
+	})
+
+	t.Run("Kratos 응답의 Set-Cookie는 클라이언트에 가지 않는다", func(t *testing.T) {
+		resp := do(t, "GET", "/cookie", "", "")
+		kratos.take()
+		if resp.status != 200 || resp.header.Values("Set-Cookie") != nil {
+			t.Fatalf("응답이 다름: %d %v", resp.status, resp.header)
+		}
+	})
+
+	t.Run("Kratos의 303 응답은 따라가지 않고 Location과 함께 그대로 돌려준다", func(t *testing.T) {
+		resp := do(t, "GET", "/redirect", "", "")
+		got := kratos.take()
+		if resp.status != 303 || resp.header.Get("Location") != "https://app.example.com/login?flow=f1" || len(got) != 1 {
+			t.Fatalf("응답 %d %v, Kratos가 받은 요청: %+v", resp.status, resp.header, got)
+		}
+	})
+
+	t.Run("Kratos가 15초 안에 답하지 않으면 Envoy가 504로 답한다", func(t *testing.T) {
+		sent := time.Now()
+		resp := do(t, "GET", "/slow", "", "")
+		took := time.Since(sent)
+		kratos.take()
+		t.Logf("응답 %d %s, %s 걸림", resp.status, resp.body, took)
+		if resp.status != 504 || took < 15*time.Second || took > 16*time.Second {
+			t.Fatalf("응답 %d, %s 걸림", resp.status, took)
+		}
+	})
 
 	t.Run("쿼리 문자열에 flow 밖의 키가 있는 로그인 제출은 Kratos에 닿지 않고 400으로 거절된다", func(t *testing.T) {
 		resp := do(t, "POST", "/self-service/login?flow=a&identifier=b", "application/json", `{"method":"password"}`)

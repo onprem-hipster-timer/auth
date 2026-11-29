@@ -1,5 +1,6 @@
-// Package policy는 Envoy가 ext_proc로 묻는 Kratos 공개 API 요청 검사다.
+// Package policy는 Envoy가 ext_proc로 묻는 Kratos 공개 API 요청 검사다. Hydra로 가는 요청(layout.ToHydra)은 보지 않고 넘긴다.
 //
+//   - 요청 헤더: forwardedHeaders 밖의 헤더(Cookie 포함)는 지우고 넘긴다
 //   - 쿼리 문자열: 셀프서비스 제출 경로의 쿼리 문자열에 flow 밖의 키가 있으면 넘기지 않고 400 invalid_request_body로 답한다(queryRefused)
 //   - 소셜 로그인 제출: GET 밖의 가입·로그인 제출 본문에서 traits.email을 빼고 넘긴다. 본문을 읽을 수 없으면 400 invalid_request_body(withoutOIDCEmail)
 //   - 메일 제출: 메일을 큐에 넣는 POST에 Kratos가 200이나 303으로 답하면 응답을 내보내기 전에 Courier.Start를 부른다.
@@ -62,9 +63,20 @@ func (s *Server) Process(stream extprocv3.ExternalProcessor_ProcessServer) error
 		case *extprocv3.ProcessingRequest_RequestHeaders:
 			headers := r.RequestHeaders.GetHeaders()
 			method, path := header(headers, ":method"), header(headers, ":path")
+			if layout.ToHydra(path) {
+				resp = &extprocv3.ProcessingResponse{Response: &extprocv3.ProcessingResponse_RequestHeaders{
+					RequestHeaders: &extprocv3.HeadersResponse{},
+				}}
+				break
+			}
 			contentType = header(headers, "content-type")
 			startsCourier = method == "POST" && mailFlowSubmitPaths[strings.SplitN(path, "?", 2)[0]]
 			resp = onRequestHeaders(method, path, contentType, r.RequestHeaders.GetEndOfStream(), startsCourier)
+			if continued := resp.GetRequestHeaders(); continued != nil {
+				continued.Response = &extprocv3.CommonResponse{HeaderMutation: &extprocv3.HeaderMutation{
+					RemoveHeaders: removedHeaders(headers),
+				}}
+			}
 		case *extprocv3.ProcessingRequest_RequestBody:
 			resp = onRequestBody(contentType, r.RequestBody.GetBody())
 		case *extprocv3.ProcessingRequest_ResponseHeaders:

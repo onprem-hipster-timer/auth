@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -291,6 +292,52 @@ func TestProcessCourier(t *testing.T) {
 			}
 		case <-time.After(5 * time.Second):
 			t.Fatal("courier가 끝난 뒤에도 답하지 않음")
+		}
+	})
+}
+
+func TestProcessHeaders(t *testing.T) {
+	sent := func(path string) *extprocv3.ProcessingRequest {
+		return &extprocv3.ProcessingRequest{Request: &extprocv3.ProcessingRequest_RequestHeaders{
+			RequestHeaders: &extprocv3.HttpHeaders{EndOfStream: true, Headers: headerMap(
+				":method", "GET", ":path", path, ":authority", "api.example.com",
+				"x-session-token", "ory_st_a", "authorization", "Bearer a", "accept", "application/json",
+				"content-type", "application/json", "x-forwarded-host", "api.example.com", "x-forwarded-proto", "https",
+				"cf-connecting-ip", "203.0.113.7", "content-length", "0",
+				"cookie", "a=1", "cookie", "b=2", "Cookie", "c=3", "x-origin-verify", "s", "x-turnstile-token", "t",
+				"x-forwarded-for", "203.0.113.9", "user-agent", "u", "x-request-id", "r", "x-envoy-original-path", "/x",
+			)},
+		}}
+	}
+	t.Run("Kratos로 가는 요청은 허용 목록 밖의 헤더를 겹친 것과 대소문자가 다른 것까지 지우고 가상 헤더는 두고 넘긴다", func(t *testing.T) {
+		resp := exchange(t, open(t, &fakeCourier{}), sent("/sessions/whoami"))
+		got := resp.GetRequestHeaders().GetResponse().GetHeaderMutation().GetRemoveHeaders()
+		want := []string{"cookie", "cookie", "cookie", "x-origin-verify", "x-turnstile-token", "x-forwarded-for", "user-agent", "x-request-id", "x-envoy-original-path"}
+		if !slices.Equal(got, want) {
+			t.Fatalf("지우는 헤더: %v", got)
+		}
+	})
+	t.Run("Hydra로 가는 요청은 헤더를 지우지 않고 넘긴다", func(t *testing.T) {
+		resp := exchange(t, open(t, &fakeCourier{}), sent("/oauth2/token"))
+		if resp.GetRequestHeaders() == nil || resp.GetRequestHeaders().GetResponse() != nil || resp.GetModeOverride() != nil {
+			t.Fatalf("Hydra 요청을 바꿈: %v", resp)
+		}
+	})
+	t.Run("Hydra로 가는 로그인 제출 모양의 경로도 쿼리 문자열을 보지 않고 넘긴다", func(t *testing.T) {
+		resp := exchange(t, open(t, &fakeCourier{}), requestHeaders("POST", "/oauth2/self-service/login?x=1", jsonType, true))
+		if resp.GetRequestHeaders() == nil {
+			t.Fatalf("넘기지 않음: %v", resp)
+		}
+	})
+	t.Run("본문을 모아 받는 소셜 가입 제출도 요청 헤더 단계에서 헤더를 지운다", func(t *testing.T) {
+		resp := exchange(t, open(t, &fakeCourier{}), &extprocv3.ProcessingRequest{Request: &extprocv3.ProcessingRequest_RequestHeaders{
+			RequestHeaders: &extprocv3.HttpHeaders{Headers: headerMap(
+				":method", "POST", ":path", "/self-service/registration?flow=a", "content-type", jsonType, "cookie", "a=1",
+			)},
+		}})
+		got := resp.GetRequestHeaders().GetResponse().GetHeaderMutation().GetRemoveHeaders()
+		if resp.GetModeOverride().GetRequestBodyMode() != extprocconfigv3.ProcessingMode_BUFFERED || !slices.Equal(got, []string{"cookie"}) {
+			t.Fatalf("응답이 다름: %v", resp)
 		}
 	})
 }
