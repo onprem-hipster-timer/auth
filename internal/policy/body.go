@@ -22,6 +22,7 @@ const jsonMediaType = "application/json"
 const (
 	traitsField = "traits"
 	emailField  = "email"
+	handleField = "handle"
 )
 
 // mediaType은 Content-Type의 미디어 타입(소문자, 앞뒤 공백 없이)이다. 매개변수는 읽을 수 없어도 보지 않는다.
@@ -113,11 +114,13 @@ func submittedIdentifiers(submitPath, contentType string, body []byte) (found []
 	default:
 		return nil, false
 	}
+	if path != nil {
+		return submittedValues(contentType, body, path), true
+	}
 	if mediaType(contentType) == formMediaType {
 		values, _ := url.ParseQuery(string(body))
 		for key, list := range values {
-			key = strings.ToLower(key)
-			if path == nil && slices.Contains(loginIdentifierKeys, key) || path != nil && key == strings.Join(path, ".") {
+			if slices.Contains(loginIdentifierKeys, strings.ToLower(key)) {
 				for _, v := range list {
 					found = append(found, v)
 				}
@@ -127,16 +130,44 @@ func submittedIdentifiers(submitPath, contentType string, body []byte) (found []
 	}
 	data, _ := decodeJSON(body)
 	top, _ := data.(map[string]any)
-	if path == nil {
-		for key, value := range top {
-			if slices.Contains(loginIdentifierKeys, fold.String(key)) {
-				found = append(found, value)
-			}
+	for key, value := range top {
+		if slices.Contains(loginIdentifierKeys, fold.String(key)) {
+			found = append(found, value)
 		}
-	} else if value, present := valueIgnoringCase(data, path); present {
-		found = append(found, value)
 	}
 	return found, true
+}
+
+// submittedValues는 읽을 수 있는 본문(readableBody)에서 path에 있는 값들이다. 키는 대소문자 구분 없이 찾는다.
+// 폼의 키는 점으로 이은 경로(traits.email)다.
+func submittedValues(contentType string, body []byte, path []string) []any {
+	var found []any
+	if mediaType(contentType) == formMediaType {
+		values, _ := url.ParseQuery(string(body))
+		for key, list := range values {
+			if strings.ToLower(key) == strings.Join(path, ".") {
+				for _, v := range list {
+					found = append(found, v)
+				}
+			}
+		}
+		return found
+	}
+	data, _ := decodeJSON(body)
+	found = []any{data}
+	for _, name := range path {
+		var next []any
+		for _, value := range found {
+			object, _ := value.(map[string]any)
+			for key, item := range object {
+				if strings.ToLower(key) == name {
+					next = append(next, item)
+				}
+			}
+		}
+		found = next
+	}
+	return found
 }
 
 // identifierKey는 같은 IP·제출 경로·식별자로 세는 한도의 키다. 식별자가 없거나 null이면 세지 않는다(ok가 false).
@@ -160,26 +191,6 @@ func identifierKey(r *request, body []byte) (string, bool) {
 // (\t \n \v \f \r, 스페이스)을 떼고 소문자로 바꾸면 같다.
 func normalizeIdentifier(value string) string {
 	return strings.ToLower(strings.Trim(value, " \t\n\v\f\r"))
-}
-
-// valueIgnoringCase는 data에서 path의 값을 키의 대소문자 구분 없이 찾는다.
-func valueIgnoringCase(data any, path []string) (any, bool) {
-	for _, name := range path {
-		object, isObject := data.(map[string]any)
-		if !isObject {
-			return nil, false
-		}
-		var found bool
-		for key, value := range object {
-			if strings.ToLower(key) == name {
-				data, found = value, true
-			}
-		}
-		if !found {
-			return nil, false
-		}
-	}
-	return data, true
 }
 
 func isASCII(s string) bool {

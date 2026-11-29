@@ -80,8 +80,8 @@ func (l *SessionLookup) session(ctx context.Context, token string) (any, error) 
 //   - 본문의 method(키는 대소문자까지 같게)가 password 하나가 아니고, Guest가 켜져 있을 때 profile 하나도 아니면
 //     403 settings_require_email_recovery
 //   - X-Session-Token이 없거나 비면 Kratos에 묻지 않고 403
-//   - profile: whoami 세션의 identity.schema_id가 Guest.SchemaID이고 identity.id가 있으면 넘긴다(인증 방법은 보지 않는다).
-//     아니면 403
+//   - profile: whoami 세션의 identity.schema_id가 Guest.SchemaID이고 identity.id가 있으며, 본문의 traits.handle이
+//     세션의 handle과 같으면(sameHandle) 넘긴다(인증 방법은 보지 않는다). 아니면 403
 //   - password: whoami 세션의 authentication_methods 마지막 방법이 code_recovery가 아니면 403
 //     (세션이 없거나 끝났거나 whoami가 JSON 객체가 아닌 경우 포함)
 //   - Kratos에 닿지 않거나 시간 안에 답하지 않으면 502
@@ -99,7 +99,7 @@ func (s *Server) settingsRefusal(
 		return errorResponse(sessionUnavailable), "", false
 	}
 	if guestProfile {
-		if id := sessionIdentityID(session); id != "" && s.guestSession(session) {
+		if id := sessionIdentityID(session); id != "" && s.guestSession(session) && sameHandle(session, r.contentType, body) {
 			return nil, id, true
 		}
 		return errorResponse(settingsForbidden), "", false
@@ -117,6 +117,24 @@ func (s *Server) guestSession(session any) bool {
 	identity, _ := top["identity"].(map[string]any)
 	schemaID, isString := identity["schema_id"].(string)
 	return isString && schemaID == s.Guest.SchemaID
+}
+
+// sameHandle은 본문의 traits.handle이 하나뿐인 문자열이고, normalizeIdentifier로 맞춘 값이 whoami 세션의
+// identity.traits.handle과 같은지 답한다. 게스트의 설정 변경은 handle을 변경할 수 없다.
+func sameHandle(session any, contentType string, body []byte) bool {
+	top, _ := session.(map[string]any)
+	identity, _ := top["identity"].(map[string]any)
+	traits, _ := identity[traitsField].(map[string]any)
+	current, isString := traits[handleField].(string)
+	if !isString {
+		return false
+	}
+	found := submittedValues(contentType, body, []string{traitsField, handleField})
+	if len(found) != 1 {
+		return false
+	}
+	submitted, isString := found[0].(string)
+	return isString && normalizeIdentifier(submitted) == normalizeIdentifier(current)
 }
 
 // submittedMethod는 읽을 수 있는 본문(readableBody)의 method다. 폼은 method 필드가 하나일 때, JSON은 최상위 method가

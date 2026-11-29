@@ -103,7 +103,7 @@ func TestProcessGuestSettingsSession(t *testing.T) {
 		}
 	})
 	t.Run("KRATOS_GUEST_SCHEMA_ID를 visitor로 두면 schema_id가 visitor인 세션만 게스트 세션으로 본다", func(t *testing.T) {
-		kratos := &whoami{sessions: map[string]string{"st": guestSession, "v": `{"identity":{"id":"v-identity","schema_id":"visitor"}}`}}
+		kratos := &whoami{sessions: map[string]string{"st": guestSession, "v": `{"identity":{"id":"v-identity","schema_id":"visitor","traits":{"handle":"h"}}}`}}
 		stream := newGuestSettingsStreams(t, kratos, &siteverify{}, nil, "visitor")
 		assertForbidden(t, sessionSubmit(t, stream, jsonType, guestRename, "x-turnstile-token", "t1"))
 		assertForwarded(t, submitWith(t, stream(), "POST", settingsPath, jsonType, guestRename, "x-session-token", "v", "x-turnstile-token", "t2"))
