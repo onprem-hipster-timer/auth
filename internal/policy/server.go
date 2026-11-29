@@ -116,6 +116,10 @@ func onRequestBody(contentType string, body []byte) *extprocv3.ProcessingRespons
 	}
 	common := &extprocv3.CommonResponse{}
 	if !bytes.Equal(cleaned, body) {
+		// Envoy는 Content-Length가 바꾼 본문의 길이와 다르면 넘기지 않는다
+		common.HeaderMutation = &extprocv3.HeaderMutation{SetHeaders: []*corev3.HeaderValueOption{{
+			Header: &corev3.HeaderValue{Key: "content-length", RawValue: []byte(strconv.Itoa(len(cleaned)))},
+		}}}
 		common.BodyMutation = &extprocv3.BodyMutation{Mutation: &extprocv3.BodyMutation_Body{Body: cleaned}}
 	}
 	return &extprocv3.ProcessingResponse{Response: &extprocv3.ProcessingResponse_RequestBody{

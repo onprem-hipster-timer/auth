@@ -143,16 +143,20 @@ func TestProcessOIDCBody(t *testing.T) {
 			t.Fatalf("본문을 모아 받지 않음: %v", resp)
 		}
 		resp = exchange(t, stream, requestBody(`{"method":"oidc","traits":{"email":"a@b.c"}}`))
-		got := resp.GetRequestBody().GetResponse().GetBodyMutation().GetBody()
-		if string(got) != `{"method":"oidc","traits":{}}` {
+		common := resp.GetRequestBody().GetResponse()
+		if got := common.GetBodyMutation().GetBody(); string(got) != `{"method":"oidc","traits":{}}` {
 			t.Fatalf("본문이 다름: %q", got)
+		}
+		set := common.GetHeaderMutation().GetSetHeaders()
+		if len(set) != 1 || set[0].GetHeader().GetKey() != "content-length" || string(set[0].GetHeader().GetRawValue()) != "29" {
+			t.Fatalf("Content-Length가 다름: %v", set)
 		}
 	})
 	t.Run("비밀번호 로그인 제출은 본문을 바꾸지 않는다", func(t *testing.T) {
 		stream := open(t, &fakeCourier{})
 		exchange(t, stream, requestHeaders("POST", "/self-service/login", formType, false))
 		resp := exchange(t, stream, requestBody("method=password&identifier=a&traits.email=b"))
-		if resp.GetRequestBody() == nil || resp.GetRequestBody().GetResponse().GetBodyMutation() != nil {
+		if common := resp.GetRequestBody().GetResponse(); resp.GetRequestBody() == nil || common.GetBodyMutation() != nil || common.GetHeaderMutation() != nil {
 			t.Fatalf("본문을 바꿈: %v", resp)
 		}
 	})
