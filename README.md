@@ -18,10 +18,19 @@ flowchart LR
         kratos["<b>Ory Kratos</b><br/>회원 가입 · 로그인<br/>세션 · 메일 발송"]
         hydra["<b>Ory Hydra</b><br/>OAuth 2.0<br/>OpenID Connect"]
     end
+    db[("데이터베이스")]
+    smtp["SMTP 서버"]
+    optional["Turnstile<br/>메일 제출 훅"]
+
     client --> envoy
-    envoy -->|"1. 검사"| policy
-    envoy -->|"2. 전달: /identity/ 하위 경로"| kratos
-    envoy -->|"2. 전달: 나머지 경로"| hydra
+    envoy <-->|"1. 검사 요청과 결과"| policy
+    policy -->|"세션 조회"| kratos
+    envoy -->|"2. /identity/ 하위 경로"| kratos
+    envoy -->|"2. 나머지 경로"| hydra
+    kratos --> db
+    hydra --> db
+    kratos --> smtp
+    policy -.->|"선택 기능"| optional
 
     classDef proxy fill:transparent,stroke:#AC6199,stroke-width:2px
     classDef go fill:transparent,stroke:#00ADD8,stroke-width:2px
