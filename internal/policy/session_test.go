@@ -89,6 +89,11 @@ func assertForbidden(t *testing.T, resp *extprocv3.ProcessingResponse) {
 	assertResponse(t, resp, settingsForbidden)
 }
 
+func assertHandleImmutable(t *testing.T, resp *extprocv3.ProcessingResponse) {
+	t.Helper()
+	assertResponse(t, resp, guestHandleImmutable)
+}
+
 // assertRefusedBeforeWhoami는 sessions로 응답하는 whoami에 X-Session-Token token과 body의 설정 제출을 보내면 whoami를
 // 호출하지 않고 403으로 응답하는지 검사한다.
 func assertRefusedBeforeWhoami(t *testing.T, sessions map[string]string, token, body string) {

@@ -61,8 +61,9 @@ func (l *SessionLookup) session(ctx context.Context, token string) (any, error) 
 //   - 본문의 method(키는 대소문자까지 같게)가 password 하나가 아니고, Guest가 켜져 있을 때 profile 하나도 아니면
 //     403 settings_require_email_recovery
 //   - X-Session-Token이 없거나 비면 Kratos에 묻지 않고 403
-//   - profile: whoami 세션의 identity.schema_id가 Guest.SchemaID이고 identity.id가 있으며, 본문의 traits.handle이
-//     세션의 handle과 같으면(sameHandle) 넘긴다(인증 방법은 보지 않는다). 아니면 403
+//   - profile: whoami 세션의 identity.schema_id가 Guest.SchemaID이고 identity.id와 traits.handle이 있으며, 본문의
+//     traits.handle이 세션의 handle과 같으면(sameHandle) 전달한다(인증 방법은 보지 않는다). handle이 다르면
+//     403 guest_handle_immutable, 그 밖에는 403 settings_require_email_recovery
 //   - password: whoami 세션의 authentication_methods 마지막 방법이 code_recovery가 아니면 403
 //     (세션이 없거나 끝났거나 whoami가 JSON 객체가 아닌 경우 포함)
 //   - Kratos에 닿지 않거나 시간 안에 답하지 않으면 502
@@ -80,10 +81,15 @@ func (s *Server) settingsRefusal(
 		return errorResponse(sessionUnavailable), "", false
 	}
 	if guestProfile {
-		if id := sessionIdentityID(session); id != "" && s.guestSession(session) && sameHandle(session, r.contentType, body) {
-			return nil, id, true
+		id := sessionIdentityID(session)
+		current, hasHandle := sessionHandle(session)
+		switch {
+		case id == "" || !s.guestSession(session) || !hasHandle:
+			return errorResponse(settingsForbidden), "", false
+		case !sameHandle(current, r.contentType, body):
+			return errorResponse(guestHandleImmutable), "", false
 		}
-		return errorResponse(settingsForbidden), "", false
+		return nil, id, true
 	}
 	if lastAuthenticationMethod(session) != emailRecoveryMethod {
 		log.Printf("메일 복구 세션이 아닌 설정 제출을 거절함")
@@ -100,16 +106,18 @@ func (s *Server) guestSession(session any) bool {
 	return isString && schemaID == s.Guest.SchemaID
 }
 
-// sameHandle은 본문의 traits.handle이 하나뿐인 문자열이고, normalizeIdentifier로 맞춘 값이 whoami 세션의
-// identity.traits.handle과 같은지 답한다. 게스트의 설정 변경은 handle을 변경할 수 없다.
-func sameHandle(session any, contentType string, body []byte) bool {
+// sessionHandle은 whoami 세션의 identity.traits.handle이다. 문자열이 아니면 ok가 false다.
+func sessionHandle(session any) (handle string, ok bool) {
 	top, _ := session.(map[string]any)
 	identity, _ := top["identity"].(map[string]any)
 	traits, _ := identity[traitsField].(map[string]any)
-	current, isString := traits[handleField].(string)
-	if !isString {
-		return false
-	}
+	handle, ok = traits[handleField].(string)
+	return handle, ok
+}
+
+// sameHandle은 본문의 traits.handle이 하나뿐인 문자열이고, normalizeIdentifier로 맞춘 값이 세션의 handle current와 같은지
+// 답한다. 게스트의 설정 변경은 handle을 변경할 수 없다.
+func sameHandle(current, contentType string, body []byte) bool {
 	found := submittedValues(contentType, body, []string{traitsField, handleField})
 	if len(found) != 1 {
 		return false
@@ -155,5 +163,7 @@ func sessionIdentityID(session any) string {
 const (
 	settingsForbiddenJSON = `{"error":{"id":"settings_require_email_recovery","code":403,"status":"Forbidden",` +
 		`"reason":"비밀번호는 메일로 받은 코드로 본인 확인을 마친 뒤에만 바꿀 수 있습니다."}}`
-	unavailableJSON = `{"detail":"Authentication service unavailable"}`
+	unavailableJSON          = `{"detail":"Authentication service unavailable"}`
+	guestHandleImmutableJSON = `{"error":{"id":"guest_handle_immutable","code":403,"status":"Forbidden",` +
+		`"reason":"게스트 계정의 handle은 변경할 수 없습니다."}}`
 )

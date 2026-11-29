@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"encoding/json/v2"
 	"strconv"
 	"testing"
 )
@@ -28,9 +29,9 @@ func TestProcessGuestSettingsHandle(t *testing.T) {
 		{"null handle", jsonType, `{"method":"profile","traits":{"handle":null,"name":"철수"}}`},
 		{"폼의 handle이 없는 본문", formType, "method=profile&traits.name=x"},
 	} {
-		t.Run("게스트 세션이 "+c.name+"을 보내면 siteverify를 호출하지 않고 403으로 응답한다", func(t *testing.T) {
+		t.Run("게스트 세션이 "+c.name+"을 보내면 siteverify를 호출하지 않고 403 guest_handle_immutable로 응답한다", func(t *testing.T) {
 			kratos, sv := &whoami{sessions: map[string]string{"st": guestSession}}, &siteverify{}
-			assertForbidden(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, sv, nil, "guest"), c.contentType, c.body, "x-turnstile-token", "t"))
+			assertHandleImmutable(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, sv, nil, "guest"), c.contentType, c.body, "x-turnstile-token", "t"))
 			if len(kratos.calls()) != 1 || len(sv.calls()) != 0 {
 				t.Fatalf("whoami %d번, siteverify %d번", len(kratos.calls()), len(sv.calls()))
 			}
@@ -50,7 +51,7 @@ func TestProcessGuestSettingsHandleOrder(t *testing.T) {
 			}
 		})
 	}
-	t.Run("handle이 없는 게스트 세션의 profile 제출은 403으로 응답한다", func(t *testing.T) {
+	t.Run("handle이 없는 게스트 세션의 profile 제출은 403 settings_require_email_recovery로 응답한다", func(t *testing.T) {
 		kratos := &whoami{sessions: map[string]string{"st": `{"identity":{"id":"g","schema_id":"guest","traits":{"name":"민수"}}}`}}
 		assertForbidden(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, &siteverify{}, nil, "guest"), jsonType, guestRename, "x-turnstile-token", "t"))
 	})
@@ -63,7 +64,7 @@ func TestProcessGuestSettingsHandleOrder(t *testing.T) {
 		kratos, sv := &whoami{sessions: map[string]string{"st": guestSession}}, &siteverify{}
 		stream := newGuestSettingsStreams(t, kratos, sv, l, "guest")
 		for i := range 15 {
-			assertForbidden(t, sessionSubmit(t, stream, jsonType, `{"method":"profile","traits":{"handle":"x`+strconv.Itoa(i)+`@guest.invalid","name":"x"}}`, "x-turnstile-token", "r"+strconv.Itoa(i)))
+			assertHandleImmutable(t, sessionSubmit(t, stream, jsonType, `{"method":"profile","traits":{"handle":"x`+strconv.Itoa(i)+`@guest.invalid","name":"x"}}`, "x-turnstile-token", "r"+strconv.Itoa(i)))
 		}
 		assertForwarded(t, sessionSubmit(t, stream, jsonType, guestRename, "x-turnstile-token", "ok"))
 		if len(sv.calls()) != 1 {
@@ -73,7 +74,6 @@ func TestProcessGuestSettingsHandleOrder(t *testing.T) {
 }
 
 func TestSameHandle(t *testing.T) {
-	session := map[string]any{"identity": map[string]any{"traits": map[string]any{"handle": "h@guest.invalid"}}}
 	for _, c := range []struct {
 		contentType, body string
 		want              bool
@@ -86,8 +86,29 @@ func TestSameHandle(t *testing.T) {
 		{jsonType, `{"traits":{"handle":"h2@guest.invalid"}}`, false},
 	} {
 		t.Run(c.body+"는 "+strconv.FormatBool(c.want)+"를 반환한다", func(t *testing.T) {
-			if got := sameHandle(session, c.contentType, []byte(c.body)); got != c.want {
+			if got := sameHandle("h@guest.invalid", c.contentType, []byte(c.body)); got != c.want {
 				t.Fatalf("sameHandle = %v", got)
+			}
+		})
+	}
+}
+
+func TestSessionHandle(t *testing.T) {
+	for _, c := range []struct {
+		session string
+		handle  string
+		ok      bool
+	}{
+		{`{"identity":{"traits":{"handle":"h@guest.invalid"}}}`, "h@guest.invalid", true},
+		{`{"identity":{"traits":{"name":"민수"}}}`, "", false},
+		{`{"identity":{"traits":{"handle":1}}}`, "", false},
+		{`{"identity":{}}`, "", false},
+	} {
+		t.Run(c.session+"의 handle은 "+c.handle+"이다", func(t *testing.T) {
+			var session any
+			_ = json.Unmarshal([]byte(c.session), &session)
+			if handle, ok := sessionHandle(session); handle != c.handle || ok != c.ok {
+				t.Fatalf("handle %q, ok %v", handle, ok)
 			}
 		})
 	}

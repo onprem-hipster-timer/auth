@@ -76,14 +76,14 @@ func TestEnvoyWithKratosGuestHandle(t *testing.T) {
 	}
 
 	for _, other := range []string{"changed-" + handle, "changed@example.com"} {
-		t.Run("게스트 세션이 handle을 "+other+"로 변경하면 403으로 거부하고 기존 handle로 계속 로그인한다", func(t *testing.T) {
+		t.Run("게스트 세션이 handle을 "+other+"로 변경하면 403 guest_handle_immutable로 거부하고 기존 handle로 계속 로그인한다", func(t *testing.T) {
 			flow := newSettingsFlow(t, guestToken)
 			resp := submit(t, "/identity/self-service/settings?flow="+flow, http.Header{"X-Session-Token": {guestToken}, "X-Turnstile-Token": {"accept-handle-" + other}},
 				`{"method":"profile","traits":{"handle":"`+other+`","name":"철수"}}`)
 			whoami := send(t, "GET", "/identity/sessions/whoami", http.Header{"X-Session-Token": {guestToken}}, "")
 			login := submit(t, "/identity/self-service/login?flow="+newFlow(t, "login"), http.Header{"X-Turnstile-Token": {"accept-login-" + other}}, guestLogin)
 			turnstile.take()
-			if resp.status != 403 || !strings.Contains(resp.body, `"settings_require_email_recovery"`) || !strings.Contains(whoami.body, `"handle":"`+handle+`"`) ||
+			if resp.status != 403 || !strings.Contains(resp.body, `"guest_handle_immutable"`) || !strings.Contains(whoami.body, `"handle":"`+handle+`"`) ||
 				login.status != 200 || sessionToken(login.body) == "" {
 				t.Fatalf("설정 응답: %d %s, whoami: %s, 로그인 응답: %d %s", resp.status, resp.body, whoami.body, login.status, login.body)
 			}
