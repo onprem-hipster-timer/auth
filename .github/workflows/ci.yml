@@ -65,8 +65,11 @@ jobs:
 
       # deploy/compose.yaml에 적힌 Envoy 이미지로 검사한다
       # docs:integration:start
+      - name: 환경 변수 조합별 Envoy 설정 생성
+        run: docker compose -p auth-skel -f integration/compose.yaml run --rm envoy-variants
+
       - name: envoy --mode validate
-        run: docker compose -p auth-skel -f integration/compose.yaml run --rm --no-deps envoy --mode validate -c /etc/envoy/envoy.json
+        run: docker compose -p auth-skel -f integration/compose.yaml run --rm --no-deps envoy bash -c 'for f in /committed/envoy.json /variants/*.json; do echo "$f"; envoy --mode validate -c "$f" || exit 1; done'
 
       - name: 통합 테스트(기록용 서버)
         run: docker compose -p auth-skel -f integration/compose.yaml run --rm test

@@ -4,19 +4,30 @@
 // 읽는 환경 변수는 policy.EnvVars다.
 //
 // 설정 제출의 세션은 같은 인스턴스의 Kratos 공개 API(layout.KratosHost:KratosPort)의 /sessions/whoami로 찾는다.
+//
+// policy config는 서버를 실행하지 않고 환경 변수로 읽은 Envoy 설정을 configDir/envoy.json에 쓰고 종료한다.
 package main
 
 import (
 	"context"
 	"log"
 	"net"
+	"os"
+	"path/filepath"
 	"strconv"
 
+	"github.com/onprem-hipster-timer/auth/internal/envoyconfig"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "config" {
+		if err := writeConfig(configDir); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	var lc net.ListenConfig
 	address := net.JoinHostPort(layout.PolicyHost, strconv.Itoa(layout.PolicyPort))
 	lis, err := lc.Listen(context.Background(), "tcp", address)
@@ -78,4 +89,38 @@ func flag(v policy.EnvVar) bool {
 		log.Fatalf("%s를 읽을 수 없음: %v", v.Name, err)
 	}
 	return enabled
+}
+
+// configDir는 policy config가 설정 파일을 쓰는 디렉터리다. deploy/compose.yaml이 Envoy와 공유하는 볼륨을 이 경로에 연결한다.
+const configDir = "/config"
+
+// writeConfig는 Envoy 설정을 dir/envoy.json에 쓴다. 같은 디렉터리의 임시 파일에 쓴 뒤 이름을 바꿔, 읽는 쪽이 쓰는 중인 파일을
+// 읽지 않게 한다.
+func writeConfig(dir string) error {
+	out, err := envoyconfig.Render(envoyconfig.Settings{})
+	if err != nil {
+		return err
+	}
+	return writeFile(filepath.Join(dir, "envoy.json"), out)
+}
+
+// writeFile은 data를 path에 0644 권한으로 쓴다. 임시 파일에 쓴 뒤 이름을 바꾼다.
+func writeFile(path string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(tmp.Name()) }()
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(0o644); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }

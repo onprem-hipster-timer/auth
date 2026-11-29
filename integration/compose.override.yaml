@@ -1,8 +1,25 @@
-# 통합 테스트가 deploy/compose.yaml에 덧씌우는 것: 호스트에 포트를 열지 않고, Kratos가 보내는 메일을 받는 SMTP 수신 서버를 같은
-# 네임스페이스에 띄우며(SMTP 1025, HTTP API 8025), http issuer를 받도록 Hydra를 --dev로 띄운다
+# 통합 테스트가 deploy/compose.yaml에 덧씌우는 것: 호스트에 포트를 열지 않고, Envoy 설정을 policy 이미지 대신 저장소의 소스로
+# 생성하며(go run ./cmd/policy config), Kratos가 보내는 메일을 받는 SMTP 수신 서버를 같은 네임스페이스에 띄우고(SMTP 1025,
+# HTTP API 8025), http issuer를 받도록 Hydra를 --dev로 띄운다
 services:
+  config:
+    image: golang:1.27.4@sha256:5f1b98fa02fe396ebce2a0227a0e08309e11792915b9dd2e1f71053d7e7e6666
+    # 모듈을 받을 수 있도록 기본 네트워크를 사용한다
+    network_mode: !reset null
+    working_dir: /src
+    command: ["go", "run", "./cmd/policy", "config"]
+    environment:
+      GOFLAGS: -buildvcs=false
+    volumes:
+      - ../:/src:ro
+      - gocache:/root/.cache/go-build
+      - gomod:/go/pkg/mod
   envoy:
     ports: !reset []
+    volumes:
+      # envoy-validate가 검사하는 저장소의 설정 파일과 envoy-variants가 생성한 설정 파일
+      - ../deploy/envoy.json:/committed/envoy.json:ro
+      - variants:/variants:ro
   mail:
     image: axllent/mailpit:v1.33.0@sha256:9b3a463be15354c0f0eba91697d80e3e0d8a5623ef0e627cacc836bc17fd5231
     network_mode: service:envoy
@@ -13,3 +30,8 @@ services:
         condition: service_started
   hydra:
     command: ["serve", "all", "-c", "/etc/config/hydra/hydra.yml", "--dev", "--sqa-opt-out"]
+
+volumes:
+  gocache:
+  gomod:
+  variants:

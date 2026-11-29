@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"os"
 	"testing"
+
+	"github.com/onprem-hipster-timer/auth/internal/envoyconfig"
 )
 
 func TestRenderMatchesDeploy(t *testing.T) {
@@ -12,7 +14,7 @@ func TestRenderMatchesDeploy(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := render()
+		got, err := envoyconfig.Render(envoyconfig.Settings{})
 		if err != nil {
 			t.Fatal(err)
 		}

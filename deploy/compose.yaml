@@ -2,15 +2,35 @@
 #
 #   docker compose up -d
 #
+# config가 환경 변수로 Envoy 설정을 생성해 config 볼륨에 쓰고 종료하면 envoy가 실행된다.
 # 나머지 컨테이너는 network_mode: service:envoy로 envoy의 네트워크 네임스페이스를 공유하며 127.0.0.1로 통신한다.
 # 외부에 여는 포트는 envoy의 포트 하나뿐이다.
 services:
+  # docs:config:start
+  # policy 이미지로 Envoy 설정(/config/envoy.json)을 생성한 뒤 종료한다
+  config:
+    image: ${POLICY_IMAGE:?POLICY_IMAGE가 필요함}
+    network_mode: none
+    # 새로 생성된 볼륨의 디렉터리에는 root만 쓸 수 있다
+    user: root
+    command: ["config"]
+    volumes:
+      - config:/config
+  # docs:config:end
+
   # docs:envoy:start
   envoy:
     image: envoyproxy/envoy:v1.40.2@sha256:8de97e654644827d62afdbf7e1d3dc9fee01a8690d410dd1c63a30dc6b6cecbb
-    command: ["-c", "/etc/envoy/envoy.json", "--log-level", "warn"]
+    depends_on:
+      config:
+        condition: service_completed_successfully
+    # policy 서비스가 127.0.0.1:9000에서 연결을 받을 때까지 기다린 뒤 Envoy를 실행한다. 이미지에 있는 bash로 연결을 확인한다
+    command:
+      - bash
+      - -c
+      - 'until (exec 3<>/dev/tcp/127.0.0.1/9000) 2>/dev/null; do sleep 0.5; done; exec envoy -c /config/envoy.json --log-level warn'
     volumes:
-      - ./envoy.json:/etc/envoy/envoy.json:ro
+      - config:/config:ro
     ports:
       - "${AUTH_LISTEN:?AUTH_LISTEN이 필요함}:8080"
     # Envoy의 /healthz가 200이면 정상이다(policy 서비스, Kratos, Hydra가 모두 정상). 이미지에 있는 bash로 요청한다
@@ -113,3 +133,7 @@ services:
       - ./hydra:/etc/config/hydra:ro
     command: ["serve", "all", "-c", "/etc/config/hydra/hydra.yml", "--sqa-opt-out"]
   # docs:hydra:end
+
+volumes:
+  # config가 생성한 Envoy 설정
+  config:

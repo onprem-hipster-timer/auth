@@ -1,0 +1,38 @@
+package envoyconfig
+
+import (
+	"encoding/json"
+	"flag"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// variantsDir가 비어 있지 않으면 TestVariants가 variants의 설정을 <이름>.json으로 쓴다. 통합 테스트의 envoy-variants가
+// 이 파일을 Envoy 이미지로 검사한다(integration/compose.yaml).
+var variantsDir = flag.String("variants", "", "환경 변수 조합별 설정을 쓸 디렉터리")
+
+// variants는 envoy --mode validate로 검사할 설정 조합이다.
+var variants = map[string]Settings{
+	"default": {},
+}
+
+func TestVariants(t *testing.T) {
+	for name, s := range variants {
+		t.Run(name+" 조합의 설정은 JSON 객체로 생성된다", func(t *testing.T) {
+			out, err := Render(s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var parsed map[string]any
+			if err := json.Unmarshal(out, &parsed); err != nil {
+				t.Fatal(err)
+			}
+			if *variantsDir != "" {
+				if err := os.WriteFile(filepath.Join(*variantsDir, name+".json"), out, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+		})
+	}
+}
