@@ -105,17 +105,17 @@ func (t *Turnstile) verify(ctx context.Context, token string) (bool, error) {
 	form := url.Values{"secret": {t.secret}, "response": {token}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, t.url, strings.NewReader(form.Encode()))
 	if err != nil {
-		return false, fmt.Errorf("%w: %v", errTurnstileUnavailable, err)
+		return false, fmt.Errorf("%w: %w", errTurnstileUnavailable, err)
 	}
 	req.Header.Set("Content-Type", formMediaType)
 	resp, err := t.client.Do(req)
 	if err != nil {
-		return false, fmt.Errorf("%w: %v", errTurnstileUnavailable, err)
+		return false, fmt.Errorf("%w: %w", errTurnstileUnavailable, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return false, fmt.Errorf("%w: %v", errTurnstileUnavailable, err)
+		return false, fmt.Errorf("%w: %w", errTurnstileUnavailable, err)
 	}
 	if resp.StatusCode != http.StatusOK {
 		return false, fmt.Errorf("%w: siteverify status=%d", errTurnstileUnavailable, resp.StatusCode)
