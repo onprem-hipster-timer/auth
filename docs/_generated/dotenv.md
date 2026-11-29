@@ -1,0 +1,23 @@
+<!-- go run ./cmd/docgen docs/_generated 가 만든다. 손으로 고치지 않는다 -->
+
+| 변수 | 필수 | 기본값 | 설명 |
+| --- | --- | --- | --- |
+| `AUTH_LISTEN` | 예 | 없음 | Envoy가 요청을 받을 호스트 주소와 포트(예: 0.0.0.0:80). 외부에 여는 포트는 이것 하나뿐이다 |
+| `AUTH_PUBLIC_URL` | 예 | 없음 | 클라이언트가 접속하는 외부 주소. https로 시작해야 하며 끝에 슬래시를 붙이지 않는다(예: https://auth.example.com) |
+| `POLICY_IMAGE` | 예 | 없음 | policy 서비스 이미지(ko로 빌드한 이미지 이름) |
+| `KRATOS_DSN` | 예 | 없음 | Kratos 데이터베이스 DSN(예: postgres://user:password@host:5432/kratos?sslmode=require) |
+| `HYDRA_DSN` | 예 | 없음 | Hydra 데이터베이스 DSN(예: postgres://user:password@host:5432/hydra?sslmode=require) |
+| `KRATOS_SECRETS_DEFAULT` | 예 | 없음 | Kratos 기본 비밀 값(16자 이상) |
+| `KRATOS_SECRETS_COOKIE` | 예 | 없음 | Kratos 쿠키 서명용 비밀 값(16자 이상) |
+| `KRATOS_SECRETS_CIPHER` | 예 | 없음 | Kratos 암호화용 비밀 값(정확히 32자) |
+| `HYDRA_SECRETS_SYSTEM` | 예 | 없음 | Hydra 시스템 비밀 값(16자 이상) |
+| `KRATOS_SMTP_URI` | 예 | 없음 | Kratos가 인증, 복구 메일을 발송할 SMTP 서버(예: smtps://user:password@smtp.example.com:465/) |
+| `CLIENT_IP_HEADER` | 아니요 | 없음 | 앞단 프록시가 클라이언트 주소를 담아 보내는 헤더 이름. 비워 두면 Envoy에 연결한 상대의 주소를 사용한다 |
+| `KRATOS_FORWARD_HEADERS` | 아니요 | 없음 | 기본 목록 외에 Kratos로 추가 전달할 헤더 이름(쉼표로 구분) |
+| `RATE_LIMIT_ENABLED` | 아니요 | `true` | 요청 제한 사용 여부 |
+| `MAIL_SUBMIT_HOOK_URL` | 아니요 | 없음 | 메일 발송이 필요한 요청이 성공했을 때 호출할 URL. Kratos의 메일 발송 프로세스를 별도로 실행하는 환경에서 사용한다 |
+| `MAIL_SUBMIT_HOOK_HEADER` | 아니요 | 없음 | 메일 제출 훅 요청에 추가할 헤더("이름: 값" 형식) |
+| `GUEST_ENABLED` | 아니요 | `false` | 게스트 기능 사용 여부. true로 설정하면 TURNSTILE_SECRET_KEY가 필요하다 |
+| `KRATOS_GUEST_SCHEMA_ID` | 아니요 | `guest` | 게스트 계정의 Kratos identity schema id |
+| `TURNSTILE_SECRET_KEY` | 아니요 | 없음 | Turnstile 비밀 키 |
+| `TURNSTILE_VERIFY_URL` | 아니요 | 없음 | Turnstile 토큰 검증 주소. 비워 두면 기본 주소를 사용한다 |
