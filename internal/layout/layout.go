@@ -1,5 +1,5 @@
-// Package layout은 Envoy 설정(cmd/envoyconfig)과 policy 서비스(cmd/policy)가 함께 쓰는 주소·경로와 Envoy의 시간·본문 상한이다.
-// 모든 프로세스는 한 인스턴스 안에서 localhost를 나눠 쓴다.
+// Package layout은 Envoy 설정(cmd/envoyconfig)과 policy 서비스(cmd/policy), 문서의 값 표(cmd/docgen)가 함께 쓰는 주소·경로와
+// Envoy의 시간·본문 상한이다. 모든 프로세스는 한 인스턴스 안에서 localhost를 나눠 쓴다.
 package layout
 
 import (

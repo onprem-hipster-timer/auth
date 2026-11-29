@@ -109,7 +109,7 @@ var CheckSteps = []CheckStep{
 	{
 		Name: "설정 제출의 세션",
 		Requests: "GET 밖의 설정 제출. X-Session-Token의 세션을 Kratos whoami로 찾아, 메일 복구 코드로 만든 세션의 비밀번호 변경과 " +
-			"(게스트 규칙이 켜져 있으면) 게스트 세션의 profile 제출만 넘긴다. 게스트 세션의 제출은 게스트 제출로 본다. Kratos에 닿지 않으면 502로 답한다",
+			"(게스트 규칙이 켜져 있으면) 게스트 세션의 profile 제출만 넘긴다. 게스트 세션의 제출은 게스트 제출로 본다. Kratos에 닿지 않거나 시간 안에 답하지 않아도 거절한다",
 		Responses: []Response{settingsForbidden, sessionUnavailable},
 		refuse: func(s *Server, ctx context.Context, r *request, body *[]byte) *extprocv3.ProcessingResponse {
 			if !r.settingsSubmit() {
@@ -138,8 +138,8 @@ var CheckSteps = []CheckStep{
 	},
 	{
 		Name: "Turnstile",
-		Requests: "게스트 제출. X-Turnstile-Token이 없거나 길이 상한을 넘거나 Turnstile을 통과하지 못하거나 이미 받은 토큰이면 403, " +
-			"Turnstile에 닿지 않거나 응답을 읽을 수 없으면 503으로 답한다. 토큰 헤더는 Kratos로 넘기지 않는다",
+		Requests: "게스트 제출. X-Turnstile-Token이 없거나 길이 상한을 넘거나 Turnstile을 통과하지 못하거나 이미 받은 토큰이면 " +
+			"guest_verification_failed로, Turnstile에 닿지 않거나 응답을 읽을 수 없으면 guest_verification_unavailable로 답한다",
 		Responses: []Response{guestVerifyFailed, guestVerifyUnavailable},
 		Setting:   &GuestEnabledEnv,
 		refuse: func(s *Server, ctx context.Context, r *request, _ *[]byte) *extprocv3.ProcessingResponse {

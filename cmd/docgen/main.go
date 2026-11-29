@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -34,6 +35,7 @@ func main() {
 func render() map[string][]byte {
 	files := map[string][][]string{
 		"ports.md":       ports(),
+		"headers.md":     headers(),
 		"paths.md":       paths(),
 		"env.md":         env(),
 		"envoy.md":       envoy(),
@@ -115,6 +117,23 @@ func paths() [][]string {
 		} else {
 			rows = append(rows, []string{code(path), "Hydra", code(path)})
 		}
+	}
+	return rows
+}
+
+func headers() [][]string {
+	var names []string
+	for name := range policy.ForwardedHeaders {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	rows := [][]string{{"Kratos로 넘기는 요청 헤더"}}
+	for _, name := range names {
+		cell := code(name)
+		if name == "authorization" {
+			cell += "(GET 밖의 설정 제출에서는 지운다)"
+		}
+		rows = append(rows, []string{cell})
 	}
 	return rows
 }

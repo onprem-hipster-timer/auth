@@ -9,17 +9,17 @@ type EnvVar struct {
 var (
 	CourierJobEnv = EnvVar{
 		Name:   "KRATOS_COURIER_JOB",
-		Effect: "Cloud Run 잡 이름(예: projects/<project>/locations/<region>/jobs/kratos-courier). 있으면 메일 제출이 성공할 때 그 잡의 실행을 요청한다. 비어 있으면 요청하지 않는다",
+		Effect: "Cloud Run 잡 이름(예: `projects/<project>/locations/<region>/jobs/kratos-courier`). 있으면 메일 제출이 성공할 때 그 잡의 실행을 요청한다. 비어 있으면 요청하지 않는다",
 	}
 	RateLimitEnabledEnv = EnvVar{
 		Name:    "RATE_LIMIT_ENABLED",
 		Default: "true",
-		Effect:  "strconv.ParseBool로 읽는다. false면 요청 한도를 세지 않는다. 비어 있으면 기본값이고, 읽을 수 없는 값이면 시작하지 않는다",
+		Effect:  "`strconv.ParseBool`로 읽는다. false면 요청 한도를 세지 않는다. 비어 있으면 기본값이고, 읽을 수 없는 값이면 시작하지 않는다",
 	}
 	GuestEnabledEnv = EnvVar{
 		Name:    "GUEST_ENABLED",
 		Default: "false",
-		Effect:  "strconv.ParseBool로 읽는다. true면 게스트 규칙을 켠다. 비어 있으면 기본값이고, 읽을 수 없는 값이면 시작하지 않는다",
+		Effect:  "`strconv.ParseBool`로 읽는다. true면 게스트 규칙을 켠다. 비어 있으면 기본값이고, 읽을 수 없는 값이면 시작하지 않는다",
 	}
 	GuestSchemaIDEnv = EnvVar{
 		Name:    "KRATOS_GUEST_SCHEMA_ID",
