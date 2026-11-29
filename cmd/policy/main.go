@@ -1,4 +1,5 @@
-// policy는 Envoy가 ext_proc로 묻는 gRPC 서버다. layout.PolicyHost:PolicyPort에서 받는다.
+// policy는 Envoy가 ext_proc로 묻는 gRPC 서버다. layout.PolicyHost:PolicyPort에서 받는다. 같은 주소에서 표준 gRPC 상태 확인
+// (grpc.health.v1)에도 응답한다.
 //
 // 읽는 환경 변수는 policy.EnvVars다.
 //
@@ -10,9 +11,6 @@ import (
 	"log"
 	"net"
 	"strconv"
-
-	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
-	"google.golang.org/grpc"
 
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
@@ -58,8 +56,7 @@ func main() {
 		log.Fatalf("%s를 읽을 수 없음: %v", policy.KratosForwardHeadersEnv.Name, err)
 	}
 	kratosURL := "http://" + net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort))
-	server := grpc.NewServer()
-	extprocv3.RegisterExternalProcessorServer(server, &policy.Server{
+	server := policy.NewGRPCServer(&policy.Server{
 		Courier:        hook,
 		Limiter:        limiter,
 		Sessions:       policy.NewSessionLookup(kratosURL),

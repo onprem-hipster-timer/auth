@@ -49,9 +49,22 @@ func open(t *testing.T, courier Courier) extprocv3.ExternalProcessor_ProcessClie
 // streams는 server를 띄우고, 부를 때마다 그 server에 ext_proc 스트림 하나를 여는 함수를 돌려준다.
 func streams(t *testing.T, server *Server) func() extprocv3.ExternalProcessor_ProcessClient {
 	t.Helper()
+	conn := dial(t, server)
+	return func() extprocv3.ExternalProcessor_ProcessClient {
+		t.Helper()
+		stream, err := extprocv3.NewExternalProcessorClient(conn).Process(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return stream
+	}
+}
+
+// dial은 server를 NewGRPCServer로 띄우고 그 서버에 붙은 연결을 반환한다. 테스트가 끝나면 모두 닫는다.
+func dial(t *testing.T, server *Server) *grpc.ClientConn {
+	t.Helper()
 	lis := bufconn.Listen(1 << 20)
-	grpcServer := grpc.NewServer()
-	extprocv3.RegisterExternalProcessorServer(grpcServer, server)
+	grpcServer := NewGRPCServer(server)
 	go func() { _ = grpcServer.Serve(lis) }()
 	t.Cleanup(grpcServer.Stop)
 	conn, err := grpc.NewClient("passthrough:///bufnet",
@@ -61,14 +74,7 @@ func streams(t *testing.T, server *Server) func() extprocv3.ExternalProcessor_Pr
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = conn.Close() })
-	return func() extprocv3.ExternalProcessor_ProcessClient {
-		t.Helper()
-		stream, err := extprocv3.NewExternalProcessorClient(conn).Process(t.Context())
-		if err != nil {
-			t.Fatal(err)
-		}
-		return stream
-	}
+	return conn
 }
 
 func headerMap(pairs ...string) *corev3.HeaderMap {
