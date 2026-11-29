@@ -20,7 +20,8 @@ import (
 
 func main() {
 	var lc net.ListenConfig
-	lis, err := lc.Listen(context.Background(), "tcp", net.JoinHostPort(layout.PolicyHost, strconv.Itoa(layout.PolicyPort)))
+	address := net.JoinHostPort(layout.PolicyHost, strconv.Itoa(layout.PolicyPort))
+	lis, err := lc.Listen(context.Background(), "tcp", address)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -56,11 +57,12 @@ func main() {
 	if err != nil {
 		log.Fatalf("%s를 읽을 수 없음: %v", policy.KratosForwardHeadersEnv.Name, err)
 	}
+	kratosURL := "http://" + net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort))
 	server := grpc.NewServer()
 	extprocv3.RegisterExternalProcessorServer(server, &policy.Server{
 		Courier:        hook,
 		Limiter:        limiter,
-		Sessions:       policy.NewSessionLookup("http://" + net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort))),
+		Sessions:       policy.NewSessionLookup(kratosURL),
 		Guest:          guest,
 		ClientIPHeader: clientIPHeader,
 		ForwardHeaders: forwardHeaders,

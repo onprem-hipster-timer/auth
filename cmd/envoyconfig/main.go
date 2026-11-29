@@ -96,7 +96,9 @@ func listener() *listenerv3.Listener {
 		RequestTimeout: durationpb.New(layout.RequestTimeout),
 		RouteSpecifier: &hcmv3.HttpConnectionManager_RouteConfig{RouteConfig: routes()},
 		HttpFilters: []*hcmv3.HttpFilter{
-			{Name: bufferFilter, ConfigType: typed(&bufferv3.Buffer{MaxRequestBytes: wrapperspb.UInt32(layout.KratosMaxRequestBytes)})},
+			{Name: bufferFilter, ConfigType: typed(&bufferv3.Buffer{
+				MaxRequestBytes: wrapperspb.UInt32(layout.KratosMaxRequestBytes),
+			})},
 			{Name: "envoy.filters.http.ext_proc", ConfigType: typed(extProc())},
 			{Name: "envoy.filters.http.router", ConfigType: typed(&routerv3.Router{SuppressEnvoyHeaders: true})},
 		},

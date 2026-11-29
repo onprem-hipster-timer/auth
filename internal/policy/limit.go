@@ -39,7 +39,12 @@ func counted(r *request) bool {
 }
 
 // 요청 한도가 세는 GET 밖의 메서드.
-var submitMethods = map[string]bool{http.MethodPost: true, http.MethodPut: true, http.MethodPatch: true, http.MethodDelete: true}
+var submitMethods = map[string]bool{
+	http.MethodPost:   true,
+	http.MethodPut:    true,
+	http.MethodPatch:  true,
+	http.MethodDelete: true,
+}
 
 // clientIP는 제출을 세고 접근 기록에 남기는 클라이언트 주소다. name(소문자 헤더 이름)이 비어 있지 않으면 그 헤더 값의
 // 마지막 쉼표 뒤 항목(앞뒤 공백 없이)이다. Envoy는 같은 헤더가 여럿이면 쉼표로 이어 하나로 보낸다.

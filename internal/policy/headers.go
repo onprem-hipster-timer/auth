@@ -30,7 +30,10 @@ func removedHeaders(headers *corev3.HeaderMap, settingsSubmit bool, extra map[st
 	var removed []string
 	for _, h := range headers.GetHeaders() {
 		key := strings.ToLower(h.GetKey())
-		if !strings.HasPrefix(key, ":") && (!ForwardedHeaders[key] && !extra[key] || settingsSubmit && key == "authorization") {
+		if strings.HasPrefix(key, ":") {
+			continue
+		}
+		if !ForwardedHeaders[key] && !extra[key] || settingsSubmit && key == "authorization" {
 			removed = append(removed, key)
 		}
 	}

@@ -235,7 +235,8 @@ func header(headers *corev3.HeaderMap, name string) string {
 	return ""
 }
 
-const unreadableBodyJSON = `{"error":{"id":"invalid_request_body","code":400,"status":"Bad Request","reason":"요청 본문을 읽을 수 없습니다."}}`
+const unreadableBodyJSON = `{"error":{"id":"invalid_request_body","code":400,"status":"Bad Request",` +
+	`"reason":"요청 본문을 읽을 수 없습니다."}}`
 
 // errorResponse는 Kratos로 넘기지 않고 resp의 상태와 JSON 본문으로 바로 답한다.
 func errorResponse(resp Response) *extprocv3.ProcessingResponse {

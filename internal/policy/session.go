@@ -85,7 +85,9 @@ func (l *SessionLookup) session(ctx context.Context, token string) (any, error) 
 //   - password: whoami 세션의 authentication_methods 마지막 방법이 code_recovery가 아니면 403
 //     (세션이 없거나 끝났거나 whoami가 JSON 객체가 아닌 경우 포함)
 //   - Kratos에 닿지 않거나 시간 안에 답하지 않으면 502
-func (s *Server) settingsRefusal(ctx context.Context, r *request, body []byte) (refusal *extprocv3.ProcessingResponse, identityID string, guest bool) {
+func (s *Server) settingsRefusal(
+	ctx context.Context, r *request, body []byte,
+) (refusal *extprocv3.ProcessingResponse, identityID string, guest bool) {
 	method := submittedMethod(r.contentType, body)
 	guestProfile := method == "profile" && s.Guest != nil
 	if method != "password" && !guestProfile || r.sessionToken == "" {
@@ -152,6 +154,7 @@ func sessionIdentityID(session any) string {
 }
 
 const (
-	settingsForbiddenJSON = `{"error":{"id":"settings_require_email_recovery","code":403,"status":"Forbidden","reason":"비밀번호는 메일로 받은 코드로 본인 확인을 마친 뒤에만 바꿀 수 있습니다."}}`
-	unavailableJSON       = `{"detail":"Authentication service unavailable"}`
+	settingsForbiddenJSON = `{"error":{"id":"settings_require_email_recovery","code":403,"status":"Forbidden",` +
+		`"reason":"비밀번호는 메일로 받은 코드로 본인 확인을 마친 뒤에만 바꿀 수 있습니다."}}`
+	unavailableJSON = `{"detail":"Authentication service unavailable"}`
 )

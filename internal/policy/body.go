@@ -71,7 +71,8 @@ func readableBody(contentType string, body []byte) bool {
 			return false
 		}
 		for key, value := range top {
-			if _, traitsObject := value.(map[string]any); strings.Contains(key, ".") || strings.ToLower(key) == traitsField && !traitsObject {
+			_, traitsObject := value.(map[string]any)
+			if strings.Contains(key, ".") || strings.ToLower(key) == traitsField && !traitsObject {
 				return false
 			}
 		}
@@ -190,4 +191,5 @@ func isASCII(s string) bool {
 	return true
 }
 
-const invalidIdentifierJSON = `{"error":{"id":"invalid_identifier","code":400,"status":"Bad Request","reason":"로그인 식별자와 이메일에는 ASCII 문자만 쓸 수 있습니다."}}`
+const invalidIdentifierJSON = `{"error":{"id":"invalid_identifier","code":400,"status":"Bad Request",` +
+	`"reason":"로그인 식별자와 이메일에는 ASCII 문자만 쓸 수 있습니다."}}`

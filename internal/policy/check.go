@@ -41,8 +41,9 @@ type CheckStep struct {
 // CheckSteps 는 check가 보는 순서대로 둔 단계다. check는 처음 걸린 단계의 응답으로 답하고, 모두 지나면 본문을 넘긴다.
 var CheckSteps = []CheckStep{
 	{
-		Name:      "요청 한도",
-		Requests:  "`" + layout.IdentityPrefix + "` 아래 요청 가운데 셀프서비스 제출 경로의 GET과, 설정 제출을 뺀 POST·PUT·PATCH·DELETE. 메서드와 클라이언트 IP마다 센다",
+		Name: "요청 한도",
+		Requests: "`" + layout.IdentityPrefix + "` 아래 요청 가운데 셀프서비스 제출 경로의 GET과, 설정 제출을 뺀 POST·PUT·PATCH·DELETE. " +
+			"메서드와 클라이언트 IP마다 센다",
 		Responses: []Response{tooManyRequests},
 		Setting:   &RateLimitEnabledEnv,
 		refuse: func(s *Server, _ context.Context, r *request, _ *[]byte) *extprocv3.ProcessingResponse {
@@ -179,7 +180,9 @@ var CheckSteps = []CheckStep{
 }
 
 // check는 요청을 검사해 넘기지 않을 요청이면 거절 응답을, 넘길 요청이면 넘길 본문을 돌려준다.
-func (s *Server) check(ctx context.Context, r *request, body []byte) (refusal *extprocv3.ProcessingResponse, forwarded []byte) {
+func (s *Server) check(
+	ctx context.Context, r *request, body []byte,
+) (refusal *extprocv3.ProcessingResponse, forwarded []byte) {
 	for _, step := range CheckSteps {
 		if refusal := step.refuse(s, ctx, r, &body); refusal != nil {
 			return refusal, nil

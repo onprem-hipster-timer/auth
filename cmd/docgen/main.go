@@ -181,7 +181,8 @@ func outbound() [][]string {
 			"연결 " + seconds(policy.WhoamiConnectTimeout) + ", 응답 " + seconds(policy.WhoamiTimeout), "제출을 넘기지 않는다"},
 		{code("POST <"+policy.TurnstileVerifyURLEnv.Name+">") + "(secret, response 폼)", "게스트 제출",
 			"연결 " + seconds(policy.TurnstileConnectTimeout) + ", 응답 " + seconds(policy.TurnstileTimeout), "제출을 넘기지 않는다"},
-		{code("POST <"+policy.MailSubmitHookURLEnv.Name+">") + "(본문 `{}`, " + code(policy.MailSubmitHookHeaderEnv.Name) + "의 헤더)",
+		{code("POST <"+policy.MailSubmitHookURLEnv.Name+">") +
+			"(본문 `{}`, " + code(policy.MailSubmitHookHeaderEnv.Name) + "의 헤더)",
 			"메일을 큐에 넣는 POST에 Kratos가 200이나 303으로 답했을 때(" + code(policy.MailSubmitHookURLEnv.Name) + "가 있을 때만)",
 			seconds(policy.MailSubmitHookTimeout), "로그를 남기고 응답은 그대로 내보낸다"},
 	}
