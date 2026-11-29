@@ -29,7 +29,7 @@ func TestEnvoyWithHydra(t *testing.T) {
 		JWKSURI string `json:"jwks_uri"`
 	}
 	t.Run("/.well-known/openid-configuration은 Envoy 루트 주소를 issuer로, 그 아래 주소를 jwks_uri로 돌려준다", func(t *testing.T) {
-		resp := send("GET", "/.well-known/openid-configuration", http.Header{}, "")
+		resp := send(t, "GET", "/.well-known/openid-configuration", http.Header{}, "")
 		if resp.err != nil || resp.status != 200 || json.Unmarshal([]byte(resp.body), &config) != nil {
 			t.Fatalf("응답: %+v", resp)
 		}
@@ -39,7 +39,7 @@ func TestEnvoyWithHydra(t *testing.T) {
 	})
 
 	t.Run("jwks_uri의 경로를 Envoy로 요청하면 서명 키를 하나 이상 돌려준다", func(t *testing.T) {
-		resp := send("GET", strings.TrimPrefix(config.JWKSURI, envoyURL), http.Header{}, "")
+		resp := send(t, "GET", strings.TrimPrefix(config.JWKSURI, envoyURL), http.Header{}, "")
 		var jwks struct {
 			Keys []struct {
 				Kid string `json:"kid"`
@@ -60,8 +60,8 @@ func TestEnvoyWithHydra(t *testing.T) {
 	}
 	for _, s := range servers {
 		t.Run(s.prefix+"/health/ready는 "+s.name+"가 200으로 답하고, 같은 접두사의 없는 경로에는 "+s.name+"의 404 본문이 온다", func(t *testing.T) {
-			ready := send("GET", s.prefix+"/health/ready", http.Header{}, "")
-			missing := send("GET", s.prefix+"/no-such-path", http.Header{}, "")
+			ready := send(t, "GET", s.prefix+"/health/ready", http.Header{}, "")
+			missing := send(t, "GET", s.prefix+"/no-such-path", http.Header{}, "")
 			if ready.err != nil || ready.status != 200 || ready.body != `{"status":"ok"}`+"\n" {
 				t.Fatalf("health 응답: %+v", ready)
 			}
@@ -72,7 +72,7 @@ func TestEnvoyWithHydra(t *testing.T) {
 	}
 
 	t.Run("/identity/.well-known/openid-configuration은 Kratos에 가서 404다", func(t *testing.T) {
-		resp := send("GET", "/identity/.well-known/openid-configuration", http.Header{}, "")
+		resp := send(t, "GET", "/identity/.well-known/openid-configuration", http.Header{}, "")
 		if resp.err != nil || resp.status != 404 || !strings.Contains(resp.body, "404 page not found") {
 			t.Fatalf("응답: %d %s", resp.status, resp.body)
 		}
