@@ -2,6 +2,8 @@ package policy
 
 import (
 	"encoding/json/v2"
+	"os"
+	"regexp"
 	"testing"
 
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
@@ -54,4 +56,36 @@ func assertGuestVerificationFailed(t *testing.T, resp *extprocv3.ProcessingRespo
 	if immediate.GetStatus().GetCode() != 403 || string(immediate.GetBody()) != guestVerificationFailedJSON {
 		t.Fatalf("403 guest_verification_failed로 답하지 않음: %v", resp)
 	}
+}
+
+func TestGuestSchemaHandlePattern(t *testing.T) {
+	data, err := os.ReadFile("../../deploy/kratos/guest.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var schema struct {
+		Properties struct {
+			Traits struct {
+				Properties struct {
+					Handle struct {
+						Pattern string `json:"pattern"`
+					} `json:"handle"`
+				} `json:"properties"`
+			} `json:"traits"`
+		} `json:"properties"`
+	}
+	if err := json.Unmarshal(data, &schema); err != nil {
+		t.Fatal(err)
+	}
+	pattern := schema.Properties.Traits.Properties.Handle.Pattern
+	t.Run("guest.schema.json의 traits.handle pattern은 guestHandleDomain 주소만 허용한다", func(t *testing.T) {
+		if want := `^[^@\s]+@` + regexp.QuoteMeta(guestHandleDomain) + `$`; pattern != want {
+			t.Fatalf("pattern %q, guestHandleDomain으로 만든 값 %q", pattern, want)
+		}
+		re := regexp.MustCompile(pattern)
+		if !re.MatchString("a1@"+guestHandleDomain) || re.MatchString("a1@example.com") || re.MatchString("a1@x"+guestHandleDomain) ||
+			re.MatchString("a1@"+guestHandleDomain+".example.com") {
+			t.Fatalf("pattern %q", pattern)
+		}
+	})
 }

@@ -11,6 +11,7 @@
           "type": "string",
           "title": "Handle",
           "format": "email",
+          "pattern": "^[^@\\s]+@guest\\.invalid$",
           "maxLength": 64,
           "ory.sh/kratos": {
             "credentials": {

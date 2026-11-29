@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
 func TestEnvoyWithKratosGuest(t *testing.T) {
@@ -58,6 +60,52 @@ func TestEnvoyWithKratosGuest(t *testing.T) {
 			`{"method":"password","identifier":"`+email+`","password":"`+newPassword+`"}`)
 		if tokens := turnstile.take(); resp.status != 200 || sessionToken(resp.body) == "" || len(tokens) != 0 {
 			t.Fatalf("응답 %d %s, siteverify %q", resp.status, resp.body, tokens)
+		}
+	})
+}
+
+func TestEnvoyWithKratosGuestHandle(t *testing.T) {
+	_, turnstile := startKratosPolicy(t)
+	handle := strconv.FormatInt(time.Now().UnixNano(), 36) + "@guest.invalid"
+	newGuestIdentity(t, handle, "영희")
+	guestLogin := `{"method":"password","identifier":"` + handle + `","password":"` + password + `"}`
+	logged := submit(t, "/identity/self-service/login?flow="+newFlow(t, "login"), http.Header{"X-Turnstile-Token": {"accept-" + handle}}, guestLogin)
+	guestToken := sessionToken(logged.body)
+	if guestToken == "" {
+		t.Fatalf("게스트 로그인 응답: %d %s", logged.status, logged.body)
+	}
+
+	for _, other := range []string{"changed-" + handle, "changed@example.com"} {
+		t.Run("게스트 세션이 handle을 "+other+"로 변경하면 403으로 거부하고 기존 handle로 계속 로그인한다", func(t *testing.T) {
+			flow := newSettingsFlow(t, guestToken)
+			resp := submit(t, "/identity/self-service/settings?flow="+flow, http.Header{"X-Session-Token": {guestToken}, "X-Turnstile-Token": {"accept-handle-" + other}},
+				`{"method":"profile","traits":{"handle":"`+other+`","name":"철수"}}`)
+			whoami := send(t, "GET", "/identity/sessions/whoami", http.Header{"X-Session-Token": {guestToken}}, "")
+			login := submit(t, "/identity/self-service/login?flow="+newFlow(t, "login"), http.Header{"X-Turnstile-Token": {"accept-login-" + other}}, guestLogin)
+			turnstile.take()
+			if resp.status != 403 || !strings.Contains(resp.body, `"settings_require_email_recovery"`) || !strings.Contains(whoami.body, `"handle":"`+handle+`"`) ||
+				login.status != 200 || sessionToken(login.body) == "" {
+				t.Fatalf("설정 응답: %d %s, whoami: %s, 로그인 응답: %d %s", resp.status, resp.body, whoami.body, login.status, login.body)
+			}
+		})
+	}
+
+	t.Run("Kratos에 직접 보낸 게스트의 handle 변경은 게스트 도메인 주소가 아니면 Kratos가 400으로 거부한다", func(t *testing.T) {
+		flow := newSettingsFlow(t, guestToken)
+		req, err := http.NewRequestWithContext(t.Context(), "POST", "http://127.0.0.1:"+strconv.Itoa(layout.KratosPort)+"/self-service/settings?flow="+flow,
+			strings.NewReader(`{"method":"profile","traits":{"handle":"changed@example.com","name":"철수"}}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header = http.Header{"Content-Type": {"application/json"}, "Accept": {"application/json"}, "X-Session-Token": {guestToken}}
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		whoami := send(t, "GET", "/identity/sessions/whoami", http.Header{"X-Session-Token": {guestToken}}, "")
+		if resp.StatusCode != 400 || !strings.Contains(whoami.body, `"handle":"`+handle+`"`) {
+			t.Fatalf("Kratos 응답 %d, whoami: %s", resp.StatusCode, whoami.body)
 		}
 	})
 }
