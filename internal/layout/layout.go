@@ -38,7 +38,8 @@ const (
 )
 
 // AdminPrefix로 시작하는 경로 중 AdminOperations에 있는 요청만 관리 리스너와 토큰을 확인하는 공개 리스너의 관리 경로가
-// Kratos 관리 API로 전달한다(IdentityPrefix를 뗀 경로). 그 밖의 AdminPrefix 하위 요청에는 Envoy가 404로 응답한다.
+// Kratos 관리 API로 전달한다(IdentityPrefix를 뗀 경로). 그 밖의 AdminPrefix 하위 요청에는 Envoy가 404로 응답하고, 관리 경로를
+// 설정하지 않은 공개 리스너는 AdminPrefix 하위 요청 모두에 404로 응답한다.
 const AdminPrefix = IdentityPrefix + "admin/"
 
 // AdminOperation은 관리 경로가 Kratos 관리 API로 전달하는 요청이다. Path는 Kratos 관리 API 경로이고 {id}는 경로의 한

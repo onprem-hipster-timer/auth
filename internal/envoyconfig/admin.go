@@ -74,7 +74,12 @@ func adminRoutes(perRoute map[string]*anypb.Any) []*routev3.Route {
 		r.TypedPerFilterConfig = perRoute
 		list = append(list, r)
 	}
-	notFound := &routev3.Route{
+	return append(list, adminNotFound())
+}
+
+// adminNotFound는 layout.AdminPrefix 하위 요청(대소문자 구분 없음)에 전달하지 않고 404로 응답하는 경로다.
+func adminNotFound() *routev3.Route {
+	return &routev3.Route{
 		Match: &routev3.RouteMatch{
 			PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: layout.AdminPrefix},
 			CaseSensitive: wrapperspb.Bool(false),
@@ -83,7 +88,6 @@ func adminRoutes(perRoute map[string]*anypb.Any) []*routev3.Route {
 		// 응답만 하므로 policy 서비스를 호출하지 않는다
 		TypedPerFilterConfig: map[string]*anypb.Any{extProcFilter: extProcDisabled()},
 	}
-	return append(list, notFound)
 }
 
 func exactHeader(name, value string) *routev3.HeaderMatcher {

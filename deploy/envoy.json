@@ -28,6 +28,21 @@
                         "routes": [
                           {
                             "match": {
+                              "prefix": "/identity/admin/",
+                              "caseSensitive": false
+                            },
+                            "directResponse": {
+                              "status": 404
+                            },
+                            "typedPerFilterConfig": {
+                              "envoy.filters.http.ext_proc": {
+                                "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExtProcPerRoute",
+                                "disabled": true
+                              }
+                            }
+                          },
+                          {
+                            "match": {
                               "prefix": "/identity/",
                               "headers": [
                                 {

@@ -53,6 +53,30 @@ func TestEnvoyWithPolicyRoutes(t *testing.T) {
 	})
 }
 
+func TestEnvoyWithPolicyAdminPrefix(t *testing.T) {
+	env := startPolicy(t)
+
+	for _, r := range []struct{ method, path string }{
+		{"GET", "/identity/admin/identities"},
+		{"POST", "/identity/admin/identities"},
+		{"DELETE", "/identity/admin/identities/x"},
+		{"DELETE", "/identity/admin/identities/x/sessions"},
+		{"GET", "/identity/admin/courier/messages"},
+		{"GET", "/identity/Admin/identities"},
+		{"GET", "/identity/ADMIN/identities?page_size=1"},
+		{"GET", "/identity/x/../admin/identities"},
+	} {
+		t.Run(r.method+" "+r.path+" 요청은 Envoy가 404로 응답하고 policy 서비스를 호출하지 않으며 Kratos와 Hydra로 전달하지 않는다", func(t *testing.T) {
+			before := env.processStreams.Load()
+			resp := do(t, r.method, r.path, "application/json", "{}")
+			kratos, hydra := env.kratos.take(), env.hydra.take()
+			if resp.status != 404 || resp.body != "" || env.processStreams.Load() != before || len(kratos) != 0 || len(hydra) != 0 {
+				t.Fatalf("응답 %+v, Kratos가 받은 요청: %+v, Hydra가 받은 요청: %+v", resp, kratos, hydra)
+			}
+		})
+	}
+}
+
 func TestEnvoyWithPolicyHeaders(t *testing.T) {
 	env := startPolicy(t)
 

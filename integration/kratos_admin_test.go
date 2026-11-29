@@ -17,21 +17,31 @@ func TestEnvoyWithKratosAdminDisabled(t *testing.T) {
 		}
 	})
 
-	t.Run("관리 경로 토큰을 설정하지 않으면 공개 리스너의 /identity/admin/identities는 Kratos 공개 API가 관리 API 주소로 리다이렉트한다", func(t *testing.T) {
-		resp := send(t, "GET", "/identity/admin/identities", http.Header{"Authorization": {"Bearer x"}}, "")
-		if resp.status != 307 || resp.header.Get("Location") != "https://127.0.0.1:4434/admin/identities" {
-			t.Fatalf("응답 %d %v", resp.status, resp.header)
-		}
-	})
+	id := newGuestIdentity(t, uniqueHandle("disabled"), "관리")
+	handle := uniqueHandle("disabled-create")
+	for _, r := range []struct{ method, path, body string }{
+		{"GET", "/identity/admin/identities", ""},
+		{"POST", "/identity/admin/identities", `{"schema_id":"guest","traits":{"handle":"` + handle + `","name":"관리"}}`},
+		{"DELETE", "/identity/admin/identities/{id}", ""},
+		{"DELETE", "/identity/admin/identities/{id}/sessions", ""},
+		{"GET", "/identity/admin/courier/messages", ""},
+		{"GET", "/identity/Admin/identities", ""},
+	} {
+		t.Run("관리 경로 토큰을 설정하지 않으면 공개 리스너의 "+r.method+" "+r.path+" 요청은 Envoy가 404로 응답하고 Kratos로 전달하지 않는다", func(t *testing.T) {
+			resp := send(t, r.method, strings.ReplaceAll(r.path, "{id}", id), http.Header{"Content-Type": {"application/json"}, "Authorization": {"Bearer x"}}, r.body)
+			var found []any
+			getJSON(t, kratosAdmin+"/admin/identities?credentials_identifier="+handle, &found)
+			if resp.err != nil || resp.status != 404 || resp.body != "" || resp.header.Get("Location") != "" ||
+				len(found) != 0 || identityStatus(t, id) != 200 {
+				t.Fatalf("응답 %+v, 생성된 identity %d개", resp, len(found))
+			}
+		})
+	}
 
-	t.Run("관리 경로 토큰을 설정하지 않으면 공개 리스너로 보낸 identity 생성 요청은 identity를 생성하지 않는다", func(t *testing.T) {
-		handle := uniqueHandle("disabled")
-		resp := send(t, "POST", "/identity/admin/identities", http.Header{"Content-Type": {"application/json"}},
-			`{"schema_id":"guest","traits":{"handle":"`+handle+`","name":"관리"}}`)
-		var found []any
-		getJSON(t, kratosAdmin+"/admin/identities?credentials_identifier="+handle, &found)
-		if resp.status == 201 || len(found) != 0 {
-			t.Fatalf("응답 %d %s, 생성된 identity %d개", resp.status, resp.body, len(found))
+	t.Run("공개 리스너의 //admin/clients는 Hydra 공개 API가 정리한 경로(상대 주소)로 리다이렉트한다", func(t *testing.T) {
+		resp := send(t, "GET", "//admin/clients", http.Header{}, "")
+		if resp.status != 307 || resp.header.Get("Location") != "/admin/clients" {
+			t.Fatalf("응답 %d %v", resp.status, resp.header)
 		}
 	})
 
