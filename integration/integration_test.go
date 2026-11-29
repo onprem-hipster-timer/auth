@@ -175,7 +175,9 @@ func TestEnvoyWithPolicy(t *testing.T) {
 		release := mail.hold()
 		done := make(chan reply, 1)
 		sent := time.Now()
-		go func() { done <- doQuietly("POST", "/self-service/recovery?flow=a", "application/x-www-form-urlencoded", "method=code&email=a%40example.com") }()
+		go func() {
+			done <- doQuietly("POST", "/self-service/recovery?flow=a", "application/x-www-form-urlencoded", "method=code&email=a%40example.com")
+		}()
 		select {
 		case <-mail.calls:
 		case <-time.After(5 * time.Second):
