@@ -21,6 +21,22 @@ var variants = map[string]Settings{
 		OriginHeader: "x-origin-verify", OriginValue: "variant-origin-value",
 		CORSOrigins: []string{"https://app.example.com"},
 	},
+	"admin-listener": {AdminListener: true},
+	"admin-jwt-http": {AdminJWT: &AdminJWT{
+		Issuer: "https://issuer.example.com", JWKSURI: "http://127.0.0.1:9100/jwks.json", Audience: "auth-admin", Subjects: []string{"a", "b"},
+	}},
+	"admin-jwt-https": {AdminJWT: &AdminJWT{
+		Issuer: "https://issuer.example.com", JWKSURI: "https://issuer.example.com/.well-known/jwks.json", Audience: "auth-admin",
+		Subjects: []string{"app-server"},
+	}},
+	"all": {
+		OriginHeader: "x-origin-verify", OriginValue: "variant-origin-value",
+		CORSOrigins:   []string{"https://app.example.com"},
+		AdminListener: true,
+		AdminJWT: &AdminJWT{
+			Issuer: "https://issuer.example.com", JWKSURI: "https://issuer.example.com:8443/jwks", Audience: "auth-admin", Subjects: []string{"a"},
+		},
+	},
 }
 
 func TestVariants(t *testing.T) {

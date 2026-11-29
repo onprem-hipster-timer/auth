@@ -87,8 +87,14 @@ jobs:
         run: docker compose -p auth-skel -f integration/compose.yaml run --rm test-ory
 
       - name: down
-        if: always()
         run: docker compose -p auth-skel -f integration/compose.yaml down --volumes
+
+      - name: 통합 테스트(선택 기능, 실제 Kratos·Hydra)
+        run: docker compose -p auth-skel -f integration/compose.features.yaml run --rm test-features-ory
+
+      - name: down
+        if: always()
+        run: docker compose -p auth-skel -f integration/compose.features.yaml down --volumes && docker compose -p auth-skel -f integration/compose.yaml down --volumes
       # docs:integration:end
 
   image:

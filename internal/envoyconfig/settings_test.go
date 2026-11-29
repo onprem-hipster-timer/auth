@@ -73,3 +73,56 @@ func TestFromEnvCORS(t *testing.T) {
 		})
 	}
 }
+
+func TestFromEnvAdmin(t *testing.T) {
+	jwt := map[string]string{
+		"ADMIN_JWT_ISSUER": "https://issuer.example.com", "ADMIN_JWT_JWKS_URI": "https://issuer.example.com/jwks.json",
+		"ADMIN_JWT_AUDIENCE": "auth-admin", "ADMIN_JWT_SUBJECTS": "app-server, batch",
+	}
+	t.Run("AUTH_ADMIN_LISTEN을 설정하면 관리 리스너를 켠다", func(t *testing.T) {
+		setEnv(t, map[string]string{"AUTH_ADMIN_LISTEN": "10.0.0.5:8081"})
+		if s, err := FromEnv(); err != nil || !s.AdminListener || s.AdminJWT != nil {
+			t.Fatalf("%+v %v", s, err)
+		}
+	})
+	t.Run("토큰 변수를 모두 설정하면 sub 목록을 앞뒤 공백을 제거해 읽는다", func(t *testing.T) {
+		setEnv(t, jwt)
+		s, err := FromEnv()
+		if err != nil || s.AdminListener || s.AdminJWT == nil || s.AdminJWT.Issuer != "https://issuer.example.com" ||
+			s.AdminJWT.Audience != "auth-admin" || len(s.AdminJWT.Subjects) != 2 || s.AdminJWT.Subjects[1] != "batch" {
+			t.Fatalf("%+v %v", s.AdminJWT, err)
+		}
+	})
+	for name := range jwt {
+		t.Run(name+"만 비우면 오류를 반환한다", func(t *testing.T) {
+			partial := map[string]string{}
+			for k, v := range jwt {
+				if k != name {
+					partial[k] = v
+				}
+			}
+			setEnv(t, partial)
+			if _, err := FromEnv(); err == nil || !strings.Contains(err.Error(), "모두") {
+				t.Fatalf("오류 %v", err)
+			}
+		})
+	}
+	for _, c := range []struct{ name, key, value string }{
+		{"JWKS 주소가 ftp이면", "ADMIN_JWT_JWKS_URI", "ftp://issuer.example.com/jwks.json"},
+		{"JWKS 주소에 호스트가 없으면", "ADMIN_JWT_JWKS_URI", "https:///jwks.json"},
+		{"JWKS 주소에 사용자 정보가 있으면", "ADMIN_JWT_JWKS_URI", "https://u:p@issuer.example.com/jwks.json"},
+		{"sub에 빈 항목이 있으면", "ADMIN_JWT_SUBJECTS", "app-server,,batch"},
+	} {
+		t.Run(c.name+" 변수 이름이 담긴 오류를 반환한다", func(t *testing.T) {
+			values := map[string]string{}
+			for k, v := range jwt {
+				values[k] = v
+			}
+			values[c.key] = c.value
+			setEnv(t, values)
+			if _, err := FromEnv(); err == nil || !strings.Contains(err.Error(), c.key) {
+				t.Fatalf("오류 %v", err)
+			}
+		})
+	}
+}

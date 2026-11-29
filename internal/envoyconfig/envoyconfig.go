@@ -54,6 +54,7 @@ import (
 
 const (
 	bufferFilter = "envoy.filters.http.buffer"
+	pathHeader   = ":path"
 	// 리스너와 그 HTTP 통계, 경로 설정의 이름.
 	ingressName = "ingress"
 	// 클러스터 이름.
@@ -70,6 +71,10 @@ type Settings struct {
 	OriginHeader, OriginValue string
 	// CORSOrigins가 비어 있지 않으면 이 출처의 교차 출처 요청을 허용한다(corsPolicy). 비어 있으면 CORS 응답 헤더를 붙이지 않는다
 	CORSOrigins []string
+	// AdminListener가 true이면 관리 리스너(adminListener)를 둔다
+	AdminListener bool
+	// AdminJWT가 nil이 아니면 공개 리스너에 토큰을 확인하는 관리 경로(tokenAdminRoutes)를 둔다
+	AdminJWT *AdminJWT
 }
 
 // Render는 s로 만든 부트스트랩 설정을 들여쓴 JSON으로 반환한다.
@@ -87,15 +92,19 @@ func Render(s Settings) ([]byte, error) {
 }
 
 func bootstrap(s Settings) *bootstrapv3.Bootstrap {
+	listeners := []*listenerv3.Listener{listener(s)}
+	clusters := []*clusterv3.Cluster{kratosCluster(), hydraCluster(), policyCluster()}
+	if s.AdminListener {
+		listeners = append(listeners, adminListener())
+	}
+	if s.AdminListener || s.AdminJWT != nil {
+		clusters = append(clusters, kratosAdminCluster())
+	}
+	if s.AdminJWT != nil {
+		clusters = append(clusters, jwksCluster(s.AdminJWT.JWKSURI))
+	}
 	return &bootstrapv3.Bootstrap{
-		StaticResources: &bootstrapv3.Bootstrap_StaticResources{
-			Listeners: []*listenerv3.Listener{listener(s)},
-			Clusters: []*clusterv3.Cluster{
-				kratosCluster(),
-				hydraCluster(),
-				policyCluster(),
-			},
-		},
+		StaticResources: &bootstrapv3.Bootstrap_StaticResources{Listeners: listeners, Clusters: clusters},
 	}
 }
 
@@ -109,11 +118,14 @@ func listener(s Settings) *listenerv3.Listener {
 		// 사전 요청은 요청 제한과 policy 서비스보다 앞에서 응답한다
 		filters = append(filters, &hcmv3.HttpFilter{Name: corsFilter, ConfigType: typed(&corsv3.Cors{})})
 	}
+	if s.AdminJWT != nil {
+		filters = append(filters, tokenFilters(s.AdminJWT)...)
+	}
 	filters = append(filters,
 		&hcmv3.HttpFilter{Name: bufferFilter, ConfigType: typed(&bufferv3.Buffer{
 			MaxRequestBytes: wrapperspb.UInt32(layout.KratosMaxRequestBytes),
 		})},
-		&hcmv3.HttpFilter{Name: "envoy.filters.http.ext_proc", ConfigType: typed(extProc())},
+		&hcmv3.HttpFilter{Name: extProcFilter, ConfigType: typed(extProc())},
 		&hcmv3.HttpFilter{Name: "envoy.filters.http.router", ConfigType: typed(&routerv3.Router{SuppressEnvoyHeaders: true})},
 	)
 	manager := &hcmv3.HttpConnectionManager{
@@ -123,9 +135,14 @@ func listener(s Settings) *listenerv3.Listener {
 		RouteSpecifier: &hcmv3.HttpConnectionManager_RouteConfig{RouteConfig: routes(s)},
 		HttpFilters:    filters,
 	}
+	return httpListener(ingressName, socketAddress(layout.ListenHost, layout.ListenPort), manager)
+}
+
+// httpListener는 address에서 받아 manager로 처리하는 리스너다.
+func httpListener(name string, address *corev3.Address, manager *hcmv3.HttpConnectionManager) *listenerv3.Listener {
 	return &listenerv3.Listener{
-		Name:    ingressName,
-		Address: socketAddress(layout.ListenHost, layout.ListenPort),
+		Name:    name,
+		Address: address,
 		FilterChains: []*listenerv3.FilterChain{{
 			Filters: []*listenerv3.Filter{{
 				Name:       "envoy.filters.network.http_connection_manager",
@@ -142,6 +159,9 @@ func routes(s Settings) *routev3.RouteConfiguration {
 		bufferFilter: mustAny(&bufferv3.BufferPerRoute{Override: &bufferv3.BufferPerRoute_Disabled{Disabled: true}}),
 	}
 	list := []*routev3.Route{settingsSubmitRoute(), kratosRoute(), hydra}
+	if s.AdminJWT != nil {
+		list = append(tokenAdminRoutes(s.AdminJWT), list...)
+	}
 	host := &routev3.VirtualHost{
 		Name:    "all",
 		Domains: []string{"*"},
@@ -196,7 +216,7 @@ func settingsSubmitRoute() *routev3.Route {
 			InvertMatch: true,
 		},
 		{
-			Name: ":path",
+			Name: pathHeader,
 			HeaderMatchSpecifier: &routev3.HeaderMatcher_StringMatch{StringMatch: &matcherv3.StringMatcher{
 				MatchPattern: &matcherv3.StringMatcher_SafeRegex{SafeRegex: &matcherv3.RegexMatcher{Regex: settings}},
 			}},
@@ -226,7 +246,7 @@ func healthEndpoint() *healthcheckv3.HealthCheck {
 	return &healthcheckv3.HealthCheck{
 		PassThroughMode: wrapperspb.Bool(false),
 		Headers: []*routev3.HeaderMatcher{{
-			Name: ":path",
+			Name: pathHeader,
 			HeaderMatchSpecifier: &routev3.HeaderMatcher_StringMatch{StringMatch: &matcherv3.StringMatcher{
 				MatchPattern: &matcherv3.StringMatcher_Exact{Exact: layout.HealthPath},
 			}},

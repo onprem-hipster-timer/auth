@@ -4,7 +4,7 @@
 #
 # config가 환경 변수로 Envoy 설정을 생성해 config 볼륨에 쓰고 종료하면 envoy가 실행된다.
 # 나머지 컨테이너는 network_mode: service:envoy로 envoy의 네트워크 네임스페이스를 공유하며 127.0.0.1로 통신한다.
-# 외부에 여는 포트는 envoy의 포트 하나뿐이다.
+# 외부에 여는 포트는 envoy의 포트 하나이고, AUTH_ADMIN_LISTEN을 설정하면 관리 리스너의 포트도 연다.
 services:
   # docs:config:start
   # policy 이미지로 Envoy 설정(/config/envoy.json)을 생성한 뒤 종료한다
@@ -18,6 +18,11 @@ services:
       ORIGIN_HEADER_NAME: ${ORIGIN_HEADER_NAME:-}
       ORIGIN_HEADER_VALUE: ${ORIGIN_HEADER_VALUE:-}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+      AUTH_ADMIN_LISTEN: ${AUTH_ADMIN_LISTEN:-}
+      ADMIN_JWT_ISSUER: ${ADMIN_JWT_ISSUER:-}
+      ADMIN_JWT_JWKS_URI: ${ADMIN_JWT_JWKS_URI:-}
+      ADMIN_JWT_AUDIENCE: ${ADMIN_JWT_AUDIENCE:-}
+      ADMIN_JWT_SUBJECTS: ${ADMIN_JWT_SUBJECTS:-}
     volumes:
       - config:/config
   # docs:config:end
@@ -37,6 +42,8 @@ services:
       - config:/config:ro
     ports:
       - "${AUTH_LISTEN:?AUTH_LISTEN이 필요함}:8080"
+      # AUTH_ADMIN_LISTEN을 설정하면 관리 리스너(8081)를 그 주소에 연다. 설정하지 않으면 위와 같은 항목이 되어 추가로 열지 않는다
+      - "${AUTH_ADMIN_LISTEN:-${AUTH_LISTEN}:8080}${AUTH_ADMIN_LISTEN:+:8081}"
     # Envoy의 /healthz가 200이면 정상이다(policy 서비스, Kratos, Hydra가 모두 정상). 이미지에 있는 bash로 요청한다
     healthcheck:
       test:

@@ -33,7 +33,48 @@ func FromEnv() (Settings, error) {
 		return Settings{}, fmt.Errorf("%s를 읽을 수 없음: %w", policy.CORSAllowedOriginsEnv.Name, err)
 	}
 	s.CORSOrigins = origins
+	s.AdminListener = strings.TrimSpace(policy.AdminListenEnv.Value()) != ""
+	s.AdminJWT, err = adminJWT()
+	if err != nil {
+		return Settings{}, err
+	}
 	return s, nil
+}
+
+// adminJWT는 관리 경로 토큰 변수를 읽는다. 모두 비어 있으면 nil이다.
+func adminJWT() (*AdminJWT, error) {
+	vars := []policy.EnvVar{
+		policy.AdminJWTIssuerEnv, policy.AdminJWTJWKSURIEnv, policy.AdminJWTAudienceEnv, policy.AdminJWTSubjectsEnv,
+	}
+	var values, names []string
+	set := 0
+	for _, v := range vars {
+		value := strings.TrimSpace(v.Value())
+		values, names = append(values, value), append(names, v.Name)
+		if value != "" {
+			set++
+		}
+	}
+	switch set {
+	case 0:
+		return nil, nil
+	case len(vars):
+	default:
+		return nil, fmt.Errorf("%s는 모두 설정하거나 모두 비워야 함", strings.Join(names, ", "))
+	}
+	j := &AdminJWT{Issuer: values[0], JWKSURI: values[1], Audience: values[2]}
+	u, err := url.Parse(j.JWKSURI)
+	if err != nil || u.Scheme != schemeHTTP && u.Scheme != schemeHTTPS || u.Hostname() == "" || u.User != nil {
+		return nil, fmt.Errorf("%s가 http, https 주소가 아님: %q", policy.AdminJWTJWKSURIEnv.Name, j.JWKSURI)
+	}
+	for _, item := range strings.Split(values[3], ",") {
+		sub := strings.TrimSpace(item)
+		if sub == "" {
+			return nil, errors.New(policy.AdminJWTSubjectsEnv.Name + "에 빈 항목이 있음")
+		}
+		j.Subjects = append(j.Subjects, sub)
+	}
+	return j, nil
 }
 
 // corsOrigins는 쉼표로 구분한 출처 목록을 읽는다. 각 항목은 앞뒤 공백을 제거한 뒤 소문자 "스킴://호스트[:포트]"(스킴은 http,
@@ -46,7 +87,7 @@ func corsOrigins(value string) ([]string, error) {
 	for _, item := range strings.Split(value, ",") {
 		origin := strings.TrimSpace(item)
 		u, err := url.Parse(origin)
-		if origin == "" || err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Host == "" ||
+		if origin == "" || err != nil || u.Scheme != schemeHTTP && u.Scheme != schemeHTTPS || u.Host == "" ||
 			u.Scheme+"://"+u.Host != origin || strings.ToLower(origin) != origin {
 			return nil, fmt.Errorf("출처 형식이 아님: %q", item)
 		}

@@ -34,3 +34,8 @@
 | `ORIGIN_HEADER_NAME` | 아니요 | 없음 | 앞단 프록시가 모든 요청에 붙이는 헤더의 이름. 설정하면 이 헤더가 없거나 값이 다른 요청에 403으로 응답한다 |
 | `ORIGIN_HEADER_VALUE` | 아니요 | 없음 | ORIGIN_HEADER_NAME 헤더에 요구하는 값 |
 | `CORS_ALLOWED_ORIGINS` | 아니요 | 없음 | 교차 출처 요청을 허용할 웹 클라이언트의 출처(쉼표로 구분, 예: https://app.example.com). 비워 두면 CORS 헤더를 추가하지 않는다 |
+| `AUTH_ADMIN_LISTEN` | 아니요 | 없음 | 관리 리스너를 열 호스트 주소와 포트(예: 10.0.0.5:8081, 내부 네트워크 주소). 비워 두면 열지 않는다 |
+| `ADMIN_JWT_ISSUER` | 아니요 | 없음 | 공개 포트의 관리 경로가 요구하는 토큰의 iss. 아래 네 값을 모두 설정하면 관리 경로를 사용할 수 있다 |
+| `ADMIN_JWT_JWKS_URI` | 아니요 | 없음 | 관리 경로 토큰의 서명 키를 받을 JWKS 주소 |
+| `ADMIN_JWT_AUDIENCE` | 아니요 | 없음 | 관리 경로 토큰의 aud에 있어야 하는 값 |
+| `ADMIN_JWT_SUBJECTS` | 아니요 | 없음 | 관리 경로를 호출할 수 있는 토큰의 sub(쉼표로 구분) |

@@ -100,6 +100,31 @@ var (
 		Effect: "`ORIGIN_HEADER_NAME` 헤더에 요구하는 값. `ORIGIN_HEADER_NAME`과 함께 설정해야 한다. " +
 			"헤더 값으로 사용할 수 없는 값이면 실행되지 않는다",
 	}
+	AdminListenEnv = EnvVar{
+		Name: "AUTH_ADMIN_LISTEN",
+		Effect: "관리 리스너를 열 호스트 주소와 포트(예: 10.0.0.5:8081). 설정하면 Envoy가 관리 리스너(포트 8081)를 열고 " +
+			"deploy/compose.yaml이 그 포트를 이 주소에 연결한다. 관리 리스너는 관리 경로 표의 요청만 Kratos 관리 API로 전달한다. " +
+			"설정하지 않으면 관리 리스너를 열지 않는다",
+	}
+	AdminJWTIssuerEnv = EnvVar{
+		Name: "ADMIN_JWT_ISSUER",
+		Effect: "공개 리스너의 관리 경로가 요구하는 토큰의 iss. `ADMIN_JWT_ISSUER`, `ADMIN_JWT_JWKS_URI`, `ADMIN_JWT_AUDIENCE`, " +
+			"`ADMIN_JWT_SUBJECTS`를 모두 설정하면 공개 리스너가 관리 경로 표의 요청을 토큰 확인 후 Kratos 관리 API로 전달한다. " +
+			"일부만 설정하면 실행되지 않는다",
+	}
+	AdminJWTJWKSURIEnv = EnvVar{
+		Name: "ADMIN_JWT_JWKS_URI",
+		Effect: "관리 경로의 토큰 서명을 확인할 JWKS 주소(http 또는 https). Envoy가 시작할 때와 10분마다 받는다. " +
+			"https 주소의 인증서는 Envoy 이미지의 CA 인증서로 확인한다. 주소 형식이 아니면 실행되지 않는다",
+	}
+	AdminJWTAudienceEnv = EnvVar{
+		Name:   "ADMIN_JWT_AUDIENCE",
+		Effect: "관리 경로의 토큰 aud에 있어야 하는 값",
+	}
+	AdminJWTSubjectsEnv = EnvVar{
+		Name:   "ADMIN_JWT_SUBJECTS",
+		Effect: "관리 경로를 호출할 수 있는 토큰의 sub(쉼표로 구분). 빈 항목이 있으면 실행되지 않는다",
+	}
 	CORSAllowedOriginsEnv = EnvVar{
 		Name: "CORS_ALLOWED_ORIGINS",
 		Effect: "교차 출처 요청을 허용할 출처(쉼표로 구분, 예: `https://app.example.com`). 설정하면 Envoy가 허용한 출처의 " +
@@ -130,6 +155,11 @@ var ConfigEnvVars = []EnvVar{
 	OriginHeaderNameEnv,
 	OriginHeaderValueEnv,
 	CORSAllowedOriginsEnv,
+	AdminListenEnv,
+	AdminJWTIssuerEnv,
+	AdminJWTJWKSURIEnv,
+	AdminJWTAudienceEnv,
+	AdminJWTSubjectsEnv,
 }
 
 // Value는 환경 변수의 값이다. 없으면 Default다(빈 값으로 두면 빈 값이다).
