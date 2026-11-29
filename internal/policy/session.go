@@ -15,8 +15,8 @@ import (
 )
 
 const (
-	whoamiConnectTimeout = 3 * time.Second
-	whoamiTimeout        = 15 * time.Second
+	WhoamiConnectTimeout = 3 * time.Second
+	WhoamiTimeout        = 15 * time.Second
 	// 메일로 받은 복구 코드로 만든 세션의 인증 방법 (whoami의 authentication_methods)
 	emailRecoveryMethod = "code_recovery"
 )
@@ -34,10 +34,10 @@ func NewSessionLookup(publicURL string) *SessionLookup {
 		url: publicURL + "/sessions/whoami",
 		client: &http.Client{
 			Transport: &http.Transport{
-				DialContext:           (&net.Dialer{Timeout: whoamiConnectTimeout}).DialContext,
-				ResponseHeaderTimeout: whoamiTimeout,
+				DialContext:           (&net.Dialer{Timeout: WhoamiConnectTimeout}).DialContext,
+				ResponseHeaderTimeout: WhoamiTimeout,
 			},
-			Timeout: whoamiConnectTimeout + whoamiTimeout,
+			Timeout: WhoamiConnectTimeout + WhoamiTimeout,
 			CheckRedirect: func(*http.Request, []*http.Request) error {
 				return http.ErrUseLastResponse
 			},

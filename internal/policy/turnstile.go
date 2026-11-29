@@ -18,12 +18,12 @@ import (
 )
 
 const (
-	turnstileConnectTimeout = 3 * time.Second
-	turnstileTimeout        = 5 * time.Second
+	TurnstileConnectTimeout = 3 * time.Second
+	TurnstileTimeout        = 5 * time.Second
 	// 토큰 유효 시간(300초)에 시계 차이 여유를 더한 기록 유지 시간
-	spentTokenTTL = 330 * time.Second
+	SpentTokenTTL = 330 * time.Second
 	// 기록 수 상한. 넘치면 가장 오래된 기록부터 지운다
-	spentTokenMax = 50_000
+	SpentTokenMax = 50_000
 )
 
 // Cloudflare 테스트용 비밀 키(항상 통과, 항상 실패, 이미 쓴 토큰). 테스트 키의 위젯은 늘 같은 더미 토큰을 주므로 받은 토큰을 기록하지 않는다
@@ -59,10 +59,10 @@ func NewTurnstile(verifyURL, secret string) *Turnstile {
 		secret: secret,
 		client: &http.Client{
 			Transport: &http.Transport{
-				DialContext:           (&net.Dialer{Timeout: turnstileConnectTimeout}).DialContext,
-				ResponseHeaderTimeout: turnstileTimeout,
+				DialContext:           (&net.Dialer{Timeout: TurnstileConnectTimeout}).DialContext,
+				ResponseHeaderTimeout: TurnstileTimeout,
 			},
-			Timeout: turnstileConnectTimeout + turnstileTimeout,
+			Timeout: TurnstileConnectTimeout + TurnstileTimeout,
 			CheckRedirect: func(*http.Request, []*http.Request) error {
 				return http.ErrUseLastResponse
 			},
@@ -85,11 +85,11 @@ func (t *Turnstile) claim(token string) bool {
 	if _, ok := t.spent[digest]; ok {
 		return false
 	}
-	if len(t.order) >= spentTokenMax {
+	if len(t.order) >= SpentTokenMax {
 		delete(t.spent, t.order[0])
 		t.order = t.order[1:]
 	}
-	t.spent[digest] = now.Add(spentTokenTTL)
+	t.spent[digest] = now.Add(SpentTokenTTL)
 	t.order = append(t.order, digest)
 	return true
 }

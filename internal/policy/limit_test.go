@@ -26,7 +26,7 @@ func newTestLimiter() (*SubmitLimiter, *clock) {
 func recordTimes(l *SubmitLimiter, key string, n int) int {
 	allowed := 0
 	for range n {
-		if ok, _ := l.record(key, submitLimit); ok {
+		if ok, _ := l.record(key, SubmitLimit); ok {
 			allowed++
 		}
 	}
@@ -39,13 +39,13 @@ func TestSubmitLimiter(t *testing.T) {
 		if n := recordTimes(l, "k", 60); n != 60 {
 			t.Fatalf("받은 수 %d", n)
 		}
-		if ok, reset := l.record("k", submitLimit); ok || reset != 61 {
+		if ok, reset := l.record("k", SubmitLimit); ok || reset != 61 {
 			t.Fatalf("61번째: %v, %d", ok, reset)
 		}
 	})
 	t.Run("처음 받은 제출의 다시 할 때까지 남은 초는 61이다", func(t *testing.T) {
 		l, _ := newTestLimiter()
-		if ok, reset := l.record("k", submitLimit); !ok || reset != 61 {
+		if ok, reset := l.record("k", SubmitLimit); !ok || reset != 61 {
 			t.Fatalf("첫 제출: %v, %d", ok, reset)
 		}
 	})
@@ -53,7 +53,7 @@ func TestSubmitLimiter(t *testing.T) {
 		l, c := newTestLimiter()
 		recordTimes(l, "k", 60)
 		c.t = c.t.Add(10500 * time.Millisecond)
-		if ok, reset := l.record("k", submitLimit); ok || reset != 50 {
+		if ok, reset := l.record("k", SubmitLimit); ok || reset != 50 {
 			t.Fatalf("거절: %v, %d", ok, reset)
 		}
 	})
@@ -61,11 +61,11 @@ func TestSubmitLimiter(t *testing.T) {
 		l, c := newTestLimiter()
 		start := c.t
 		recordTimes(l, "k", 60)
-		c.t = start.Add(submitWindow - time.Millisecond)
-		if ok, reset := l.record("k", submitLimit); ok || reset != 1 {
+		c.t = start.Add(SubmitWindow - time.Millisecond)
+		if ok, reset := l.record("k", SubmitLimit); ok || reset != 1 {
 			t.Fatalf("59.999초: %v, %d", ok, reset)
 		}
-		c.t = start.Add(submitWindow)
+		c.t = start.Add(SubmitWindow)
 		if n := recordTimes(l, "k", 61); n != 60 {
 			t.Fatalf("60초 뒤 받은 수 %d", n)
 		}
@@ -78,7 +78,7 @@ func TestSubmitLimiter(t *testing.T) {
 		if n := recordTimes(l, "k", 60); n != 0 {
 			t.Fatalf("30초 뒤 받은 수 %d", n)
 		}
-		c.t = start.Add(submitWindow)
+		c.t = start.Add(SubmitWindow)
 		if n := recordTimes(l, "k", 60); n != 60 {
 			t.Fatalf("60초 뒤 받은 수 %d", n)
 		}
@@ -89,7 +89,7 @@ func TestSubmitLimiter(t *testing.T) {
 		recordTimes(l, "k", 30)
 		c.t = start.Add(30 * time.Second)
 		recordTimes(l, "k", 30)
-		c.t = start.Add(submitWindow)
+		c.t = start.Add(SubmitWindow)
 		if n := recordTimes(l, "k", 31); n != 30 {
 			t.Fatalf("받은 수 %d", n)
 		}
@@ -97,15 +97,15 @@ func TestSubmitLimiter(t *testing.T) {
 	t.Run("한 키가 한도에 닿아도 다른 키는 받는다", func(t *testing.T) {
 		l, _ := newTestLimiter()
 		recordTimes(l, "a", 61)
-		if ok, _ := l.record("b", submitLimit); !ok {
+		if ok, _ := l.record("b", SubmitLimit); !ok {
 			t.Fatal("다른 키를 거절함")
 		}
 	})
 	t.Run("창을 벗어난 키는 창 길이만큼 지난 뒤 다른 키를 셀 때 지운다", func(t *testing.T) {
 		l, c := newTestLimiter()
-		l.record("a", submitLimit)
-		c.t = c.t.Add(submitWindow)
-		l.record("b", submitLimit)
+		l.record("a", SubmitLimit)
+		c.t = c.t.Add(SubmitWindow)
+		l.record("b", SubmitLimit)
 		if _, ok := l.requests["a"]; ok || len(l.requests) != 1 {
 			t.Fatalf("남은 키: %v", l.requests)
 		}
@@ -284,7 +284,7 @@ func TestProcessLimit(t *testing.T) {
 		l, c := newTestLimiter()
 		stream := streams(t, &Server{Courier: &fakeCourier{}, Limiter: l})
 		exhaust(t, stream, "203.0.113.1")
-		c.t = c.t.Add(submitWindow)
+		c.t = c.t.Add(SubmitWindow)
 		exhaust(t, stream, "203.0.113.1")
 	})
 }
@@ -439,7 +439,7 @@ func TestProcessIdentifierLimit(t *testing.T) {
 		for range 5 {
 			loginFrom(t, stream, "/identity/self-service/login", "203.0.113.1", member)
 		}
-		c.t = c.t.Add(submitWindow)
+		c.t = c.t.Add(SubmitWindow)
 		if resp := loginFrom(t, stream, "/identity/self-service/login", "203.0.113.1", member); !passed(resp) {
 			t.Fatalf("거절함: %v", resp)
 		}

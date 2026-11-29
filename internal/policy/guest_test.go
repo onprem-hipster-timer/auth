@@ -466,7 +466,7 @@ func TestProcessGuestLoginRuleOrder(t *testing.T) {
 		if resp := submitWith(t, stream(), "POST", loginPath, jsonType, guestPassword(guestHandle), "x-turnstile-token", "kept"); resp.GetImmediateResponse().GetStatus().GetCode() != 429 {
 			t.Fatalf("6번째: %v", resp)
 		}
-		c.t = c.t.Add(submitWindow)
+		c.t = c.t.Add(SubmitWindow)
 		assertForwarded(t, submitWith(t, stream(), "POST", loginPath, jsonType, guestPassword(guestHandle), "x-turnstile-token", "kept"))
 		if n := len(sv.calls()); n != 6 {
 			t.Fatalf("siteverify %d번", n)

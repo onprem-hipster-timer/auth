@@ -215,7 +215,7 @@ func (s *Server) onRequestBody(ctx context.Context, r *request, body []byte) *ex
 // check는 요청을 검사해 넘기지 않을 요청이면 거절 응답을, 넘길 요청이면 넘길 본문을 돌려준다
 func (s *Server) check(ctx context.Context, r *request, body []byte) (refusal *extprocv3.ProcessingResponse, forwarded []byte) {
 	if s.Limiter != nil && counted(r) {
-		if refusal := s.Limiter.refusal(r.method+" "+r.clientIP, submitLimit); refusal != nil {
+		if refusal := s.Limiter.refusal(r.method+" "+r.clientIP, SubmitLimit); refusal != nil {
 			return refusal, nil
 		}
 	}
@@ -227,7 +227,7 @@ func (s *Server) check(ctx context.Context, r *request, body []byte) (refusal *e
 	}
 	if s.Limiter != nil && submitMethods[r.method] {
 		if key, ok := identifierKey(r, body); ok {
-			if refusal := s.Limiter.refusal(key, identifierSubmitLimit); refusal != nil {
+			if refusal := s.Limiter.refusal(key, IdentifierSubmitLimit); refusal != nil {
 				return refusal, nil
 			}
 		}
@@ -249,7 +249,7 @@ func (s *Server) check(ctx context.Context, r *request, body []byte) (refusal *e
 			key = r.method + " settings identity " + identityID
 		}
 		if s.Limiter != nil && submitMethods[r.method] {
-			if refusal := s.Limiter.refusal(key, settingsSubmitLimit); refusal != nil {
+			if refusal := s.Limiter.refusal(key, SettingsSubmitLimit); refusal != nil {
 				return refusal, nil
 			}
 		}

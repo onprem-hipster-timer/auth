@@ -21,7 +21,7 @@ type Guest struct {
 // 게스트 제출의 Turnstile 토큰을 담는 요청 헤더와 그 길이 상한
 const (
 	turnstileTokenHeader    = "x-turnstile-token"
-	turnstileTokenMaxLength = 2048
+	TurnstileTokenMaxLength = 2048
 )
 
 // 게스트 로그인 식별자(handle) "<게스트 id>@<이 도메인>"의 도메인
@@ -56,7 +56,7 @@ func (s *Server) turnstileRefusal(ctx context.Context, r *request) *extprocv3.Pr
 	if !r.guest || r.submitPath != layout.LoginSubmitPath && r.submitPath != layout.SettingsSubmitPath {
 		return nil
 	}
-	if r.turnstileToken == "" || len(r.turnstileToken) > turnstileTokenMaxLength {
+	if r.turnstileToken == "" || len(r.turnstileToken) > TurnstileTokenMaxLength {
 		return guestVerificationFailed()
 	}
 	passed, err := s.Guest.Turnstile.verify(ctx, r.turnstileToken)

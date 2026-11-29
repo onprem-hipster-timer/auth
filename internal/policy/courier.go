@@ -11,9 +11,9 @@ import (
 )
 
 const (
-	runAPI         = "https://run.googleapis.com/v2"
-	tokenURL       = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token"
-	courierTimeout = 10 * time.Second
+	CloudRunAPI      = "https://run.googleapis.com/v2"
+	MetadataTokenURL = "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token"
+	CourierTimeout   = 10 * time.Second
 )
 
 // JobCourier는 Cloud Run 잡(Job, 예: projects/<project>/locations/<region>/jobs/kratos-courier)의 실행을 요청하고
@@ -31,9 +31,9 @@ type JobCourier struct {
 func NewJobCourier(job string) *JobCourier {
 	return &JobCourier{
 		Job:      job,
-		runAPI:   runAPI,
-		tokenURL: tokenURL,
-		timeout:  courierTimeout,
+		runAPI:   CloudRunAPI,
+		tokenURL: MetadataTokenURL,
+		timeout:  CourierTimeout,
 		client: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse
 		}},

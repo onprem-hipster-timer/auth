@@ -219,23 +219,23 @@ func TestTurnstileSpentTokens(t *testing.T) {
 		if !turnstile.claim("a") {
 			t.Fatal("처음 보는 토큰을 받지 않음")
 		}
-		for _, after := range []time.Duration{300 * time.Second, spentTokenTTL - time.Millisecond} {
+		for _, after := range []time.Duration{300 * time.Second, SpentTokenTTL - time.Millisecond} {
 			c.t = start.Add(after)
 			if turnstile.claim("a") {
 				t.Fatalf("%s 뒤에 다시 받음", after)
 			}
 		}
-		c.t = start.Add(spentTokenTTL)
+		c.t = start.Add(SpentTokenTTL)
 		if !turnstile.claim("a") {
 			t.Fatal("330초 뒤에 받지 않음")
 		}
 	})
 	t.Run("기록이 50,000개로 차면 가장 오래된 토큰부터 잊는다", func(t *testing.T) {
 		turnstile := NewTurnstile("", testSecret)
-		for i := range spentTokenMax + 1 {
+		for i := range SpentTokenMax + 1 {
 			turnstile.claim("t" + strconv.Itoa(i))
 		}
-		if len(turnstile.spent) != spentTokenMax || turnstile.claim("t1") || turnstile.claim("t"+strconv.Itoa(spentTokenMax)) {
+		if len(turnstile.spent) != SpentTokenMax || turnstile.claim("t1") || turnstile.claim("t"+strconv.Itoa(SpentTokenMax)) {
 			t.Fatalf("기록 %d개", len(turnstile.spent))
 		}
 		if !turnstile.claim("t0") {
