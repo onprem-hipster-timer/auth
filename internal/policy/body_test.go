@@ -101,7 +101,7 @@ func jsonWith(keys []string, value string) string {
 	return `{"method":"password","` + keys[0] + `":{"` + keys[1] + `":` + value + `}}`
 }
 
-func TestIdentifierRefused(t *testing.T) {
+func TestIdentifierRefusedNonASCII(t *testing.T) {
 	nonASCII := map[string]string{
 		"전각 글자":           "ｍember@example.com",
 		"전각 @":            "member＠example.com",
@@ -127,6 +127,12 @@ func TestIdentifierRefused(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestIdentifierRefusedSurrogate(t *testing.T) {
+	for _, f := range identifierFields {
+		field := strings.Join(f.keys, ".")
 		t.Run(f.path+" JSON "+field+"에 짝 없는 서로게이트 이스케이프가 있으면 거절한다", func(t *testing.T) {
 			if !identifierRefused(f.path, jsonType, []byte(jsonWith(f.keys, `"member\ud800@example.com"`))) {
 				t.Fatal("넘김")
@@ -137,6 +143,12 @@ func TestIdentifierRefused(t *testing.T) {
 				t.Fatal("넘김")
 			}
 		})
+	}
+}
+
+func TestIdentifierRefusedPassed(t *testing.T) {
+	for _, f := range identifierFields {
+		field := strings.Join(f.keys, ".")
 		for _, value := range []string{"member@example.com", "\tMember@Example.COM \n", "x+tag@sub.example.com", ""} {
 			t.Run(f.path+" "+field+"이 ASCII "+value+"면 넘긴다", func(t *testing.T) {
 				if identifierRefused(f.path, jsonType, []byte(jsonWith(f.keys, `"`+strings.NewReplacer("\t", `\t`, "\n", `\n`).Replace(value)+`"`))) ||
@@ -153,6 +165,9 @@ func TestIdentifierRefused(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestIdentifierRefusedKeys(t *testing.T) {
 	cases := []struct {
 		name, path, contentType, body string
 		refused                       bool
