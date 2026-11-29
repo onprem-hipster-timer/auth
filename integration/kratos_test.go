@@ -6,9 +6,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -58,37 +58,52 @@ const (
 	recoveryMail     = "to recover access to your account"
 )
 
-// usedMails는 mailCode가 이미 반환한 메일의 id다.
-var usedMails sync.Map
+// mailIDs는 수신 서버가 받은 email의 메일 중 제목에 subject가 들어 있는 메일의 id다.
+func mailIDs(t *testing.T, email, subject string) []string {
+	t.Helper()
+	var list struct {
+		Messages []struct {
+			ID      string
+			Subject string
+			To      []struct{ Address string }
+		}
+	}
+	getJSON(t, mailSink+"/api/v1/messages", &list)
+	var ids []string
+	for _, m := range list.Messages {
+		if len(m.To) == 1 && m.To[0].Address == email && strings.Contains(m.Subject, subject) {
+			ids = append(ids, m.ID)
+		}
+	}
+	return ids
+}
 
-// mailCode는 Kratos courier가 SMTP로 보내 수신 서버가 받은 email의 메일 중 제목에 subject가 들어 있고 아직 읽지 않은 메일에서
-// 6자리 코드를 읽는다. 메일이 올 때까지 20초 기다린다.
-func mailCode(t *testing.T, email, subject string) string {
+// mailCode는 Kratos courier가 SMTP로 보내 수신 서버가 받은 email의 메일 중 제목에 subject가, 본문에 text가 들어 있고 id가
+// before에 없는 메일에서 6자리 코드를 읽는다. 그런 메일이 올 때까지 20초 기다리고, 둘 이상이면 실패한다.
+func mailCode(t *testing.T, email, subject, text string, before []string) string {
 	t.Helper()
 	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
-		var list struct {
-			Messages []struct {
-				ID      string
-				Subject string
-				To      []struct{ Address string }
-			}
-		}
-		getJSON(t, mailSink+"/api/v1/messages", &list)
-		for _, m := range list.Messages {
-			if len(m.To) != 1 || m.To[0].Address != email || !strings.Contains(m.Subject, subject) {
-				continue
-			}
-			if _, used := usedMails.LoadOrStore(m.ID, true); used {
+		var codes []string
+		for _, id := range mailIDs(t, email, subject) {
+			if slices.Contains(before, id) {
 				continue
 			}
 			var message struct{ Text string }
-			getJSON(t, mailSink+"/api/v1/message/"+m.ID, &message)
-			if code := regexp.MustCompile(`\b[0-9]{6}\b`).FindString(message.Text); code != "" {
-				return code
+			getJSON(t, mailSink+"/api/v1/message/"+id, &message)
+			if strings.Contains(message.Text, text) {
+				codes = append(codes, regexp.MustCompile(`\b[0-9]{6}\b`).FindString(message.Text))
 			}
 		}
+		switch {
+		case len(codes) > 1:
+			t.Fatalf("%s로 보낸 %q 메일 중 본문에 %q가 들어 있는 새 메일 %d개", email, subject, text, len(codes))
+		case len(codes) == 1 && codes[0] == "":
+			t.Fatalf("%s로 보낸 %q 메일에 6자리 코드가 없음", email, subject)
+		case len(codes) == 1:
+			return codes[0]
+		}
 	}
-	t.Fatalf("%s로 보낸 %q 메일이 수신 서버에 없음", email, subject)
+	t.Fatalf("%s로 보낸 %q 메일 중 본문에 %q가 들어 있는 새 메일이 수신 서버에 없음", email, subject, text)
 	return ""
 }
 
@@ -254,10 +269,11 @@ func register(t *testing.T, email, pw string) string {
 	return result.ContinueWith[0].Flow.ID
 }
 
-// verifyEmail은 email로 온 이메일 인증 코드를 Envoy로 인증 플로우 flow에 제출하고 인증이 완료되었는지 검사한다.
+// verifyEmail은 email로 온 인증 플로우 flow의 이메일 인증 코드(메일의 링크에 flow=<id>가 들어 있다)를 Envoy로 그 플로우에
+// 제출하고 인증이 완료되었는지 검사한다.
 func verifyEmail(t *testing.T, email, flow string) {
 	t.Helper()
-	code := mailCode(t, email, verificationMail)
+	code := mailCode(t, email, verificationMail, "flow="+flow, nil)
 	resp := submit(t, "/identity/self-service/verification?flow="+flow, nil, `{"method":"code","code":"`+code+`"}`)
 	if resp.status != 200 || !strings.Contains(resp.body, `"state":"passed_challenge"`) {
 		t.Fatalf("인증 코드 제출 응답: %d %s", resp.status, resp.body)
@@ -281,11 +297,13 @@ func loginToken(t *testing.T, email string) string {
 func recoverySession(t *testing.T, email string) (recoveryToken, settingsFlow string) {
 	t.Helper()
 	flow := newFlow(t, "recovery")
+	// 복구 메일에는 플로우 id가 없으므로 요청 전에 받은 복구 메일을 제외하고 새 메일 하나를 읽는다
+	before := mailIDs(t, email, recoveryMail)
 	sent := submit(t, "/identity/self-service/recovery?flow="+flow, nil, `{"method":"code","email":"`+email+`"}`)
 	if sent.status != 200 {
 		t.Fatalf("복구 코드 요청 응답: %d %s", sent.status, sent.body)
 	}
-	code := mailCode(t, email, recoveryMail)
+	code := mailCode(t, email, recoveryMail, "", before)
 	recovered := submit(t, "/identity/self-service/recovery?flow="+flow, nil, `{"method":"code","code":"`+code+`"}`)
 	var result struct {
 		ContinueWith []struct {

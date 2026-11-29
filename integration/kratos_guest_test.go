@@ -133,7 +133,7 @@ func TestEnvoyWithKratosGuestAddress(t *testing.T) {
 		if sent := submit(t, "/identity/self-service/recovery?flow="+newFlow(t, "recovery"), nil, `{"method":"code","email":"`+email+`"}`); sent.status != 200 {
 			t.Fatalf("회원 복구 응답: %d %s", sent.status, sent.body)
 		}
-		mailCode(t, email, recoveryMail)
+		mailCode(t, email, recoveryMail, "", nil)
 		for _, address := range []string{handle, "unknown-" + handle} {
 			if n := mailCount(t, address); n != 0 {
 				t.Fatalf("%s로 보낸 메일 %d개", address, n)
