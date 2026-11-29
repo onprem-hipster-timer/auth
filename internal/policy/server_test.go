@@ -224,6 +224,36 @@ func TestProcessCourier(t *testing.T) {
 			}
 		})
 	}
+	t.Run("응답 헤더를 받지 않은 로그인 POST에 응답 헤더가 와도 courier를 부르지 않는다", func(t *testing.T) {
+		courier := &fakeCourier{}
+		stream := open(t, courier)
+		exchange(t, stream, requestHeaders("POST", "/self-service/login?flow=a", formType, true))
+		if resp := exchange(t, stream, responseHeaders("200")); resp.GetResponseHeaders() == nil {
+			t.Fatalf("응답을 내보내지 않음: %v", resp)
+		}
+		if courier.count() != 0 {
+			t.Fatalf("courier 호출 %d번", courier.count())
+		}
+	})
+	t.Run("쿼리 문자열로 거절한 복구 POST는 응답 헤더가 와도 courier를 부르지 않는다", func(t *testing.T) {
+		courier := &fakeCourier{}
+		stream := open(t, courier)
+		assertUnreadableBody(t, exchange(t, stream, requestHeaders("POST", "/self-service/recovery?flow=a&email=x", formType, true)))
+		exchange(t, stream, responseHeaders("200"))
+		if courier.count() != 0 {
+			t.Fatalf("courier 호출 %d번", courier.count())
+		}
+	})
+	t.Run("본문으로 거절한 소셜 가입 POST는 응답 헤더가 와도 courier를 부르지 않는다", func(t *testing.T) {
+		courier := &fakeCourier{}
+		stream := open(t, courier)
+		exchange(t, stream, requestHeaders("POST", "/self-service/registration?flow=a", jsonType, false))
+		assertUnreadableBody(t, exchange(t, stream, requestBody(`{"method":`)))
+		exchange(t, stream, responseHeaders("200"))
+		if courier.count() != 0 {
+			t.Fatalf("courier 호출 %d번", courier.count())
+		}
+	})
 	t.Run("courier가 실패해도 응답은 그대로 내보낸다", func(t *testing.T) {
 		courier := &fakeCourier{err: errors.New("실패")}
 		stream := open(t, courier)

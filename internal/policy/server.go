@@ -79,6 +79,10 @@ func (s *Server) Process(stream extprocv3.ExternalProcessor_ProcessServer) error
 		default:
 			return fmt.Errorf("처리하지 않는 메시지: %T", r)
 		}
+		if resp.GetImmediateResponse() != nil {
+			// 거절한 요청은 Kratos에 닿지 않았다
+			startsCourier = false
+		}
 		if err := stream.Send(resp); err != nil {
 			return err
 		}
