@@ -3,9 +3,7 @@ package policy
 import (
 	"context"
 	"encoding/json/v2"
-	"io"
 	"log"
-	"net"
 	"net/http"
 	"net/url"
 	"time"
@@ -31,17 +29,8 @@ type SessionLookup struct {
 // NewSessionLookup은 publicURL(예: http://127.0.0.1:4433)의 /sessions/whoami를 묻는 SessionLookup이다.
 func NewSessionLookup(publicURL string) *SessionLookup {
 	return &SessionLookup{
-		url: publicURL + "/sessions/whoami",
-		client: &http.Client{
-			Transport: &http.Transport{
-				DialContext:           (&net.Dialer{Timeout: WhoamiConnectTimeout}).DialContext,
-				ResponseHeaderTimeout: WhoamiTimeout,
-			},
-			Timeout: WhoamiConnectTimeout + WhoamiTimeout,
-			CheckRedirect: func(*http.Request, []*http.Request) error {
-				return http.ErrUseLastResponse
-			},
-		},
+		url:    publicURL + "/sessions/whoami",
+		client: newOutboundClient(WhoamiConnectTimeout, WhoamiTimeout),
 	}
 }
 
@@ -54,23 +43,15 @@ func (l *SessionLookup) session(ctx context.Context, token string) (any, error) 
 	}
 	req.Header.Set("X-Session-Token", token)
 	req.Header.Set("Accept", "application/json")
-	resp, err := l.client.Do(req)
+	status, body, err := fetch(l.client, req)
 	if err != nil {
 		return nil, err
-	}
-	defer func() { _ = resp.Body.Close() }()
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, err
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, nil
 	}
 	var session any
-	if json.Unmarshal(body, &session) != nil {
-		return nil, nil
+	if status == http.StatusOK && json.Unmarshal(body, &session) == nil {
+		return session, nil
 	}
-	return session, nil
+	return nil, nil
 }
 
 // settingsRefusal은 GET 밖의 설정 제출이 메일 복구 코드로 본인 확인한 세션의 비밀번호 변경이나, Guest가 켜져 있을 때

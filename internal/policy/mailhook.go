@@ -27,9 +27,7 @@ func NewMailSubmitHook(url, header string) (*MailSubmitHook, error) {
 	h := &MailSubmitHook{
 		URL:     url,
 		timeout: MailSubmitHookTimeout,
-		client: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error {
-			return http.ErrUseLastResponse
-		}},
+		client:  &http.Client{CheckRedirect: noRedirect},
 	}
 	if header != "" {
 		name, value, ok := strings.Cut(header, ":")

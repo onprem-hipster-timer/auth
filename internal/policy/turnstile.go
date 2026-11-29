@@ -7,9 +7,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"io"
 	"log"
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -58,18 +56,9 @@ func NewTurnstile(verifyURL, secret string) *Turnstile {
 	return &Turnstile{
 		url:    verifyURL,
 		secret: secret,
-		client: &http.Client{
-			Transport: &http.Transport{
-				DialContext:           (&net.Dialer{Timeout: TurnstileConnectTimeout}).DialContext,
-				ResponseHeaderTimeout: TurnstileTimeout,
-			},
-			Timeout: TurnstileConnectTimeout + TurnstileTimeout,
-			CheckRedirect: func(*http.Request, []*http.Request) error {
-				return http.ErrUseLastResponse
-			},
-		},
-		now:   time.Now,
-		spent: map[[sha256.Size]byte]time.Time{},
+		client: newOutboundClient(TurnstileConnectTimeout, TurnstileTimeout),
+		now:    time.Now,
+		spent:  map[[sha256.Size]byte]time.Time{},
 	}
 }
 
@@ -108,17 +97,12 @@ func (t *Turnstile) verify(ctx context.Context, token string) (bool, error) {
 		return false, fmt.Errorf("%w: %w", errTurnstileUnavailable, err)
 	}
 	req.Header.Set("Content-Type", formMediaType)
-	resp, err := t.client.Do(req)
+	status, body, err := fetch(t.client, req)
 	if err != nil {
 		return false, fmt.Errorf("%w: %w", errTurnstileUnavailable, err)
 	}
-	defer func() { _ = resp.Body.Close() }()
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return false, fmt.Errorf("%w: %w", errTurnstileUnavailable, err)
-	}
-	if resp.StatusCode != http.StatusOK {
-		return false, fmt.Errorf("%w: siteverify status=%d", errTurnstileUnavailable, resp.StatusCode)
+	if status != http.StatusOK {
+		return false, fmt.Errorf("%w: siteverify status=%d", errTurnstileUnavailable, status)
 	}
 	// 겹친 키는 뒤의 값을 읽는다
 	var data any
