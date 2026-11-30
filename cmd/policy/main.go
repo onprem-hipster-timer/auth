@@ -27,6 +27,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/kratosconfig"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
+	"github.com/onprem-hipster-timer/auth/internal/whoami"
 )
 
 func main() {
@@ -50,7 +51,7 @@ func main() {
 		log.Fatal(err)
 	}
 	kratosURL := "http://" + net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort))
-	settings.Sessions = policy.NewSessionLookup(kratosURL)
+	settings.Sessions = whoami.New(kratosURL)
 	server := policy.NewGRPCServer(settings)
 	log.Fatal(server.Serve(lis))
 }

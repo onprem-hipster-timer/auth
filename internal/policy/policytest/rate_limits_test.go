@@ -244,7 +244,7 @@ func TestProcessConfiguredLimits(t *testing.T) {
 	})
 	t.Run("identity별 허용 횟수를 1로 설정하면 같은 identity의 두 번째 설정 제출은 429로 답한다", func(t *testing.T) {
 		store, _ := newTestStore()
-		settings := newSettingsServer(t, &whoami{sessions: map[string]string{"st": recoverySession}}, policy.NewSubmitLimiter(store, limits))
+		settings := newSettingsServer(t, &fakeWhoami{sessions: map[string]string{"st": recoverySession}}, policy.NewSubmitLimiter(store, limits))
 		assertPassed(t, settingsSubmit(t, settings(), "POST", settingsPath, jsonType, "st", passwordChange))
 		if resp := settingsSubmit(t, settings(), "POST", settingsPath, jsonType, "st", passwordChange); resp.GetImmediateResponse().GetStatus().GetCode() != 429 {
 			t.Fatalf("두 번째 제출 응답: %v", resp)

@@ -14,6 +14,7 @@ import (
 	typev3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
 
 	"github.com/onprem-hipster-timer/auth/internal/policy"
+	"github.com/onprem-hipster-timer/auth/internal/whoami"
 )
 
 func assertAddressNotAccepted(t *testing.T, resp *extprocv3.ProcessingResponse) {
@@ -521,11 +522,11 @@ const (
 
 // newGuestSettingsStreams는 kratos를 whoami로, sv를 siteverify로 쓰고 schemaID로 게스트 규칙을 켠 Server를 띄운다.
 // schemaID가 비면 게스트 규칙을 끈다.
-func newGuestSettingsStreams(t *testing.T, kratos *whoami, sv *siteverify, limiter *policy.SubmitLimiter, schemaID string) func() extprocv3.ExternalProcessor_ProcessClient {
+func newGuestSettingsStreams(t *testing.T, kratos *fakeWhoami, sv *siteverify, limiter *policy.SubmitLimiter, schemaID string) func() extprocv3.ExternalProcessor_ProcessClient {
 	t.Helper()
 	httpServer := httptest.NewServer(kratos)
 	t.Cleanup(httpServer.Close)
-	server := &policy.Server{Courier: &fakeCourier{}, Limiter: limiter, Sessions: policy.NewSessionLookup(httpServer.URL)}
+	server := &policy.Server{Courier: &fakeCourier{}, Limiter: limiter, Sessions: whoami.New(httpServer.URL)}
 	if schemaID != "" {
 		server.Guest = &policy.Guest{SchemaID: schemaID, Turnstile: newTurnstile(t, sv, testSecret)}
 	}
@@ -546,14 +547,14 @@ func assertHandleImmutable(t *testing.T, resp *extprocv3.ProcessingResponse) {
 
 func TestProcessGuestSettingsTurnstile(t *testing.T) {
 	t.Run("게스트 세션의 profile 제출은 whoami를 물은 뒤 X-Turnstile-Token이 통과하면 넘긴다", func(t *testing.T) {
-		kratos, sv := &whoami{sessions: map[string]string{"st": guestSession}}, &siteverify{}
+		kratos, sv := &fakeWhoami{sessions: map[string]string{"st": guestSession}}, &siteverify{}
 		assertForwarded(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, sv, nil, "guest"), jsonType, guestRename, "x-turnstile-token", "t"))
 		if len(kratos.calls()) != 1 || len(sv.calls()) != 1 {
 			t.Fatalf("whoami %d번, siteverify %d번", len(kratos.calls()), len(sv.calls()))
 		}
 	})
 	t.Run("Cookie의 게스트 세션도 profile 제출을 토큰 없이 보내면 403 guest_verification_failed로 답하고, 토큰이 통과하면 넘긴다", func(t *testing.T) {
-		kratos, sv := &whoami{sessions: map[string]string{"ory_kratos_session=g": guestSession}}, &siteverify{}
+		kratos, sv := &fakeWhoami{sessions: map[string]string{"ory_kratos_session=g": guestSession}}, &siteverify{}
 		stream := newGuestSettingsStreams(t, kratos, sv, nil, "guest")
 		assertGuestVerificationFailed(t, submitWith(t, stream(), "POST", settingsPath, jsonType, guestRename, "cookie", "ory_kratos_session=g"))
 		assertForwarded(t, submitWith(t, stream(), "POST", settingsPath, jsonType, guestRename, "cookie", "ory_kratos_session=g", "x-turnstile-token", "t"))
@@ -562,18 +563,18 @@ func TestProcessGuestSettingsTurnstile(t *testing.T) {
 		}
 	})
 	t.Run("게스트 세션의 폼 profile 제출도 토큰 없이 보내면 403 guest_verification_failed로 답한다", func(t *testing.T) {
-		kratos := &whoami{sessions: map[string]string{"st": guestSession}}
+		kratos := &fakeWhoami{sessions: map[string]string{"st": guestSession}}
 		assertGuestVerificationFailed(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, &siteverify{}, nil, "guest"), formType, "method=profile&traits.handle=h&traits.name=%EC%B2%A0%EC%88%98"))
 	})
 	t.Run("게스트 세션의 profile 제출을 토큰 없이 보내면 403 guest_verification_failed로 답한다", func(t *testing.T) {
-		kratos, sv := &whoami{sessions: map[string]string{"st": guestSession}}, &siteverify{}
+		kratos, sv := &fakeWhoami{sessions: map[string]string{"st": guestSession}}, &siteverify{}
 		assertGuestVerificationFailed(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, sv, nil, "guest"), jsonType, guestRename))
 		if len(sv.calls()) != 0 {
 			t.Fatalf("siteverify %d번", len(sv.calls()))
 		}
 	})
 	t.Run("siteverify가 답하지 못하면 게스트 세션의 profile 제출은 503으로 답한다", func(t *testing.T) {
-		kratos := &whoami{sessions: map[string]string{"st": guestSession}}
+		kratos := &fakeWhoami{sessions: map[string]string{"st": guestSession}}
 		resp := sessionSubmit(t, newGuestSettingsStreams(t, kratos, &siteverify{status: 500}, nil, "guest"), jsonType, guestRename, "x-turnstile-token", "t")
 		if resp.GetImmediateResponse().GetStatus().GetCode() != 503 || string(resp.GetImmediateResponse().GetBody()) != `{"error":{"id":"guest_verification_unavailable","code":503,`+
 			`"status":"Service Unavailable","reason":"확인 서비스에 연결할 수 없습니다."}}` {
@@ -594,7 +595,7 @@ func TestProcessGuestSettingsSession(t *testing.T) {
 	}
 	for _, f := range forbidden {
 		t.Run(f.name+"의 profile 제출은 siteverify를 부르지 않고 403 settings_require_email_recovery로 답한다", func(t *testing.T) {
-			kratos, sv := &whoami{sessions: map[string]string{"st": f.session}}, &siteverify{}
+			kratos, sv := &fakeWhoami{sessions: map[string]string{"st": f.session}}, &siteverify{}
 			assertForbidden(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, sv, nil, "guest"), jsonType, guestRename, "x-turnstile-token", "t"))
 			if len(kratos.calls()) != 1 || len(sv.calls()) != 0 {
 				t.Fatalf("whoami %d번, siteverify %d번", len(kratos.calls()), len(sv.calls()))
@@ -602,11 +603,11 @@ func TestProcessGuestSettingsSession(t *testing.T) {
 		})
 	}
 	t.Run("whoami가 끝난 세션(401)으로 답하면 profile 제출은 403으로 답한다", func(t *testing.T) {
-		kratos := &whoami{sessions: map[string]string{"st": guestSession}, status: 401}
+		kratos := &fakeWhoami{sessions: map[string]string{"st": guestSession}, status: 401}
 		assertForbidden(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, &siteverify{}, nil, "guest"), jsonType, guestRename, "x-turnstile-token", "t"))
 	})
 	t.Run("X-Session-Token이 없는 profile 제출은 whoami를 묻지 않고 403으로 답한다", func(t *testing.T) {
-		kratos := &whoami{sessions: map[string]string{"": guestSession}}
+		kratos := &fakeWhoami{sessions: map[string]string{"": guestSession}}
 		assertForbidden(t, submitWith(t, newGuestSettingsStreams(t, kratos, &siteverify{}, nil, "guest")(), "POST", settingsPath, jsonType, guestRename, "x-turnstile-token", "t"))
 		if n := len(kratos.calls()); n != 0 {
 			t.Fatalf("whoami %d번", n)
@@ -615,13 +616,13 @@ func TestProcessGuestSettingsSession(t *testing.T) {
 	t.Run("Kratos에 닿지 않으면 profile 제출은 502로 답한다", func(t *testing.T) {
 		httpServer := httptest.NewServer(http.NotFoundHandler())
 		httpServer.Close()
-		stream := streams(t, &policy.Server{Courier: &fakeCourier{}, Sessions: policy.NewSessionLookup(httpServer.URL), Guest: &policy.Guest{SchemaID: "guest", Turnstile: newTurnstile(t, &siteverify{}, testSecret)}})
+		stream := streams(t, &policy.Server{Courier: &fakeCourier{}, Sessions: whoami.New(httpServer.URL), Guest: &policy.Guest{SchemaID: "guest", Turnstile: newTurnstile(t, &siteverify{}, testSecret)}})
 		if resp := sessionSubmit(t, stream, jsonType, guestRename, "x-turnstile-token", "t"); resp.GetImmediateResponse().GetStatus().GetCode() != 502 {
 			t.Fatalf("응답: %v", resp)
 		}
 	})
 	t.Run("KRATOS_GUEST_SCHEMA_ID를 visitor로 두면 schema_id가 visitor인 세션만 게스트 세션으로 본다", func(t *testing.T) {
-		kratos := &whoami{sessions: map[string]string{"st": guestSession, "v": `{"identity":{"id":"v-identity","schema_id":"visitor","traits":{"handle":"h"}}}`}}
+		kratos := &fakeWhoami{sessions: map[string]string{"st": guestSession, "v": `{"identity":{"id":"v-identity","schema_id":"visitor","traits":{"handle":"h"}}}`}}
 		stream := newGuestSettingsStreams(t, kratos, &siteverify{}, nil, "visitor")
 		assertForbidden(t, sessionSubmit(t, stream, jsonType, guestRename, "x-turnstile-token", "t1"))
 		assertForwarded(t, submitWith(t, stream(), "POST", settingsPath, jsonType, guestRename, "x-session-token", "v", "x-turnstile-token", "t2"))
@@ -631,7 +632,7 @@ func TestProcessGuestSettingsSession(t *testing.T) {
 func TestProcessGuestSettingsMethod(t *testing.T) {
 	for _, body := range []string{`{"Method":"profile","traits":{"name":"철수"}}`, `{"method":"Profile","traits":{"name":"철수"}}`, `{"method":["profile"]}`} {
 		t.Run("method가 profile 하나가 아닌 게스트 세션 제출 "+body+"은 whoami를 묻지 않고 403으로 답한다", func(t *testing.T) {
-			kratos := &whoami{sessions: map[string]string{"st": guestSession}}
+			kratos := &fakeWhoami{sessions: map[string]string{"st": guestSession}}
 			assertForbidden(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, &siteverify{}, nil, "guest"), jsonType, body, "x-turnstile-token", "t"))
 			if n := len(kratos.calls()); n != 0 {
 				t.Fatalf("whoami %d번", n)
@@ -640,39 +641,39 @@ func TestProcessGuestSettingsMethod(t *testing.T) {
 	}
 	for _, body := range []string{passwordChange, `{"method":"oidc","link":"example"}`} {
 		t.Run("비밀번호로 로그인한 게스트 세션의 "+body+" 제출은 403 settings_require_email_recovery로 답한다", func(t *testing.T) {
-			kratos := &whoami{sessions: map[string]string{"st": guestSession}}
+			kratos := &fakeWhoami{sessions: map[string]string{"st": guestSession}}
 			assertForbidden(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, &siteverify{}, nil, "guest"), jsonType, body, "x-turnstile-token", "t"))
 		})
 	}
 	t.Run("메일 복구한 게스트 세션의 비밀번호 변경도 토큰 없이 보내면 403 guest_verification_failed로 답하고, 통과한 토큰이면 넘긴다", func(t *testing.T) {
-		kratos := &whoami{sessions: map[string]string{"st": guestRecoverySession}}
+		kratos := &fakeWhoami{sessions: map[string]string{"st": guestRecoverySession}}
 		stream := newGuestSettingsStreams(t, kratos, &siteverify{}, nil, "guest")
 		assertGuestVerificationFailed(t, sessionSubmit(t, stream, jsonType, passwordChange))
 		assertForwarded(t, sessionSubmit(t, stream, jsonType, passwordChange, "x-turnstile-token", "t"))
 	})
 	t.Run("게스트 규칙을 켜도 메일 복구한 회원 세션의 비밀번호 변경은 siteverify를 부르지 않고 넘긴다", func(t *testing.T) {
-		kratos, sv := &whoami{sessions: map[string]string{"st": memberRecovery}}, &siteverify{}
+		kratos, sv := &fakeWhoami{sessions: map[string]string{"st": memberRecovery}}, &siteverify{}
 		assertForwarded(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, sv, nil, "guest"), jsonType, passwordChange))
 		if n := len(sv.calls()); n != 0 {
 			t.Fatalf("siteverify %d번", n)
 		}
 	})
 	t.Run("게스트 규칙이 꺼져 있으면 게스트 세션의 profile 제출은 whoami를 묻지 않고 403으로 답한다", func(t *testing.T) {
-		kratos := &whoami{sessions: map[string]string{"st": guestSession}}
+		kratos := &fakeWhoami{sessions: map[string]string{"st": guestSession}}
 		assertForbidden(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, nil, nil, ""), jsonType, guestRename, "x-turnstile-token", "t"))
 		if n := len(kratos.calls()); n != 0 {
 			t.Fatalf("whoami %d번", n)
 		}
 	})
 	t.Run("게스트 규칙이 꺼져 있으면 메일 복구한 게스트 세션의 비밀번호 변경은 토큰 없이 넘긴다", func(t *testing.T) {
-		kratos := &whoami{sessions: map[string]string{"st": guestRecoverySession}}
+		kratos := &fakeWhoami{sessions: map[string]string{"st": guestRecoverySession}}
 		assertForwarded(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, nil, nil, ""), jsonType, passwordChange))
 	})
 }
 
 func TestProcessGuestSettingsRuleOrder(t *testing.T) {
 	t.Run("쿼리 문자열에 값을 둔 게스트 세션의 설정 제출은 whoami도 siteverify도 부르지 않고 400 invalid_request_body로 답한다", func(t *testing.T) {
-		kratos, sv := &whoami{sessions: map[string]string{"st": guestSession}}, &siteverify{}
+		kratos, sv := &fakeWhoami{sessions: map[string]string{"st": guestSession}}, &siteverify{}
 		assertUnreadableBody(t, submitWith(t, newGuestSettingsStreams(t, kratos, sv, nil, "guest")(), "POST", settingsPath+"&traits.name=x", jsonType, `{"method":"profile"}`,
 			"x-session-token", "st", "x-turnstile-token", "t"))
 		if len(kratos.calls()) != 0 || len(sv.calls()) != 0 {
@@ -680,7 +681,7 @@ func TestProcessGuestSettingsRuleOrder(t *testing.T) {
 		}
 	})
 	t.Run("값을 쿼리 문자열에 둔 설정 GET은 토큰이 있어도 siteverify를 부르지 않고 400 invalid_request_body로 답한다", func(t *testing.T) {
-		kratos, sv := &whoami{sessions: map[string]string{"st": guestSession}}, &siteverify{}
+		kratos, sv := &fakeWhoami{sessions: map[string]string{"st": guestSession}}, &siteverify{}
 		resp := exchange(t, newGuestSettingsStreams(t, kratos, sv, nil, "guest")(), &extprocv3.ProcessingRequest{Request: &extprocv3.ProcessingRequest_RequestHeaders{RequestHeaders: &extprocv3.HttpHeaders{
 			Headers:     headerMap(":method", "GET", ":path", settingsPath+"&method=profile&traits.name=x", "x-session-token", "st", "x-turnstile-token", "t"),
 			EndOfStream: true,
@@ -691,7 +692,7 @@ func TestProcessGuestSettingsRuleOrder(t *testing.T) {
 		}
 	})
 	t.Run("본문의 표현 규칙에 걸리는 게스트 세션의 profile 제출은 whoami를 묻지 않고 400으로 답한다", func(t *testing.T) {
-		kratos := &whoami{sessions: map[string]string{"st": guestSession}}
+		kratos := &fakeWhoami{sessions: map[string]string{"st": guestSession}}
 		assertUnreadableBody(t, submitWith(t, newGuestSettingsStreams(t, kratos, &siteverify{}, nil, "guest")(), "POST", settingsPath, jsonType,
 			`{"method":"profile","traits.name":"x"}`, "x-session-token", "st", "x-turnstile-token", "t"))
 		if n := len(kratos.calls()); n != 0 {
@@ -700,7 +701,7 @@ func TestProcessGuestSettingsRuleOrder(t *testing.T) {
 	})
 	t.Run("같은 게스트 identity의 profile 제출은 10번까지 Turnstile을 확인하고 11번째는 siteverify를 부르지 않고 한도 10의 429로 답한다", func(t *testing.T) {
 		l, _ := newTestLimiter()
-		kratos, sv := &whoami{sessions: map[string]string{"st": guestSession}}, &siteverify{}
+		kratos, sv := &fakeWhoami{sessions: map[string]string{"st": guestSession}}, &siteverify{}
 		stream := newGuestSettingsStreams(t, kratos, sv, l, "guest")
 		for i := range 10 {
 			assertForwarded(t, submitWith(t, stream(), "POST", settingsPath, jsonType, guestRename, "x-session-token", "st", "x-turnstile-token", "t"+strconv.Itoa(i)))
@@ -712,7 +713,7 @@ func TestProcessGuestSettingsRuleOrder(t *testing.T) {
 	})
 	t.Run("Turnstile로 거절한 profile 제출도 identity로 세어 10번 거절한 뒤 11번째는 429로 답한다", func(t *testing.T) {
 		l, _ := newTestLimiter()
-		kratos := &whoami{sessions: map[string]string{"st": guestSession}}
+		kratos := &fakeWhoami{sessions: map[string]string{"st": guestSession}}
 		stream := newGuestSettingsStreams(t, kratos, &siteverify{}, l, "guest")
 		for range 10 {
 			assertGuestVerificationFailed(t, submitWith(t, stream(), "POST", settingsPath, jsonType, guestRename, "x-session-token", "st"))
@@ -732,7 +733,7 @@ func TestProcessGuestSettingsHandle(t *testing.T) {
 		{"폼의 대문자 키", formType, "method=profile&Traits.Handle=h&traits.name=x"},
 	} {
 		t.Run("게스트 세션이 "+c.name+"로 같은 handle을 보내면 이름 변경을 전달한다", func(t *testing.T) {
-			kratos := &whoami{sessions: map[string]string{"st": guestSession}}
+			kratos := &fakeWhoami{sessions: map[string]string{"st": guestSession}}
 			assertForwarded(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, &siteverify{}, nil, "guest"), c.contentType, c.body, "x-turnstile-token", "t"))
 		})
 	}
@@ -747,7 +748,7 @@ func TestProcessGuestSettingsHandle(t *testing.T) {
 		{"폼의 handle이 없는 본문", formType, "method=profile&traits.name=x"},
 	} {
 		t.Run("게스트 세션이 "+c.name+"을 보내면 siteverify를 호출하지 않고 403 guest_handle_immutable로 응답한다", func(t *testing.T) {
-			kratos, sv := &whoami{sessions: map[string]string{"st": guestSession}}, &siteverify{}
+			kratos, sv := &fakeWhoami{sessions: map[string]string{"st": guestSession}}, &siteverify{}
 			assertHandleImmutable(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, sv, nil, "guest"), c.contentType, c.body, "x-turnstile-token", "t"))
 			if len(kratos.calls()) != 1 || len(sv.calls()) != 0 {
 				t.Fatalf("whoami %d번, siteverify %d번", len(kratos.calls()), len(sv.calls()))
@@ -761,7 +762,7 @@ func TestProcessGuestSettingsHandleOrder(t *testing.T) {
 		`{"method":"profile","traits":{"handle":"h","Handle":"other@guest.invalid","name":"x"}}`,
 	} {
 		t.Run("handle이 중복된 게스트 세션의 제출 "+body+"은 whoami를 호출하지 않고 400으로 응답한다", func(t *testing.T) {
-			kratos := &whoami{sessions: map[string]string{"st": guestSession}}
+			kratos := &fakeWhoami{sessions: map[string]string{"st": guestSession}}
 			assertUnreadableBody(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, &siteverify{}, nil, "guest"), jsonType, body, "x-turnstile-token", "t"))
 			if len(kratos.calls()) != 0 {
 				t.Fatalf("whoami %d번", len(kratos.calls()))
@@ -769,16 +770,16 @@ func TestProcessGuestSettingsHandleOrder(t *testing.T) {
 		})
 	}
 	t.Run("handle이 없는 게스트 세션의 profile 제출은 403 settings_require_email_recovery로 응답한다", func(t *testing.T) {
-		kratos := &whoami{sessions: map[string]string{"st": `{"identity":{"id":"g","schema_id":"guest","traits":{"name":"민수"}}}`}}
+		kratos := &fakeWhoami{sessions: map[string]string{"st": `{"identity":{"id":"g","schema_id":"guest","traits":{"name":"민수"}}}`}}
 		assertForbidden(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, &siteverify{}, nil, "guest"), jsonType, guestRename, "x-turnstile-token", "t"))
 	})
 	t.Run("게스트 규칙을 켜도 메일 복구한 회원 세션의 비밀번호 변경은 handle을 검사하지 않고 전달한다", func(t *testing.T) {
-		kratos := &whoami{sessions: map[string]string{"st": memberRecovery}}
+		kratos := &fakeWhoami{sessions: map[string]string{"st": memberRecovery}}
 		assertForwarded(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, &siteverify{}, nil, "guest"), jsonType, passwordChange))
 	})
 	t.Run("handle 변경을 거부한 제출은 identity별로 집계하지 않아 15번 거부한 뒤에도 같은 handle의 제출을 전달한다", func(t *testing.T) {
 		l, _ := newTestLimiter()
-		kratos, sv := &whoami{sessions: map[string]string{"st": guestSession}}, &siteverify{}
+		kratos, sv := &fakeWhoami{sessions: map[string]string{"st": guestSession}}, &siteverify{}
 		stream := newGuestSettingsStreams(t, kratos, sv, l, "guest")
 		for i := range 15 {
 			assertHandleImmutable(t, sessionSubmit(t, stream, jsonType, `{"method":"profile","traits":{"handle":"x`+strconv.Itoa(i)+`@guest.invalid","name":"x"}}`, "x-turnstile-token", "r"+strconv.Itoa(i)))

@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"context"
 	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/onprem-hipster-timer/auth/internal/layout"
+	"github.com/onprem-hipster-timer/auth/internal/whoami"
 )
 
 func TestSameHandle(t *testing.T) {
@@ -56,22 +58,12 @@ func TestSettingsRefusal(t *testing.T) {
 	t.Run("whoami가 기다리는 시간 상한을 넘으면 502로 답한다", func(t *testing.T) {
 		kratos := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { time.Sleep(500 * time.Millisecond) }))
 		t.Cleanup(kratos.Close)
-		lookup := NewSessionLookup(kratos.URL)
-		lookup.client.Timeout = 100 * time.Millisecond
-		s := &Server{Sessions: lookup}
+		s := &Server{Sessions: whoami.New(kratos.URL)}
 		r := &request{method: http.MethodPost, submitPath: layout.SettingsSubmitPath, contentType: jsonType, sessionToken: "st"}
-		if resp, _, _ := s.settingsRefusal(t.Context(), r, []byte(`{"method":"password","password":"New-Pass-123"}`)); resp.GetImmediateResponse().GetStatus().GetCode() != 502 {
+		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+		defer cancel()
+		if resp, _, _ := s.settingsRefusal(ctx, r, []byte(`{"method":"password","password":"New-Pass-123"}`)); resp.GetImmediateResponse().GetStatus().GetCode() != 502 {
 			t.Fatalf("응답: %v", resp)
-		}
-	})
-}
-
-func TestNewSessionLookup(t *testing.T) {
-	t.Run("whoami는 연결 3초·응답 헤더 15초, 합쳐 18초까지 기다린다", func(t *testing.T) {
-		lookup := NewSessionLookup("http://127.0.0.1:4433")
-		transport := lookup.client.Transport.(*http.Transport)
-		if lookup.client.Timeout != 18*time.Second || transport.ResponseHeaderTimeout != 15*time.Second || lookup.url != "http://127.0.0.1:4433/sessions/whoami" {
-			t.Fatalf("상한: %s, %s, %s", lookup.client.Timeout, transport.ResponseHeaderTimeout, lookup.url)
 		}
 	})
 }

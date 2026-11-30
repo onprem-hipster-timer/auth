@@ -18,6 +18,7 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
+	"github.com/onprem-hipster-timer/auth/internal/whoami"
 )
 
 // 로그인 제출의 flow 값마다 기록용 Kratos가 돌려주는 본문 (rejected는 400으로 답한다).
@@ -217,7 +218,7 @@ func startPolicy(t *testing.T) *policyEnv {
 	env.policy = &policy.Server{
 		Courier:        env.mail,
 		Limiter:        policy.NewSubmitLimiter(policy.NewMemoryLimitStore(), policy.DefaultLimits),
-		Sessions:       policy.NewSessionLookup("http://127.0.0.1:" + strconv.Itoa(layout.KratosPort)),
+		Sessions:       whoami.New("http://127.0.0.1:" + strconv.Itoa(layout.KratosPort)),
 		AccessLog:      env.access,
 		Guest:          &policy.Guest{SchemaID: "guest", Turnstile: policy.NewTurnstile(verifyURL, "integration-secret")},
 		ClientIPHeader: "x-client-ip",

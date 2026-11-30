@@ -230,9 +230,9 @@ func submitWith(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, 
 	return exchange(t, stream, requestBody(body))
 }
 
-// whoami는 토큰마다 정한 상태와 본문으로 /sessions/whoami에 답하는 Kratos 자리의 서버다. X-Session-Token이 없으면 Cookie
+// fakeWhoami는 토큰마다 정한 상태와 본문으로 /sessions/whoami에 답하는 Kratos 자리의 서버다. X-Session-Token이 없으면 Cookie
 // 헤더 값으로 세션을 찾는다.
-type whoami struct {
+type fakeWhoami struct {
 	mu       sync.Mutex
 	sessions map[string]string // 토큰이나 Cookie 헤더 값 → 200 본문
 	status   int               // 0이 아니면 이 상태로 답한다
@@ -240,7 +240,7 @@ type whoami struct {
 	requests []*http.Request
 }
 
-func (k *whoami) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (k *fakeWhoami) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	k.mu.Lock()
 	k.requests = append(k.requests, r)
 	key := r.Header.Get("X-Session-Token")
@@ -268,7 +268,7 @@ func (k *whoami) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(session))
 }
 
-func (k *whoami) calls() []*http.Request {
+func (k *fakeWhoami) calls() []*http.Request {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	return slices.Clone(k.requests)

@@ -33,6 +33,7 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 
 	"github.com/onprem-hipster-timer/auth/internal/layout"
+	"github.com/onprem-hipster-timer/auth/internal/whoami"
 )
 
 // Courier는 메일 제출이 성공했을 때 응답을 내보내기 전에 부른다(MailSubmitHook).
@@ -55,7 +56,7 @@ type Server struct {
 	// Limiter가 nil이면 제출을 세지 않는다
 	Limiter *SubmitLimiter
 	// Sessions는 설정 제출의 세션을 찾는다
-	Sessions *SessionLookup
+	Sessions *whoami.Lookup
 	// Guest가 nil이면 게스트 규칙이 꺼져 있다
 	Guest *Guest
 	// AccessLog는 접근 기록을 쓰는 곳이다. nil이면 표준 출력이다
@@ -231,12 +232,12 @@ func (s *Server) recordAccess(ctx context.Context, r *request, body []byte) {
 	case r.status == "200":
 		identityID = responseIdentityID(body)
 	case r.status == "422" && browserLocationChange(body) && len(r.setCookies) > 0:
-		session, err := s.Sessions.session(ctx, "", cookieHeader(r.setCookies))
+		session, err := s.Sessions.Session(ctx, "", cookieHeader(r.setCookies))
 		if err != nil {
 			log.Printf("Kratos 공개 API에 닿지 않음: %v", err)
 			return
 		}
-		identityID = sessionIdentityID(session)
+		identityID = whoami.IdentityID(session)
 	}
 	if identityID == "" {
 		return

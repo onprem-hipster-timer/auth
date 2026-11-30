@@ -14,6 +14,7 @@ import (
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 
 	"github.com/onprem-hipster-timer/auth/internal/policy"
+	"github.com/onprem-hipster-timer/auth/internal/whoami"
 )
 
 // syncBuffer는 스트림 처리와 테스트가 함께 읽고 쓰는 버퍼다.
@@ -212,13 +213,13 @@ func newHandOffServer(t *testing.T, kratos http.Handler, out *syncBuffer) extpro
 	t.Helper()
 	httpServer := httptest.NewServer(kratos)
 	t.Cleanup(httpServer.Close)
-	return streams(t, &policy.Server{Courier: &fakeCourier{}, AccessLog: out, ClientIPHeader: testClientIPHeader, Sessions: policy.NewSessionLookup(httpServer.URL)})()
+	return streams(t, &policy.Server{Courier: &fakeCourier{}, AccessLog: out, ClientIPHeader: testClientIPHeader, Sessions: whoami.New(httpServer.URL)})()
 }
 
 func TestProcessAccessRecordHandOff(t *testing.T) {
 	const cookie = "csrf_token_a=c2; ory_kratos_session=s1"
 	t.Run("로그인에 Kratos가 Set-Cookie와 함께 422 browser_location_change_required로 답하면 그 쿠키로 whoami를 물어 세션의 identity로 기록을 한 줄 남긴다", func(t *testing.T) {
-		kratos, out := &whoami{sessions: map[string]string{cookie: passwordSession}}, &syncBuffer{}
+		kratos, out := &fakeWhoami{sessions: map[string]string{cookie: passwordSession}}, &syncBuffer{}
 		resp := answerWithCookies(t, newHandOffServer(t, kratos, out), "422", handOffSetCookies, handOffBody)
 		if resp.GetResponseBody() == nil || resp.GetResponseBody().GetResponse() != nil {
 			t.Fatalf("응답을 바꿈: %v", resp)
@@ -243,7 +244,7 @@ func TestProcessAccessRecordHandOff(t *testing.T) {
 	}
 	for _, n := range notLogged {
 		t.Run(n.name+" 응답은 whoami를 묻지 않고 기록을 남기지 않는다", func(t *testing.T) {
-			kratos, out := &whoami{sessions: map[string]string{cookie: passwordSession}}, &syncBuffer{}
+			kratos, out := &fakeWhoami{sessions: map[string]string{cookie: passwordSession}}, &syncBuffer{}
 			answerWithCookies(t, newHandOffServer(t, kratos, out), n.status, n.setCookies, n.body)
 			if len(kratos.calls()) != 0 || len(out.lines(t)) != 0 {
 				t.Fatalf("whoami %d번, 기록 %v", len(kratos.calls()), out.lines(t))
@@ -252,7 +253,7 @@ func TestProcessAccessRecordHandOff(t *testing.T) {
 	}
 	t.Run("whoami가 세션을 찾지 못하면 기록을 남기지 않고 응답을 바꾸지 않는다", func(t *testing.T) {
 		out := &syncBuffer{}
-		resp := answerWithCookies(t, newHandOffServer(t, &whoami{}, out), "422", handOffSetCookies, handOffBody)
+		resp := answerWithCookies(t, newHandOffServer(t, &fakeWhoami{}, out), "422", handOffSetCookies, handOffBody)
 		if resp.GetResponseBody() == nil || resp.GetResponseBody().GetResponse() != nil || len(out.lines(t)) != 0 {
 			t.Fatalf("응답 %v, 기록 %v", resp, out.lines(t))
 		}
@@ -261,7 +262,7 @@ func TestProcessAccessRecordHandOff(t *testing.T) {
 		httpServer := httptest.NewServer(http.NotFoundHandler())
 		httpServer.Close()
 		out := &syncBuffer{}
-		stream := streams(t, &policy.Server{Courier: &fakeCourier{}, AccessLog: out, Sessions: policy.NewSessionLookup(httpServer.URL)})()
+		stream := streams(t, &policy.Server{Courier: &fakeCourier{}, AccessLog: out, Sessions: whoami.New(httpServer.URL)})()
 		resp := answerWithCookies(t, stream, "422", handOffSetCookies, handOffBody)
 		if resp.GetResponseBody() == nil || resp.GetResponseBody().GetResponse() != nil || len(out.lines(t)) != 0 {
 			t.Fatalf("응답 %v, 기록 %v", resp, out.lines(t))

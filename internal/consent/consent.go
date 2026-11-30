@@ -40,6 +40,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/outbound"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
+	"github.com/onprem-hipster-timer/auth/internal/whoami"
 )
 
 // Hydra, Kratos 호출의 시간 상한.
@@ -93,7 +94,7 @@ type Service struct {
 	// UIURL은 사용자 승인이 필요한 승인 요청에서 브라우저를 보낼 화면 주소다. 비어 있으면 그런 승인 요청은 거부한다
 	UIURL     string
 	upstreams Upstreams
-	sessions  *policy.SessionLookup
+	sessions  *whoami.Lookup
 	client    *http.Client
 	timeout   time.Duration
 }
@@ -103,7 +104,7 @@ func New(uiURL string, upstreams Upstreams) *Service {
 	return &Service{
 		UIURL:     uiURL,
 		upstreams: upstreams,
-		sessions:  policy.NewSessionLookup(upstreams.KratosPublic),
+		sessions:  whoami.New(upstreams.KratosPublic),
 		client:    outbound.NewClient(ConnectTimeout, RequestTimeout),
 		timeout:   RequestTimeout,
 	}

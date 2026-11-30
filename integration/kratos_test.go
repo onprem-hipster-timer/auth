@@ -14,6 +14,7 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
+	"github.com/onprem-hipster-timer/auth/internal/whoami"
 )
 
 const (
@@ -200,7 +201,7 @@ func startKratosPolicy(t *testing.T) (*lines, *siteverify) {
 	policyServer := policy.NewGRPCServer(&policy.Server{
 		Courier:        &policy.MailSubmitHook{},
 		Limiter:        policy.NewSubmitLimiter(policy.NewMemoryLimitStore(), policy.DefaultLimits),
-		Sessions:       policy.NewSessionLookup("http://127.0.0.1:" + strconv.Itoa(layout.KratosPort)),
+		Sessions:       whoami.New("http://127.0.0.1:" + strconv.Itoa(layout.KratosPort)),
 		AccessLog:      access,
 		Guest:          &policy.Guest{SchemaID: "guest", Turnstile: policy.NewTurnstile(verifyURL, "integration-secret")},
 		ClientIPHeader: "x-client-ip",
