@@ -5,7 +5,7 @@
 로그인이 끝나면 Hydra는 브라우저를 `/consent`로 보냅니다. 승인 서비스는 이 요청을 받아 클라이언트에 줄 scope와 audience를 확정하고, 토큰에 넣을 계정 클레임을 Kratos의 계정 정보로 정합니다.
 
 ```mermaid
-flowchart LR
+flowchart TD
     start(["GET /consent?consent_challenge=..."]) --> skip{"화면 없이<br/>수락할 수 있는 요청"}
     skip -- "예" --> account{"계정이 있고<br/>active"}
     skip -- "아니요" --> ui{"CONSENT_UI_URL 설정"}
