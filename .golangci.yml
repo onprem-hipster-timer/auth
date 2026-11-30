@@ -19,11 +19,31 @@ linters:
     - nestif
     - nilerr
     - noctx
+    - nolintlint
     - revive
     - testifylint
     - unparam
 
   settings:
+    # docs:file-length:start
+    revive:
+      enable-default-rules: true
+      rules:
+        # 소스와 테스트 파일은 주석과 빈 줄을 빼고 200줄까지 쓴다. 넘으면 하는 일이나 주제마다 파일을 나눈다.
+        - name: file-length-limit
+          arguments:
+            - max: 200
+              skipComments: true
+              skipBlankLines: true
+    # docs:file-length:end
+
+    # docs:nolintlint:start
+    # //nolint는 린터 이름과 까닭을 함께 적는다(//nolint:gosec // 까닭).
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    # docs:nolintlint:end
+
     dupl:
       threshold: 50
 
@@ -94,8 +114,39 @@ linters:
               desc: 외부 호출과 저장은 internal/policy가 둔 인터페이스를 채우는 패키지가 한다
             - pkg: github.com/onprem-hipster-timer/auth/internal/ory/whoami
               desc: 세션은 internal/policy가 policy.SessionFinder로 찾는다
-            - pkg: log$
+            - pkg: log
               desc: 거절 기록은 internal/policy가 남긴다
+        # dto.go는 값의 모양만 둔다. 입출력과 외부 호출은 그 값을 쓰는 파일이 한다.
+        dto:
+          files:
+            - "**/dto.go"
+          deny:
+            - pkg: context
+              desc: dto.go는 요청 처리 흐름을 모른다
+            - pkg: database/sql
+              desc: dto.go는 저장소를 모른다
+            - pkg: io
+              desc: dto.go는 입출력을 하지 않는다
+            - pkg: log
+              desc: dto.go는 기록을 남기지 않는다
+            - pkg: net
+              desc: dto.go는 네트워크를 쓰지 않는다
+            - pkg: os
+              desc: dto.go는 파일과 프로세스를 다루지 않는다
+            - pkg: github.com/envoyproxy/go-control-plane
+              desc: Envoy 메시지는 internal/extproc가 다룬다
+            - pkg: google.golang.org/grpc
+              desc: gRPC는 internal/extproc가 다룬다
+            - pkg: google.golang.org/protobuf
+              desc: Envoy 메시지는 internal/extproc가 다룬다
+            - pkg: github.com/onprem-hipster-timer/auth/internal/adapter
+              desc: 외부 호출과 저장은 adapter 패키지를 쓰는 파일이 한다
+            - pkg: github.com/onprem-hipster-timer/auth/internal/ory/whoami
+              desc: Kratos 호출은 whoami를 쓰는 파일이 한다
+            - pkg: github.com/onprem-hipster-timer/auth/internal/consent/internal/hydra
+              desc: Hydra 호출은 hydra를 쓰는 파일이 한다
+            - pkg: github.com/onprem-hipster-timer/auth/internal/consent/internal/kratosadmin
+              desc: Kratos 관리 API 호출은 kratosadmin을 쓰는 파일이 한다
         # 승인 서비스의 판정은 HTTP 요청과 도구를 모른다. 판정이 묻는 것은 internal/consent가 둔 인터페이스로 받는다.
         consent-service:
           files:
