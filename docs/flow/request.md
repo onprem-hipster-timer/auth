@@ -15,19 +15,42 @@ auth는 프로세스 다섯 개로 구성됩니다. 다섯 프로세스는 네�
 이미지 버전은 [Compose 서비스](../reference/containers.md#compose-서비스)에서 확인할 수 있습니다.
 
 ```mermaid
-flowchart LR
-    client[클라이언트] --> envoy
-    subgraph instance[네트워크 네임스페이스]
-        envoy[Envoy] -- "ext_proc gRPC" --> policy[policy 서비스]
-        envoy -- "/identity/ 하위 경로" --> kratos[Kratos 공개 API]
-        envoy -- "/consent" --> consent[동의 서비스]
-        envoy -- "나머지 경로" --> hydra[Hydra 공개 API]
-        kratos -- "로그인 수락" --> admin[Hydra 관리 API]
-        consent -- "동의 수락, 거부" --> admin
-        policy -- "whoami" --> kratos
+flowchart TB
+    client(["클라이언트"])
+    subgraph instance["네트워크 네임스페이스"]
+        envoy["<b>Envoy</b><br/>요청 수신과 전달"]
+        policy["<b>policy 서비스</b><br/>요청 검사"]
+        consent["<b>동의 서비스</b><br/>동의 처리"]
+        kratos["<b>Kratos</b><br/>공개 API"]
+        hydra["<b>Hydra</b><br/>공개 API"]
+        admin["<b>Hydra</b><br/>관리 API"]
     end
-    policy -.-> turnstile[Turnstile siteverify]
-    policy -.-> hook[메일 제출 훅 URL]
+    subgraph external["외부 서비스"]
+        turnstile{{"<b>Turnstile</b><br/>siteverify · 선택"}}
+        hook{{"<b>메일 제출 훅</b><br/>메일 발송 알림 · 선택"}}
+    end
+
+    client --> envoy
+    envoy -->|"나머지 경로"| hydra
+    envoy -->|"/consent"| consent
+    envoy -->|"/identity/ 하위 경로"| kratos
+    envoy <-->|"ext_proc gRPC"| policy
+    policy -->|"whoami"| kratos
+    kratos -->|"로그인 수락"| admin
+    consent -->|"동의 수락, 거부"| admin
+    policy -.-> turnstile
+    policy -.-> hook
+
+    classDef proxy fill:transparent,stroke:#AC6199,stroke-width:2px
+    classDef go fill:transparent,stroke:#00ADD8,stroke-width:2px
+    classDef ory fill:transparent,stroke:#5528FF,stroke-width:2px
+    classDef opt fill:transparent,stroke:#F38020,stroke-width:2px,stroke-dasharray:5 4
+    class envoy proxy
+    class policy,consent go
+    class kratos,hydra,admin ory
+    class turnstile,hook opt
+    style instance fill:transparent,stroke:#2496ED,stroke-width:2px,stroke-dasharray:6 4
+    style external fill:transparent,stroke:#B0BEC5,stroke-width:1px,stroke-dasharray:3 3
 ```
 
 점선은 게스트 기능을 활성화했거나 `MAIL_SUBMIT_HOOK_URL`을 설정했을 때만 발생하는 호출입니다. 자세한 내용은 [외부 호출](../reference/outbound.md)을 참고하세요.

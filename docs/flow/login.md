@@ -20,34 +20,44 @@ flowchart LR
 
 ## 인가 코드 Flow
 
+로그인까지의 순서입니다.
+
+```mermaid
+sequenceDiagram
+    participant B as 브라우저
+    participant H as Hydra
+    participant U as 로그인 화면
+    participant K as Kratos
+    Note over B: 클라이언트가<br/>인가 요청 주소를 엽니다
+    B->>H: GET /oauth2/auth
+    H-->>B: 302 로그인 화면<br/>(login_challenge)
+    B->>U: 로그인 화면 열기
+    U->>K: 브라우저 플로우 생성<br/>(login_challenge)
+    K-->>U: ui.action, csrf_token
+    U->>K: 로그인 제출
+    K->>H: 로그인 수락
+    K-->>U: 422 redirect_browser_to
+    U->>B: 그 주소로 이동
+```
+
+동의와 토큰 발급의 순서입니다.
+
 ```mermaid
 sequenceDiagram
     participant C as 클라이언트
     participant B as 브라우저
     participant H as Hydra
-    participant U as 로그인 화면
-    participant K as Kratos(/identity/)
-    participant S as 동의 서비스(/consent)
-    C->>B: 인가 요청 주소 열기
-    B->>H: GET /oauth2/auth<br/>client_id, redirect_uri, scope, audience, state, code_challenge
-    H-->>B: 302 로그인 화면(login_challenge)
-    B->>U: 로그인 화면
-    U->>K: GET /identity/self-service/login/browser?login_challenge=...
-    K-->>U: 플로우(ui.action, csrf_token)
-    U->>K: POST ui.action<br/>method=password, identifier, password, csrf_token
-    K->>H: 로그인 수락(관리 API, subject=identity id)
-    K-->>U: 422 redirect_browser_to
-    U->>B: redirect_browser_to로 이동
-    B->>H: GET /oauth2/auth?...&login_verifier=...
-    H-->>B: 302 /consent?consent_challenge=...
+    participant S as 동의 서비스
+    B->>H: GET /oauth2/auth<br/>(login_verifier)
+    H-->>B: 302 /consent<br/>(consent_challenge)
     B->>S: GET /consent
-    S->>H: 동의 수락(관리 API, scope, audience, 클레임)
+    S->>H: 동의 수락<br/>(scope, audience, 클레임)
     S-->>B: 303 Hydra
-    B->>H: GET /oauth2/auth?...&consent_verifier=...
-    H-->>B: 302 redirect_uri(code)
+    B->>H: GET /oauth2/auth<br/>(consent_verifier)
+    H-->>B: 302 redirect_uri (code)
     B->>C: code
-    C->>H: POST /oauth2/token<br/>code, code_verifier
-    H-->>C: 액세스 토큰, ID 토큰, 리프레시 토큰
+    C->>H: POST /oauth2/token<br/>(code, code_verifier)
+    H-->>C: 액세스 토큰, ID 토큰,<br/>리프레시 토큰
 ```
 
 1. 클라이언트가 브라우저로 Hydra의 인가 요청 주소를 엽니다. 네이티브 앱은 앱 안 브라우저 탭이나 시스템 브라우저를 사용합니다.
