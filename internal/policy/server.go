@@ -32,6 +32,7 @@ import (
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 	"google.golang.org/protobuf/types/known/structpb"
 
+	"github.com/onprem-hipster-timer/auth/internal/accesslog"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/whoami"
 )
@@ -246,7 +247,7 @@ func (s *Server) recordAccess(ctx context.Context, r *request, body []byte) {
 	if w == nil {
 		w = os.Stdout
 	}
-	if err := writeAccessRecord(w, r.accessEvent, identityID, r.clientIP, time.Now()); err != nil {
+	if err := accesslog.Write(w, r.accessEvent, identityID, r.clientIP, time.Now()); err != nil {
 		log.Printf("접근 기록 실패: %v", err)
 	}
 }
