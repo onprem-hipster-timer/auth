@@ -1,4 +1,4 @@
-package policytest
+package extproctest
 
 import (
 	"context"
@@ -13,12 +13,12 @@ import (
 	corev3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	extprocconfigv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
-	typev3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/test/bufconn"
 	"google.golang.org/protobuf/types/known/structpb"
 
+	"github.com/onprem-hipster-timer/auth/internal/extproc"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
@@ -53,13 +53,13 @@ func (c *fakeCourier) count() int {
 }
 
 // open은 courier를 쓰는 Server에 ext_proc 스트림 하나를 연다.
-func open(t *testing.T, courier policy.Courier) extprocv3.ExternalProcessor_ProcessClient {
+func open(t *testing.T, courier extproc.Courier) extprocv3.ExternalProcessor_ProcessClient {
 	t.Helper()
-	return streams(t, &policy.Server{Courier: courier})()
+	return streams(t, &extproc.Server{Courier: courier})()
 }
 
 // streams는 server를 띄우고, 부를 때마다 그 server에 ext_proc 스트림 하나를 여는 함수를 돌려준다.
-func streams(t *testing.T, server *policy.Server) func() extprocv3.ExternalProcessor_ProcessClient {
+func streams(t *testing.T, server *extproc.Server) func() extprocv3.ExternalProcessor_ProcessClient {
 	t.Helper()
 	conn := dial(t, server)
 	return func() extprocv3.ExternalProcessor_ProcessClient {
@@ -73,10 +73,10 @@ func streams(t *testing.T, server *policy.Server) func() extprocv3.ExternalProce
 }
 
 // dial은 server를 NewGRPCServer로 띄우고 그 서버에 붙은 연결을 반환한다. 테스트가 끝나면 모두 닫는다.
-func dial(t *testing.T, server *policy.Server) *grpc.ClientConn {
+func dial(t *testing.T, server *extproc.Server) *grpc.ClientConn {
 	t.Helper()
 	lis := bufconn.Listen(1 << 20)
-	grpcServer := policy.NewGRPCServer(server)
+	grpcServer := extproc.NewGRPCServer(server)
 	go func() { _ = grpcServer.Serve(lis) }()
 	t.Cleanup(grpcServer.Stop)
 	conn, err := grpc.NewClient("passthrough:///bufnet",
@@ -134,7 +134,7 @@ func exchange(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, re
 func assertResponse(t *testing.T, resp *extprocv3.ProcessingResponse, want policy.Response) {
 	t.Helper()
 	immediate := resp.GetImmediateResponse()
-	if immediate.GetStatus().GetCode() != want.Status || string(immediate.GetBody()) != want.Body {
+	if int(immediate.GetStatus().GetCode()) != want.Status || string(immediate.GetBody()) != want.Body {
 		t.Fatalf("%d %s로 응답하지 않음: %v", want.Status, want.Body, resp)
 	}
 	set := immediate.GetHeaders().GetSetHeaders()
@@ -145,13 +145,13 @@ func assertResponse(t *testing.T, resp *extprocv3.ProcessingResponse, want polic
 
 func assertUnreadableBody(t *testing.T, resp *extprocv3.ProcessingResponse) {
 	t.Helper()
-	assertResponse(t, resp, policy.Response{Status: typev3.StatusCode_BadRequest, Body: `{"error":{"id":"invalid_request_body","code":400,` +
+	assertResponse(t, resp, policy.Response{Status: http.StatusBadRequest, Body: `{"error":{"id":"invalid_request_body","code":400,` +
 		`"status":"Bad Request","reason":"요청 본문을 읽을 수 없습니다."}}`})
 }
 
 func assertInvalidIdentifier(t *testing.T, resp *extprocv3.ProcessingResponse) {
 	t.Helper()
-	assertResponse(t, resp, policy.Response{Status: typev3.StatusCode_BadRequest, Body: `{"error":{"id":"invalid_identifier","code":400,` +
+	assertResponse(t, resp, policy.Response{Status: http.StatusBadRequest, Body: `{"error":{"id":"invalid_identifier","code":400,` +
 		`"status":"Bad Request","reason":"로그인 식별자와 이메일에는 ASCII 문자만 쓸 수 있습니다."}}`})
 }
 

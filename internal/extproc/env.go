@@ -1,15 +1,16 @@
-package policy
+package extproc
 
 import (
 	"fmt"
 
 	"github.com/onprem-hipster-timer/auth/internal/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/mailhook"
+	"github.com/onprem-hipster-timer/auth/internal/policy"
 	"github.com/onprem-hipster-timer/auth/internal/ratelimit"
 	"github.com/onprem-hipster-timer/auth/internal/turnstile"
 )
 
-// ServerFromEnv는 policy 서비스 환경 변수(envvar.Policy)로 만든 Server다. Sessions는 설정하지 않는다. 값을 사용할 수 없으면 이유를
+// ServerFromEnv는 policy 서비스 환경 변수(envvar.Policy)로 만든 Server다. Rules.Sessions는 설정하지 않는다. 값을 사용할 수 없으면 이유를
 // 한 줄로 적은 오류를 반환한다. policy 서비스의 시작과 설정 생성(cmd/policy config)의 검사가 함께 사용한다.
 func ServerFromEnv() (*Server, error) {
 	s := &Server{}
@@ -18,11 +19,11 @@ func ServerFromEnv() (*Server, error) {
 		return nil, err
 	}
 	if rateLimit {
-		limits, err := LimitsFromEnv()
+		limits, err := policy.LimitsFromEnv()
 		if err != nil {
 			return nil, fmt.Errorf("요청 제한 설정을 읽을 수 없음: %w", err)
 		}
-		s.Limiter = NewSubmitLimiter(ratelimit.NewMemoryStore(), limits)
+		s.Rules.Counter, s.Rules.Limits = ratelimit.NewMemoryStore(), limits
 	}
 	guest, err := envFlag(envvar.GuestEnabled)
 	if err != nil {
@@ -35,7 +36,7 @@ func ServerFromEnv() (*Server, error) {
 		if envvar.TurnstileSecretKey.Value() == "" {
 			return nil, fmt.Errorf("%s=true에는 %s 값이 필요함", envvar.GuestEnabled.Name, envvar.TurnstileSecretKey.Name)
 		}
-		s.Guest = &Guest{
+		s.Rules.Guest = &policy.Guest{
 			SchemaID:  envvar.GuestSchemaID.Value(),
 			Turnstile: turnstile.New(envvar.TurnstileVerifyURL.Value(), envvar.TurnstileSecretKey.Value()),
 		}

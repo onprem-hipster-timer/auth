@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/onprem-hipster-timer/auth/internal/envvar"
-	"github.com/onprem-hipster-timer/auth/internal/policy"
+	"github.com/onprem-hipster-timer/auth/internal/extproc"
 )
 
 // clearConfigEnv는 설정 생성 환경 변수와 policy 서비스 환경 변수를 모두 비운다.
@@ -90,7 +90,7 @@ func TestWriteConfigServerSettings(t *testing.T) {
 			for k, v := range env {
 				t.Setenv(k, v)
 			}
-			_, want := policy.ServerFromEnv()
+			_, want := extproc.ServerFromEnv()
 			dir := t.TempDir()
 			for _, f := range []string{"envoy.json", "kratos.json"} {
 				if err := os.WriteFile(dir+"/"+f, []byte("old"), 0o644); err != nil {

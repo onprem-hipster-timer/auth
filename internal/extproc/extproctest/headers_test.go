@@ -1,4 +1,4 @@
-package policytest
+package extproctest
 
 import (
 	"testing"
@@ -6,7 +6,7 @@ import (
 	extprocconfigv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 
-	"github.com/onprem-hipster-timer/auth/internal/policy"
+	"github.com/onprem-hipster-timer/auth/internal/extproc"
 )
 
 // sentHeaders는 path로 가는 GET의 요청 헤더다. 클라이언트 주소 헤더와 그 밖의 헤더, 겹친 헤더와 대소문자가 다른 헤더를 담는다.
@@ -87,14 +87,14 @@ func TestParseClientIPHeader(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(`"`+c.value+`"은 `+`"`+c.want+`"`+"이다", func(t *testing.T) {
-			if got, err := policy.ParseClientIPHeader(c.value); err != nil || got != c.want {
+			if got, err := extproc.ParseClientIPHeader(c.value); err != nil || got != c.want {
 				t.Fatalf("%q, %v", got, err)
 			}
 		})
 	}
 	for _, value := range []string{":authority", "x client ip", "x-a,x-b"} {
 		t.Run(value+"은 오류다", func(t *testing.T) {
-			if _, err := policy.ParseClientIPHeader(value); err == nil {
+			if _, err := extproc.ParseClientIPHeader(value); err == nil {
 				t.Fatal("오류가 아님")
 			}
 		})

@@ -1,4 +1,4 @@
-package policytest
+package extproctest
 
 import (
 	"bytes"
@@ -12,6 +12,7 @@ import (
 
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 
+	"github.com/onprem-hipster-timer/auth/internal/extproc"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 	"github.com/onprem-hipster-timer/auth/internal/ratelimit"
 )
@@ -28,10 +29,10 @@ func newTestStore() (*ratelimit.MemoryStore, *clock) {
 	return s, c
 }
 
-// newTestLimiter는 newTestStore로 세는 SubmitLimiter다.
-func newTestLimiter() (*policy.SubmitLimiter, *clock) {
+// newTestLimiter는 newTestStore로 DefaultLimits만큼 세는 Rules다.
+func newTestLimiter() (*policy.Rules, *clock) {
 	s, c := newTestStore()
-	return policy.NewSubmitLimiter(s, policy.DefaultLimits), c
+	return &policy.Rules{Counter: s, Limits: policy.DefaultLimits}, c
 }
 
 func assertRateLimited(t *testing.T, resp *extprocv3.ProcessingResponse) {
@@ -82,9 +83,9 @@ func exhaust(t *testing.T, stream func() extprocv3.ExternalProcessor_ProcessClie
 }
 
 // newLimitedServer는 testClientIPHeader로 클라이언트 주소를 읽고 제출을 세는 Server다.
-func newLimitedServer() *policy.Server {
+func newLimitedServer() *extproc.Server {
 	l, _ := newTestLimiter()
-	return &policy.Server{Courier: &fakeCourier{}, Limiter: l, ClientIPHeader: testClientIPHeader}
+	return &extproc.Server{Courier: &fakeCourier{}, Rules: *l, ClientIPHeader: testClientIPHeader}
 }
 
 func TestProcessLimit(t *testing.T) {
@@ -122,7 +123,7 @@ func TestProcessLimit(t *testing.T) {
 	})
 	t.Run("클라이언트 주소 헤더를 정하지 않으면 헤더 값과 상관없이 연결한 쪽 주소로 센다", func(t *testing.T) {
 		l, _ := newTestLimiter()
-		stream := streams(t, &policy.Server{Courier: &fakeCourier{}, Limiter: l})
+		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: *l})
 		for i := range policy.DefaultLimits.PerIP {
 			if resp := exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113."+strconv.Itoa(i), true)); resp.GetRequestHeaders() == nil {
 				t.Fatalf("%d번째를 거절함: %v", i+1, resp)
@@ -187,8 +188,8 @@ func TestProcessLimitBodyAndWindow(t *testing.T) {
 		}
 		assertRateLimited(t, exchange(t, s, requestBody(`{"method":`)))
 	})
-	t.Run("Limiter가 없으면 같은 IP의 61번째 POST도 넘긴다", func(t *testing.T) {
-		stream := streams(t, &policy.Server{Courier: &fakeCourier{}})
+	t.Run("Counter가 없으면 같은 IP의 61번째 POST도 넘긴다", func(t *testing.T) {
+		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}})
 		exhaust(t, stream, "203.0.113.1")
 		if resp := exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113.1", true)); resp.GetRequestHeaders() == nil {
 			t.Fatalf("거절함: %v", resp)
@@ -196,7 +197,7 @@ func TestProcessLimitBodyAndWindow(t *testing.T) {
 	})
 	t.Run("POST 한도에 닿은 IP도 60초가 지나면 다시 60번 넘긴다", func(t *testing.T) {
 		l, c := newTestLimiter()
-		stream := streams(t, &policy.Server{Courier: &fakeCourier{}, Limiter: l})
+		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: *l})
 		exhaust(t, stream, "203.0.113.1")
 		c.t = c.t.Add(policy.DefaultLimits.Window)
 		exhaust(t, stream, "203.0.113.1")
@@ -230,7 +231,7 @@ func captureLog(t *testing.T) *bytes.Buffer {
 func TestProcessConfiguredLimits(t *testing.T) {
 	s, _ := newTestStore()
 	limits := policy.Limits{PerIP: 2, PerIdentifier: 1, PerIdentity: 1, Window: 10 * time.Second}
-	stream := streams(t, &policy.Server{Courier: &fakeCourier{}, Limiter: policy.NewSubmitLimiter(s, limits), ClientIPHeader: testClientIPHeader})
+	stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: policy.Rules{Counter: s, Limits: limits}, ClientIPHeader: testClientIPHeader})
 	t.Run("IP별 허용 횟수를 2로 설정하면 세 번째 POST는 집계 기간과 허용 횟수를 담은 429로 답한다", func(t *testing.T) {
 		for i := range 2 {
 			if resp := exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113.1", true)); resp.GetRequestHeaders() == nil {
@@ -257,7 +258,7 @@ func TestProcessConfiguredLimits(t *testing.T) {
 	})
 	t.Run("identity별 허용 횟수를 1로 설정하면 같은 identity의 두 번째 설정 제출은 429로 답한다", func(t *testing.T) {
 		store, _ := newTestStore()
-		settings := newSettingsServer(t, &fakeWhoami{sessions: map[string]string{"st": recoverySession}}, policy.NewSubmitLimiter(store, limits))
+		settings := newSettingsServer(t, &fakeWhoami{sessions: map[string]string{"st": recoverySession}}, &policy.Rules{Counter: store, Limits: limits})
 		assertPassed(t, settingsSubmit(t, settings(), "POST", settingsPath, jsonType, "st", passwordChange))
 		if resp := settingsSubmit(t, settings(), "POST", settingsPath, jsonType, "st", passwordChange); resp.GetImmediateResponse().GetStatus().GetCode() != 429 {
 			t.Fatalf("두 번째 제출 응답: %v", resp)
@@ -279,7 +280,7 @@ func assertLimitStoreUnavailable(t *testing.T, resp *extprocv3.ProcessingRespons
 func TestProcessLimitStoreError(t *testing.T) {
 	t.Run("저장소가 오류를 돌려주면 POST를 Kratos로 넘기지 않고 502로 답하며 로그를 한 줄 남긴다", func(t *testing.T) {
 		store := &failingStore{fails: func(string) bool { return true }}
-		stream := streams(t, &policy.Server{Courier: &fakeCourier{}, Limiter: policy.NewSubmitLimiter(store, policy.DefaultLimits)})
+		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: policy.Rules{Counter: store, Limits: policy.DefaultLimits}})
 		logged := captureLog(t)
 		assertLimitStoreUnavailable(t, exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113.1", true)), logged)
 		if store.calls != 1 {
@@ -288,14 +289,14 @@ func TestProcessLimitStoreError(t *testing.T) {
 	})
 	t.Run("식별자를 셀 때 저장소가 오류를 돌려주면 로그인 제출을 본문을 받은 뒤 502로 답하며 로그를 한 줄 남긴다", func(t *testing.T) {
 		store := &failingStore{fails: func(key string) bool { return strings.Contains(key, " identifier ") }}
-		stream := streams(t, &policy.Server{Courier: &fakeCourier{}, Limiter: policy.NewSubmitLimiter(store, policy.DefaultLimits)})
+		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: policy.Rules{Counter: store, Limits: policy.DefaultLimits}})
 		logged := captureLog(t)
 		resp := submitBody(t, stream(), "POST", "/identity/self-service/login?flow=a", jsonType, `{"method":"password","identifier":"a@example.com"}`)
 		assertLimitStoreUnavailable(t, resp, logged)
 	})
 	t.Run("저장소가 받으면 제출을 넘긴다", func(t *testing.T) {
 		store := &failingStore{fails: func(string) bool { return false }}
-		stream := streams(t, &policy.Server{Courier: &fakeCourier{}, Limiter: policy.NewSubmitLimiter(store, policy.DefaultLimits)})
+		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: policy.Rules{Counter: store, Limits: policy.DefaultLimits}})
 		if resp := exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113.1", true)); resp.GetRequestHeaders() == nil {
 			t.Fatalf("거절함: %v", resp)
 		}
@@ -312,12 +313,12 @@ func loginFrom(t *testing.T, stream func() extprocv3.ExternalProcessor_ProcessCl
 	return exchange(t, s, requestBody(body))
 }
 
-// newIdentifierLimitStreams는 testClientIPHeader로 클라이언트 주소를 읽고 제출을 세는 Server를 띄우고, 그 Limiter의 시계를
+// newIdentifierLimitStreams는 testClientIPHeader로 클라이언트 주소를 읽고 제출을 세는 Server를 띄우고, 그 Counter의 시계를
 // 돌려준다.
 func newIdentifierLimitStreams(t *testing.T) (func() extprocv3.ExternalProcessor_ProcessClient, *clock) {
 	t.Helper()
 	l, c := newTestLimiter()
-	return streams(t, &policy.Server{Courier: &fakeCourier{}, Limiter: l, ClientIPHeader: testClientIPHeader}), c
+	return streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: *l, ClientIPHeader: testClientIPHeader}), c
 }
 
 // passedBody는 본문 단계에서 거절하지 않고 넘겼는지 답한다.

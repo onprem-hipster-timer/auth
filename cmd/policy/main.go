@@ -9,7 +9,7 @@
 // envvar.Consent다. 값을 사용할 수 없으면 종료 코드 1로 종료한다.
 //
 // policy config는 서버를 실행하지 않고 환경 변수로 읽은 Envoy 설정과 Kratos 추가 설정을 configDir/envoy.json,
-// configDir/kratos.json에 쓰고 종료한다. 쓰기 전에 envvar.Policy를 서버 시작과 같은 함수(policy.ServerFromEnv)로 검사하고,
+// configDir/kratos.json에 쓰고 종료한다. 쓰기 전에 envvar.Policy를 서버 시작과 같은 함수(extproc.ServerFromEnv)로 검사하고,
 // Kratos, Hydra가 읽는 값 중 실행되지 않는 값(checkServiceEnv)과 승인 서비스의 envvar.Consent도 검사한다. 값 하나라도 사용할 수 없으면 파일을 쓰지 않고
 // 종료 코드 1로 종료한다.
 package main
@@ -24,9 +24,9 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/consent"
 	"github.com/onprem-hipster-timer/auth/internal/envoyconfig"
+	"github.com/onprem-hipster-timer/auth/internal/extproc"
 	"github.com/onprem-hipster-timer/auth/internal/kratosconfig"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
-	"github.com/onprem-hipster-timer/auth/internal/policy"
 	"github.com/onprem-hipster-timer/auth/internal/whoami"
 )
 
@@ -46,13 +46,13 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	settings, err := policy.ServerFromEnv()
+	settings, err := extproc.ServerFromEnv()
 	if err != nil {
 		log.Fatal(err)
 	}
 	kratosURL := "http://" + net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort))
-	settings.Sessions = whoami.New(kratosURL)
-	server := policy.NewGRPCServer(settings)
+	settings.Rules.Sessions = whoami.New(kratosURL)
+	server := extproc.NewGRPCServer(settings)
 	log.Fatal(server.Serve(lis))
 }
 
@@ -62,7 +62,7 @@ const configDir = "/config"
 // writeConfig는 Envoy 설정을 dir/envoy.json에, Kratos 추가 설정을 dir/kratos.json에 쓴다. 모든 값을 검사한 뒤에 쓰고,
 // 같은 디렉터리의 임시 파일에 쓴 뒤 이름을 바꿔 읽는 쪽이 쓰는 중인 파일을 읽지 않게 한다.
 func writeConfig(dir string) error {
-	if _, err := policy.ServerFromEnv(); err != nil {
+	if _, err := extproc.ServerFromEnv(); err != nil {
 		return err
 	}
 	if err := checkServiceEnv(); err != nil {

@@ -1,4 +1,4 @@
-package policytest
+package extproctest
 
 import (
 	"net/http"
@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
-	typev3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
 
+	"github.com/onprem-hipster-timer/auth/internal/extproc"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 	"github.com/onprem-hipster-timer/auth/internal/whoami"
 )
@@ -21,11 +21,16 @@ const (
 )
 
 // newSettingsServer는 whoami를 Kratos로 쓰는 Server를 띄워 스트림을 여는 함수를 돌려준다.
-func newSettingsServer(t *testing.T, kratos *fakeWhoami, limiter *policy.SubmitLimiter) func() extprocv3.ExternalProcessor_ProcessClient {
+func newSettingsServer(t *testing.T, kratos *fakeWhoami, limiter *policy.Rules) func() extprocv3.ExternalProcessor_ProcessClient {
 	t.Helper()
 	httpServer := httptest.NewServer(kratos)
 	t.Cleanup(httpServer.Close)
-	return streams(t, &policy.Server{Courier: &fakeCourier{}, Limiter: limiter, Sessions: whoami.New(httpServer.URL)})
+	server := &extproc.Server{Courier: &fakeCourier{}}
+	if limiter != nil {
+		server.Rules = *limiter
+	}
+	server.Rules.Sessions = whoami.New(httpServer.URL)
+	return streams(t, server)
 }
 
 // settingsSubmit은 token과 함께 설정 제출 하나를 보내고 그 답을 돌려준다.
@@ -47,7 +52,7 @@ func settingsSubmit(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClie
 
 func assertForbidden(t *testing.T, resp *extprocv3.ProcessingResponse) {
 	t.Helper()
-	assertResponse(t, resp, policy.Response{Status: typev3.StatusCode_Forbidden, Body: `{"error":{"id":"settings_require_email_recovery",` +
+	assertResponse(t, resp, policy.Response{Status: http.StatusForbidden, Body: `{"error":{"id":"settings_require_email_recovery",` +
 		`"code":403,"status":"Forbidden","reason":"비밀번호는 메일로 받은 코드로 본인 확인을 마친 뒤에만 바꿀 수 있습니다."}}`})
 }
 
@@ -185,7 +190,7 @@ func TestProcessSettingsWhoami(t *testing.T) {
 	t.Run("Kratos에 닿지 않으면 502로 답한다", func(t *testing.T) {
 		httpServer := httptest.NewServer(http.NotFoundHandler())
 		httpServer.Close()
-		stream := streams(t, &policy.Server{Courier: &fakeCourier{}, Sessions: whoami.New(httpServer.URL)})()
+		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: policy.Rules{Sessions: whoami.New(httpServer.URL)}})()
 		resp := settingsSubmit(t, stream, "POST", settingsPath, jsonType, "st", passwordChange)
 		if resp.GetImmediateResponse().GetStatus().GetCode() != 502 || string(resp.GetImmediateResponse().GetBody()) != `{"detail":"Authentication service unavailable"}` {
 			t.Fatalf("응답: %v", resp)
@@ -217,7 +222,7 @@ func TestProcessSettingsRequests(t *testing.T) {
 		httpServer := httptest.NewServer(kratos)
 		t.Cleanup(httpServer.Close)
 		courier := &fakeCourier{}
-		stream := streams(t, &policy.Server{Courier: courier, Sessions: whoami.New(httpServer.URL)})()
+		stream := streams(t, &extproc.Server{Courier: courier, Rules: policy.Rules{Sessions: whoami.New(httpServer.URL)}})()
 		assertPassed(t, settingsSubmit(t, stream, "POST", settingsPath, jsonType, "st", passwordChange))
 		exchange(t, stream, responseHeaders("200"))
 		if courier.count() != 1 {
@@ -253,7 +258,7 @@ func TestProcessSettingsRuleOrder(t *testing.T) {
 	})
 }
 
-// newSettingsLimitStreams는 sessions로 답하는 whoami와 제출을 세는 Server를 띄우고, 그 Limiter의 시계를 돌려준다.
+// newSettingsLimitStreams는 sessions로 답하는 whoami와 제출을 세는 Server를 띄우고, 그 Counter의 시계를 돌려준다.
 func newSettingsLimitStreams(t *testing.T, sessions map[string]string) (func() extprocv3.ExternalProcessor_ProcessClient, *clock) {
 	t.Helper()
 	l, c := newTestLimiter()

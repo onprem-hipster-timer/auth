@@ -1,4 +1,4 @@
-package policytest
+package extproctest
 
 import (
 	"net/http"
@@ -11,8 +11,8 @@ import (
 	"time"
 
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
-	typev3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
 
+	"github.com/onprem-hipster-timer/auth/internal/extproc"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 	"github.com/onprem-hipster-timer/auth/internal/turnstile"
 	"github.com/onprem-hipster-timer/auth/internal/whoami"
@@ -28,14 +28,19 @@ func assertAddressNotAccepted(t *testing.T, resp *extprocv3.ProcessingResponse) 
 }
 
 // newGuestStreams는 sv를 siteverify로 쓰고 게스트 규칙을 켠 Server를 띄운다.
-func newGuestStreams(t *testing.T, sv *siteverify, limiter *policy.SubmitLimiter) func() extprocv3.ExternalProcessor_ProcessClient {
+func newGuestStreams(t *testing.T, sv *siteverify, limiter *policy.Rules) func() extprocv3.ExternalProcessor_ProcessClient {
 	t.Helper()
-	return streams(t, &policy.Server{Courier: &fakeCourier{}, Limiter: limiter, Guest: &policy.Guest{SchemaID: "guest", Turnstile: newTurnstile(t, sv, testSecret)}})
+	server := &extproc.Server{Courier: &fakeCourier{}}
+	if limiter != nil {
+		server.Rules = *limiter
+	}
+	server.Rules.Guest = &policy.Guest{SchemaID: "guest", Turnstile: newTurnstile(t, sv, testSecret)}
+	return streams(t, server)
 }
 
 func assertGuestVerificationFailed(t *testing.T, resp *extprocv3.ProcessingResponse) {
 	t.Helper()
-	assertResponse(t, resp, policy.Response{Status: typev3.StatusCode_Forbidden, Body: `{"error":{"id":"guest_verification_failed","code":403,` +
+	assertResponse(t, resp, policy.Response{Status: http.StatusForbidden, Body: `{"error":{"id":"guest_verification_failed","code":403,` +
 		`"status":"Forbidden","reason":"확인을 통과하지 못했습니다. 다시 시도하세요."}}`})
 }
 
@@ -173,7 +178,7 @@ func TestProcessGuestAddressRuleOrder(t *testing.T) {
 	})
 	t.Run("IP별 허용 횟수를 초과한 게스트 주소 복구 제출은 429로 응답한다", func(t *testing.T) {
 		l, _ := newTestLimiter()
-		stream := streams(t, &policy.Server{Courier: &fakeCourier{}, Limiter: l})
+		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: *l})
 		for range 60 {
 			exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113.1", true))
 		}
@@ -181,7 +186,7 @@ func TestProcessGuestAddressRuleOrder(t *testing.T) {
 	})
 	t.Run("게스트 주소로 거절한 제출도 같은 식별자로 세어 6번째는 허용 횟수 5의 429로 응답한다", func(t *testing.T) {
 		l, _ := newTestLimiter()
-		stream := streams(t, &policy.Server{Courier: &fakeCourier{}, Limiter: l})
+		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: *l})
 		for range 5 {
 			assertAddressNotAccepted(t, loginFrom(t, stream, "/identity/self-service/recovery?flow=a", "203.0.113.1", `{"method":"code","email":"x@guest.invalid"}`))
 		}
@@ -192,7 +197,7 @@ func TestProcessGuestAddressRuleOrder(t *testing.T) {
 	})
 	t.Run("게스트 주소로 거절한 제출도 IP로 세어 60번 거절한 뒤 61번째는 허용 횟수 60의 429로 응답한다", func(t *testing.T) {
 		l, _ := newTestLimiter()
-		stream := streams(t, &policy.Server{Courier: &fakeCourier{}, Limiter: l})
+		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: *l})
 		for i := range 60 {
 			// 같은 식별자의 허용 횟수를 초과하지 않게 주소를 바꾼다
 			assertAddressNotAccepted(t, loginFrom(t, stream, "/identity/self-service/recovery?flow=a", "203.0.113.1", `{"method":"code","email":"x`+strconv.Itoa(i)+`@guest.invalid"}`))
@@ -278,7 +283,7 @@ func TestProcessGuestLoginSiteverify(t *testing.T) {
 	t.Run("siteverify에 닿지 않으면 503으로 답한다", func(t *testing.T) {
 		server := httptest.NewServer(http.NotFoundHandler())
 		server.Close()
-		stream := streams(t, &policy.Server{Courier: &fakeCourier{}, Guest: &policy.Guest{SchemaID: "guest", Turnstile: turnstile.New(server.URL, testSecret)}})()
+		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: policy.Rules{Guest: &policy.Guest{SchemaID: "guest", Turnstile: turnstile.New(server.URL, testSecret)}}})()
 		if resp := submitWith(t, stream, "POST", loginPath, jsonType, guestPassword(guestHandle), "x-turnstile-token", "t"); resp.GetImmediateResponse().GetStatus().GetCode() != 503 {
 			t.Fatalf("응답: %v", resp)
 		}
@@ -523,13 +528,17 @@ const (
 
 // newGuestSettingsStreams는 kratos를 whoami로, sv를 siteverify로 쓰고 schemaID로 게스트 규칙을 켠 Server를 띄운다.
 // schemaID가 비면 게스트 규칙을 끈다.
-func newGuestSettingsStreams(t *testing.T, kratos *fakeWhoami, sv *siteverify, limiter *policy.SubmitLimiter, schemaID string) func() extprocv3.ExternalProcessor_ProcessClient {
+func newGuestSettingsStreams(t *testing.T, kratos *fakeWhoami, sv *siteverify, limiter *policy.Rules, schemaID string) func() extprocv3.ExternalProcessor_ProcessClient {
 	t.Helper()
 	httpServer := httptest.NewServer(kratos)
 	t.Cleanup(httpServer.Close)
-	server := &policy.Server{Courier: &fakeCourier{}, Limiter: limiter, Sessions: whoami.New(httpServer.URL)}
+	server := &extproc.Server{Courier: &fakeCourier{}}
+	if limiter != nil {
+		server.Rules = *limiter
+	}
+	server.Rules.Sessions = whoami.New(httpServer.URL)
 	if schemaID != "" {
-		server.Guest = &policy.Guest{SchemaID: schemaID, Turnstile: newTurnstile(t, sv, testSecret)}
+		server.Rules.Guest = &policy.Guest{SchemaID: schemaID, Turnstile: newTurnstile(t, sv, testSecret)}
 	}
 	return streams(t, server)
 }
@@ -542,7 +551,7 @@ func sessionSubmit(t *testing.T, stream func() extprocv3.ExternalProcessor_Proce
 
 func assertHandleImmutable(t *testing.T, resp *extprocv3.ProcessingResponse) {
 	t.Helper()
-	assertResponse(t, resp, policy.Response{Status: typev3.StatusCode_Forbidden, Body: `{"error":{"id":"guest_handle_immutable","code":403,` +
+	assertResponse(t, resp, policy.Response{Status: http.StatusForbidden, Body: `{"error":{"id":"guest_handle_immutable","code":403,` +
 		`"status":"Forbidden","reason":"게스트 계정의 handle은 변경할 수 없습니다."}}`})
 }
 
@@ -617,7 +626,7 @@ func TestProcessGuestSettingsSession(t *testing.T) {
 	t.Run("Kratos에 닿지 않으면 profile 제출은 502로 답한다", func(t *testing.T) {
 		httpServer := httptest.NewServer(http.NotFoundHandler())
 		httpServer.Close()
-		stream := streams(t, &policy.Server{Courier: &fakeCourier{}, Sessions: whoami.New(httpServer.URL), Guest: &policy.Guest{SchemaID: "guest", Turnstile: newTurnstile(t, &siteverify{}, testSecret)}})
+		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: policy.Rules{Sessions: whoami.New(httpServer.URL), Guest: &policy.Guest{SchemaID: "guest", Turnstile: newTurnstile(t, &siteverify{}, testSecret)}}})
 		if resp := sessionSubmit(t, stream, jsonType, guestRename, "x-turnstile-token", "t"); resp.GetImmediateResponse().GetStatus().GetCode() != 502 {
 			t.Fatalf("응답: %v", resp)
 		}

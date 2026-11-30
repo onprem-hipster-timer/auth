@@ -12,12 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/onprem-hipster-timer/auth/internal/extproc"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/mailhook"
-	"github.com/onprem-hipster-timer/auth/internal/policy"
-	"github.com/onprem-hipster-timer/auth/internal/ratelimit"
-	"github.com/onprem-hipster-timer/auth/internal/turnstile"
-	"github.com/onprem-hipster-timer/auth/internal/whoami"
 )
 
 const (
@@ -200,20 +197,18 @@ func startKratosPolicy(t *testing.T) (*lines, *siteverify) {
 	t.Helper()
 	startConsent(t)
 	access := &lines{}
-	sv, verifyURL := newSiteverify(t)
-	policyServer := policy.NewGRPCServer(&policy.Server{
+	turnstile, verifyURL := newSiteverify(t)
+	policyServer := extproc.NewGRPCServer(&extproc.Server{
 		Courier:        &mailhook.Hook{},
-		Limiter:        policy.NewSubmitLimiter(ratelimit.NewMemoryStore(), policy.DefaultLimits),
-		Sessions:       whoami.New("http://127.0.0.1:" + strconv.Itoa(layout.KratosPort)),
+		Rules:          policyRules(verifyURL),
 		AccessLog:      access,
-		Guest:          &policy.Guest{SchemaID: "guest", Turnstile: turnstile.New(verifyURL, "integration-secret")},
 		ClientIPHeader: "x-client-ip",
 	})
 	policyListener := listen(t, layout.PolicyPort)
 	go func() { _ = policyServer.Serve(policyListener) }()
 	t.Cleanup(policyServer.Stop)
 	waitForEnvoy(t, "/identity/health/ready")
-	return access, sv
+	return access, turnstile
 }
 
 // memberEmail은 실행마다 다른 회원 이메일이다.

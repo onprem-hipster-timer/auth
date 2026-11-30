@@ -1,7 +1,10 @@
 package policy
 
 import (
+	"context"
 	"encoding/json/v2"
+	"log"
+	"net/http"
 	"strings"
 
 	"github.com/onprem-hipster-timer/auth/internal/layout"
@@ -11,6 +14,37 @@ import (
 var accessEvents = map[string]string{
 	layout.LoginSubmitPath:        "login",
 	layout.RegistrationSubmitPath: "registration",
+}
+
+// AccessEvent는 Kratos가 답하면 접근 기록을 남길 요청(로그인·가입 POST)의 이벤트다. 남기지 않을 요청이면 빈 값이다.
+func (req *Request) AccessEvent() string {
+	if req.Method != http.MethodPost {
+		return ""
+	}
+	return accessEvents[newRequest(req).submitPath]
+}
+
+// AccessIdentity는 접근 기록을 남길 요청에 Kratos가 답한 응답(상태 status, Set-Cookie 값 setCookies, 본문 body)에서 기록에
+// 남길 identity id다. 빈 값이면 남기지 않는다.
+//
+//   - 200: 응답 본문의 identity id(responseIdentityID)
+//   - 422 browser_location_change_required이고 응답에 Set-Cookie가 있으면: 그 쿠키로 Sessions가 찾은 세션의 identity id.
+//     Kratos에 닿지 않으면 로그만 남긴다
+//
+// 그 밖의 응답이나 identity id가 없는 응답은 빈 값이다.
+func (rules *Rules) AccessIdentity(ctx context.Context, status string, setCookies []string, body []byte) string {
+	switch {
+	case status == "200":
+		return responseIdentityID(body)
+	case status == "422" && browserLocationChange(body) && len(setCookies) > 0:
+		session, err := rules.Sessions.Session(ctx, "", cookieHeader(setCookies))
+		if err != nil {
+			log.Printf("Kratos 공개 API에 닿지 않음: %v", err)
+			return ""
+		}
+		return sessionIdentityID(session)
+	}
+	return ""
 }
 
 // responseIdentityID는 Kratos 로그인·가입 응답의 identity id(session.identity.id, 없으면 identity.id)다.

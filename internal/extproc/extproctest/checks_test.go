@@ -1,4 +1,4 @@
-package policytest
+package extproctest
 
 import (
 	"strings"
@@ -7,7 +7,7 @@ import (
 	extprocconfigv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 
-	"github.com/onprem-hipster-timer/auth/internal/policy"
+	"github.com/onprem-hipster-timer/auth/internal/extproc"
 )
 
 func TestProcessQuery(t *testing.T) {
@@ -107,7 +107,7 @@ func TestProcessRuleOrder(t *testing.T) {
 	})
 	t.Run("한도를 넘은 제출은 식별자 규칙에도 걸려도 429로 답한다", func(t *testing.T) {
 		l, _ := newTestLimiter()
-		stream := streams(t, &policy.Server{Courier: &fakeCourier{}, Limiter: l})
+		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: *l})
 		for range 60 {
 			exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113.1", true))
 		}

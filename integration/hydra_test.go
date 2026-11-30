@@ -20,6 +20,7 @@ import (
 
 	"google.golang.org/grpc"
 
+	"github.com/onprem-hipster-timer/auth/internal/extproc"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/mailhook"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
@@ -97,7 +98,7 @@ func verifyRS256(token string, keys []map[string]any, out any) error {
 // startHydraPolicy는 규칙을 켜지 않은 policy 서비스를 띄우고 그 gRPC 서버를 반환한다. 테스트가 끝나면 멈춘다.
 func startHydraPolicy(t *testing.T) *grpc.Server {
 	t.Helper()
-	policyServer := policy.NewGRPCServer(&policy.Server{Courier: &mailhook.Hook{}, Limiter: policy.NewSubmitLimiter(ratelimit.NewMemoryStore(), policy.DefaultLimits)})
+	policyServer := extproc.NewGRPCServer(&extproc.Server{Courier: &mailhook.Hook{}, Rules: policy.Rules{Counter: ratelimit.NewMemoryStore(), Limits: policy.DefaultLimits}})
 	policyListener := listen(t, layout.PolicyPort)
 	go func() { _ = policyServer.Serve(policyListener) }()
 	t.Cleanup(policyServer.Stop)

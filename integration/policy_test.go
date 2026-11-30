@@ -16,6 +16,7 @@ import (
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 	"google.golang.org/grpc"
 
+	"github.com/onprem-hipster-timer/auth/internal/extproc"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 	"github.com/onprem-hipster-timer/auth/internal/ratelimit"
@@ -200,7 +201,7 @@ type policyEnv struct {
 	mail                                     *courier
 	access                                   *lines
 	turnstile                                *siteverify
-	policy                                   *policy.Server
+	policy                                   *extproc.Server
 	policyServer                             *grpc.Server
 	// processStreams는 policy 서비스가 받은 ext_proc 스트림 수다
 	processStreams atomic.Int64
@@ -217,12 +218,10 @@ func startPolicy(t *testing.T) *policyEnv {
 
 	sv, verifyURL := newSiteverify(t)
 	env.turnstile = sv
-	env.policy = &policy.Server{
+	env.policy = &extproc.Server{
 		Courier:        env.mail,
-		Limiter:        policy.NewSubmitLimiter(ratelimit.NewMemoryStore(), policy.DefaultLimits),
-		Sessions:       whoami.New("http://127.0.0.1:" + strconv.Itoa(layout.KratosPort)),
+		Rules:          policyRules(verifyURL),
 		AccessLog:      env.access,
-		Guest:          &policy.Guest{SchemaID: "guest", Turnstile: turnstile.New(verifyURL, "integration-secret")},
 		ClientIPHeader: "x-client-ip",
 	}
 	env.servePolicy(t)
@@ -232,10 +231,21 @@ func startPolicy(t *testing.T) *policyEnv {
 	return env
 }
 
+// policyRules는 통합 테스트의 policy 서비스가 쓰는 규칙이다. 제출은 기본 한도로 세고, 세션은 layout.KratosPort의 Kratos에서
+// 찾고, 게스트 규칙의 토큰은 verifyURL의 siteverify로 확인한다.
+func policyRules(verifyURL string) policy.Rules {
+	return policy.Rules{
+		Counter:  ratelimit.NewMemoryStore(),
+		Limits:   policy.DefaultLimits,
+		Sessions: whoami.New("http://127.0.0.1:" + strconv.Itoa(layout.KratosPort)),
+		Guest:    &policy.Guest{SchemaID: "guest", Turnstile: turnstile.New(verifyURL, "integration-secret")},
+	}
+}
+
 // servePolicy는 env.policy로 policy 서비스를 띄운다. 테스트가 끝나면 멈춘다.
 func (env *policyEnv) servePolicy(t *testing.T) {
 	t.Helper()
-	env.policyServer = policy.NewGRPCServer(env.policy, grpc.ChainStreamInterceptor(env.countProcessStreams, delayHeadersAnswer))
+	env.policyServer = extproc.NewGRPCServer(env.policy, grpc.ChainStreamInterceptor(env.countProcessStreams, delayHeadersAnswer))
 	lis := listen(t, layout.PolicyPort)
 	go func() { _ = env.policyServer.Serve(lis) }()
 	t.Cleanup(env.policyServer.Stop)

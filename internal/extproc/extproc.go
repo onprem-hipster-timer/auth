@@ -1,4 +1,4 @@
-package policy
+package extproc
 
 import (
 	"strconv"
@@ -7,6 +7,8 @@ import (
 	extprocconfigv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 	typev3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
+
+	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
 // headerValue는 key 헤더를 value로 설정하는 값이다. Envoy는 값을 raw_value로 읽는다.
@@ -25,6 +27,15 @@ func immediate(
 			Body:    []byte(body),
 		},
 	}}
+}
+
+// refusalResponse는 요청을 Kratos로 전달하지 않고 refusal의 상태, 헤더, 본문으로 바로 응답하는 메시지다.
+func refusalResponse(refusal *policy.Refusal) *extprocv3.ProcessingResponse {
+	headers := make([]*corev3.HeaderValueOption, 0, len(refusal.Headers))
+	for _, h := range refusal.Headers {
+		headers = append(headers, headerValue(h.Name, h.Value))
+	}
+	return immediate(typev3.StatusCode(refusal.Status), refusal.Body, headers...)
 }
 
 // continueRequestHeaders는 요청 헤더에 common을 적용하고 mode로 다음 단계를 설정해 계속 진행하는 메시지다.

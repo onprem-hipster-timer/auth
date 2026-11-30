@@ -1,4 +1,4 @@
-package policytest
+package extproctest
 
 import (
 	"bytes"
@@ -13,6 +13,7 @@ import (
 	extprocconfigv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 
+	"github.com/onprem-hipster-timer/auth/internal/extproc"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 	"github.com/onprem-hipster-timer/auth/internal/whoami"
 )
@@ -108,7 +109,7 @@ func TestProcessAccessRecordLogged(t *testing.T) {
 	for _, l := range logged {
 		t.Run("POST "+l.path+"에 Kratos가 200으로 답하면 응답을 바꾸지 않고 "+l.identityID+"의 "+l.event+" 기록을 한 줄 남긴다", func(t *testing.T) {
 			out := &syncBuffer{}
-			stream := streams(t, &policy.Server{Courier: &fakeCourier{}, AccessLog: out, ClientIPHeader: testClientIPHeader})()
+			stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, AccessLog: out, ClientIPHeader: testClientIPHeader})()
 			resp := answer(t, stream, "POST", l.path, "200", l.body)
 			if resp.GetResponseBody() == nil || resp.GetResponseBody().GetResponse() != nil {
 				t.Fatalf("응답을 바꿈: %v", resp)
@@ -144,7 +145,7 @@ func TestProcessAccessRecordNotLogged(t *testing.T) {
 	for _, n := range notLogged {
 		t.Run(n.name+" 응답은 기록을 남기지 않고 본문을 바꾸지 않는다", func(t *testing.T) {
 			out := &syncBuffer{}
-			stream := streams(t, &policy.Server{Courier: &fakeCourier{}, AccessLog: out, ClientIPHeader: testClientIPHeader})()
+			stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, AccessLog: out, ClientIPHeader: testClientIPHeader})()
 			if resp := answer(t, stream, n.method, n.path, n.status, n.body); resp != nil && (resp.GetResponseBody() == nil || resp.GetResponseBody().GetResponse() != nil) {
 				t.Fatalf("응답을 바꿈: %v", resp)
 			}
@@ -155,7 +156,7 @@ func TestProcessAccessRecordNotLogged(t *testing.T) {
 	}
 	t.Run("버퍼 한도를 넘어 일부만 온 200 로그인 응답 본문은 기록을 남기지 않고 바꾸지 않는다", func(t *testing.T) {
 		out := &syncBuffer{}
-		stream := streams(t, &policy.Server{Courier: &fakeCourier{}, AccessLog: out, ClientIPHeader: testClientIPHeader})()
+		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, AccessLog: out, ClientIPHeader: testClientIPHeader})()
 		exchange(t, stream, fromIP("POST", "/identity/self-service/login?flow=a", formType, "203.0.113.9", true))
 		exchange(t, stream, responseHeaders("200"))
 		resp := exchange(t, stream, responseBody(loginResponse, false))
@@ -213,7 +214,7 @@ func newHandOffServer(t *testing.T, kratos http.Handler, out *syncBuffer) extpro
 	t.Helper()
 	httpServer := httptest.NewServer(kratos)
 	t.Cleanup(httpServer.Close)
-	return streams(t, &policy.Server{Courier: &fakeCourier{}, AccessLog: out, ClientIPHeader: testClientIPHeader, Sessions: whoami.New(httpServer.URL)})()
+	return streams(t, &extproc.Server{Courier: &fakeCourier{}, AccessLog: out, ClientIPHeader: testClientIPHeader, Rules: policy.Rules{Sessions: whoami.New(httpServer.URL)}})()
 }
 
 func TestProcessAccessRecordHandOff(t *testing.T) {
@@ -262,7 +263,7 @@ func TestProcessAccessRecordHandOff(t *testing.T) {
 		httpServer := httptest.NewServer(http.NotFoundHandler())
 		httpServer.Close()
 		out := &syncBuffer{}
-		stream := streams(t, &policy.Server{Courier: &fakeCourier{}, AccessLog: out, Sessions: whoami.New(httpServer.URL)})()
+		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, AccessLog: out, Rules: policy.Rules{Sessions: whoami.New(httpServer.URL)}})()
 		resp := answerWithCookies(t, stream, "422", handOffSetCookies, handOffBody)
 		if resp.GetResponseBody() == nil || resp.GetResponseBody().GetResponse() != nil || len(out.lines(t)) != 0 {
 			t.Fatalf("응답 %v, 기록 %v", resp, out.lines(t))

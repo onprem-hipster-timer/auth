@@ -6,12 +6,10 @@ import (
 	"net/http"
 	"strings"
 
-	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
-
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
-// Guest는 게스트 규칙의 설정이다. Server.Guest가 nil이면 게스트 규칙이 꺼져 있다(GUEST_ENABLED=false).
+// Guest는 게스트 규칙의 설정이다. Rules.Guest가 nil이면 게스트 규칙이 꺼져 있다(GUEST_ENABLED=false).
 type Guest struct {
 	// SchemaID는 Kratos의 게스트 identity schema id다(KRATOS_GUEST_SCHEMA_ID)
 	SchemaID  string
@@ -24,11 +22,8 @@ type TokenVerifier interface {
 	Verify(ctx context.Context, token string) (bool, error)
 }
 
-// 게스트 제출의 Turnstile 토큰을 담는 요청 헤더와 그 길이 상한.
-const (
-	turnstileTokenHeader    = "x-turnstile-token"
-	TurnstileTokenMaxLength = 2048
-)
+// TurnstileTokenMaxLength는 게스트 제출의 Turnstile 토큰(X-Turnstile-Token) 길이 상한이다.
+const TurnstileTokenMaxLength = 2048
 
 // 게스트 로그인 식별자(handle) "<게스트 id>@<이 도메인>"의 도메인.
 const guestHandleDomain = "guest.invalid"
@@ -41,8 +36,8 @@ func isGuestHandle(value any) bool {
 
 // guestLoginRefusal은 Guest가 켜져 있을 때 GET 밖의 로그인 제출의 식별자를 본다. 식별자가 둘 이상이면
 // 400 invalid_request_body로 답하고, 식별자가 게스트 handle이면 r.guest를 켠다.
-func (s *Server) guestLoginRefusal(r *request, body []byte) *extprocv3.ProcessingResponse {
-	if s.Guest == nil || r.method == http.MethodGet || r.submitPath != layout.LoginSubmitPath {
+func (rules *Rules) guestLoginRefusal(r *request, body []byte) *Refusal {
+	if rules.Guest == nil || r.method == http.MethodGet || r.submitPath != layout.LoginSubmitPath {
 		return nil
 	}
 	found, _ := submittedIdentifiers(r.submitPath, r.contentType, body)
@@ -58,14 +53,14 @@ func (s *Server) guestLoginRefusal(r *request, body []byte) *extprocv3.Processin
 //
 //   - 토큰이 없거나 비었거나 2048바이트를 넘거나 통과하지 못하거나 이미 받은 토큰이면 403 guest_verification_failed
 //   - 확인할 수 없으면 503 guest_verification_unavailable
-func (s *Server) turnstileRefusal(ctx context.Context, r *request) *extprocv3.ProcessingResponse {
+func (rules *Rules) turnstileRefusal(ctx context.Context, r *request) *Refusal {
 	if !r.guest || r.submitPath != layout.LoginSubmitPath && r.submitPath != layout.SettingsSubmitPath {
 		return nil
 	}
 	if r.turnstileToken == "" || len(r.turnstileToken) > TurnstileTokenMaxLength {
 		return errorResponse(guestVerifyFailed)
 	}
-	passed, err := s.Guest.Turnstile.Verify(ctx, r.turnstileToken)
+	passed, err := rules.Guest.Turnstile.Verify(ctx, r.turnstileToken)
 	if err != nil {
 		log.Printf("Turnstile 확인 실패: %s %s: %v", r.method, r.submitPath, err)
 		return errorResponse(guestVerifyUnavailable)

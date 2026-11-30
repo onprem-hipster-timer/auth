@@ -4,10 +4,13 @@ import (
 	"context"
 	"log"
 	"net/url"
-
-	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
-	"github.com/onprem-hipster-timer/auth/internal/whoami"
 )
+
+// SessionFinder는 X-Session-Token token과 Cookie 헤더 cookie로 세션을 찾는다(internal/whoami). Session은 Kratos whoami가 답한
+// 세션 JSON이고, 세션이 없으면 nil이다. Kratos에 닿지 않거나 시간 안에 답하지 않으면 err다.
+type SessionFinder interface {
+	Session(ctx context.Context, token, cookie string) (any, error)
+}
 
 // 메일로 받은 복구 코드로 만든 세션의 인증 방법 (whoami의 authentication_methods).
 const emailRecoveryMethod = "code_recovery"
@@ -25,24 +28,24 @@ const emailRecoveryMethod = "code_recovery"
 //   - password: whoami 세션의 authentication_methods 마지막 방법이 code_recovery가 아니면 403
 //     (세션이 없거나 끝났거나 whoami가 JSON 객체가 아닌 경우 포함)
 //   - Kratos에 닿지 않거나 시간 안에 답하지 않으면 502
-func (s *Server) settingsRefusal(
+func (rules *Rules) settingsRefusal(
 	ctx context.Context, r *request, body []byte,
-) (refusal *extprocv3.ProcessingResponse, identityID string, guest bool) {
+) (refusal *Refusal, identityID string, guest bool) {
 	method := submittedMethod(r.contentType, body)
-	guestProfile := method == "profile" && s.Guest != nil
+	guestProfile := method == "profile" && rules.Guest != nil
 	if method != "password" && !guestProfile || r.sessionToken == "" && r.cookie == "" {
 		return errorResponse(settingsForbidden), "", false
 	}
-	session, err := s.Sessions.Session(ctx, r.sessionToken, r.cookie)
+	session, err := rules.Sessions.Session(ctx, r.sessionToken, r.cookie)
 	if err != nil {
 		log.Printf("Kratos 공개 API에 닿지 않음: %v", err)
 		return errorResponse(sessionUnavailable), "", false
 	}
 	if guestProfile {
-		id := whoami.IdentityID(session)
+		id := sessionIdentityID(session)
 		current, hasHandle := sessionHandle(session)
 		switch {
-		case id == "" || !s.guestSession(session) || !hasHandle:
+		case id == "" || !rules.guestSession(session) || !hasHandle:
 			return errorResponse(settingsForbidden), "", false
 		case !sameHandle(current, r.contentType, body):
 			return errorResponse(guestHandleImmutable), "", false
@@ -53,15 +56,23 @@ func (s *Server) settingsRefusal(
 		log.Printf("메일 복구 세션이 아닌 설정 제출을 거절함")
 		return errorResponse(settingsForbidden), "", false
 	}
-	return nil, whoami.IdentityID(session), s.Guest != nil && s.guestSession(session)
+	return nil, sessionIdentityID(session), rules.Guest != nil && rules.guestSession(session)
 }
 
 // guestSession은 whoami 세션의 identity.schema_id가 Guest.SchemaID인지 답한다.
-func (s *Server) guestSession(session any) bool {
+func (rules *Rules) guestSession(session any) bool {
 	top, _ := session.(map[string]any)
 	identity, _ := top["identity"].(map[string]any)
 	schemaID, isString := identity["schema_id"].(string)
-	return isString && schemaID == s.Guest.SchemaID
+	return isString && schemaID == rules.Guest.SchemaID
+}
+
+// sessionIdentityID는 whoami 세션의 identity.id다. 비었거나 문자열이 아니면 빈 값이다.
+func sessionIdentityID(session any) string {
+	top, _ := session.(map[string]any)
+	identity, _ := top["identity"].(map[string]any)
+	id, _ := identity["id"].(string)
+	return id
 }
 
 // sessionHandle은 whoami 세션의 identity.traits.handle이다. 문자열이 아니면 ok가 false다.

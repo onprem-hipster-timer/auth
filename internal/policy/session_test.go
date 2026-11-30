@@ -58,11 +58,11 @@ func TestSettingsRefusal(t *testing.T) {
 	t.Run("whoami가 기다리는 시간 상한을 넘으면 502로 답한다", func(t *testing.T) {
 		kratos := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { time.Sleep(500 * time.Millisecond) }))
 		t.Cleanup(kratos.Close)
-		s := &Server{Sessions: whoami.New(kratos.URL)}
+		rules := &Rules{Sessions: whoami.New(kratos.URL)}
 		r := &request{method: http.MethodPost, submitPath: layout.SettingsSubmitPath, contentType: jsonType, sessionToken: "st"}
 		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 		defer cancel()
-		if resp, _, _ := s.settingsRefusal(ctx, r, []byte(`{"method":"password","password":"New-Pass-123"}`)); resp.GetImmediateResponse().GetStatus().GetCode() != 502 {
+		if resp, _, _ := rules.settingsRefusal(ctx, r, []byte(`{"method":"password","password":"New-Pass-123"}`)); resp == nil || resp.Status != 502 {
 			t.Fatalf("응답: %v", resp)
 		}
 	})

@@ -4,44 +4,63 @@ import (
 	"context"
 	"net/http"
 
-	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
-	typev3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
-
 	"github.com/onprem-hipster-timer/auth/internal/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
 // Response는 Kratos로 넘기지 않고 바로 답하는 응답의 상태와 JSON 본문이다.
 type Response struct {
-	Status typev3.StatusCode
+	Status int
 	Body   string
+}
+
+// Refusal은 거절한 요청에 바로 답하는 응답이다. Headers는 응답에 그 순서대로 설정하는 헤더다.
+type Refusal struct {
+	Response
+	Headers []Header
+}
+
+// Header는 응답 헤더 하나의 소문자 이름과 값이다.
+type Header struct {
+	Name, Value string
+}
+
+// Content-Type 헤더의 소문자 이름.
+const contentTypeHeader = "content-type"
+
+const unreadableBodyJSON = `{"error":{"id":"invalid_request_body","code":400,"status":"Bad Request",` +
+	`"reason":"요청 본문을 읽을 수 없습니다."}}`
+
+// errorResponse는 resp의 상태와 JSON 본문으로 답하는 거절 응답이다.
+func errorResponse(resp Response) *Refusal {
+	return &Refusal{Response: resp, Headers: []Header{{contentTypeHeader, jsonMediaType}}}
 }
 
 // 제출 검사가 답하는 응답. 요청 한도의 본문은 retry_after 자리(%d)를 채워 쓴다.
 var (
-	tooManyRequests        = Response{typev3.StatusCode_TooManyRequests, rateLimitedJSON}
-	invalidRequestBody     = Response{typev3.StatusCode_BadRequest, unreadableBodyJSON}
-	invalidIdentifier      = Response{typev3.StatusCode_BadRequest, invalidIdentifierJSON}
-	addressNotAccepted     = Response{typev3.StatusCode_BadRequest, addressNotAcceptedJSON}
-	settingsForbidden      = Response{typev3.StatusCode_Forbidden, settingsForbiddenJSON}
-	guestHandleImmutable   = Response{typev3.StatusCode_Forbidden, guestHandleImmutableJSON}
-	sessionUnavailable     = Response{typev3.StatusCode_BadGateway, unavailableJSON}
-	limitStoreUnavailable  = Response{typev3.StatusCode_BadGateway, unavailableJSON}
-	guestVerifyFailed      = Response{typev3.StatusCode_Forbidden, guestVerificationFailedJSON}
-	guestVerifyUnavailable = Response{typev3.StatusCode_ServiceUnavailable, guestVerificationUnavailableJSON}
+	tooManyRequests        = Response{http.StatusTooManyRequests, rateLimitedJSON}
+	invalidRequestBody     = Response{http.StatusBadRequest, unreadableBodyJSON}
+	invalidIdentifier      = Response{http.StatusBadRequest, invalidIdentifierJSON}
+	addressNotAccepted     = Response{http.StatusBadRequest, addressNotAcceptedJSON}
+	settingsForbidden      = Response{http.StatusForbidden, settingsForbiddenJSON}
+	guestHandleImmutable   = Response{http.StatusForbidden, guestHandleImmutableJSON}
+	sessionUnavailable     = Response{http.StatusBadGateway, unavailableJSON}
+	limitStoreUnavailable  = Response{http.StatusBadGateway, unavailableJSON}
+	guestVerifyFailed      = Response{http.StatusForbidden, guestVerificationFailedJSON}
+	guestVerifyUnavailable = Response{http.StatusServiceUnavailable, guestVerificationUnavailableJSON}
 )
 
-// CheckStep은 제출 검사(check)의 한 단계다. Requests는 단계가 보는 요청과 하는 일, Responses는 거절할 때 답하는 응답,
+// CheckStep은 제출 검사(Rules.Check)의 한 단계다. Requests는 단계가 보는 요청과 하는 일, Responses는 거절할 때 답하는 응답,
 // Setting은 단계를 켜고 끄는 환경 변수다(nil이면 늘 본다).
 type CheckStep struct {
 	Name      string
 	Requests  string
 	Responses []Response
 	Setting   *envvar.Var
-	refuse    func(s *Server, ctx context.Context, r *request, body *[]byte) *extprocv3.ProcessingResponse
+	refuse    func(rules *Rules, ctx context.Context, r *request, body *[]byte) *Refusal
 }
 
-// CheckSteps는 check가 보는 순서대로 둔 단계다. check는 처음 걸린 단계의 응답으로 답하고, 모두 지나면 본문을 넘긴다.
+// CheckSteps는 Rules.Check가 보는 순서대로 둔 단계다. Rules.Check는 처음 걸린 단계의 응답으로 답하고, 모두 지나면 본문을 넘긴다.
 var CheckSteps = []CheckStep{
 	{
 		Name: "IP별 요청 제한",
@@ -50,11 +69,11 @@ var CheckSteps = []CheckStep{
 			"이 단계를 통과한 요청만 집계하며, 이후 단계에서 거부된 요청도 집계에 포함된다",
 		Responses: []Response{tooManyRequests},
 		Setting:   &envvar.RateLimitEnabled,
-		refuse: func(s *Server, ctx context.Context, r *request, _ *[]byte) *extprocv3.ProcessingResponse {
-			if s.Limiter == nil || !counted(r) {
+		refuse: func(rules *Rules, ctx context.Context, r *request, _ *[]byte) *Refusal {
+			if rules.Counter == nil || !counted(r) {
 				return nil
 			}
-			return s.Limiter.refusal(ctx, r.method+" "+r.clientIP, s.Limiter.limits.PerIP)
+			return rules.limitRefusal(ctx, r.method+" "+r.clientIP, rules.Limits.PerIP)
 		},
 	},
 	{
@@ -62,7 +81,7 @@ var CheckSteps = []CheckStep{
 		Requests: "셀프서비스 제출 경로의 GET 이외 요청. 본문을 JSON 객체나 폼으로 해석할 수 없거나, " +
 			"대소문자만 다른 키가 중복되거나, traits가 객체가 아니면 거부한다",
 		Responses: []Response{invalidRequestBody},
-		refuse: func(_ *Server, _ context.Context, r *request, body *[]byte) *extprocv3.ProcessingResponse {
+		refuse: func(_ *Rules, _ context.Context, r *request, body *[]byte) *Refusal {
 			if r.readsBody() && !readableBody(r.contentType, *body) {
 				return errorResponse(invalidRequestBody)
 			}
@@ -73,7 +92,7 @@ var CheckSteps = []CheckStep{
 		Name:      "식별자 문자",
 		Requests:  "로그인, 회원 가입, 이메일 인증, 계정 복구의 GET 이외 요청. 식별자에 ASCII가 아닌 문자가 있으면 거부한다",
 		Responses: []Response{invalidIdentifier},
-		refuse: func(_ *Server, _ context.Context, r *request, body *[]byte) *extprocv3.ProcessingResponse {
+		refuse: func(_ *Rules, _ context.Context, r *request, body *[]byte) *Refusal {
 			if r.readsBody() && identifierRefused(r.submitPath, r.contentType, *body) {
 				return errorResponse(invalidIdentifier)
 			}
@@ -87,12 +106,12 @@ var CheckSteps = []CheckStep{
 			"이 단계를 통과한 요청만 집계하며, 이후 단계에서 거부된 요청도 집계에 포함된다",
 		Responses: []Response{tooManyRequests},
 		Setting:   &envvar.RateLimitEnabled,
-		refuse: func(s *Server, ctx context.Context, r *request, body *[]byte) *extprocv3.ProcessingResponse {
-			if s.Limiter == nil || !submitMethods[r.method] {
+		refuse: func(rules *Rules, ctx context.Context, r *request, body *[]byte) *Refusal {
+			if rules.Counter == nil || !submitMethods[r.method] {
 				return nil
 			}
 			if key, ok := identifierKey(r, *body); ok {
-				return s.Limiter.refusal(ctx, key, s.Limiter.limits.PerIdentifier)
+				return rules.limitRefusal(ctx, key, rules.Limits.PerIdentifier)
 			}
 			return nil
 		},
@@ -101,7 +120,7 @@ var CheckSteps = []CheckStep{
 		Name:      "쿼리 문자열",
 		Requests:  "셀프서비스 제출 경로의 모든 요청. 쿼리 문자열에 flow 이외의 키가 있으면 거부한다(이메일 인증의 GET 요청은 code도 허용)",
 		Responses: []Response{invalidRequestBody},
-		refuse: func(_ *Server, _ context.Context, r *request, _ *[]byte) *extprocv3.ProcessingResponse {
+		refuse: func(_ *Rules, _ context.Context, r *request, _ *[]byte) *Refusal {
 			if queryRefused(r.method, r.path) {
 				return errorResponse(invalidRequestBody)
 			}
@@ -114,8 +133,8 @@ var CheckSteps = []CheckStep{
 			"식별자가 @" + guestHandleDomain + " 주소이면 게스트 요청으로 분류한다",
 		Responses: []Response{invalidRequestBody},
 		Setting:   &envvar.GuestEnabled,
-		refuse: func(s *Server, _ context.Context, r *request, body *[]byte) *extprocv3.ProcessingResponse {
-			return s.guestLoginRefusal(r, *body)
+		refuse: func(rules *Rules, _ context.Context, r *request, body *[]byte) *Refusal {
+			return rules.guestLoginRefusal(r, *body)
 		},
 	},
 	{
@@ -125,11 +144,11 @@ var CheckSteps = []CheckStep{
 			"게스트 세션의 profile 변경은 traits.handle이 세션의 handle과 같을 때만 허용하고, 다르면 guest_handle_immutable로 응답한다. " +
 			"게스트 세션의 요청은 게스트 요청으로 분류한다. Kratos에 연결할 수 없거나 제한 시간 안에 응답이 없는 경우에도 거부한다",
 		Responses: []Response{settingsForbidden, guestHandleImmutable, sessionUnavailable},
-		refuse: func(s *Server, ctx context.Context, r *request, body *[]byte) *extprocv3.ProcessingResponse {
+		refuse: func(rules *Rules, ctx context.Context, r *request, body *[]byte) *Refusal {
 			if !r.settingsSubmit() {
 				return nil
 			}
-			refusal, identityID, guest := s.settingsRefusal(ctx, r, *body)
+			refusal, identityID, guest := rules.settingsRefusal(ctx, r, *body)
 			r.identityID, r.guest = identityID, guest
 			return refusal
 		},
@@ -141,15 +160,15 @@ var CheckSteps = []CheckStep{
 			"이 단계를 통과한 요청만 집계하며, 이후 단계에서 거부된 요청도 집계에 포함된다",
 		Responses: []Response{tooManyRequests},
 		Setting:   &envvar.RateLimitEnabled,
-		refuse: func(s *Server, ctx context.Context, r *request, _ *[]byte) *extprocv3.ProcessingResponse {
-			if s.Limiter == nil || !r.settingsSubmit() || !submitMethods[r.method] {
+		refuse: func(rules *Rules, ctx context.Context, r *request, _ *[]byte) *Refusal {
+			if rules.Counter == nil || !r.settingsSubmit() || !submitMethods[r.method] {
 				return nil
 			}
 			key := r.method + " settings ip " + r.clientIP
 			if r.identityID != "" {
 				key = r.method + " settings identity " + r.identityID
 			}
-			return s.Limiter.refusal(ctx, key, s.Limiter.limits.PerIdentity)
+			return rules.limitRefusal(ctx, key, rules.Limits.PerIdentity)
 		},
 	},
 	{
@@ -159,15 +178,15 @@ var CheckSteps = []CheckStep{
 			"Turnstile에 연결할 수 없거나 응답을 해석할 수 없으면 guest_verification_unavailable로 응답한다",
 		Responses: []Response{guestVerifyFailed, guestVerifyUnavailable},
 		Setting:   &envvar.GuestEnabled,
-		refuse: func(s *Server, ctx context.Context, r *request, _ *[]byte) *extprocv3.ProcessingResponse {
-			return s.turnstileRefusal(ctx, r)
+		refuse: func(rules *Rules, ctx context.Context, r *request, _ *[]byte) *Refusal {
+			return rules.turnstileRefusal(ctx, r)
 		},
 	},
 	{
 		Name:      "게스트 주소",
 		Requests:  "이메일 인증, 계정 복구의 GET 이외 요청. email이 @" + guestHandleDomain + " 주소이면 거부한다(게스트 기능 비활성화 시에도 적용)",
 		Responses: []Response{addressNotAccepted},
-		refuse: func(_ *Server, _ context.Context, r *request, body *[]byte) *extprocv3.ProcessingResponse {
+		refuse: func(_ *Rules, _ context.Context, r *request, body *[]byte) *Refusal {
 			if guestAddressRefused(r, *body) {
 				return errorResponse(addressNotAccepted)
 			}
@@ -179,7 +198,7 @@ var CheckSteps = []CheckStep{
 		Requests: "회원 가입, 로그인의 GET 이외 요청. method가 oidc이면 본문에서 traits.email을 제거하고 전달한다. " +
 			"본문을 수정할 수 없으면 거부한다",
 		Responses: []Response{invalidRequestBody},
-		refuse: func(_ *Server, _ context.Context, r *request, body *[]byte) *extprocv3.ProcessingResponse {
+		refuse: func(_ *Rules, _ context.Context, r *request, body *[]byte) *Refusal {
 			if r.method == http.MethodGet || !oidcSubmitPaths[r.submitPath] {
 				return nil
 			}
@@ -193,12 +212,12 @@ var CheckSteps = []CheckStep{
 	},
 }
 
-// check는 요청을 검사해 넘기지 않을 요청이면 거절 응답을, 넘길 요청이면 넘길 본문을 돌려준다.
-func (s *Server) check(
-	ctx context.Context, r *request, body []byte,
-) (refusal *extprocv3.ProcessingResponse, forwarded []byte) {
+// Check는 요청을 검사해 넘기지 않을 요청이면 거절 응답을, 넘길 요청이면 넘길 본문을 돌려준다. body는 본문을 읽는 요청
+// (Request.ReadsBody)이면 다 받은 본문이고, 본문 없이 검사하는 요청이면 nil이다(빈 본문으로 본다).
+func (rules *Rules) Check(ctx context.Context, req *Request, body []byte) (refusal *Refusal, forwarded []byte) {
+	r := newRequest(req)
 	for _, step := range CheckSteps {
-		if refusal := step.refuse(s, ctx, r, &body); refusal != nil {
+		if refusal := step.refuse(rules, ctx, r, &body); refusal != nil {
 			return refusal, nil
 		}
 	}
