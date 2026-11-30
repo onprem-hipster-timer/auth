@@ -30,8 +30,6 @@ services:
       KRATOS_HOOK_AUTHORIZATION: ${KRATOS_HOOK_AUTHORIZATION:-}
       KRATOS_GUEST_SCHEMA_ID: ${KRATOS_GUEST_SCHEMA_ID:-guest}
       AUTH_PUBLIC_URL: ${AUTH_PUBLIC_URL:-}
-      API_TOKEN_AUDIENCE: ${API_TOKEN_AUDIENCE:-}
-      API_TOKEN_TTL: ${API_TOKEN_TTL:-10m}
       # policy 서비스가 읽는 값. 설정을 쓰기 전에 policy 서비스의 시작과 같은 방법으로 검사한다
       CLIENT_IP_HEADER: ${CLIENT_IP_HEADER:-}
       KRATOS_FORWARD_HEADERS: ${KRATOS_FORWARD_HEADERS:-}
@@ -165,9 +163,6 @@ services:
       config:
         condition: service_completed_successfully
         restart: true
-      # API 토큰의 서명 키를 Hydra 관리 API에서 읽는다
-      hydra-keys:
-        condition: service_completed_successfully
     environment:
       DSN: ${KRATOS_DSN:?KRATOS_DSN이 필요함}
       # Kratos가 생성하는 주소(ui.action 등)의 기준. Envoy가 /identity/ 하위 경로를 Kratos로 전달하므로 접두사를 포함한다
@@ -191,8 +186,7 @@ services:
     volumes:
       - ./kratos:/etc/config/kratos:ro
       - config:/config:ro
-    # /config/kratos.json은 KRATOS_HOOK_URL을 설정했을 때 훅 목록을, API_TOKEN_AUDIENCE를 설정했을 때 tokenizer template을 담는다.
-    # 둘 다 설정하지 않았으면 빈 객체다
+    # /config/kratos.json은 KRATOS_HOOK_URL을 설정했을 때 훅 목록을 담는다. 설정하지 않았으면 빈 객체다
     command: ["serve", "-c", "/etc/config/kratos/kratos.yml", "-c", "/config/kratos.json", "--watch-courier", "--sqa-opt-out"]
   # docs:kratos:end
 
@@ -233,29 +227,6 @@ services:
       - ./hydra:/etc/config/hydra:ro
     command: ["serve", "all", "-c", "/etc/config/hydra/hydra.yml", "--sqa-opt-out"]
 
-  # Hydra 관리 API가 응답하면 키 세트 app.api-token(Kratos가 API 토큰을 서명하는 키)에 ES256 키가 있는지 확인하고,
-  # 없으면 생성한 뒤 종료한다. 키가 있으면 생성하지 않는다. Hydra가 60초 안에 응답하지 않으면 실패한다
-  hydra-keys:
-    image: oryd/hydra:v26.2.0@sha256:ff67c7fb5f95074fa53374d41151713554960504b340cd3f95b09e65deaea2a9
-    network_mode: service:envoy
-    depends_on: [hydra]
-    environment:
-      ORY_SDK_URL: http://127.0.0.1:4445
-    entrypoint: ["sh", "-c"]
-    command:
-      - |
-        i=0
-        until wget -q -O /dev/null http://127.0.0.1:4445/health/ready 2>/dev/null; do
-          i=$$((i + 1))
-          if [ "$$i" -ge 120 ]; then echo "Hydra 관리 API가 응답하지 않음" >&2; exit 1; fi
-          sleep 0.5
-        done
-        if hydra get jwk app.api-token --public --format json 2>/dev/null | grep -q '"alg":"ES256"'; then
-          echo "app.api-token에 ES256 키가 있음"
-          exit 0
-        fi
-        hydra create jwk app.api-token --alg ES256 --use sig --public --format json >/dev/null
-        echo "app.api-token에 ES256 키를 생성함"
   # docs:hydra:end
 
 volumes:

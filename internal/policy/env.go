@@ -138,22 +138,6 @@ var (
 		Effect: "훅 요청의 Authorization 헤더 값(예: `Bearer <키>`). Kratos는 로그에 이 헤더의 값을 남기지 않는다. " +
 			"헤더 값으로 사용할 수 없는 값이면 실행되지 않는다",
 	}
-	AuthPublicURLEnv = EnvVar{
-		Name: "AUTH_PUBLIC_URL",
-		Effect: "클라이언트가 접속하는 외부 주소. API 토큰의 iss를 이 값 뒤에 `/`를 붙인 값(Hydra의 issuer와 같은 값)으로 설정한다. " +
-			"`API_TOKEN_AUDIENCE`를 설정한 상태에서 비어 있으면 실행되지 않는다",
-	}
-	APITokenAudienceEnv = EnvVar{
-		Name: "API_TOKEN_AUDIENCE",
-		Effect: "API 토큰의 aud. 설정하면 Kratos에 tokenizer template `api`를 추가해 `/identity/sessions/whoami?tokenize_as=api` " +
-			"요청에 세션을 JWT(ES256, Hydra의 키 세트 `app.api-token`으로 서명)로 변환해 반환한다. 설정하지 않으면 template을 추가하지 않는다",
-	}
-	APITokenTTLEnv = EnvVar{
-		Name:    "API_TOKEN_TTL",
-		Default: "10m",
-		Effect: "API 토큰의 유효 시간. 숫자와 단위(`h`, `m`, `s`)로 지정한다(예: `90s`, `10m`, `1h30m`). " +
-			"0보다 크고 1초의 정수배여야 하며, `API_TOKEN_AUDIENCE`를 설정한 상태에서 이 형식이 아니면 실행되지 않는다",
-	}
 	CORSAllowedOriginsEnv = EnvVar{
 		Name: "CORS_ALLOWED_ORIGINS",
 		Effect: "교차 출처 요청을 허용할 출처(쉼표로 구분, 예: `https://app.example.com`). 설정하면 Envoy가 허용한 출처의 " +
@@ -203,9 +187,6 @@ var ConfigEnvVars = []EnvVar{
 	KratosHookURLEnv,
 	KratosHookAuthorizationEnv,
 	GuestSchemaIDEnv,
-	AuthPublicURLEnv,
-	APITokenAudienceEnv,
-	APITokenTTLEnv,
 }
 
 // Value는 환경 변수의 값이다. 없으면 Default다(빈 값으로 두면 빈 값이다).

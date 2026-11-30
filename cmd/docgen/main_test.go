@@ -95,7 +95,7 @@ func TestKratosExtra(t *testing.T) {
 				t.Errorf("base64 값이 그대로 남았다: %s", line)
 			}
 		}
-		for _, want := range []string{"<Jsonnet 1>", "<Jsonnet 2>", "<Jsonnet 3>", "error 'cancel'", "email_verified"} {
+		for _, want := range []string{"<Jsonnet 1>", "<Jsonnet 2>", "error 'cancel'", "identity_id"} {
 			if !strings.Contains(got, want) {
 				t.Errorf("%q가 없다", want)
 			}
@@ -127,7 +127,7 @@ func TestKratosExtraBoxes(t *testing.T) {
 			}
 			boxes = append(boxes, m[1])
 		}
-		if want := []string{"1", "2", "3"}; !slices.Equal(referenced, want) || !slices.Equal(boxes, want) {
+		if want := []string{"1", "2"}; !slices.Equal(referenced, want) || !slices.Equal(boxes, want) {
 			t.Fatalf("JSON이 가리키는 번호 %q, 상자 번호 %q", referenced, boxes)
 		}
 	})

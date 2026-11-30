@@ -79,13 +79,13 @@ func hookList(t *testing.T, config map[string]any, key string) []map[string]any 
 }
 
 func TestRender(t *testing.T) {
-	t.Run("훅과 API 토큰이 없으면 빈 객체다", func(t *testing.T) {
-		if out, err := Render(Hooks{}, APIToken{}); err != nil || string(out) != "{}\n" {
+	t.Run("훅이 없으면 빈 객체다", func(t *testing.T) {
+		if out, err := Render(Hooks{}); err != nil || string(out) != "{}\n" {
 			t.Fatalf("%q %v", out, err)
 		}
 	})
 
-	out, err := Render(Hooks{URL: "http://app/hooks", Authorization: "Bearer hook-secret-1", SchemaID: "guest-schema"}, APIToken{})
+	out, err := Render(Hooks{URL: "http://app/hooks", Authorization: "Bearer hook-secret-1", SchemaID: "guest-schema"})
 	if err != nil {
 		t.Fatal(err)
 	}

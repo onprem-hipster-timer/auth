@@ -26,7 +26,4 @@
 | `KRATOS_HOOK_URL` | config(Envoy 설정 생성) | 없음 | Kratos가 게스트 identity의 로그인 직후와 설정 변경 저장 전에 호출할 애플리케이션 훅 주소의 기준(예: `http://app:8000/internal/kratos/hooks`). 뒤에 `/login`, `/settings/profile`, `/settings/password`, `/settings/oidc`를 붙여 POST로 호출한다. `KRATOS_HOOK_AUTHORIZATION`과 함께 설정해야 하며 설정하지 않으면 훅을 호출하지 않는다. http, https 주소가 아니면 실행되지 않는다 |
 | `KRATOS_HOOK_AUTHORIZATION` | config(Envoy 설정 생성) | 없음 | 훅 요청의 Authorization 헤더 값(예: `Bearer <키>`). Kratos는 로그에 이 헤더의 값을 남기지 않는다. 헤더 값으로 사용할 수 없는 값이면 실행되지 않는다 |
 | `KRATOS_GUEST_SCHEMA_ID` | config(Envoy 설정 생성) | `guest` | 게스트 계정의 Kratos identity schema id. 게스트 기능을 활성화한 상태에서 빈 값으로 지정하면 실행되지 않는다 |
-| `AUTH_PUBLIC_URL` | config(Envoy 설정 생성) | 없음 | 클라이언트가 접속하는 외부 주소. API 토큰의 iss를 이 값 뒤에 `/`를 붙인 값(Hydra의 issuer와 같은 값)으로 설정한다. `API_TOKEN_AUDIENCE`를 설정한 상태에서 비어 있으면 실행되지 않는다 |
-| `API_TOKEN_AUDIENCE` | config(Envoy 설정 생성) | 없음 | API 토큰의 aud. 설정하면 Kratos에 tokenizer template `api`를 추가해 `/identity/sessions/whoami?tokenize_as=api` 요청에 세션을 JWT(ES256, Hydra의 키 세트 `app.api-token`으로 서명)로 변환해 반환한다. 설정하지 않으면 template을 추가하지 않는다 |
-| `API_TOKEN_TTL` | config(Envoy 설정 생성) | `10m` | API 토큰의 유효 시간. 숫자와 단위(`h`, `m`, `s`)로 지정한다(예: `90s`, `10m`, `1h30m`). 0보다 크고 1초의 정수배여야 하며, `API_TOKEN_AUDIENCE`를 설정한 상태에서 이 형식이 아니면 실행되지 않는다 |
 | `CONSENT_UI_URL` | 동의 서비스 | 없음 | 사용자 동의가 필요한 클라이언트의 인가 요청에서 브라우저를 보낼 동의 화면 주소(http 또는 https). 동의 서비스가 쿼리 문자열에 `consent_challenge`를 추가해 이 주소로 303 응답한다. 설정하지 않으면 그런 인가 요청을 `access_denied`로 거부한다. `skip_consent` 클라이언트의 인가 요청에는 사용하지 않는다. http, https 주소가 아니면 실행되지 않는다 |

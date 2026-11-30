@@ -17,7 +17,7 @@ serve:
 strategies:
   access_token: jwt
 
-# 동의 수락의 session.access_token에 담은 클레임 가운데 액세스 토큰의 최상위에 넣을 이름. API 토큰의 클레임과 같은 이름이다
+# 동의 서비스가 동의 수락의 session.access_token에 담는 클레임(internal/consent의 ClaimNames) 가운데 액세스 토큰의 최상위에 넣을 이름
 oauth2:
   allowed_top_level_claims:
     - schema_id
@@ -25,11 +25,10 @@ oauth2:
     - email_verified
     - name
 
-# Hydra의 JWKS(/.well-known/jwks.json)에 공개 키를 게시하는 키 세트. hydra.jwt.access-token은 액세스 토큰을, app.api-token은
-# Kratos가 API 토큰을 서명하는 키다(app.api-token은 deploy/compose.yaml의 hydra-keys가 생성한다)
+# Hydra의 JWKS(/.well-known/jwks.json)에 공개 키를 게시하는 키 세트. hydra.openid.id-token은 ID 토큰을, hydra.jwt.access-token은
+# 액세스 토큰을 서명하는 키다
 webfinger:
   jwks:
     broadcast_keys:
       - hydra.openid.id-token
       - hydra.jwt.access-token
-      - app.api-token

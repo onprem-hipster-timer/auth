@@ -474,13 +474,10 @@ func responses() [][]string {
 	return rows
 }
 
-// 예시 Kratos 추가 설정에 쓰는 값. 훅과 API 토큰을 모두 설정한 경우다.
-var (
-	exampleHooks = kratosconfig.Hooks{
-		URL: "https://app.example.com/kratos-hooks", Authorization: "(KRATOS_HOOK_AUTHORIZATION)", SchemaID: "guest",
-	}
-	exampleToken = kratosconfig.APIToken{Issuer: "https://auth.example.com/", Audience: "app", TTL: 15 * time.Minute}
-)
+// exampleHooks는 예시 Kratos 추가 설정에 쓰는 훅 설정이다.
+var exampleHooks = kratosconfig.Hooks{
+	URL: "https://app.example.com/kratos-hooks", Authorization: "(KRATOS_HOOK_AUTHORIZATION)", SchemaID: "guest",
+}
 
 const base64Prefix = "base64://"
 
@@ -488,7 +485,7 @@ const base64Prefix = "base64://"
 // 상자에 담은 것이다. JSON의 base64 값은 Jsonnet 상자의 번호로 바꿔 적는다. Jsonnet 상자의 제목에는 그 Jsonnet을 쓰는 첫 키 경로를,
 // 본문 첫 줄에는 나머지 키 경로를 적는다.
 func kratosExtra() (string, error) {
-	out, err := kratosconfig.Render(exampleHooks, exampleToken)
+	out, err := kratosconfig.Render(exampleHooks)
 	if err != nil {
 		return "", err
 	}

@@ -36,8 +36,8 @@ const (
 	KratosAdminHost = "127.0.0.1"
 	KratosAdminPort = 4434
 
-	// HydraAdminHost와 HydraAdminPort는 Hydra 관리 API의 주소다. Kratos가 브라우저 로그인 뒤 Hydra의 로그인 요청을 이곳에서
-	// 수락하고, API 토큰의 서명 키를 이곳에서 읽는다.
+	// HydraAdminHost와 HydraAdminPort는 Hydra 관리 API의 주소다. Kratos가 브라우저 로그인 뒤 Hydra의 로그인 요청을, 동의 서비스가
+	// 동의 요청을 이곳에서 처리한다.
 	HydraAdminHost = "127.0.0.1"
 	HydraAdminPort = 4445
 )

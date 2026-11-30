@@ -25,7 +25,7 @@ var serviceLengths = []struct {
 // serviceURLs는 Kratos가 주소로 읽는 값이다(url.ParseRequestURI로 읽는다). 화면 주소는 deploy/compose.yaml이 비워 둔
 // 경우의 기본값(AUTH_PUBLIC_URL/)을 넣어 전달한다. 주소가 아니면 Kratos가 실행되지 않는다.
 var serviceURLs = []policy.EnvVar{
-	policy.AuthPublicURLEnv,
+	{Name: "AUTH_PUBLIC_URL"},
 	{Name: "KRATOS_LOGIN_UI_URL"},
 	{Name: "KRATOS_REGISTRATION_UI_URL"},
 	{Name: "KRATOS_VERIFICATION_UI_URL"},

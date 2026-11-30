@@ -9,8 +9,6 @@
 //   - 접근 기록: 로그인·가입 POST에 Kratos가 200으로 답하면 응답 본문의 identity id와 클라이언트 IP로 JSON 한 줄을 남긴다.
 //     422 browser_location_change_required(브라우저 로그인 뒤 Hydra로 이동)로 답하면 응답이 설정한 쿠키로 whoami를 물어
 //     세션의 identity id로 남긴다. 응답은 바꾸지 않는다(recordAccess)
-//   - 토큰 변환: 쿼리 문자열에 tokenize_as가 있는 whoami 요청에 Kratos가 5xx로 응답하면 상태 코드는 유지하고 본문을
-//     conversionFailedJSON으로 바꾼다. 응답 본문은 받지 않는다(tokenizeFailed)
 //
 // Envoy는 요청 헤더만 보내도록 설정돼 있다. 본문과 응답 헤더는 요청 헤더에 답하면서 필요한 요청에만 켠다(mode_override).
 // 본문을 읽는 요청은 본문이 다 온 뒤에 검사한다.
@@ -82,7 +80,6 @@ type request struct {
 	accessEvent               string   // Kratos가 200으로 답하면 남길 접근 기록의 이벤트 (없으면 빈 값)
 	status                    string   // Kratos 응답 상태
 	startsCourier             bool
-	tokenize                  bool // 쿼리 문자열에 tokenize_as가 있는 whoami 요청
 }
 
 // settingsSubmit은 GET 밖의 설정 제출인지 답한다.
@@ -159,7 +156,6 @@ func (s *Server) onRequestHeadersMessage(
 		cookie:         header(headers, "cookie"),
 		turnstileToken: header(headers, turnstileTokenHeader),
 		startsCourier:  method == http.MethodPost && mailFlowSubmitPaths[pathOnly],
-		tokenize:       tokenizeRequest(path),
 	}
 	if method == http.MethodPost {
 		r.accessEvent = accessEvents[r.submitPath]
@@ -167,8 +163,8 @@ func (s *Server) onRequestHeadersMessage(
 	return s.onRequestHeaders(ctx, r, msg.GetEndOfStream(), removingHeaders(removedHeaders(headers, s.ForwardHeaders)))
 }
 
-// onResponseHeaders는 Kratos 응답 상태를 기억하고, 메일 제출이 성공했으면 Courier.Start를 부른다. 토큰 변환 요청의 5xx
-// 응답은 본문을 바꾼다.
+// onResponseHeaders는 Kratos 응답 상태와 접근 기록을 남길 요청의 Set-Cookie를 기억하고, 메일 제출이 성공했으면
+// Courier.Start를 부른다.
 func (s *Server) onResponseHeaders(
 	ctx context.Context, r *request, headers *corev3.HeaderMap,
 ) *extprocv3.ProcessingResponse {
@@ -179,11 +175,6 @@ func (s *Server) onResponseHeaders(
 	if r.startsCourier && courierStatus(r.status) {
 		if err := s.Courier.Start(ctx); err != nil {
 			log.Printf("메일 제출 훅 요청 실패: %v", err)
-		}
-	}
-	if r.tokenize {
-		if replaced := tokenizeFailed(r.status); replaced != nil {
-			return replaced
 		}
 	}
 	return continueResponseHeaders()
@@ -210,7 +201,7 @@ func (s *Server) onRequestHeaders(
 		// 본문이 없는 제출은 빈 본문으로 본다
 		return refusal
 	}
-	if r.startsCourier || r.accessEvent != "" || r.tokenize {
+	if r.startsCourier || r.accessEvent != "" {
 		mode.ResponseHeaderMode = extprocconfigv3.ProcessingMode_SEND
 	}
 	if r.accessEvent != "" {

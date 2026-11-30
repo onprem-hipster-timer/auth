@@ -92,9 +92,6 @@ jobs:
       - name: 통합 테스트(선택 기능, 실제 Kratos·Hydra)
         run: docker compose -p auth-skel -f integration/compose.features.yaml run --rm test-features-ory
 
-      - name: 통합 테스트(선택 기능, Kratos 재시작 후)
-        run: docker compose -p auth-skel -f integration/compose.features.yaml restart kratos && docker compose -p auth-skel -f integration/compose.features.yaml run --rm test-features-ory-restarted
-
       - name: 통합 테스트(선택 기능, 출처 확인 헤더 값을 바꾼 뒤)
         run: ORIGIN_HEADER_VALUE=integration-origin-value-2 docker compose -p auth-skel -f integration/compose.features.yaml run --rm test-features-ory-reconfigured
 

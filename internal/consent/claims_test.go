@@ -3,7 +3,9 @@ package consent
 import (
 	"encoding/json/v2"
 	"maps"
+	"os"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -90,4 +92,20 @@ func TestUIURLFromEnv(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestHydraAllowedTopLevelClaims(t *testing.T) {
+	t.Run("deploy/hydra/hydra.yml은 ClaimNames를 순서대로 액세스 토큰의 최상위 클레임으로 허용한다", func(t *testing.T) {
+		hydraYML, err := os.ReadFile("../../deploy/hydra/hydra.yml")
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "oauth2:\n  allowed_top_level_claims:\n"
+		for _, name := range ClaimNames {
+			want += "    - " + name + "\n"
+		}
+		if !strings.Contains(string(hydraYML), want) {
+			t.Fatalf("hydra.yml에 다음 목록이 없음:\n%s", want)
+		}
+	})
 }

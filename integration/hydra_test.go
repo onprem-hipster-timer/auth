@@ -328,3 +328,32 @@ func TestEnvoyWithHydraAccessTokenClaims(t *testing.T) {
 		}
 	})
 }
+
+// discovery는 Envoy로 받은 Hydra의 discovery 문서의 issuer와, 그 jwks_uri를 Envoy로 요청해 받은 키다.
+func discovery(t *testing.T) (issuer string, keys []map[string]any) {
+	t.Helper()
+	resp := send(t, "GET", "/.well-known/openid-configuration", http.Header{}, "")
+	var config struct {
+		Issuer  string `json:"issuer"`
+		JWKSURI string `json:"jwks_uri"`
+	}
+	if resp.err != nil || resp.status != 200 || json.Unmarshal([]byte(resp.body), &config) != nil || !strings.HasPrefix(config.JWKSURI, envoyURL+"/") {
+		t.Fatalf("discovery 응답: %+v", resp)
+	}
+	jwks := send(t, "GET", strings.TrimPrefix(config.JWKSURI, envoyURL), http.Header{}, "")
+	var set struct {
+		Keys []map[string]any `json:"keys"`
+	}
+	if jwks.err != nil || jwks.status != 200 || json.Unmarshal([]byte(jwks.body), &set) != nil || len(set.Keys) == 0 {
+		t.Fatalf("JWKS 응답: %+v", jwks)
+	}
+	return config.Issuer, set.Keys
+}
+
+func decodeSegment(s string, out any) error {
+	data, err := base64.RawURLEncoding.DecodeString(s)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(data, out)
+}
