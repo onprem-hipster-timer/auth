@@ -18,6 +18,8 @@ type fakeOry struct {
 	requests map[string]string // consent_challenge → 동의 요청 본문(없으면 404)
 	status   int               // 0이 아니면 동의 요청 조회에 이 상태로 답한다
 	sessions map[string]string // X-Session-Token이나 Cookie 값 → identity id
+	identity string            // identity-1의 본문(비어 있으면 identityJSON)
+	idStatus int               // 0이 아니면 identity-1 조회에 이 상태로 답한다
 	puts     []put             // 받은 수락·거부
 }
 
@@ -55,7 +57,14 @@ func (f *fakeOry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		_, _ = io.WriteString(w, `{"identity":{"id":"`+id+`"}}`)
 	case r.URL.Path == "/admin/identities/identity-1":
-		_, _ = io.WriteString(w, identityJSON)
+		switch {
+		case f.idStatus != 0:
+			w.WriteHeader(f.idStatus)
+		case f.identity != "":
+			_, _ = io.WriteString(w, f.identity)
+		default:
+			_, _ = io.WriteString(w, identityJSON)
+		}
 	case r.URL.Path == "/admin/oauth2/auth/requests/consent":
 		body, ok := f.requests[r.URL.Query().Get("consent_challenge")]
 		switch {
@@ -275,6 +284,59 @@ func TestDecide(t *testing.T) {
 			header := http.Header{"Content-Type": {c.contentType}, "Cookie": {"ory_kratos_session=me"}}
 			resp := request(t, "POST", newTestService(t, f, "")+"/consent", header, c.body)
 			if resp.status != 400 || resp.body != invalidBodyJSON || len(f.taken()) != 0 {
+				t.Fatalf("응답 %+v", resp)
+			}
+		})
+	}
+}
+
+// assertRejected는 puts가 access_denied로 거부한 것 하나뿐인지(수락하지 않았는지) 검사한다.
+func assertRejected(t *testing.T, puts []put) {
+	t.Helper()
+	if len(puts) != 1 || puts[0].action != "reject" || puts[0].body["error"] != "access_denied" {
+		t.Fatalf("수락·거부 %v", puts)
+	}
+}
+
+func TestAcceptAccount(t *testing.T) {
+	inactive := strings.Replace(identityJSON, `"state":"active"`, `"state":"inactive"`, 1)
+	noState := strings.Replace(identityJSON, `"state":"active",`, ``, 1)
+	accounts := []struct {
+		name     string
+		identity string
+		idStatus int
+	}{
+		{"state가 inactive인 identity", inactive, 0},
+		{"state가 없는 identity", noState, 0},
+		{"Kratos에 없는(404) identity", "", http.StatusNotFound},
+	}
+	for _, c := range accounts {
+		t.Run(c.name+"의 skip_consent 동의 요청은 수락하지 않고 access_denied로 거부한 뒤 redirect_to로 303 응답한다", func(t *testing.T) {
+			f := &fakeOry{requests: map[string]string{"c1": consentRequestJSON(false, true)}, identity: c.identity, idStatus: c.idStatus}
+			resp := request(t, "GET", newTestService(t, f, "")+"/consent?consent_challenge=c1", nil, "")
+			if resp.status != 303 || resp.location != "https://auth.example.com/oauth2/auth?reject=1" {
+				t.Fatalf("응답 %+v", resp)
+			}
+			assertRejected(t, f.taken())
+		})
+		t.Run(c.name+"의 세션으로 보낸 수락은 수락하지 않고 access_denied로 거부한 뒤 200 redirect_to로 응답한다", func(t *testing.T) {
+			f := &fakeOry{
+				requests: map[string]string{"c1": consentRequestJSON(false, false)},
+				sessions: map[string]string{"ory_kratos_session=me": "identity-1"},
+				identity: c.identity, idStatus: c.idStatus,
+			}
+			resp := request(t, "POST", newTestService(t, f, "")+"/consent", jsonHeader("Cookie", "ory_kratos_session=me"), `{"consent_challenge":"c1","accept":true}`)
+			if resp.status != 200 || resp.body != `{"redirect_to":"https://auth.example.com/oauth2/auth?reject=1"}` {
+				t.Fatalf("응답 %+v", resp)
+			}
+			assertRejected(t, f.taken())
+		})
+	}
+	for _, status := range []int{401, 500, 503} {
+		t.Run("Kratos가 identity 조회에 "+http.StatusText(status)+"로 답하면 수락·거부하지 않고 502로 응답한다", func(t *testing.T) {
+			f := &fakeOry{requests: map[string]string{"c1": consentRequestJSON(false, true)}, idStatus: status}
+			resp := request(t, "GET", newTestService(t, f, "")+"/consent?consent_challenge=c1", nil, "")
+			if resp.status != 502 || resp.body != unavailableJSON || len(f.taken()) != 0 {
 				t.Fatalf("응답 %+v", resp)
 			}
 		})
