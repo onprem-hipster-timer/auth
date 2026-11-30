@@ -46,7 +46,7 @@ func TestEnvoyWithPolicyEnvoyTimeouts(t *testing.T) {
 
 	t.Run("policy 서비스가 요청 헤더에 27초 안에 답하지 않으면 Kratos에 닿지 않고 Envoy가 504로 답한다", func(t *testing.T) {
 		sent := time.Now()
-		resp := send(t, "GET", "/identity/sessions/whoami", http.Header{"X-Test-Policy-Delay": {(layout.MessageTimeout + time.Second).String()}}, "")
+		resp := send(t, "GET", "/identity/self-service/login?flow=a", http.Header{"X-Test-Policy-Delay": {(layout.MessageTimeout + time.Second).String()}}, "")
 		took := time.Since(sent)
 		got := env.kratos.take()
 		t.Logf("응답 %d %s, %s 걸림", resp.status, resp.body, took)
@@ -84,23 +84,26 @@ func TestEnvoyWithPolicyEnvoyTimeouts(t *testing.T) {
 func TestEnvoyWithPolicyStopped(t *testing.T) {
 	env := startPolicy(t)
 
-	t.Run("policy 서비스가 멈추면 Envoy는 Kratos로 넘기지 않고 500으로 거절한다", func(t *testing.T) {
+	t.Run("policy 서비스가 멈추면 Envoy는 policy 서비스가 검사하는 Kratos 요청을 넘기지 않고 500으로 거절한다", func(t *testing.T) {
 		env.policyServer.Stop()
-		resp := do(t, "GET", "/identity/sessions/whoami", "", "")
+		resp := do(t, "GET", "/identity/self-service/login?flow=a", "", "")
 		got := env.kratos.take()
 		t.Logf("응답: %d %s, Kratos가 받은 요청: %+v", resp.status, resp.body, got)
 		if resp.status != 500 || len(got) != 0 {
 			t.Fatalf("응답 %d, Kratos가 받은 요청: %+v", resp.status, got)
 		}
 	})
-	t.Run("policy 서비스가 멈춰도 Hydra와 승인 서비스로 가는 요청은 전달한다", func(t *testing.T) {
+	t.Run("policy 서비스가 멈춰도 검사하지 않는 Kratos 요청과 Hydra, 승인 서비스로 가는 요청은 전달한다", func(t *testing.T) {
 		env.policyServer.Stop()
+		whoami := do(t, "GET", "/identity/sessions/whoami", "", "")
 		token := do(t, "POST", "/oauth2/token", "application/x-www-form-urlencoded", "grant_type=x")
 		consent := do(t, "GET", "/consent?consent_challenge=c", "", "")
-		atHydra, atConsent := env.hydra.take(), env.consent.take()
-		if token.status != 200 || consent.status != 200 || len(atHydra) != 1 || atHydra[0].uri != "/oauth2/token" ||
+		atKratos, atHydra, atConsent := env.kratos.take(), env.hydra.take(), env.consent.take()
+		if whoami.status != 200 || token.status != 200 || consent.status != 200 ||
+			len(atKratos) != 1 || atKratos[0].uri != "/sessions/whoami" || len(atHydra) != 1 || atHydra[0].uri != "/oauth2/token" ||
 			len(atConsent) != 1 || atConsent[0].uri != "/consent?consent_challenge=c" {
-			t.Fatalf("응답 %d, %d, Hydra가 받은 요청: %+v, 승인 서비스가 받은 요청: %+v", token.status, consent.status, atHydra, atConsent)
+			t.Fatalf("응답 %d, %d, %d, Kratos가 받은 요청: %+v, Hydra가 받은 요청: %+v, 승인 서비스가 받은 요청: %+v",
+				whoami.status, token.status, consent.status, atKratos, atHydra, atConsent)
 		}
 	})
 }

@@ -54,6 +54,45 @@ func TestEnvoyWithPolicyRoutes(t *testing.T) {
 	})
 }
 
+func TestEnvoyWithPolicyCheckedKratosRequests(t *testing.T) {
+	env := startPolicy(t)
+
+	for _, r := range []struct {
+		method, path string
+		checked      bool
+	}{
+		{"GET", "/identity/self-service/login?flow=a", true},
+		{"GET", "/identity/Self-Service/LOGIN/?flow=a", true},
+		{"GET", "/identity/self-service/%6cogin?flow=a", true},
+		{"GET", "/identity/self-service/settings//", true},
+		{"GET", "/identity/self-service/verification?flow=a&code=b", true},
+		{"HEAD", "/identity/self-service/registration", true},
+		{"OPTIONS", "/identity/self-service/recovery", true},
+		{"POST", "/identity/sessions/whoami", true},
+		{"PUT", "/identity/x", true},
+		{"PATCH", "/identity/x", true},
+		{"DELETE", "/identity/sessions/x", true},
+		{"GET", "/identity/sessions/whoami", false},
+		{"HEAD", "/identity/sessions/whoami", false},
+		{"OPTIONS", "/identity/x", false},
+		{"GET", "/identity/self-service/login/browser", false},
+		{"GET", "/identity/self-service/login/flows?id=a", false},
+		{"GET", "/identity/self-service/loginx", false},
+		{"GET", "/identity/identity/self-service/login", false},
+	} {
+		name := map[bool]string{true: "policy 서비스가 검사한다", false: "policy 서비스를 거치지 않고 Kratos에 닿는다"}[r.checked]
+		t.Run(r.method+" "+r.path+" 요청은 "+name, func(t *testing.T) {
+			before := env.processStreams.Load()
+			resp := do(t, r.method, r.path, "", "")
+			streams, got := env.processStreams.Load()-before, env.kratos.take()
+			reached := resp.status == 200 && len(got) == 1
+			if r.checked && streams != 1 || !r.checked && (streams != 0 || !reached) {
+				t.Fatalf("응답 %d %s, policy 서비스가 받은 스트림 %d개, Kratos가 받은 요청 %+v", resp.status, resp.body, streams, got)
+			}
+		})
+	}
+}
+
 func TestEnvoyWithPolicyConsentRoutes(t *testing.T) {
 	env := startPolicy(t)
 

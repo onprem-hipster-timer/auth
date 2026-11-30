@@ -158,7 +158,7 @@ func TestEnvoyWithFeaturesPolicyCORSErrors(t *testing.T) {
 
 	t.Run("policy 서비스가 멈춰 Envoy가 응답한 500에도 CORS 헤더가 있다", func(t *testing.T) {
 		env.policyServer.Stop()
-		resp := send(t, "GET", "/identity/sessions/whoami", withOrigin(allowedOrigin, nil), "")
+		resp := send(t, "GET", "/identity/self-service/login?flow=a", withOrigin(allowedOrigin, nil), "")
 		if got := env.kratos.take(); resp.status != 500 || len(got) != 0 {
 			t.Fatalf("응답 %d, Kratos %d개", resp.status, len(got))
 		}

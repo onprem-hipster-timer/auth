@@ -65,10 +65,10 @@ func TestEnvoyWithPolicyHealth(t *testing.T) {
 
 	// 다시 띄운 서버는 하위 테스트가 아니라 이 테스트가 끝날 때 닫는다
 	parent := t
-	t.Run("policy 서비스가 멈추면 /healthz는 503이고 Kratos로 가는 요청은 전과 같이 500으로 거절되며, 다시 띄우면 /healthz는 200이다", func(t *testing.T) {
+	t.Run("policy 서비스가 멈추면 /healthz는 503이고 policy 서비스가 검사하는 Kratos 요청은 전과 같이 500으로 거절되며, 다시 띄우면 /healthz는 200이다", func(t *testing.T) {
 		env.policyServer.Stop()
 		took := waitForHealth(t, 503, healthDownWithin)
-		resp := do(t, "GET", "/identity/sessions/whoami", "", "")
+		resp := do(t, "GET", "/identity/self-service/login?flow=a", "", "")
 		got := env.kratos.take()
 		t.Logf("503까지 %s, Kratos로 가는 요청의 응답 %d %q", took, resp.status, resp.body)
 		if resp.status != 500 || resp.body != "" || len(got) != 0 {

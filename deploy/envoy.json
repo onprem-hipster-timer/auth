@@ -81,6 +81,60 @@
                           },
                           {
                             "match": {
+                              "prefix": "/identity/",
+                              "headers": [
+                                {
+                                  "name": ":method",
+                                  "stringMatch": {
+                                    "safeRegex": {
+                                      "regex": "POST|PUT|PATCH|DELETE"
+                                    }
+                                  },
+                                  "invertMatch": true
+                                },
+                                {
+                                  "name": ":path",
+                                  "stringMatch": {
+                                    "safeRegex": {
+                                      "regex": "/identity/(?i:self-service/settings|self-service/login|self-service/registration|self-service/verification|self-service/recovery)/*(\\?(?s:.*))?"
+                                    }
+                                  },
+                                  "invertMatch": true
+                                },
+                                {
+                                  "name": ":path",
+                                  "stringMatch": {
+                                    "safeRegex": {
+                                      "regex": "[\\x21-\\x7e]*"
+                                    }
+                                  }
+                                }
+                              ]
+                            },
+                            "route": {
+                              "cluster": "kratos",
+                              "prefixRewrite": "/",
+                              "hostRewriteLiteral": "127.0.0.1:4433",
+                              "timeout": "15s"
+                            },
+                            "typedPerFilterConfig": {
+                              "envoy.filters.http.ext_proc": {
+                                "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExtProcPerRoute",
+                                "disabled": true
+                              }
+                            },
+                            "requestHeadersToRemove": [
+                              "x-turnstile-token",
+                              "x-forwarded-for",
+                              "true-client-ip",
+                              "x-real-ip",
+                              "cf-connecting-ip",
+                              "cf-ipcity",
+                              "cf-ipcountry"
+                            ]
+                          },
+                          {
+                            "match": {
                               "prefix": "/identity/"
                             },
                             "route": {

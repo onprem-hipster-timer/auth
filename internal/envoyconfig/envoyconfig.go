@@ -3,9 +3,9 @@
 //
 // 0.0.0.0:8080에서 받아 layout.IdentityPrefix로 시작하는 경로는 접두사를 제거한 경로로 Kratos에, layout.ToConsent인 경로는
 // 경로 그대로 승인 서비스에, 그 밖은 경로 그대로 Hydra로 전달한다. layout.AdminPrefix 하위 요청(대소문자 구분 없음)은 Kratos
-// 공개 API로 전달하지 않고 404로 응답한다(토큰을 확인하는 관리 경로를 설정하면 그 경로의 요청은 제외). Kratos로 가는 요청은
-// 전달하기 전에 ext_proc로 policy 서비스를 호출하고, policy 서비스에 연결할 수 없으면 전달하지 않는다. Hydra와 승인 서비스로
-// 가는 요청은 policy 서비스를 호출하지 않는다.
+// 공개 API로 전달하지 않고 404로 응답한다(토큰을 확인하는 관리 경로를 설정하면 그 경로의 요청은 제외). Kratos로 가는 요청 중
+// policy 서비스가 검사하는 요청(kratosUncheckedRoute 밖의 요청)은 전달하기 전에 ext_proc로 policy 서비스를 호출하고, policy
+// 서비스에 연결할 수 없으면 전달하지 않는다. 그 밖의 Kratos 요청과 Hydra, 승인 서비스로 가는 요청은 policy 서비스를 호출하지 않는다.
 // policy 서비스에는 source.address(X-Forwarded-For가 없으면 클라이언트가 연결한 주소)도 보낸다. router는 x-envoy-* 헤더를
 // 추가하지 않는다.
 //
@@ -172,7 +172,10 @@ func routes(s Settings) *routev3.RouteConfiguration {
 		bufferFilter:  mustAny(&bufferv3.BufferPerRoute{Override: &bufferv3.BufferPerRoute_Disabled{Disabled: true}}),
 	}
 	removed := kratosRemovedHeaders(s.ForwardHeaders)
-	list := append([]*routev3.Route{settingsSubmitRoute(removed), kratosRoute(removed)}, append(consentRoutes(), hydra)...)
+	list := append(
+		[]*routev3.Route{settingsSubmitRoute(removed), kratosUncheckedRoute(removed), kratosRoute(removed)},
+		append(consentRoutes(), hydra)...,
+	)
 	// layout.AdminPrefix 하위 요청은 Kratos 공개 API로 전달하지 않는다
 	if s.AdminJWT != nil {
 		list = append(tokenAdminRoutes(s.AdminJWT), list...)
@@ -228,6 +231,34 @@ func kratosRoute(removed []string) *routev3.Route {
 	action.Timeout = durationpb.New(layout.KratosResponseTimeout)
 	r.RequestHeadersToRemove = slices.Clone(removed)
 	return r
+}
+
+// kratosUncheckedRoute는 policy 서비스가 검사하지 않는 Kratos 요청을 policy 서비스를 거치지 않고 전달하는 경로다. 메서드가
+// POST·PUT·PATCH·DELETE가 아니고 경로가 셀프서비스 제출 경로가 아닌 요청이다(세션 조회, 플로우 생성·조회 등). policy 서비스는
+// 제출 경로를 접두사 뒤의 경로를 소문자로 바꾸고 끝 슬래시를 뗀 값으로 비교하므로, 여기서는 대소문자 구분 없이 끝 슬래시를
+// 허용하고, 소문자 변환 결과가 달라질 수 있는 ASCII 밖의 문자가 있는 경로는 policy 서비스로 보낸다.
+func kratosUncheckedRoute(removed []string) *routev3.Route {
+	r := kratosRoute(removed)
+	var submits []string
+	for _, p := range []string{
+		layout.SettingsSubmitPath, layout.LoginSubmitPath, layout.RegistrationSubmitPath,
+		layout.VerificationSubmitPath, layout.RecoverySubmitPath,
+	} {
+		submits = append(submits, regexp.QuoteMeta(strings.TrimPrefix(p, "/")))
+	}
+	submit := regexp.QuoteMeta(layout.IdentityPrefix) + "(?i:" + strings.Join(submits, "|") + `)/*(\?(?s:.*))?`
+	r.Match.Headers = []*routev3.HeaderMatcher{
+		invert(regexHeader(":method", "POST|PUT|PATCH|DELETE")),
+		invert(regexHeader(pathHeader, submit)),
+		regexHeader(pathHeader, `[\x21-\x7e]*`),
+	}
+	r.TypedPerFilterConfig = map[string]*anypb.Any{extProcFilter: extProcDisabled()}
+	return r
+}
+
+func invert(m *routev3.HeaderMatcher) *routev3.HeaderMatcher {
+	m.InvertMatch = true
+	return m
 }
 
 // settingsSubmitRoute는 설정 변경의 GET 이외 요청을 받는 Kratos 경로다. policy 서비스와 같이 접두사 뒤의 경로를 대소문자 구분 없이,
