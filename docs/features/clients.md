@@ -56,7 +56,7 @@
 | `state` | 클라이언트가 생성한 임의의 값. 돌아온 값과 일치하는지 확인합니다 |
 | `code_challenge`, `code_challenge_method` | PKCE 값과 `S256` |
 
-받은 `code`는 `POST /oauth2/token`에 `grant_type=authorization_code`, `code`, `redirect_uri`, `client_id`, `code_verifier`와 함께 제출합니다. 액세스 토큰이 만료되면 `grant_type=refresh_token`과 `refresh_token`으로 갱신합니다.
+받은 `code`는 `POST /oauth2/token`에 `grant_type=authorization_code`, `code`, `redirect_uri`, `client_id`, `code_verifier`와 함께 제출합니다. 액세스 토큰이 만료되면 `grant_type=refresh_token`과 `refresh_token`으로 갱신합니다. 리프레시 토큰은 한 번만 사용할 수 있고, 갱신할 때마다 새로 발급됩니다. 구현 순서는 [클라이언트 앱](../integrate/client.md)을 참고하세요.
 
 !!! warning "audience 지정"
     인가 요청에 `audience`를 지정하지 않으면 액세스 토큰의 `aud`가 빈 배열입니다. `aud`를 검증하는 애플리케이션 서버는 이 토큰을 거부합니다.

@@ -1,0 +1,109 @@
+# 클라이언트 앱
+
+앱(웹, 네이티브)이 로그인해 토큰을 받고 애플리케이션 서버를 호출하기까지의 구현 순서입니다. 전체 순서도는 [로그인](../flow/login.md#인가-코드-flow)을 참고하세요.
+
+## 준비 값
+
+| 값 | 출처 |
+| --- | --- |
+| 인증 서버 주소 | 운영자가 설정한 `AUTH_PUBLIC_URL` |
+| `client_id` | [클라이언트 등록](../features/clients.md#클라이언트-등록)의 출력 |
+| `redirect_uri` | 등록한 주소. 네이티브 앱은 앱 전용 scheme, 웹 앱은 콜백 경로 |
+| `scope` | `openid offline_access` |
+| `audience` | 애플리케이션 서버가 검증하는 값 |
+
+엔드포인트 주소는 `<인증 서버 주소>/.well-known/openid-configuration`에서 확인할 수 있습니다(`authorization_endpoint`, `token_endpoint`, `revocation_endpoint`).
+
+## 1. 인가 요청
+
+로그인을 시작할 때마다 임의의 값 두 개를 생성해 보관합니다.
+
+| 값 | 생성 방법 |
+| --- | --- |
+| `code_verifier` | 43~128자의 임의 문자열 |
+| `state` | 임의 문자열 |
+
+`code_challenge`는 `code_verifier`의 SHA-256 해시를 패딩 없는 base64url로 인코딩한 값입니다. 다음 주소를 브라우저로 엽니다.
+
+```text
+<인증 서버 주소>/oauth2/auth
+  ?client_id=<client_id>
+  &response_type=code
+  &redirect_uri=<redirect_uri>
+  &scope=openid%20offline_access
+  &audience=<audience>
+  &state=<state>
+  &code_challenge=<code_challenge>
+  &code_challenge_method=S256
+```
+
+| 앱 | 여는 방법 |
+| --- | --- |
+| 네이티브 | 앱 안 브라우저 탭. 열 수 없으면 시스템 브라우저 |
+| 웹 | 현재 탭에서 이동 |
+
+!!! warning "웹뷰 사용 금지"
+    네이티브 앱에서 앱에 내장한 웹뷰로 열면 안 됩니다. 로그인 화면의 세션 쿠키가 시스템 브라우저와 공유되지 않습니다.
+
+## 2. 콜백 수신
+
+로그인과 동의가 끝나면 브라우저가 `redirect_uri`로 이동합니다.
+
+| 결과 | 콜백 주소의 쿼리 |
+| --- | --- |
+| 성공 | `code`, `state`, `scope` |
+| 실패 | `error`, `error_description`, `state` |
+
+받은 `state`가 보관한 값과 다르면 처리를 중단합니다. 사용자가 동의를 거부했거나 동의 화면이 설정되지 않은 클라이언트는 `error=access_denied`를 받습니다.
+
+## 3. 토큰 요청
+
+```bash
+curl -s "$AUTH/oauth2/token" \
+  -d grant_type=authorization_code \
+  -d client_id="$CLIENT_ID" \
+  -d redirect_uri="$REDIRECT_URI" \
+  -d code="$CODE" \
+  -d code_verifier="$CODE_VERIFIER"
+```
+
+```json
+{"access_token": "<JWT>", "id_token": "<JWT>", "refresh_token": "<값>", "expires_in": 3599, "scope": "openid offline_access", "token_type": "bearer"}
+```
+
+액세스 토큰과 리프레시 토큰은 플랫폼의 보안 저장소에 보관합니다.
+
+## 4. 애플리케이션 서버 호출
+
+액세스 토큰을 `Authorization: Bearer <access_token>` 헤더로 보냅니다. 토큰의 클레임은 [토큰 클레임](../features/clients.md#토큰-클레임)을 참고하세요.
+
+## 5. 토큰 갱신
+
+액세스 토큰이 만료되었거나 애플리케이션 서버가 401로 응답하면 리프레시 토큰으로 갱신합니다.
+
+```bash
+curl -s "$AUTH/oauth2/token" \
+  -d grant_type=refresh_token \
+  -d client_id="$CLIENT_ID" \
+  -d refresh_token="$REFRESH_TOKEN"
+```
+
+응답은 토큰 요청과 같은 형식이며 리프레시 토큰도 새로 발급됩니다. 보관한 값을 새 리프레시 토큰으로 교체합니다. 갱신에 실패하면(400 `invalid_grant`) 보관한 토큰을 삭제하고 1번부터 다시 시작합니다.
+
+!!! warning "리프레시 토큰의 일회 사용"
+    리프레시 토큰은 한 번만 사용할 수 있습니다. 이미 사용한 리프레시 토큰을 다시 제출하면 400(`invalid_grant`)으로 거부되고, 그 토큰에서 갱신된 새 리프레시 토큰도 함께 무효가 됩니다. 앱은 갱신 요청을 동시에 여러 개 보내지 않아야 합니다.
+
+## 6. 로그아웃
+
+1. 리프레시 토큰을 폐기합니다.
+
+    ```bash
+    curl -s "$AUTH/oauth2/revoke" -d client_id="$CLIENT_ID" -d token="$REFRESH_TOKEN"
+    ```
+
+2. 보관한 토큰을 삭제합니다.
+3. 로그인 화면의 세션까지 종료하려면 브라우저를 로그인 화면의 로그아웃 주소로 보냅니다([로그아웃](login-ui.md#로그아웃)).
+
+## 게스트
+
+게스트도 1~6번을 그대로 따릅니다. 앱은 게스트로 참여한다는 사실을 로그인 화면에 전달하기만 하면 되고, 게스트 계정 생성과 로그인 제출은 로그인 화면이 처리합니다([게스트 로그인](login-ui.md#게스트-로그인)). 받은 토큰이 게스트의 것인지는 `schema_id` 클레임으로 확인합니다.

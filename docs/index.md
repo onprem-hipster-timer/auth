@@ -17,6 +17,12 @@
 - [로그인](flow/login.md) (인가 코드 Flow, 로그인 화면의 요청, 비밀번호 변경, 게스트 로그인)
 - [검사 순서](flow/checks.md) (policy 서비스의 검사 단계와 거부 응답)
 
+## 연동
+
+- [클라이언트 앱](integrate/client.md) (인가 요청, 콜백, 토큰 요청과 갱신, 로그아웃)
+- [로그인 화면](integrate/login-ui.md) (로그인, 회원 가입, 게스트 로그인, 기존 세션)
+- [애플리케이션 서버](integrate/server.md) (토큰 검증, 게스트 계정 관리, 애플리케이션 훅)
+
 ## 기능
 
 - [앞단 프록시와 CORS](features/proxy.md)

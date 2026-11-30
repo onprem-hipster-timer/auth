@@ -62,6 +62,10 @@ nav:
     - 요청 경로: flow/request.md
     - 로그인: flow/login.md
     - 검사 순서: flow/checks.md
+  - 연동:
+    - 클라이언트 앱: integrate/client.md
+    - 로그인 화면: integrate/login-ui.md
+    - 애플리케이션 서버: integrate/server.md
   - 기능:
     - 앞단 프록시와 CORS: features/proxy.md
     - 요청 제한: features/rate-limits.md
