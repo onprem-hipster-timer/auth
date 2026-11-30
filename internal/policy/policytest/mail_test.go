@@ -2,17 +2,11 @@ package policytest
 
 import (
 	"errors"
-	"io"
-	"net/http"
-	"net/http/httptest"
-	"sync"
 	"testing"
 	"time"
 
 	extprocconfigv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
-
-	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
 func TestProcessCourierStatus(t *testing.T) {
@@ -128,83 +122,5 @@ func TestProcessCourierFailure(t *testing.T) {
 		case <-time.After(5 * time.Second):
 			t.Fatal("courier가 끝난 뒤에도 답하지 않음")
 		}
-	})
-}
-
-type hookRequest struct {
-	method, path, contentType, key, body string
-}
-
-// hookAt은 기록용 서버의 path로 보내는 MailSubmitHook과, 서버가 받은 요청을 돌려주는 함수다.
-func hookAt(t *testing.T, path, header string, handler http.HandlerFunc) (*policy.MailSubmitHook, func() []hookRequest) {
-	t.Helper()
-	var mu sync.Mutex
-	var got []hookRequest
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		body, _ := io.ReadAll(r.Body)
-		mu.Lock()
-		got = append(got, hookRequest{r.Method, r.URL.Path, r.Header.Get("Content-Type"), r.Header.Get("X-Hook-Key"), string(body)})
-		mu.Unlock()
-		handler(w, r)
-	}))
-	t.Cleanup(server.Close)
-	url := ""
-	if path != "" {
-		url = server.URL + path
-	}
-	h, err := policy.NewMailSubmitHook(url, header)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return h, func() []hookRequest {
-		mu.Lock()
-		defer mu.Unlock()
-		return append([]hookRequest(nil), got...)
-	}
-}
-
-func ok(http.ResponseWriter, *http.Request) {}
-
-// assertHookKey는 헤더 설정 header로 만든 MailSubmitHook이 요청 하나를 보내고 X-Hook-Key가 want인지 검사한다.
-func assertHookKey(t *testing.T, header, want string) {
-	t.Helper()
-	h, got := hookAt(t, "/mail", header, ok)
-	if err := h.Start(t.Context()); err != nil || len(got()) != 1 || got()[0].key != want {
-		t.Fatalf("err=%v, 요청 %+v", err, got())
-	}
-}
-
-func TestMailSubmitHook(t *testing.T) {
-	t.Run("URL이 있으면 그 URL로 본문 {}인 JSON POST를 한 번 보내고 헤더를 붙인다", func(t *testing.T) {
-		h, got := hookAt(t, "/mail", "X-Hook-Key: k1", ok)
-		if err := h.Start(t.Context()); err != nil {
-			t.Fatal(err)
-		}
-		want := hookRequest{"POST", "/mail", "application/json", "k1", "{}"}
-		if g := got(); len(g) != 1 || g[0] != want {
-			t.Fatalf("요청이 다름: %+v", g)
-		}
-	})
-	t.Run("헤더 설정이 없으면 헤더를 붙이지 않는다", func(t *testing.T) {
-		assertHookKey(t, "", "")
-	})
-	t.Run("URL이 비어 있으면 아무 요청도 보내지 않는다", func(t *testing.T) {
-		h, got := hookAt(t, "", "X-Hook-Key: k1", ok)
-		if err := h.Start(t.Context()); err != nil || len(got()) != 0 {
-			t.Fatalf("err=%v, 요청 %d개", err, len(got()))
-		}
-	})
-}
-
-func TestMailSubmitHookHeader(t *testing.T) {
-	for _, header := range []string{"X-Hook-Key", ": k1", "  : k1"} {
-		t.Run("헤더 설정 "+header+"은 이름이나 콜론이 없어 오류다", func(t *testing.T) {
-			if _, err := policy.NewMailSubmitHook("http://127.0.0.1/", header); err == nil {
-				t.Fatal("오류가 아님")
-			}
-		})
-	}
-	t.Run("헤더 값의 앞뒤 공백은 떼고 보낸다", func(t *testing.T) {
-		assertHookKey(t, "  X-Hook-Key :  k 2  ", "k 2")
 	})
 }

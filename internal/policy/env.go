@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/onprem-hipster-timer/auth/internal/envvar"
+	"github.com/onprem-hipster-timer/auth/internal/mailhook"
 	"github.com/onprem-hipster-timer/auth/internal/ratelimit"
 	"github.com/onprem-hipster-timer/auth/internal/turnstile"
 )
@@ -39,7 +40,7 @@ func ServerFromEnv() (*Server, error) {
 			Turnstile: turnstile.New(envvar.TurnstileVerifyURL.Value(), envvar.TurnstileSecretKey.Value()),
 		}
 	}
-	hook, err := NewMailSubmitHook(envvar.MailSubmitHookURL.Value(), envvar.MailSubmitHookHeader.Value())
+	hook, err := mailhook.New(envvar.MailSubmitHookURL.Value(), envvar.MailSubmitHookHeader.Value())
 	if err != nil {
 		return nil, fmt.Errorf("%s를 읽을 수 없음: %w", envvar.MailSubmitHookHeader.Name, err)
 	}

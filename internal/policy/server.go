@@ -36,7 +36,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/whoami"
 )
 
-// Courier는 메일 제출이 성공했을 때 응답을 내보내기 전에 부른다(MailSubmitHook).
+// Courier는 메일 제출이 성공했을 때 응답을 내보내기 전에 부른다(mailhook.Hook).
 type Courier interface {
 	Start(ctx context.Context) error
 }

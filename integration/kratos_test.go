@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/onprem-hipster-timer/auth/internal/layout"
+	"github.com/onprem-hipster-timer/auth/internal/mailhook"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 	"github.com/onprem-hipster-timer/auth/internal/ratelimit"
 	"github.com/onprem-hipster-timer/auth/internal/turnstile"
@@ -201,7 +202,7 @@ func startKratosPolicy(t *testing.T) (*lines, *siteverify) {
 	access := &lines{}
 	sv, verifyURL := newSiteverify(t)
 	policyServer := policy.NewGRPCServer(&policy.Server{
-		Courier:        &policy.MailSubmitHook{},
+		Courier:        &mailhook.Hook{},
 		Limiter:        policy.NewSubmitLimiter(ratelimit.NewMemoryStore(), policy.DefaultLimits),
 		Sessions:       whoami.New("http://127.0.0.1:" + strconv.Itoa(layout.KratosPort)),
 		AccessLog:      access,

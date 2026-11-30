@@ -1,4 +1,4 @@
-package policy
+package mailhook
 
 import (
 	"io"
@@ -13,8 +13,8 @@ type hookRequest struct {
 	method, path, contentType, key, body string
 }
 
-// hookAt은 기록용 서버의 path로 보내는 MailSubmitHook과, 서버가 받은 요청을 돌려주는 함수다.
-func hookAt(t *testing.T, path, header string, handler http.HandlerFunc) (*MailSubmitHook, func() []hookRequest) {
+// hookAt은 기록용 서버의 path로 보내는 Hook과, 서버가 받은 요청을 돌려주는 함수다.
+func hookAt(t *testing.T, path, header string, handler http.HandlerFunc) (*Hook, func() []hookRequest) {
 	t.Helper()
 	var mu sync.Mutex
 	var got []hookRequest
@@ -30,7 +30,7 @@ func hookAt(t *testing.T, path, header string, handler http.HandlerFunc) (*MailS
 	if path != "" {
 		url = server.URL + path
 	}
-	h, err := NewMailSubmitHook(url, header)
+	h, err := New(url, header)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func hookAt(t *testing.T, path, header string, handler http.HandlerFunc) (*MailS
 	}
 }
 
-func TestMailSubmitHookFailure(t *testing.T) {
+func TestHookFailure(t *testing.T) {
 	t.Run("2xx가 아닌 응답은 실패다", func(t *testing.T) {
 		h, got := hookAt(t, "/mail", "", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusServiceUnavailable) })
 		if err := h.Start(t.Context()); err == nil || len(got()) != 1 {
@@ -59,7 +59,7 @@ func TestMailSubmitHookFailure(t *testing.T) {
 		}
 	})
 	t.Run("기다리는 시간의 상한은 10초다", func(t *testing.T) {
-		h, err := NewMailSubmitHook("http://127.0.0.1/", "")
+		h, err := New("http://127.0.0.1/", "")
 		if err != nil || h.timeout != 10*time.Second {
 			t.Fatalf("err=%v, 상한 %s", err, h.timeout)
 		}

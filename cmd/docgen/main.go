@@ -25,6 +25,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/kratosconfig"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
+	"github.com/onprem-hipster-timer/auth/internal/mailhook"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 	"github.com/onprem-hipster-timer/auth/internal/turnstile"
 	"github.com/onprem-hipster-timer/auth/internal/whoami"
@@ -343,7 +344,7 @@ func outbound() [][]string {
 		{code("POST <"+envvar.MailSubmitHookURL.Name+">") +
 			"(본문 `{}`, " + code(envvar.MailSubmitHookHeader.Name) + " 헤더 포함)",
 			"메일 발송이 필요한 POST 요청에 Kratos가 200 또는 303으로 응답했을 때(" + code(envvar.MailSubmitHookURL.Name) + " 설정 시)",
-			seconds(policy.MailSubmitHookTimeout), "로그를 남기고 응답은 그대로 전달"},
+			seconds(mailhook.Timeout), "로그를 남기고 응답은 그대로 전달"},
 	}
 }
 
