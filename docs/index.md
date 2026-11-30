@@ -14,6 +14,7 @@
 ## Flow
 
 - [요청 경로](flow/request.md) (컨테이너, 경로 구분, 요청 처리, 상태 확인)
+- [앱 로그인](flow/app-login.md) (회원 가입, 이메일 인증, 로그인, API 토큰 교환)
 - [검사 순서](flow/checks.md) (policy 서비스의 검사 단계와 거부 응답)
 
 ## 기능
