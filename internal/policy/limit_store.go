@@ -33,9 +33,21 @@ type memoryRecord struct {
 	window time.Duration
 }
 
-// NewMemoryLimitStore는 기록이 비어 있는 MemoryLimitStore다.
-func NewMemoryLimitStore() *MemoryLimitStore {
-	return &MemoryLimitStore{now: time.Now, requests: map[string]memoryRecord{}}
+// MemoryLimitStoreOption은 NewMemoryLimitStore가 만드는 MemoryLimitStore의 설정 하나다.
+type MemoryLimitStoreOption func(*MemoryLimitStore)
+
+// WithClock은 MemoryLimitStore가 제출 시각과 창을 셀 때 쓰는 현재 시각을 now로 읽게 한다. 이 옵션이 없으면 time.Now를 쓴다.
+func WithClock(now func() time.Time) MemoryLimitStoreOption {
+	return func(s *MemoryLimitStore) { s.now = now }
+}
+
+// NewMemoryLimitStore는 기록이 비어 있는 MemoryLimitStore다. opts를 차례로 적용한다.
+func NewMemoryLimitStore(opts ...MemoryLimitStoreOption) *MemoryLimitStore {
+	s := &MemoryLimitStore{now: time.Now, requests: map[string]memoryRecord{}}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }
 
 // Record는 LimitStore.Record다. 마지막으로 지운 뒤 window만큼 지났으면 창을 벗어난 키를 지운다.
