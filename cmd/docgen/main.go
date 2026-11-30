@@ -130,7 +130,8 @@ func ports() [][]string {
 		{"Kratos 공개 API", address(layout.KratosHost, layout.KratosPort),
 			code(layout.IdentityPrefix) + "로 시작하는 요청(접두사 제거), policy 서비스의 " + code(kratos+"/sessions/whoami")},
 		{consentName, address(layout.ConsentHost, layout.ConsentPort),
-			code(layout.ConsentPath) + " 요청과 " + code(layout.ConsentPath+"/") + "로 시작하는 요청(경로 유지)"},
+			code(layout.ConsentPath) + " 요청과 " + code(layout.ConsentPath+"/") + "로 시작하는 요청(경로 유지), Hydra의 " +
+				code("POST "+layout.RefreshHookPath) + "(리프레시 토큰 갱신)"},
 		{"Hydra 공개 API", address(layout.HydraHost, layout.HydraPort), "나머지 요청(경로 유지)"},
 	}
 }
@@ -147,6 +148,7 @@ func paths() [][]string {
 		"/consent?consent_challenge=c",
 		"/consent/request?consent_challenge=c",
 		"/consents",
+		layout.RefreshHookPath,
 		"/oauth2/token",
 		"/.well-known/openid-configuration",
 		"/health/ready",
@@ -328,6 +330,11 @@ func outbound() [][]string {
 			code("GET "+upstreams.KratosAdmin+"/admin/identities/<subject>") + ", " + whoami + "(X-Session-Token, Cookie)",
 			code(layout.ConsentPath) + " 요청",
 			"연결 " + seconds(consent.ConnectTimeout) + ", 요청 하나의 호출 전체 " + seconds(consent.RequestTimeout), "502로 응답"},
+		{consentName + "의 " + code("GET "+upstreams.KratosAdmin+"/admin/identities/<subject>"),
+			"Hydra의 리프레시 토큰 갱신(" + code("POST "+layout.RefreshHookPath) + ")",
+			"연결을 포함한 호출 전체 " + seconds(consent.RefreshTimeout),
+			"502로 응답(Hydra는 두 번 더 요청한 뒤 토큰 요청에 500 " + code("server_error") + "로 응답), identity가 없으면(404) " +
+				"403으로 응답(Hydra는 토큰 요청에 403 " + code("access_denied") + "로 응답)"},
 		{code("POST <"+policy.TurnstileVerifyURLEnv.Name+">") + "(secret, response 폼)", "게스트 요청",
 			"연결 " + seconds(policy.TurnstileConnectTimeout) + ", 응답 " + seconds(policy.TurnstileTimeout), "요청을 전달하지 않음"},
 		{code("POST <"+policy.MailSubmitHookURLEnv.Name+">") +

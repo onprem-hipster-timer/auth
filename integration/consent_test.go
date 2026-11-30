@@ -27,7 +27,12 @@ func (c *consentService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // use는 이후 요청을 CONSENT_UI_URL이 uiURL인 동의 서비스로 처리한다.
 func (c *consentService) use(uiURL string) {
-	h := consent.New(uiURL, consent.LocalUpstreams()).Handler()
+	c.useUpstreams(uiURL, consent.LocalUpstreams())
+}
+
+// useUpstreams는 이후 요청을 CONSENT_UI_URL이 uiURL이고 upstreams를 호출하는 동의 서비스로 처리한다.
+func (c *consentService) useUpstreams(uiURL string, upstreams consent.Upstreams) {
+	h := consent.New(uiURL, upstreams).Handler()
 	c.handler.Store(&h)
 }
 

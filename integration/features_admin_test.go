@@ -206,6 +206,7 @@ func TestEnvoyWithFeaturesKratosAdminListener(t *testing.T) {
 		{"PUT", "/admin/oauth2/auth/requests/login/accept"},
 		{"PUT", "/admin/oauth2/auth/requests/consent/accept"},
 		{"GET", "/consent"},
+		{"POST", layout.RefreshHookPath},
 		{"GET", "/identity/sessions/whoami"},
 		{"GET", "/health/ready"},
 	})

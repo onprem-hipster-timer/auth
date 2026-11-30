@@ -11,6 +11,7 @@
 | `/consent?consent_challenge=c` | 동의 서비스 | `/consent?consent_challenge=c` |
 | `/consent/request?consent_challenge=c` | 동의 서비스 | `/consent/request?consent_challenge=c` |
 | `/consents` | Hydra | `/consents` |
+| `/hooks/refresh-token` | Hydra | `/hooks/refresh-token` |
 | `/oauth2/token` | Hydra | `/oauth2/token` |
 | `/.well-known/openid-configuration` | Hydra | `/.well-known/openid-configuration` |
 | `/health/ready` | Hydra | `/health/ready` |

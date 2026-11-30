@@ -10,6 +10,11 @@
 //     동의 요청의 subject와 같을 때만 수락하거나 거부하고 200 {"redirect_to"}로 응답한다
 //   - GET ConsentPath/request?consent_challenge=: POST와 같은 세션 확인 뒤 동의 화면이 보여 줄 값(client_id, client_name,
 //     requested_scope, requested_access_token_audience)을 반환한다
+//   - POST layout.RefreshHookPath: Hydra가 리프레시 토큰으로 토큰을 갱신할 때 호출한다(oauth2.refresh_token_hook). Envoy는 이
+//     경로를 전달하지 않는다. 본문의 subject identity가 있으면 그 현재 클레임(Claims)을 200 {"session":{"access_token","id_token"}}로
+//     반환하고, 없으면(Kratos 404) 403으로 응답한다. Kratos에 닿지 않거나 Kratos가 다른 상태로 답하거나 RefreshTimeout 안에
+//     끝나지 않으면 502로 응답한다. Hydra는 403에는 갱신을 access_denied로 거부하고, 502에는 두 번 더 요청한 뒤 server_error로
+//     거부한다
 //
 // 수락은 액세스 토큰과 ID 토큰의 클레임(Claims)을 subject identity로 만든다(Kratos 관리 API). Hydra가 2xx가 아닌 상태로 답한
 // 동의 요청은 그 상태의 invalid_consent_challenge로, Hydra가 5xx로 답하거나 Hydra·Kratos에 닿지 않거나 RequestTimeout 안에
@@ -105,12 +110,13 @@ func New(uiURL string, upstreams Upstreams) *Service {
 	}
 }
 
-// Handler는 동의 경로와 상태 확인 경로(layout.UpstreamHealthPath)를 처리하는 핸들러다.
+// Handler는 동의 경로, 리프레시 토큰 훅 경로(layout.RefreshHookPath), 상태 확인 경로(layout.UpstreamHealthPath)를 처리하는 핸들러다.
 func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+layout.ConsentPath, s.start)
 	mux.HandleFunc("POST "+layout.ConsentPath, s.decide)
 	mux.HandleFunc("GET "+layout.ConsentPath+"/request", s.describe)
+	mux.HandleFunc("POST "+layout.RefreshHookPath, s.refresh)
 	mux.HandleFunc("GET "+layout.UpstreamHealthPath, func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, `{"status":"ok"}`)
 	})
@@ -255,9 +261,8 @@ func (s *Service) consentRequest(ctx context.Context, challenge string) (consent
 
 // accept는 req를 요청한 scope와 audience, subject identity의 클레임으로 수락하고 redirect_to를 반환한다.
 func (s *Service) accept(ctx context.Context, req consentRequest) (string, error) {
-	var identity Identity
-	address := s.upstreams.KratosAdmin + "/admin/identities/" + url.PathEscape(req.Subject)
-	if err := s.call(ctx, http.MethodGet, address, nil, &identity); err != nil {
+	identity, err := s.identity(ctx, req.Subject)
+	if err != nil {
 		// identity를 읽지 못한 것은 동의 요청의 문제가 아니다
 		return "", errors.Join(errUpstream, err)
 	}
@@ -267,6 +272,13 @@ func (s *Service) accept(ctx context.Context, req consentRequest) (string, error
 		"grant_access_token_audience": nonNil(req.RequestedAudience),
 		"session":                     map[string]any{"access_token": claims, "id_token": claims},
 	})
+}
+
+// identity는 Kratos 관리 API에서 읽은 id의 identity다.
+func (s *Service) identity(ctx context.Context, id string) (Identity, error) {
+	var identity Identity
+	err := s.call(ctx, http.MethodGet, s.upstreams.KratosAdmin+"/admin/identities/"+url.PathEscape(id), nil, &identity)
+	return identity, err
 }
 
 // reject는 challenge의 동의 요청을 access_denied로 거부하고 redirect_to를 반환한다.
@@ -364,7 +376,9 @@ const (
 		`"reason":"이 세션으로는 동의 요청을 처리할 수 없습니다."}}`
 	invalidChallengeJSON = `{"error":{"id":"invalid_consent_challenge","code":%d,"status":"%s",` +
 		`"reason":"동의 요청을 찾을 수 없습니다."}}`
-	unavailableJSON = `{"detail":"Authentication service unavailable"}`
+	unavailableJSON      = `{"detail":"Authentication service unavailable"}`
+	identityNotFoundJSON = `{"error":{"id":"identity_not_found","code":403,"status":"Forbidden",` +
+		`"reason":"토큰의 subject인 identity가 없습니다."}}`
 )
 
 // writeError는 err에 맞는 JSON 오류로 응답한다. errForbidden은 403, errUpstream이 아닌 4xx statusError는 그 상태의

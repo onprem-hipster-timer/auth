@@ -85,6 +85,10 @@ func ToConsent(path string) bool {
 	return p == ConsentPath || strings.HasPrefix(p, ConsentPath+"/")
 }
 
+// RefreshHookPath는 Hydra가 리프레시 토큰으로 토큰을 갱신할 때마다 동의 서비스(ConsentHost:ConsentPort)에 POST하는
+// 경로다(deploy/hydra/hydra.yml의 oauth2.refresh_token_hook). ConsentPath 밖의 경로라 Envoy는 이 경로를 동의 서비스로 전달하지 않는다.
+const RefreshHookPath = "/hooks/refresh-token"
+
 // IdentityPrefix로 시작하는 경로는 접두사를 뗀 경로(앞의 /는 남긴다)로 Kratos에, ConsentPath와 그 하위 경로는 동의 서비스로,
 // 그 밖의 경로는 그대로 Hydra로 간다.
 // Envoy가 정규화한 경로를 대소문자까지 같게 비교한다.

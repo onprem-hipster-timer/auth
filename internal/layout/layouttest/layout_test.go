@@ -88,3 +88,11 @@ func TestToConsent(t *testing.T) {
 		})
 	}
 }
+
+func TestRefreshHookPath(t *testing.T) {
+	t.Run("RefreshHookPath는 Envoy가 동의 서비스나 Kratos로 전달하는 경로가 아니다", func(t *testing.T) {
+		if _, toKratos := layout.KratosPath(layout.RefreshHookPath); layout.ToConsent(layout.RefreshHookPath) || toKratos {
+			t.Fatalf("%s가 동의 서비스나 Kratos로 감", layout.RefreshHookPath)
+		}
+	})
+}
