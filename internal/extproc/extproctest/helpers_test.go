@@ -136,10 +136,34 @@ func assertResponse(t *testing.T, resp *extprocv3.ProcessingResponse, want polic
 	require.Equal(t, "application/json", string(set[0].GetHeader().GetRawValue()))
 }
 
+// 본문 형식 단계가 답하는 응답.
+var (
+	unreadableBody = policy.Response{Status: http.StatusBadRequest, Body: `{"error":{"id":"invalid_request_body","code":400,` +
+		`"status":"Bad Request","reason":"요청 본문을 읽을 수 없습니다."}}`}
+	invalidMethod = policy.Response{Status: http.StatusBadRequest, Body: `{"error":{"id":"invalid_method","code":400,` +
+		`"status":"Bad Request","reason":"method가 없거나 이 요청에 쓸 수 없는 값입니다."}}`}
+)
+
+// undefinedField는 필드 name을 적은 400 undefined_field 응답이다. name은 JSON 문자열 안에서 이스케이프가 필요 없는 이름이다.
+func undefinedField(name string) policy.Response {
+	return policy.Response{Status: http.StatusBadRequest, Body: `{"error":{"id":"undefined_field","code":400,` +
+		`"status":"Bad Request","reason":"method가 받지 않는 필드입니다: ` + name + `"}}`}
+}
+
+// invalidFieldType은 필드 name과 받는 형식 want를 적은 400 invalid_field_type 응답이다.
+func invalidFieldType(name, want string) policy.Response {
+	return policy.Response{Status: http.StatusBadRequest, Body: `{"error":{"id":"invalid_field_type","code":400,` +
+		`"status":"Bad Request","reason":"필드의 값 형식이 맞지 않습니다: ` + name + `(` + want + `)"}}`}
+}
+
 func assertUnreadableBody(t *testing.T, resp *extprocv3.ProcessingResponse) {
 	t.Helper()
-	assertResponse(t, resp, policy.Response{Status: http.StatusBadRequest, Body: `{"error":{"id":"invalid_request_body","code":400,` +
-		`"status":"Bad Request","reason":"요청 본문을 읽을 수 없습니다."}}`})
+	assertResponse(t, resp, unreadableBody)
+}
+
+func assertInvalidMethod(t *testing.T, resp *extprocv3.ProcessingResponse) {
+	t.Helper()
+	assertResponse(t, resp, invalidMethod)
 }
 
 func assertInvalidIdentifier(t *testing.T, resp *extprocv3.ProcessingResponse) {

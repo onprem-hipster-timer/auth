@@ -38,9 +38,9 @@ func TestProcessOIDCBody(t *testing.T) {
 		stream := open(t, &fakeCourier{})
 		assertUnreadableBody(t, exchange(t, stream, requestHeaders("POST", "/identity/self-service/login", jsonType, true)))
 	})
-	t.Run("본문 없는 폼 로그인 제출은 method가 없어 요청 헤더 단계에서 400 invalid_request_body로 답한다", func(t *testing.T) {
+	t.Run("본문 없는 폼 로그인 제출은 method가 없어 요청 헤더 단계에서 400 invalid_method로 답한다", func(t *testing.T) {
 		stream := open(t, &fakeCourier{})
-		assertUnreadableBody(t, exchange(t, stream, requestHeaders("POST", "/identity/self-service/login", formType, true)))
+		assertInvalidMethod(t, exchange(t, stream, requestHeaders("POST", "/identity/self-service/login", formType, true)))
 	})
 	t.Run("가입 GET은 본문을 보지 않는다", func(t *testing.T) {
 		stream := open(t, &fakeCourier{})

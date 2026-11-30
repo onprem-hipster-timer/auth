@@ -111,10 +111,11 @@ func TestEnvoyWithKratosSubmitContent(t *testing.T) {
 		assertKratosFlowError(t, submitForm(t, "/identity/self-service/registration?flow="+newFlow(t, "registration"), nil,
 			url.Values{"method": {"password"}, "password": {password}, "traits.email": {""}}))
 	})
-	t.Run("password가 수인 JSON 로그인 제출은 Kratos에 닿지 않고 400 invalid_request_body로 답한다", func(t *testing.T) {
+	t.Run("password가 수인 JSON 로그인 제출은 Kratos에 닿지 않고 400 invalid_field_type으로 답한다", func(t *testing.T) {
 		resp := submit(t, "/identity/self-service/login?flow="+newFlow(t, "login"), nil, `{"method":"password","identifier":"`+email+`","password":1}`)
 		require.Equal(t, 400, resp.status, resp.body)
-		require.Equal(t, unreadableBodyJSON, resp.body)
+		require.Equal(t, `{"error":{"id":"invalid_field_type","code":400,"status":"Bad Request",`+
+			`"reason":"필드의 값 형식이 맞지 않습니다: password(문자열)"}}`, resp.body)
 	})
 }
 

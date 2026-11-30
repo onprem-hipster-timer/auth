@@ -112,10 +112,10 @@ func TestEnvoyWithFeaturesPolicyCORSResponses(t *testing.T) {
 	env.kratos.take()
 	env.hydra.take()
 
-	t.Run("policy 서비스가 400 invalid_request_body로 거부한 응답에도 CORS 헤더가 있다", func(t *testing.T) {
+	t.Run("policy 서비스가 400 invalid_method로 거부한 응답에도 CORS 헤더가 있다", func(t *testing.T) {
 		resp := send(t, "POST", "/identity/self-service/login?flow=a&x=1", withOrigin(allowedOrigin, http.Header{"Content-Type": {"application/json"}}), `{}`)
 		require.Equal(t, 400, resp.status, "응답 %s", resp.body)
-		require.Contains(t, resp.body, "invalid_request_body")
+		require.Contains(t, resp.body, "invalid_method")
 		assertCORS(t, resp)
 	})
 

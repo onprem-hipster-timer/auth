@@ -176,10 +176,10 @@ func TestProcessAccessRecordMode(t *testing.T) {
 			require.Equal(t, extprocconfigv3.ProcessingMode_BUFFERED_PARTIAL, mode.GetResponseBodyMode(), "처리 모드 %v", mode)
 		})
 	}
-	t.Run("본문 없는 로그인 POST는 요청 헤더 단계에서 400 invalid_request_body로 답하고 접근 기록을 남기지 않는다", func(t *testing.T) {
+	t.Run("본문 없는 폼 로그인 POST는 method가 없어 요청 헤더 단계에서 400 invalid_method로 답하고 접근 기록을 남기지 않는다", func(t *testing.T) {
 		out := &syncBuffer{}
 		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, AccessLog: out, ClientIPHeader: testClientIPHeader})()
-		assertUnreadableBody(t, exchange(t, stream, fromIP("POST", "/identity/self-service/login?flow=a", formType, "203.0.113.9", true)))
+		assertInvalidMethod(t, exchange(t, stream, fromIP("POST", "/identity/self-service/login?flow=a", formType, "203.0.113.9", true)))
 		require.Empty(t, out.lines(t))
 	})
 }

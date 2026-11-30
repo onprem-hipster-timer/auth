@@ -161,8 +161,8 @@ func TestProcessGuestAddressNotString(t *testing.T) {
 			`{"method":"code","email":["x@guest.invalid"]}`,
 			`{"method":"code","email":null}`,
 		} {
-			t.Run(path+"에 email이 문자열이 아닌 "+body+"를 보내면 400 invalid_request_body로 응답한다", func(t *testing.T) {
-				assertUnreadableBody(t, submitBody(t, open(t, &fakeCourier{}), "POST", path, jsonType, body))
+			t.Run(path+"에 email이 문자열이 아닌 "+body+"를 보내면 400 invalid_field_type으로 응답한다", func(t *testing.T) {
+				assertResponse(t, submitBody(t, open(t, &fakeCourier{}), "POST", path, jsonType, body), invalidFieldType("email", "문자열"))
 			})
 		}
 	}
@@ -373,22 +373,23 @@ func TestProcessGuestLoginNotGuest(t *testing.T) {
 	}
 }
 
-func TestProcessGuestLoginUnreadable(t *testing.T) {
+func TestProcessGuestLoginBodyRefused(t *testing.T) {
 	refused := []struct {
 		name string
 		send func(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient) *extprocv3.ProcessingResponse
+		want policy.Response
 	}{
-		{"식별자가 수인 로그인", jsonLogin(`{"method":"password","identifier":3,"password":"1234"}`)},
-		{"식별자가 null인 로그인", jsonLogin(`{"method":"password","identifier":null,"password":"1234"}`)},
-		{"식별자가 배열인 로그인", jsonLogin(`{"method":"password","identifier":["` + guestHandle + `"],"password":"1234"}`)},
-		{"본문 없는 폼 로그인(요청 헤더 단계)", func(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient) *extprocv3.ProcessingResponse {
+		{"식별자가 수인 로그인은 siteverify를 부르지 않고 400 invalid_field_type으로 답한다", jsonLogin(`{"method":"password","identifier":3,"password":"1234"}`), invalidFieldType("identifier", "문자열")},
+		{"식별자가 null인 로그인은 siteverify를 부르지 않고 400 invalid_field_type으로 답한다", jsonLogin(`{"method":"password","identifier":null,"password":"1234"}`), invalidFieldType("identifier", "문자열")},
+		{"식별자가 배열인 로그인은 siteverify를 부르지 않고 400 invalid_field_type으로 답한다", jsonLogin(`{"method":"password","identifier":["` + guestHandle + `"],"password":"1234"}`), invalidFieldType("identifier", "문자열")},
+		{"본문 없는 폼 로그인은 요청 헤더 단계에서 siteverify를 부르지 않고 400 invalid_method로 답한다", func(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient) *extprocv3.ProcessingResponse {
 			return exchange(t, stream, requestHeaders("POST", loginPath, formType, true))
-		}},
+		}, invalidMethod},
 	}
 	for _, r := range refused {
-		t.Run(r.name+"은 siteverify를 부르지 않고 400 invalid_request_body로 답한다", func(t *testing.T) {
+		t.Run(r.name, func(t *testing.T) {
 			sv := &siteverify{}
-			assertUnreadableBody(t, r.send(t, newGuestStreams(t, sv, nil)()))
+			assertResponse(t, r.send(t, newGuestStreams(t, sv, nil)()), r.want)
 			require.Empty(t, sv.calls(), "siteverify 요청")
 		})
 	}

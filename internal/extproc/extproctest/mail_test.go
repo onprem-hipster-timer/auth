@@ -55,13 +55,13 @@ func TestProcessCourierRefused(t *testing.T) {
 		require.Zero(t, courier.count(), "courier 호출 횟수")
 	})
 	for _, c := range []struct{ name, path string }{
-		{"본문 없는 인증 POST는 요청 헤더 단계에서 400 invalid_request_body로 답하고", "/identity/self-service/verification?flow=a"},
-		{"쿼리 문자열로 거절한 복구 POST는", "/identity/self-service/recovery?flow=a&email=x"},
+		{"본문 없는 인증 POST는 요청 헤더 단계에서 400 invalid_method로 답하고", "/identity/self-service/verification?flow=a"},
+		{"쿼리 문자열에 flow 밖의 키가 있는 본문 없는 복구 POST는 요청 헤더 단계에서 400 invalid_method로 답하고", "/identity/self-service/recovery?flow=a&email=x"},
 	} {
 		t.Run(c.name+" 응답 헤더가 와도 courier를 부르지 않는다", func(t *testing.T) {
 			courier := &fakeCourier{}
 			stream := open(t, courier)
-			assertUnreadableBody(t, exchange(t, stream, requestHeaders("POST", c.path, formType, true)))
+			assertInvalidMethod(t, exchange(t, stream, requestHeaders("POST", c.path, formType, true)))
 			exchange(t, stream, responseHeaders("200"))
 			require.Zero(t, courier.count(), "courier 호출 횟수")
 		})

@@ -34,9 +34,13 @@ func errorResponse(resp Response) *Refusal {
 }
 
 // 제출 검사가 답하는 응답. 요청 한도는 retry_after 값 자리에 %d를 둔 본문이고, 답할 때는 apierror.RateLimited로 값을 채운다.
+// 필드 오류는 필드 이름과 형식 자리에 <필드 이름>, <형식>을 둔 본문이고, 답할 때는 submissionRefusal이 값을 채운다.
 var (
 	tooManyRequests        = apierror.RateLimited.Template()
 	invalidRequestBody     = apierror.InvalidRequestBody.Response()
+	invalidMethod          = apierror.InvalidMethod.Response()
+	undefinedField         = apierror.UndefinedFieldTemplate()
+	invalidFieldType       = apierror.InvalidFieldTypeTemplate()
 	invalidIdentifier      = apierror.InvalidIdentifier.Response()
 	addressNotAccepted     = apierror.AddressNotAccepted.Response()
 	settingsForbidden      = apierror.SettingsRequireEmailRecovery.Response()
@@ -76,11 +80,12 @@ var CheckSteps = []CheckStep{
 	{
 		Name: "본문 형식",
 		Requests: "셀프서비스 제출 경로의 GET 이외 요청. 본문을 method가 정의한 필드와 값 형식으로 읽는다. " +
-			"JSON 객체나 폼으로 해석할 수 없거나, 대소문자만 다른 키가 중복되거나, method가 그 경로에 정의된 값이 아니거나, " +
-			"method가 정의하지 않은 필드가 있거나, 값의 형식이 정의와 다르면 거부한다" +
+			"JSON 객체나 폼으로 해석할 수 없거나 대소문자만 다른 키가 중복되면 invalid_request_body, " +
+			"method가 그 경로에 정의된 값이 아니면 invalid_method, method가 정의하지 않은 필드가 있으면 undefined_field, " +
+			"값의 형식이 정의와 다르면 invalid_field_type으로 응답한다" +
 			"(설정 변경에서 method가 정의된 값이 아니면 설정 변경 세션 단계가 거부한다). " +
 			"통과한 본문은 정의된 필드 이름으로 다시 만들어 전달한다",
-		Responses: []Response{invalidRequestBody},
+		Responses: []Response{invalidRequestBody, invalidMethod, undefinedField, invalidFieldType},
 		refuse: func(_ *Rules, _ context.Context, r *request) *Refusal {
 			if !r.readsBody() {
 				return nil
@@ -88,7 +93,7 @@ var CheckSteps = []CheckStep{
 			sub, err := readSubmission(r.submitPath, r.contentType, r.body)
 			if err != nil {
 				logSubmissionRefusal(r, err)
-				return errorResponse(invalidRequestBody)
+				return errorResponse(submissionRefusal(err))
 			}
 			r.submission = sub
 			return nil
@@ -234,29 +239,34 @@ func (rules *Rules) Check(ctx context.Context, req *Request, body []byte) (refus
 	return nil, forwarded
 }
 
-// 로그에 남기는 필드 이름의 최대 바이트 수.
-const loggedFieldNameMax = 64
+// submissionRefusal은 제출 본문을 읽지 못한 오류 err(readSubmission)에 답하는 응답이다.
+func submissionRefusal(err error) Response {
+	var unknown *unknownFieldError
+	var wrong *wrongTypeError
+	switch {
+	case errors.As(err, &unknown):
+		return apierror.UndefinedField(unknown.name).Response()
+	case errors.As(err, &wrong):
+		return apierror.InvalidFieldType(wrong.name, wrong.want).Response()
+	case errors.Is(err, errNoMethod):
+		return invalidMethod
+	}
+	return invalidRequestBody
+}
 
-// logSubmissionRefusal은 method나 필드 때문에 거절한 제출을 로그에 남긴다. 필드 값은 남기지 않는다.
+// logSubmissionRefusal은 method나 필드 때문에 거절한 제출을 로그에 남긴다. 필드 이름은 응답과 같이 apierror.FieldName으로
+// 적고, 필드 값은 남기지 않는다.
 func logSubmissionRefusal(r *request, err error) {
 	var unknown *unknownFieldError
 	var wrong *wrongTypeError
 	switch {
 	case errors.As(err, &unknown):
 		log.Printf("%s %s 제출의 method %q가 정의하지 않은 필드 %q가 있어 거절함",
-			r.method, r.submitPath, unknown.method, loggedName(unknown.name))
+			r.method, r.submitPath, unknown.method, apierror.FieldName(unknown.name))
 	case errors.As(err, &wrong):
 		log.Printf("%s %s 제출의 method %q에서 필드 %q의 형식이 달라 거절함(받는 형식: %s)",
-			r.method, r.submitPath, wrong.method, loggedName(wrong.name), wrong.want)
+			r.method, r.submitPath, wrong.method, apierror.FieldName(wrong.name), wrong.want)
 	case errors.Is(err, errNoMethod):
 		log.Printf("%s %s 제출의 method가 그 경로에 정의된 값이 아니어서 거절함", r.method, r.submitPath)
 	}
-}
-
-// loggedName은 로그에 남기는 필드 이름이다. loggedFieldNameMax 바이트까지만 남긴다.
-func loggedName(name string) string {
-	if len(name) > loggedFieldNameMax {
-		return name[:loggedFieldNameMax]
-	}
-	return name
 }

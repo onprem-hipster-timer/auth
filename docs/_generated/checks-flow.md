@@ -6,7 +6,7 @@ flowchart TB
     subgraph row1 [" "]
         direction LR
         s1["<b>1. IP별 요청 제한</b><br/>거부 시 429<br/>RATE_LIMIT_ENABLED"]
-        s2["<b>2. 본문 형식</b><br/>거부 시 400 invalid_request_body"]
+        s2["<b>2. 본문 형식</b><br/>거부 시 400 invalid_request_body<br/>400 invalid_method<br/>400 undefined_field<br/>400 invalid_field_type"]
         s1 --> s2
         s3["<b>3. 식별자 문자</b><br/>거부 시 400 invalid_identifier"]
         s2 --> s3
