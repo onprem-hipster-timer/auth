@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/onprem-hipster-timer/auth/internal/apierror"
 	"github.com/onprem-hipster-timer/auth/internal/consent"
 )
 
@@ -382,4 +383,57 @@ func TestUIURLFromEnv(t *testing.T) {
 			require.Equal(t, `CONSENT_UI_URL가 http, https 주소가 아님: "`+value+`"`, err.Error())
 		})
 	}
+}
+
+// refusal은 apierror 목록의 오류 entry를 받는 요청 하나와 그 응답이다.
+type refusal struct {
+	entry, name string
+	send        func(t *testing.T) result
+	status      int
+	body        string
+}
+
+// refusals는 승인 서비스가 답하는 오류마다 그 오류를 받는 요청이다.
+var refusals = []refusal{
+	{"InvalidRequestBody", "JSON이 아닌 승인 결정", func(t *testing.T) result {
+		return request(t, "POST", newTestService(t, &fakeOry{}, "")+"/consent", jsonHeader(), `consent_challenge=c1`)
+	}, 400, invalidBodyJSON},
+	{"Unavailable", "Hydra가 500으로 답할 때의 승인 요청", func(t *testing.T) result {
+		return request(t, "GET", newTestService(t, &fakeOry{status: 500}, "")+"/consent?consent_challenge=c1", nil, "")
+	}, 502, unavailableJSON},
+	{"ConsentForbidden", "세션 없는 승인 결정", func(t *testing.T) result {
+		f := &fakeOry{requests: map[string]string{"c1": consentRequestJSON(false, false)}}
+		return request(t, "POST", newTestService(t, f, "")+"/consent", jsonHeader(), `{"consent_challenge":"c1","accept":true}`)
+	}, 403, forbiddenJSON},
+	{"InvalidConsentChallenge", "consent_challenge가 없는 승인 요청", func(t *testing.T) result {
+		return request(t, "GET", newTestService(t, &fakeOry{}, "")+"/consent", nil, "")
+	}, 400, `{"error":{"id":"invalid_consent_challenge","code":400,"status":"Bad Request","reason":"승인 요청을 찾을 수 없습니다."}}`},
+	{"IdentityNotFound", "identity가 없는 subject의 리프레시 토큰 갱신", func(t *testing.T) result {
+		server := httptest.NewServer(&fakeKratos{})
+		t.Cleanup(server.Close)
+		return request(t, "POST", newRefreshService(t, server.URL), hydraHeader, hookBody("identity-1"))
+	}, 403, `{"error":{"id":"identity_not_found","code":403,"status":"Forbidden","reason":"토큰의 subject인 identity가 없습니다."}}`},
+	{"IdentityInactive", "비활성 identity의 리프레시 토큰 갱신", func(t *testing.T) result {
+		inactive := strings.Replace(identityJSON, `"state":"active"`, `"state":"inactive"`, 1)
+		server := httptest.NewServer(&fakeKratos{identities: map[string]string{"identity-1": inactive}})
+		t.Cleanup(server.Close)
+		return request(t, "POST", newRefreshService(t, server.URL), hydraHeader, hookBody("identity-1"))
+	}, 403, `{"error":{"id":"identity_inactive","code":403,"status":"Forbidden","reason":"토큰의 subject인 identity가 비활성 상태입니다."}}`},
+}
+
+func TestRefusals(t *testing.T) {
+	for _, r := range refusals {
+		t.Run(r.name+"은 "+r.entry+"의 상태와 본문으로 답한다", func(t *testing.T) {
+			resp := r.send(t)
+			require.Equal(t, r.status, resp.status, "응답 %+v", resp)
+			require.Equal(t, r.body, resp.body)
+		})
+	}
+	t.Run("승인 서비스가 답하는 apierror 목록의 오류마다 그 오류를 받는 요청이 있다", func(t *testing.T) {
+		var entries []string
+		for _, r := range refusals {
+			entries = append(entries, r.entry)
+		}
+		require.ElementsMatch(t, apierror.Consent, entries)
+	})
 }

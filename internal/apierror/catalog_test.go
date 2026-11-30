@@ -1,11 +1,16 @@
 package apierror_test
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
 )
@@ -124,5 +129,58 @@ func TestFormat(t *testing.T) {
 	t.Run("한국어와 HTML 특수 문자는 이스케이프하지 않고 그대로 적는다", func(t *testing.T) {
 		got := apierror.Error{"x", http.StatusBadRequest, `가·<&>"`}.Response().Body
 		assert.Equal(t, `{"error":{"id":"x","code":400,"status":"Bad Request","reason":"가·<&>\""}}`, got)
+	})
+}
+
+// catalogNames는 catalog.go의 오류 이름이다. 형식(Error, Detail, RetryDetail)의 값인 변수와 Error를 돌려주는 함수다.
+func catalogNames(t *testing.T) []string {
+	t.Helper()
+	file, err := parser.ParseFile(token.NewFileSet(), "catalog.go", nil, 0)
+	require.NoError(t, err)
+	formats := map[string]bool{"Error": true, "Detail": true, "RetryDetail": true}
+	var names []string
+	for _, decl := range file.Decls {
+		switch d := decl.(type) {
+		case *ast.GenDecl:
+			for _, spec := range d.Specs {
+				value, ok := spec.(*ast.ValueSpec)
+				if !ok {
+					continue
+				}
+				for i, name := range value.Names {
+					lit, ok := value.Values[i].(*ast.CompositeLit)
+					if ok && name.IsExported() && formats[typeName(lit.Type)] {
+						names = append(names, name.Name)
+					}
+				}
+			}
+		case *ast.FuncDecl:
+			results := d.Type.Results
+			if d.Name.IsExported() && results != nil && len(results.List) == 1 && typeName(results.List[0].Type) == "Error" {
+				names = append(names, d.Name.Name)
+			}
+		}
+	}
+	return names
+}
+
+func typeName(expr ast.Expr) string {
+	ident, ok := expr.(*ast.Ident)
+	if !ok {
+		return ""
+	}
+	return ident.Name
+}
+
+func TestServiceLists(t *testing.T) {
+	t.Run("서비스마다 답하는 오류 이름을 합치면 목록의 오류 전체다", func(t *testing.T) {
+		union := slices.Compact(slices.Sorted(slices.Values(append(slices.Clone(apierror.Policy), apierror.Consent...))))
+		names := catalogNames(t)
+		assert.Equal(t, slices.Sorted(slices.Values(names)), union)
+	})
+	t.Run("서비스마다 답하는 오류 이름은 한 번씩만 적는다", func(t *testing.T) {
+		for _, list := range [][]string{apierror.Policy, apierror.Consent} {
+			assert.Len(t, slices.Compact(slices.Sorted(slices.Values(list))), len(list), "%v", list)
+		}
 	})
 }

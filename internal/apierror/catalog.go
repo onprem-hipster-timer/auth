@@ -68,3 +68,18 @@ var (
 func InvalidConsentChallenge(status int) Error {
 	return Error{"invalid_consent_challenge", status, "승인 요청을 찾을 수 없습니다."}
 }
+
+// 서비스마다 답하는 오류의 이름(이 파일의 변수, 함수 이름). 두 목록을 합치면 이 파일의 오류 전체다(catalog_test.go).
+// 서비스의 테스트는 목록의 이름마다 그 오류를 받는 요청을 하나씩 보낸다(internal/extproc/extproctest/refusals_test.go,
+// internal/consent/handler_test.go).
+var (
+	Policy = []string{
+		"InvalidRequestBody", "Unavailable", "RateLimited", "InvalidIdentifier", "InvalidMethod", "UndefinedField",
+		"InvalidFieldType", "AddressNotAccepted", "SettingsRequireEmailRecovery", "GuestHandleImmutable",
+		"GuestVerificationFailed", "GuestVerificationUnavailable",
+	}
+	Consent = []string{
+		"InvalidRequestBody", "Unavailable", "ConsentForbidden", "IdentityNotFound", "IdentityInactive",
+		"InvalidConsentChallenge",
+	}
+)
