@@ -12,7 +12,7 @@ import (
 	"strings"
 
 	"github.com/onprem-hipster-timer/auth/internal/adapter/outbound"
-	"github.com/onprem-hipster-timer/auth/internal/consent/internal/hydraapi"
+	"github.com/onprem-hipster-timer/auth/internal/ory/hydraapi"
 )
 
 // Client는 Hydra 관리 API를 호출한다.

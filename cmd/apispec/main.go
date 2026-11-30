@@ -1,5 +1,5 @@
 // Command apispec는 OpenAPI 명세에서 타입 생성에 쓰는 부분만 남긴 명세를 쓴다. 고정한 버전의 Kratos, Hydra 명세를
-// internal/ory/kratosapi, internal/consent/internal/hydraapi의 api.json으로 만들 때 쓴다.
+// internal/ory/kratosapi, internal/ory/hydraapi의 api.json으로 만들 때 쓴다.
 //
 //	go run ./cmd/apispec -sha256 <원본 SHA-256> -schemas <스키마,...> [-schemas <스키마,...>] <원본 명세> <출력 파일>
 //

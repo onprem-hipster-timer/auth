@@ -68,6 +68,8 @@ linters:
               desc: 토큰은 policy.TokenVerifier로 확인한다
             - pkg: github.com/onprem-hipster-timer/auth/internal/adapter/mailhook
               desc: 메일 제출 훅은 internal/extproc가 부른다
+            - pkg: github.com/onprem-hipster-timer/auth/internal/adapter/accesslog
+              desc: 접근 기록은 internal/extproc가 쓴다
             - pkg: github.com/onprem-hipster-timer/auth/internal/adapter/outbound
               desc: 외부 호출은 규칙이 둔 인터페이스를 채우는 패키지가 한다
         # 제출 본문은 Kratos 제출 본문 타입과 경로만 안다. 응답과 기록은 internal/policy가 정한다.

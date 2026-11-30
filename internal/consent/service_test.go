@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/consent"
-	"github.com/onprem-hipster-timer/auth/internal/consent/internal/hydraapi"
+	"github.com/onprem-hipster-timer/auth/internal/ory/hydraapi"
 	"github.com/onprem-hipster-timer/auth/internal/ory/kratosapi"
 )
 

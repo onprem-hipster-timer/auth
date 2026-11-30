@@ -13,8 +13,8 @@
 //	go run ./cmd/apispec \
 //	  -sha256 aa95a73bb14a90b8f2ce1f852cc41418cdbef3ac3bdedc09a48df0bc97a40540 \
 //	  -schemas oAuth2ConsentRequest,oAuth2RedirectTo \
-//	  hydra-api.json internal/consent/internal/hydraapi/api.json
-//	go generate ./internal/consent/internal/hydraapi
+//	  hydra-api.json internal/ory/hydraapi/api.json
+//	go generate ./internal/ory/hydraapi
 package hydraapi
 
 //go:generate go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.9.0 -config oapi-codegen.yaml api.json

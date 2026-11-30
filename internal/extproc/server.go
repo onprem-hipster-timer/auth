@@ -7,7 +7,7 @@
 //   - 제출 검사: 거절 응답은 Kratos로 전달하지 않고 바로 답한다. 규칙이 본문을 바꾸면 바꾼 본문과 그 길이의 Content-Length로 넘긴다
 //   - 메일 제출: 규칙이 가린 메일 제출이 성공하면 응답을 내보내기 전에 Courier.Start를 부른다. 실패는 로그로만 남기고 응답은
 //     그대로 내보낸다
-//   - 접근 기록: 로그인·가입 응답에서 규칙이 찾은 identity id와 클라이언트 IP로 JSON 한 줄을 남긴다(internal/extproc/internal/accesslog).
+//   - 접근 기록: 로그인·가입 응답에서 규칙이 찾은 identity id와 클라이언트 IP로 JSON 한 줄을 남긴다(internal/adapter/accesslog).
 //     응답은 바꾸지 않는다(recordAccess)
 //
 // Envoy는 요청 헤더만 보내도록 설정돼 있다. 본문과 응답 헤더는 요청 헤더에 답하면서 필요한 요청에만 켠다(mode_override).
@@ -29,8 +29,8 @@ import (
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 	"google.golang.org/protobuf/types/known/structpb"
 
+	"github.com/onprem-hipster-timer/auth/internal/adapter/accesslog"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
-	"github.com/onprem-hipster-timer/auth/internal/extproc/internal/accesslog"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 

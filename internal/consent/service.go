@@ -5,7 +5,7 @@ import (
 	"errors"
 	"net/url"
 
-	"github.com/onprem-hipster-timer/auth/internal/consent/internal/hydraapi"
+	"github.com/onprem-hipster-timer/auth/internal/ory/hydraapi"
 	"github.com/onprem-hipster-timer/auth/internal/ory/kratosapi"
 )
 
