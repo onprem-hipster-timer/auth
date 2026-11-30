@@ -286,6 +286,57 @@ func TestEnvoyWithHydraConsentScreenDecision(t *testing.T) {
 	})
 }
 
+// setState는 Kratos 관리 API로 identity id의 state를 state로 바꾼다.
+func setState(t *testing.T, id, state string) {
+	t.Helper()
+	patch := `[{"op":"replace","path":"/state","value":"` + state + `"}]`
+	if status := kratosAdminDo(t, "PATCH", "/admin/identities/"+id, patch); status != 200 {
+		t.Fatalf("state %s 변경 응답 %d", state, status)
+	}
+}
+
+func TestEnvoyWithHydraConsentAccount(t *testing.T) {
+	startKratosPolicy(t)
+	waitForEnvoy(t, "/health/ready")
+	a := newAuthorization(t, true)
+
+	t.Run("로그인 뒤 동의 주소로 가기 전에 identity를 비활성으로 바꾸면 skip_consent 클라이언트는 코드 없이 access_denied를 받는다", func(t *testing.T) {
+		email, id := newNamedMember(t, "회원")
+		b := newBrowser(t)
+		location := a.consentLocation(t, b, email, nil)
+		setState(t, id, "inactive")
+		if got := callback(t, b, redirected(t, b, location)); got.Get("error") != "access_denied" || got.Get("code") != "" {
+			t.Fatalf("클라이언트가 받은 쿼리 %v", got)
+		}
+	})
+
+	t.Run("로그인 뒤 동의 주소로 가기 전에 identity를 삭제하면 skip_consent 클라이언트는 코드 없이 access_denied를 받는다", func(t *testing.T) {
+		email, id := newNamedMember(t, "회원")
+		b := newBrowser(t)
+		location := a.consentLocation(t, b, email, nil)
+		if status := kratosAdminDo(t, "DELETE", "/admin/identities/"+id, ""); status != 204 {
+			t.Fatalf("삭제 응답 %d", status)
+		}
+		if got := callback(t, b, redirected(t, b, location)); got.Get("error") != "access_denied" || got.Get("code") != "" {
+			t.Fatalf("클라이언트가 받은 쿼리 %v", got)
+		}
+	})
+
+	t.Run("동의 화면에서 수락하기 전에 identity를 비활성으로 바꾸면 Kratos가 그 세션을 인정하지 않아 수락은 403 consent_forbidden이다", func(t *testing.T) {
+		consentServer.use("https://app.example.com/consent")
+		t.Cleanup(func() { consentServer.use("") })
+		screen := newAuthorization(t, false)
+		email, id := newNamedMember(t, "회원")
+		b := newBrowser(t)
+		c := challengeOf(t, redirected(t, b, screen.consentLocation(t, b, email, nil)))
+		setState(t, id, "inactive")
+		accepted := consentAPI(t, b, "POST", layout.ConsentPath, `{"consent_challenge":"`+c+`","accept":true}`)
+		if accepted.status != 403 || !strings.Contains(accepted.body, `"consent_forbidden"`) {
+			t.Fatalf("수락 응답 %d %s", accepted.status, accepted.body)
+		}
+	})
+}
+
 // testEnvDuration은 test.env에 적힌 name의 기간이다.
 func testEnvDuration(t *testing.T, name string) time.Duration {
 	t.Helper()
