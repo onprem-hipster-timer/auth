@@ -2,7 +2,7 @@
 // 할 일이 있는 요청을 가린다. 규칙은 layout.IdentityPrefix를 뗀 Kratos 쪽 경로로 본다. Envoy와 주고받는 일은 internal/extproc가 한다.
 //
 //   - 제출 검사(Rules.Check): CheckSteps의 순서로 보고 처음 걸린 단계의 응답으로 답한다. 본문을 읽는 요청(Request.ReadsBody)은
-//     본문이 다 온 뒤에 한 번 읽어(submission) 검사하고, 읽은 값으로 다시 만든 본문을 넘긴다. 소셜 로그인 제출은 traits.email을 뺀다
+//     본문이 다 온 뒤에 한 번 읽어(internal/submission) 검사하고, 읽은 값으로 다시 만든 본문을 넘긴다. 소셜 로그인 제출은 traits.email을 뺀다
 //   - 메일 제출: 메일을 큐에 넣는 POST(Request.MailSubmit)에 Kratos가 200이나 303으로 답하면(MailSubmitAccepted) 응답을 내보내기 전에
 //     메일 제출 훅을 부른다
 //   - 접근 기록: 로그인·가입 POST(Request.AccessEvent)에 Kratos가 200으로 답하면 응답 본문의 identity id로 남긴다.
@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
+	"github.com/onprem-hipster-timer/auth/internal/policy/internal/submission"
 )
 
 // Rules는 규칙이 묻는 곳과 설정이다.
@@ -56,7 +57,7 @@ type request struct {
 	turnstileToken            string // X-Turnstile-Token
 	guest                     bool   // 게스트 handle 로그인이나 게스트 세션의 설정 제출(Turnstile을 확인한다)
 	body                      []byte // 받은 본문(본문 없이 검사하는 요청은 nil)
-	submission                *submission
+	submission                *submission.Submission
 }
 
 func newRequest(req *Request, body []byte) *request {

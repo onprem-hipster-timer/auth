@@ -14,6 +14,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 	"github.com/onprem-hipster-timer/auth/internal/ory/kratosapi"
 	"github.com/onprem-hipster-timer/auth/internal/ory/whoami"
+	"github.com/onprem-hipster-timer/auth/internal/policy/internal/submission"
 )
 
 func TestSameHandle(t *testing.T) {
@@ -39,8 +40,8 @@ func TestSameHandle(t *testing.T) {
 		{jsonType, `{"method":"profile","traits":{"handle":"h@guest.invalid","HANDLE":"h@guest.invalid"}}`},
 	} {
 		t.Run(c.body+"는 handle이 겹쳐 읽을 수 없다", func(t *testing.T) {
-			_, err := readSubmission(layout.SettingsSubmitPath, c.contentType, []byte(c.body))
-			require.ErrorIs(t, err, errUnreadable)
+			_, err := submission.Read(layout.SettingsSubmitPath, c.contentType, []byte(c.body))
+			require.ErrorIs(t, err, submission.ErrUnreadable)
 		})
 	}
 }

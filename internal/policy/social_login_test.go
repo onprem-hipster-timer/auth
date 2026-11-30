@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
+	"github.com/onprem-hipster-timer/auth/internal/policy/internal/submission"
 )
 
 const (
@@ -26,14 +27,14 @@ func runDropOIDCEmail(t *testing.T, cases []oidcEmailCase) {
 	t.Helper()
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			sub, err := readSubmission(layout.RegistrationSubmitPath, c.contentType, []byte(c.body))
-			require.Equal(t, c.ok, err == nil, "readSubmission(%q, %q): %v", c.contentType, c.body, err)
+			sub, err := submission.Read(layout.RegistrationSubmitPath, c.contentType, []byte(c.body))
+			require.Equal(t, c.ok, err == nil, "submission.Read(%q, %q): %v", c.contentType, c.body, err)
 			if !c.ok {
 				return
 			}
 			r := &request{submitPath: layout.RegistrationSubmitPath, submission: sub}
 			require.NoError(t, dropOIDCEmail(r))
-			got, err := sub.encode()
+			got, err := sub.Encode()
 			require.NoError(t, err)
 			require.Equal(t, c.want, string(got))
 		})

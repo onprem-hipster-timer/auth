@@ -1,4 +1,4 @@
-package policy
+package submission
 
 import (
 	"encoding/json/jsontext"
@@ -10,16 +10,16 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/ory/kratosapi"
 )
 
-// Kratos 셀프서비스 제출의 method 값.
+// Kratos 셀프서비스 제출의 method 값. MethodOIDC, MethodPassword, MethodProfile은 검사 규칙이 method를 가릴 때 쓴다.
 const (
 	methodCode            = "code"
 	methodIdentifierFirst = "identifier_first"
 	methodLink            = "link"
 	methodLookupSecret    = "lookup_secret"
-	methodOIDC            = "oidc"
+	MethodOIDC            = "oidc"
 	methodPasskey         = "passkey"
-	methodPassword        = "password"
-	methodProfile         = "profile"
+	MethodPassword        = "password"
+	MethodProfile         = "profile"
 	methodSAML            = "saml"
 	methodTOTP            = "totp"
 	methodWebAuthn        = "webauthn"
@@ -32,28 +32,28 @@ var submitBodyTypes = map[string]map[string]reflect.Type{
 		methodCode:            reflect.TypeFor[kratosapi.UpdateLoginFlowWithCodeMethod](),
 		methodIdentifierFirst: reflect.TypeFor[kratosapi.UpdateLoginFlowWithIdentifierFirstMethod](),
 		methodLookupSecret:    reflect.TypeFor[kratosapi.UpdateLoginFlowWithLookupSecretMethod](),
-		methodOIDC:            reflect.TypeFor[kratosapi.UpdateLoginFlowWithOidcMethod](),
+		MethodOIDC:            reflect.TypeFor[kratosapi.UpdateLoginFlowWithOidcMethod](),
 		methodPasskey:         reflect.TypeFor[kratosapi.UpdateLoginFlowWithPasskeyMethod](),
-		methodPassword:        reflect.TypeFor[kratosapi.UpdateLoginFlowWithPasswordMethod](),
+		MethodPassword:        reflect.TypeFor[kratosapi.UpdateLoginFlowWithPasswordMethod](),
 		methodSAML:            reflect.TypeFor[kratosapi.UpdateLoginFlowWithSamlMethod](),
 		methodTOTP:            reflect.TypeFor[kratosapi.UpdateLoginFlowWithTotpMethod](),
 		methodWebAuthn:        reflect.TypeFor[kratosapi.UpdateLoginFlowWithWebAuthnMethod](),
 	},
 	layout.RegistrationSubmitPath: {
 		methodCode:     reflect.TypeFor[kratosapi.UpdateRegistrationFlowWithCodeMethod](),
-		methodOIDC:     reflect.TypeFor[kratosapi.UpdateRegistrationFlowWithOidcMethod](),
+		MethodOIDC:     reflect.TypeFor[kratosapi.UpdateRegistrationFlowWithOidcMethod](),
 		methodPasskey:  reflect.TypeFor[kratosapi.UpdateRegistrationFlowWithPasskeyMethod](),
-		methodPassword: reflect.TypeFor[kratosapi.UpdateRegistrationFlowWithPasswordMethod](),
-		methodProfile:  reflect.TypeFor[kratosapi.UpdateRegistrationFlowWithProfileMethod](),
+		MethodPassword: reflect.TypeFor[kratosapi.UpdateRegistrationFlowWithPasswordMethod](),
+		MethodProfile:  reflect.TypeFor[kratosapi.UpdateRegistrationFlowWithProfileMethod](),
 		methodSAML:     reflect.TypeFor[kratosapi.UpdateRegistrationFlowWithSamlMethod](),
 		methodWebAuthn: reflect.TypeFor[kratosapi.UpdateRegistrationFlowWithWebAuthnMethod](),
 	},
 	layout.SettingsSubmitPath: {
 		methodLookupSecret: reflect.TypeFor[kratosapi.UpdateSettingsFlowWithLookupMethod](),
-		methodOIDC:         reflect.TypeFor[kratosapi.UpdateSettingsFlowWithOidcMethod](),
+		MethodOIDC:         reflect.TypeFor[kratosapi.UpdateSettingsFlowWithOidcMethod](),
 		methodPasskey:      reflect.TypeFor[kratosapi.UpdateSettingsFlowWithPasskeyMethod](),
-		methodPassword:     reflect.TypeFor[kratosapi.UpdateSettingsFlowWithPasswordMethod](),
-		methodProfile:      reflect.TypeFor[kratosapi.UpdateSettingsFlowWithProfileMethod](),
+		MethodPassword:     reflect.TypeFor[kratosapi.UpdateSettingsFlowWithPasswordMethod](),
+		MethodProfile:      reflect.TypeFor[kratosapi.UpdateSettingsFlowWithProfileMethod](),
 		methodSAML:         reflect.TypeFor[kratosapi.UpdateSettingsFlowWithSamlMethod](),
 		methodTOTP:         reflect.TypeFor[kratosapi.UpdateSettingsFlowWithTotpMethod](),
 		methodWebAuthn:     reflect.TypeFor[kratosapi.UpdateSettingsFlowWithWebAuthnMethod](),
@@ -113,28 +113,28 @@ func (b *submitBody) field(name string) (canonical string, ok bool) {
 	return "", false
 }
 
-// SubmitMethod는 제출 경로가 받는 method 하나와 그 method가 정의한 최상위 필드다.
-type SubmitMethod struct {
-	Method string
-	Fields []SubmitField
+// want는 필드 name이 받는 JSON 형식이다.
+func (b *submitBody) want(name string) string {
+	if b.objects[name] {
+		return "객체"
+	}
+	if b.typ.Field(b.fields[name]).Type.Elem().Kind() == reflect.Bool {
+		return "불리언"
+	}
+	return "문자열"
 }
 
-// SubmitField는 최상위 필드 하나다. Kind는 JSON 값의 형식(문자열, 불리언, 객체)이다.
-type SubmitField struct {
-	Name, Kind string
-}
-
-// SubmitMethods는 제출 경로 submitPath(layout의 *SubmitPath)가 받는 method와 필드다. method와 필드는 이름 순이다.
-func SubmitMethods(submitPath string) []SubmitMethod {
-	var out []SubmitMethod
+// Methods는 제출 경로 submitPath(layout의 *SubmitPath)가 받는 method와 필드다. method와 필드는 이름 순이다.
+func Methods(submitPath string) []Method {
+	var out []Method
 	for method, body := range submitBodies[submitPath] {
-		m := SubmitMethod{Method: method}
+		m := Method{Method: method}
 		for name := range body.fields {
-			m.Fields = append(m.Fields, SubmitField{Name: name, Kind: body.want(name)})
+			m.Fields = append(m.Fields, Field{Name: name, Kind: body.want(name)})
 		}
-		slices.SortFunc(m.Fields, func(a, b SubmitField) int { return strings.Compare(a.Name, b.Name) })
+		slices.SortFunc(m.Fields, func(a, b Field) int { return strings.Compare(a.Name, b.Name) })
 		out = append(out, m)
 	}
-	slices.SortFunc(out, func(a, b SubmitMethod) int { return strings.Compare(a.Method, b.Method) })
+	slices.SortFunc(out, func(a, b Method) int { return strings.Compare(a.Method, b.Method) })
 	return out
 }

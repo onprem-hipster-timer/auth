@@ -9,6 +9,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
+	"github.com/onprem-hipster-timer/auth/internal/policy/internal/submission"
 )
 
 // Response는 Kratos로 넘기지 않고 바로 답하는 응답의 상태와 JSON 본문이다. 값은 internal/apierror의 목록에서 만든다.
@@ -25,8 +26,11 @@ type Header struct {
 	Name, Value string
 }
 
-// Content-Type 헤더의 소문자 이름.
-const contentTypeHeader = "content-type"
+// Content-Type 헤더의 소문자 이름과 거절 응답 본문의 미디어 타입.
+const (
+	contentTypeHeader = "content-type"
+	jsonMediaType     = "application/json"
+)
 
 // errorResponse는 resp의 상태와 JSON 본문으로 답하는 거절 응답이다.
 func errorResponse(resp Response) *Refusal {
@@ -90,7 +94,7 @@ var CheckSteps = []CheckStep{
 			if !r.readsBody() {
 				return nil
 			}
-			sub, err := readSubmission(r.submitPath, r.contentType, r.body)
+			sub, err := submission.Read(r.submitPath, r.contentType, r.body)
 			if err != nil {
 				logSubmissionRefusal(r, err)
 				return errorResponse(submissionRefusal(err))
@@ -221,7 +225,7 @@ var CheckSteps = []CheckStep{
 
 // Check는 요청을 검사해 넘기지 않을 요청이면 거절 응답을, 넘길 요청이면 넘길 본문을 돌려준다. body는 본문을 읽는 요청
 // (Request.ReadsBody)이면 다 받은 본문이고, 본문 없이 검사하는 요청이면 nil이다(빈 본문으로 본다). 본문을 읽는 요청은
-// 읽은 제출(submission)로 다시 만든 본문을 넘긴다.
+// 읽은 제출(submission.Submission)로 다시 만든 본문을 넘긴다.
 func (rules *Rules) Check(ctx context.Context, req *Request, body []byte) (refusal *Refusal, forwarded []byte) {
 	r := newRequest(req, body)
 	for _, step := range CheckSteps {
@@ -232,23 +236,23 @@ func (rules *Rules) Check(ctx context.Context, req *Request, body []byte) (refus
 	if r.submission == nil {
 		return nil, body
 	}
-	forwarded, err := r.submission.encode()
+	forwarded, err := r.submission.Encode()
 	if err != nil {
 		return errorResponse(invalidRequestBody), nil
 	}
 	return nil, forwarded
 }
 
-// submissionRefusal은 제출 본문을 읽지 못한 오류 err(readSubmission)에 답하는 응답이다.
+// submissionRefusal은 제출 본문을 읽지 못한 오류 err(submission.Read)에 답하는 응답이다.
 func submissionRefusal(err error) Response {
-	var unknown *unknownFieldError
-	var wrong *wrongTypeError
+	var unknown *submission.UnknownFieldError
+	var wrong *submission.WrongTypeError
 	switch {
 	case errors.As(err, &unknown):
-		return apierror.UndefinedField(unknown.name).Response()
+		return apierror.UndefinedField(unknown.Name).Response()
 	case errors.As(err, &wrong):
-		return apierror.InvalidFieldType(wrong.name, wrong.want).Response()
-	case errors.Is(err, errNoMethod):
+		return apierror.InvalidFieldType(wrong.Name, wrong.Want).Response()
+	case errors.Is(err, submission.ErrNoMethod):
 		return invalidMethod
 	}
 	return invalidRequestBody
@@ -257,16 +261,16 @@ func submissionRefusal(err error) Response {
 // logSubmissionRefusal은 method나 필드 때문에 거절한 제출을 로그에 남긴다. 필드 이름은 응답과 같이 apierror.FieldName으로
 // 적고, 필드 값은 남기지 않는다.
 func logSubmissionRefusal(r *request, err error) {
-	var unknown *unknownFieldError
-	var wrong *wrongTypeError
+	var unknown *submission.UnknownFieldError
+	var wrong *submission.WrongTypeError
 	switch {
 	case errors.As(err, &unknown):
 		log.Printf("%s %s 제출의 method %q가 정의하지 않은 필드 %q가 있어 거절함",
-			r.method, r.submitPath, unknown.method, apierror.FieldName(unknown.name))
+			r.method, r.submitPath, unknown.Method, apierror.FieldName(unknown.Name))
 	case errors.As(err, &wrong):
 		log.Printf("%s %s 제출의 method %q에서 필드 %q의 형식이 달라 거절함(받는 형식: %s)",
-			r.method, r.submitPath, wrong.method, apierror.FieldName(wrong.name), wrong.want)
-	case errors.Is(err, errNoMethod):
+			r.method, r.submitPath, wrong.Method, apierror.FieldName(wrong.Name), wrong.Want)
+	case errors.Is(err, submission.ErrNoMethod):
 		log.Printf("%s %s 제출의 method가 그 경로에 정의된 값이 아니어서 거절함", r.method, r.submitPath)
 	}
 }

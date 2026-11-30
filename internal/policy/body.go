@@ -7,11 +7,12 @@ import (
 	"unicode/utf8"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
+	"github.com/onprem-hipster-timer/auth/internal/policy/internal/submission"
 )
 
 // identifierRefused는 제출의 식별자가 ASCII 밖의 문자를 담은 문자열인지 답한다. 식별자가 없거나 둘 이상이거나 문자열이 아니면
 // 거절하지 않는다.
-func identifierRefused(submitPath string, sub *submission) bool {
+func identifierRefused(submitPath string, sub *submission.Submission) bool {
 	found, _ := submittedIdentifiers(submitPath, sub)
 	if len(found) != 1 {
 		return false
@@ -20,22 +21,16 @@ func identifierRefused(submitPath string, sub *submission) bool {
 	return isString && !isASCII(identifier)
 }
 
-// 로그인 식별자의 필드 (password_identifier는 이전 이름).
-var loginIdentifierFields = []string{"identifier", "password_identifier"}
-
 // submittedIdentifiers는 제출에서 식별자 자리에 있는 값들이다. 식별자를 받는 제출 경로가 아니면 ok가 false다.
 // 식별자는 로그인은 identifier·password_identifier, 가입은 traits.email, 인증·복구는 email이다.
-func submittedIdentifiers(submitPath string, sub *submission) (found []any, ok bool) {
+func submittedIdentifiers(submitPath string, sub *submission.Submission) (found []any, ok bool) {
 	switch submitPath {
 	case layout.LoginSubmitPath:
-		for _, field := range loginIdentifierFields {
-			found = append(found, sub.values(field)...)
-		}
-		return found, true
+		return sub.LoginIdentifiers(), true
 	case layout.RegistrationSubmitPath:
-		return sub.values(traitsField, emailField), true
+		return sub.TraitsEmail(), true
 	case layout.VerificationSubmitPath, layout.RecoverySubmitPath:
-		return sub.values(emailField), true
+		return sub.Email(), true
 	}
 	return nil, false
 }

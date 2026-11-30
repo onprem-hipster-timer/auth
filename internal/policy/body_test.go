@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
+	"github.com/onprem-hipster-timer/auth/internal/policy/internal/submission"
 )
 
 // 제출 경로마다 시험 본문에 쓰는 method.
@@ -19,9 +20,9 @@ var testMethods = map[string]string{
 }
 
 // read는 제출 경로 path의 본문 body를 읽은 제출이다. 읽지 못하면 테스트가 실패한다.
-func read(t *testing.T, path, contentType, body string) *submission {
+func read(t *testing.T, path, contentType, body string) *submission.Submission {
 	t.Helper()
-	sub, err := readSubmission(path, contentType, []byte(body))
+	sub, err := submission.Read(path, contentType, []byte(body))
 	require.NoError(t, err, "%s %q", path, body)
 	return sub
 }
@@ -247,11 +248,11 @@ func TestIdentifierNotString(t *testing.T) {
 		}
 		for _, value := range []string{`123`, `true`, `null`, `["a@example.com"]`, `{"address":"a@example.com"}`} {
 			t.Run(f.path+" JSON "+f.keys[0]+"이 문자열이 아닌 "+value+"면 형식 오류로 읽지 않는다", func(t *testing.T) {
-				_, err := readSubmission(f.path, jsonType, []byte(jsonWith(f.path, f.keys, value)))
-				var wrong *wrongTypeError
+				_, err := submission.Read(f.path, jsonType, []byte(jsonWith(f.path, f.keys, value)))
+				var wrong *submission.WrongTypeError
 				require.ErrorAs(t, err, &wrong)
-				require.Equal(t, f.keys[0], wrong.name)
-				require.Equal(t, "문자열", wrong.want)
+				require.Equal(t, f.keys[0], wrong.Name)
+				require.Equal(t, "문자열", wrong.Want)
 			})
 		}
 	}

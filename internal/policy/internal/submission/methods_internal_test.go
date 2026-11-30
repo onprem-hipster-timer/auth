@@ -1,4 +1,4 @@
-package policy
+package submission
 
 import (
 	"encoding/json/jsontext"
@@ -39,7 +39,7 @@ type apiSchema struct {
 }
 
 func TestSubmitBodyTypesMatchSpec(t *testing.T) {
-	data, err := os.ReadFile("../ory/kratosapi/api.json")
+	data, err := os.ReadFile("../../../ory/kratosapi/api.json")
 	require.NoError(t, err)
 	var spec struct {
 		Components struct {
@@ -118,17 +118,17 @@ func assertFieldsMatch(t *testing.T, typ reflect.Type, schema apiSchema) {
 
 func TestSubmitMethods(t *testing.T) {
 	t.Run("method와 필드를 이름 순으로, 필드의 JSON 형식과 함께 돌려준다", func(t *testing.T) {
-		got := SubmitMethods(layout.SettingsSubmitPath)
+		got := Methods(layout.SettingsSubmitPath)
 		var methods []string
 		for _, m := range got {
 			methods = append(methods, m.Method)
 		}
 		require.Equal(t, []string{"lookup_secret", "oidc", "passkey", "password", "profile", "saml", "totp", "webauthn"}, methods)
-		require.Equal(t, []SubmitField{
+		require.Equal(t, []Field{
 			{"csrf_token", "문자열"}, {"method", "문자열"}, {"totp_code", "문자열"}, {"totp_unlink", "불리언"}, {"transient_payload", "객체"},
 		}, got[6].Fields)
 	})
 	t.Run("제출 경로가 아니면 빈 목록이다", func(t *testing.T) {
-		require.Empty(t, SubmitMethods("/self-service/login/api"))
+		require.Empty(t, Methods("/self-service/login/api"))
 	})
 }

@@ -5,6 +5,7 @@ import (
 	"log"
 
 	"github.com/onprem-hipster-timer/auth/internal/ory/kratosapi"
+	"github.com/onprem-hipster-timer/auth/internal/policy/internal/submission"
 )
 
 // SessionFinder는 X-Session-Token token과 Cookie 헤더 cookie로 세션을 찾는다(internal/ory/whoami). Session은 Kratos whoami가 답한
@@ -32,9 +33,9 @@ const emailRecoveryMethod = kratosapi.SessionAuthenticationMethodMethodCodeRecov
 func (rules *Rules) settingsRefusal(
 	ctx context.Context, r *request,
 ) (refusal *Refusal, identityID string, guest bool) {
-	method := r.submission.method
-	guestProfile := method == methodProfile && rules.Guest != nil
-	if method != methodPassword && !guestProfile || r.sessionToken == "" && r.cookie == "" {
+	method := r.submission.Method()
+	guestProfile := method == submission.MethodProfile && rules.Guest != nil
+	if method != submission.MethodPassword && !guestProfile || r.sessionToken == "" && r.cookie == "" {
 		return errorResponse(settingsForbidden), "", false
 	}
 	session, err := rules.Sessions.Session(ctx, r.sessionToken, r.cookie)
@@ -82,6 +83,9 @@ func sessionIdentityID(session *kratosapi.Session) string {
 	return ""
 }
 
+// 세션 identity의 traits에서 게스트 handle을 담는 키.
+const handleTrait = "handle"
+
 // sessionHandle은 whoami 세션의 identity.traits.handle이다. 문자열이 아니면 ok가 false다.
 func sessionHandle(session *kratosapi.Session) (handle string, ok bool) {
 	identity := sessionIdentity(session)
@@ -89,14 +93,14 @@ func sessionHandle(session *kratosapi.Session) (handle string, ok bool) {
 		return "", false
 	}
 	traits, _ := identity.Traits.(map[string]any)
-	handle, ok = traits[handleField].(string)
+	handle, ok = traits[handleTrait].(string)
 	return handle, ok
 }
 
 // sameHandle은 제출의 traits.handle이 문자열이고, normalizeIdentifier로 맞춘 값이 세션의 handle current와 같은지 답한다.
 // 게스트의 설정 변경은 handle을 변경할 수 없다.
-func sameHandle(current string, sub *submission) bool {
-	found := sub.values(traitsField, handleField)
+func sameHandle(current string, sub *submission.Submission) bool {
+	found := sub.TraitsHandle()
 	if len(found) != 1 {
 		return false
 	}
