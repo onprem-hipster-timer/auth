@@ -36,7 +36,7 @@ type received struct {
 	header                                             http.Header
 }
 
-// upstream은 기록용 Kratos·Hydra다. Envoy의 상태 검사 요청(User-Agent: Envoy/HC)은 기록하지 않고, unhealthy를 켜면
+// upstream은 기록용 Kratos·Hydra·동의 서비스다. Envoy의 상태 검사 요청(User-Agent: Envoy/HC)은 기록하지 않고, unhealthy를 켜면
 // layout.UpstreamHealthPath에 503으로 응답한다.
 type upstream struct {
 	mu        sync.Mutex
@@ -189,27 +189,28 @@ func serve(t *testing.T, port int, handler http.Handler) *http.Server {
 	return server
 }
 
-// policyEnv는 TestEnvoyWithPolicy로 시작하는 테스트가 띄우는 기록용 Kratos·Hydra·siteverify·courier·접근 기록과
+// policyEnv는 TestEnvoyWithPolicy로 시작하는 테스트가 띄우는 기록용 Kratos·Hydra·동의 서비스·siteverify·courier·접근 기록과
 // policy 서비스다.
 type policyEnv struct {
-	kratos, hydra             *upstream
-	kratosServer, hydraServer *http.Server
-	mail                      *courier
-	access                    *lines
-	turnstile                 *siteverify
-	policy                    *policy.Server
-	policyServer              *grpc.Server
+	kratos, hydra, consent                   *upstream
+	kratosServer, hydraServer, consentServer *http.Server
+	mail                                     *courier
+	access                                   *lines
+	turnstile                                *siteverify
+	policy                                   *policy.Server
+	policyServer                             *grpc.Server
 	// processStreams는 policy 서비스가 받은 ext_proc 스트림 수다
 	processStreams atomic.Int64
 }
 
-// startPolicy는 Kratos·Hydra 자리에 기록용 서버를 띄우고 게스트 규칙을 켠 policy 서비스를 띄운 뒤, Envoy가 policy
+// startPolicy는 Kratos·Hydra·동의 서비스 자리에 기록용 서버를 띄우고 게스트 규칙을 켠 policy 서비스를 띄운 뒤, Envoy가 policy
 // 서비스를 거쳐 답할 때까지 기다린다. 테스트가 끝나면 모두 닫는다.
 func startPolicy(t *testing.T) *policyEnv {
 	t.Helper()
-	env := &policyEnv{kratos: &upstream{}, hydra: &upstream{}, mail: newCourier(), access: &lines{}}
+	env := &policyEnv{kratos: &upstream{}, hydra: &upstream{}, consent: &upstream{}, mail: newCourier(), access: &lines{}}
 	env.kratosServer = serve(t, layout.KratosPort, env.kratos)
 	env.hydraServer = serve(t, layout.HydraPort, env.hydra)
+	env.consentServer = serve(t, layout.ConsentPort, env.consent)
 
 	turnstile, verifyURL := newSiteverify(t)
 	env.turnstile = turnstile

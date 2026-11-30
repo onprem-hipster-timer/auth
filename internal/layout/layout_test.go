@@ -72,3 +72,17 @@ func TestAdminPathRegex(t *testing.T) {
 		})
 	}
 }
+
+func TestToConsent(t *testing.T) {
+	for path, want := range map[string]bool{
+		"/consent": true, "/consent?consent_challenge=c": true, "/consent/request?consent_challenge=c": true, "/consent/": true,
+		"/consents": false, "/Consent": false, "/x?next=/consent": false, "/identity/consent": false, "/oauth2/consent": false,
+	} {
+		name := map[bool]string{true: " 경로는 동의 서비스로 간다", false: " 경로는 동의 서비스로 가지 않는다"}[want]
+		t.Run(path+name, func(t *testing.T) {
+			if got := ToConsent(path); got != want {
+				t.Fatalf("ToConsent(%q) = %v", path, got)
+			}
+		})
+	}
+}

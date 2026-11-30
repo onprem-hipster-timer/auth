@@ -38,7 +38,7 @@ func TestEnvoyWithPolicyHealth(t *testing.T) {
 	env.kratos.take()
 	env.hydra.take()
 
-	t.Run("모두 정상이면 /healthz는 200이고 policy 서비스, Kratos, Hydra로 전달하지 않는다", func(t *testing.T) {
+	t.Run("모두 정상이면 /healthz는 200이고 policy 서비스, 동의 서비스, Kratos, Hydra로 전달하지 않는다", func(t *testing.T) {
 		before := env.processStreams.Load()
 		for _, method := range []string{"GET", "HEAD", "POST"} {
 			if resp := send(t, method, layout.HealthPath, http.Header{"X-Client-Ip": {"203.0.113.9"}}, ""); resp.err != nil || resp.status != 200 {
@@ -48,7 +48,7 @@ func TestEnvoyWithPolicyHealth(t *testing.T) {
 		// Envoy의 상태 검사 요청이 한 번 이상 지나가도록 기다린다
 		time.Sleep(layout.HealthCheckInterval + time.Second)
 		streams, kratos, hydra := env.processStreams.Load()-before, env.kratos.take(), env.hydra.take()
-		if streams != 0 || len(kratos) != 0 || len(hydra) != 0 {
+		if streams != 0 || len(kratos) != 0 || len(hydra) != 0 || len(env.consent.take()) != 0 {
 			t.Fatalf("policy 서비스가 받은 스트림 %d개, Kratos가 받은 요청 %+v, Hydra가 받은 요청 %+v", streams, kratos, hydra)
 		}
 	})
@@ -107,7 +107,7 @@ type upstreamFailure struct {
 	body    string
 }
 
-// upstreamFailures는 기록용 Kratos·Hydra가 상태 검사에 503으로 답하거나 멈추는 경우와, 그때 그쪽으로 가는 요청이 받는 응답이다.
+// upstreamFailures는 기록용 Kratos·Hydra·동의 서비스가 상태 검사에 503으로 답하거나 멈추는 경우와, 그때 그쪽으로 가는 요청이 받는 응답이다.
 // 다시 띄운 서버는 t가 끝날 때 닫는다.
 func upstreamFailures(t *testing.T, env *policyEnv) []upstreamFailure {
 	return []upstreamFailure{
@@ -120,6 +120,11 @@ func upstreamFailures(t *testing.T, env *policyEnv) []upstreamFailure {
 			"Kratos가 멈추면 /healthz는 503이고 Kratos로 가는 요청은 전과 같이 503이며, 다시 띄우면 /healthz는 200이다",
 			func() { _ = env.kratosServer.Close() }, func() { env.kratosServer = serve(t, layout.KratosPort, env.kratos) },
 			"/identity/sessions/whoami", 503, connectFailure,
+		},
+		{
+			"동의 서비스가 멈추면 /healthz는 503이고 동의 서비스로 가는 요청은 전과 같이 503이며, 다시 띄우면 /healthz는 200이다",
+			func() { _ = env.consentServer.Close() }, func() { env.consentServer = serve(t, layout.ConsentPort, env.consent) },
+			layout.ConsentPath, 503, connectFailure,
 		},
 		{
 			"Hydra가 상태 검사에 503으로 답하면 /healthz는 503이고 Hydra로 가는 요청은 전과 같이 전달되며, 다시 200으로 답하면 /healthz는 200이다",
@@ -135,6 +140,7 @@ func upstreamFailures(t *testing.T, env *policyEnv) []upstreamFailure {
 }
 
 func TestEnvoyWithHydraHealth(t *testing.T) {
+	startConsent(t)
 	policyServer := startHydraPolicy(t)
 	parent := t
 	t.Logf("policy 서비스를 띄운 뒤 200까지 %s", waitForHealth(t, 200, 30*time.Second))

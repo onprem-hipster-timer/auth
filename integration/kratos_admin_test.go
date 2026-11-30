@@ -45,10 +45,16 @@ func TestEnvoyWithKratosAdminDisabled(t *testing.T) {
 		}
 	})
 
-	t.Run("공개 리스너의 /admin/clients는 Hydra 공개 API가 404로 응답한다", func(t *testing.T) {
-		resp := send(t, "GET", "/admin/clients", http.Header{}, "")
-		if resp.status != 404 || !strings.Contains(resp.body, "404 - Route not found") {
-			t.Fatalf("응답 %d %s", resp.status, resp.body)
-		}
-	})
+	for _, r := range []struct{ method, path string }{
+		{"GET", "/admin/clients"},
+		{"GET", "/admin/oauth2/auth/requests/consent?consent_challenge=c"},
+		{"PUT", "/admin/oauth2/auth/requests/consent/accept?consent_challenge=c"},
+	} {
+		t.Run("공개 리스너의 "+r.method+" "+r.path+"는 Hydra 공개 API가 404로 응답한다", func(t *testing.T) {
+			resp := send(t, r.method, r.path, http.Header{}, "")
+			if resp.status != 404 || !strings.Contains(resp.body, "404 - Route not found") {
+				t.Fatalf("응답 %d %s", resp.status, resp.body)
+			}
+		})
+	}
 }

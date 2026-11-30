@@ -5,9 +5,12 @@
 //
 // 설정 제출의 세션은 같은 인스턴스의 Kratos 공개 API(layout.KratosHost:KratosPort)의 /sessions/whoami로 찾는다.
 //
+// policy consent는 gRPC 서버 대신 동의 서비스(internal/consent)를 layout.ConsentHost:ConsentPort에서 실행한다. 읽는 환경 변수는
+// policy.ConsentEnvVars다. 값을 사용할 수 없으면 종료 코드 1로 종료한다.
+//
 // policy config는 서버를 실행하지 않고 환경 변수로 읽은 Envoy 설정과 Kratos 추가 설정을 configDir/envoy.json,
 // configDir/kratos.json에 쓰고 종료한다. 쓰기 전에 policy.EnvVars를 서버 시작과 같은 함수(policy.ServerFromEnv)로 검사하고,
-// Kratos, Hydra가 읽는 값 중 실행되지 않는 값(checkServiceEnv)도 검사한다. 값 하나라도 사용할 수 없으면 파일을 쓰지 않고
+// Kratos, Hydra가 읽는 값 중 실행되지 않는 값(checkServiceEnv)과 동의 서비스의 policy.ConsentEnvVars도 검사한다. 값 하나라도 사용할 수 없으면 파일을 쓰지 않고
 // 종료 코드 1로 종료한다.
 package main
 
@@ -19,6 +22,7 @@ import (
 	"path/filepath"
 	"strconv"
 
+	"github.com/onprem-hipster-timer/auth/internal/consent"
 	"github.com/onprem-hipster-timer/auth/internal/envoyconfig"
 	"github.com/onprem-hipster-timer/auth/internal/kratosconfig"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
@@ -31,6 +35,9 @@ func main() {
 			log.Fatal(err)
 		}
 		return
+	}
+	if len(os.Args) == 2 && os.Args[1] == "consent" {
+		log.Fatal(serveConsent())
 	}
 	var lc net.ListenConfig
 	address := net.JoinHostPort(layout.PolicyHost, strconv.Itoa(layout.PolicyPort))
@@ -58,6 +65,9 @@ func writeConfig(dir string) error {
 		return err
 	}
 	if err := checkServiceEnv(); err != nil {
+		return err
+	}
+	if _, err := consent.UIURLFromEnv(); err != nil {
 		return err
 	}
 	settings, err := envoyconfig.FromEnv()

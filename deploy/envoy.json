@@ -89,6 +89,24 @@
                           },
                           {
                             "match": {
+                              "path": "/consent"
+                            },
+                            "route": {
+                              "cluster": "consent",
+                              "timeout": "15s"
+                            }
+                          },
+                          {
+                            "match": {
+                              "prefix": "/consent/"
+                            },
+                            "route": {
+                              "cluster": "consent",
+                              "timeout": "15s"
+                            }
+                          },
+                          {
+                            "match": {
                               "prefix": "/"
                             },
                             "route": {
@@ -112,6 +130,9 @@
                         "@type": "type.googleapis.com/envoy.extensions.filters.http.health_check.v3.HealthCheck",
                         "passThroughMode": false,
                         "clusterMinHealthyPercentages": {
+                          "consent": {
+                            "value": 100
+                          },
                           "hydra": {
                             "value": 100
                           },
@@ -290,6 +311,41 @@
             }
           }
         }
+      },
+      {
+        "name": "consent",
+        "type": "STATIC",
+        "loadAssignment": {
+          "clusterName": "consent",
+          "endpoints": [
+            {
+              "lbEndpoints": [
+                {
+                  "endpoint": {
+                    "address": {
+                      "socketAddress": {
+                        "address": "127.0.0.1",
+                        "portValue": 9001
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "healthChecks": [
+          {
+            "timeout": "1s",
+            "interval": "2s",
+            "unhealthyThreshold": 2,
+            "healthyThreshold": 2,
+            "httpHealthCheck": {
+              "path": "/health/ready"
+            },
+            "noTrafficInterval": "2s"
+          }
+        ]
       }
     ]
   }

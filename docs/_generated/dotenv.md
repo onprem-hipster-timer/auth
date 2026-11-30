@@ -18,6 +18,7 @@
 | `KRATOS_RECOVERY_UI_URL` | 아니요 | 없음 | 계정 복구 화면 주소. 비워 두면 AUTH_PUBLIC_URL/을 사용한다 |
 | `KRATOS_SETTINGS_UI_URL` | 아니요 | 없음 | 설정 변경 화면 주소. 비워 두면 AUTH_PUBLIC_URL/을 사용한다 |
 | `KRATOS_ERROR_UI_URL` | 아니요 | 없음 | 오류 화면 주소. 비워 두면 AUTH_PUBLIC_URL/을 사용한다 |
+| `CONSENT_UI_URL` | 아니요 | 없음 | 사용자 동의가 필요한 클라이언트의 동의 화면 주소. 비워 두면 그런 클라이언트의 인가 요청은 거부된다 |
 | `CLIENT_IP_HEADER` | 아니요 | 없음 | 앞단 프록시가 클라이언트 주소를 담아 보내는 헤더 이름. 비워 두면 Envoy에 연결한 상대의 주소를 사용한다 |
 | `KRATOS_FORWARD_HEADERS` | 아니요 | 없음 | Kratos로 전달할 클라이언트 주소 헤더 이름(쉼표로 구분). 지정하지 않은 클라이언트 주소 헤더는 제거한다 |
 | `RATE_LIMIT_ENABLED` | 아니요 | `true` | 요청 제한 사용 여부 |

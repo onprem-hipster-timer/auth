@@ -204,6 +204,8 @@ func TestEnvoyWithFeaturesKratosAdminListener(t *testing.T) {
 		{"GET", "/admin/keys/hydra.jwt.access-token"},
 		{"GET", "/admin/clients"},
 		{"PUT", "/admin/oauth2/auth/requests/login/accept"},
+		{"PUT", "/admin/oauth2/auth/requests/consent/accept"},
+		{"GET", "/consent"},
 		{"GET", "/identity/sessions/whoami"},
 		{"GET", "/health/ready"},
 	})

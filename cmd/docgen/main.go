@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/onprem-hipster-timer/auth/internal/consent"
 	"github.com/onprem-hipster-timer/auth/internal/kratosconfig"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
@@ -28,8 +29,9 @@ import (
 
 // 표에 적는 프로세스 이름.
 const (
-	envoyName  = "Envoy"
-	policyName = "policy 서비스"
+	envoyName   = "Envoy"
+	policyName  = "policy 서비스"
+	consentName = "동의 서비스"
 )
 
 const header = "<!-- go run ./cmd/docgen docs/_generated 가 만든다. 손으로 고치지 않는다 -->\n\n"
@@ -127,6 +129,8 @@ func ports() [][]string {
 		{policyName, address(layout.PolicyHost, layout.PolicyPort), "Envoy의 ext_proc gRPC(HTTP/2)"},
 		{"Kratos 공개 API", address(layout.KratosHost, layout.KratosPort),
 			code(layout.IdentityPrefix) + "로 시작하는 요청(접두사 제거), policy 서비스의 " + code(kratos+"/sessions/whoami")},
+		{consentName, address(layout.ConsentHost, layout.ConsentPort),
+			code(layout.ConsentPath) + " 요청과 " + code(layout.ConsentPath+"/") + "로 시작하는 요청(경로 유지)"},
 		{"Hydra 공개 API", address(layout.HydraHost, layout.HydraPort), "나머지 요청(경로 유지)"},
 	}
 }
@@ -140,6 +144,9 @@ func paths() [][]string {
 		"/identity/",
 		"/identity",
 		"/Identity/x",
+		"/consent?consent_challenge=c",
+		"/consent/request?consent_challenge=c",
+		"/consents",
 		"/oauth2/token",
 		"/.well-known/openid-configuration",
 		"/health/ready",
@@ -149,6 +156,8 @@ func paths() [][]string {
 			rows = append(rows, []string{code(path), "없음(Envoy가 직접 응답)", "없음"})
 		} else if kratos, ok := layout.KratosPath(path); ok {
 			rows = append(rows, []string{code(path), "Kratos", code(kratos)})
+		} else if layout.ToConsent(path) {
+			rows = append(rows, []string{code(path), consentName, code(path)})
 		} else {
 			rows = append(rows, []string{code(path), "Hydra", code(path)})
 		}
@@ -187,7 +196,9 @@ func env() [][]string {
 	for _, list := range []struct {
 		reader string
 		vars   []policy.EnvVar
-	}{{policyName, policy.EnvVars}, {"config(Envoy 설정 생성)", policy.ConfigEnvVars}} {
+	}{
+		{policyName, policy.EnvVars}, {"config(Envoy 설정 생성)", policy.ConfigEnvVars}, {consentName, policy.ConsentEnvVars},
+	} {
 		for _, v := range list.vars {
 			def := "없음"
 			if v.Default != "" {
@@ -295,7 +306,7 @@ func health() [][]string {
 		{policyName, "gRPC 상태 확인(" + code("grpc.health.v1.Health/Check") + ", 전체 서비스)",
 			interval, timeout, failures, healthy},
 	}
-	for _, name := range []string{"Kratos", "Hydra"} {
+	for _, name := range []string{consentName, "Kratos", "Hydra"} {
 		rows = append(rows, []string{name, code("GET " + layout.UpstreamHealthPath), interval, timeout,
 			failures + ", 또는 200이 아닌 응답 1회", healthy})
 	}
@@ -305,6 +316,7 @@ func health() [][]string {
 func outbound() [][]string {
 	kratos := "http://" + net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort))
 	whoami := code("GET " + kratos + "/sessions/whoami")
+	upstreams := consent.LocalUpstreams()
 	whoamiLimit := "연결 " + seconds(policy.WhoamiConnectTimeout) + ", 응답 " + seconds(policy.WhoamiTimeout)
 	return [][]string{
 		{"호출", "호출 시점", "제한 시간", "실패 시 처리"},
@@ -312,6 +324,10 @@ func outbound() [][]string {
 		{whoami + "(Kratos 응답의 Set-Cookie로 만든 Cookie)",
 			"로그인, 회원 가입 POST 요청에 Kratos가 Set-Cookie와 함께 422(" + code("browser_location_change_required") + ")로 응답했을 때",
 			whoamiLimit, "로그를 남기고 접근 기록 없이 응답을 그대로 전달"},
+		{consentName + "의 " + code(upstreams.HydraAdmin+"/admin/oauth2/auth/requests/consent") + "(조회, 수락, 거부), " +
+			code("GET "+upstreams.KratosAdmin+"/admin/identities/<subject>") + ", " + whoami + "(X-Session-Token, Cookie)",
+			code(layout.ConsentPath) + " 요청",
+			"연결 " + seconds(consent.ConnectTimeout) + ", 요청 하나의 호출 전체 " + seconds(consent.RequestTimeout), "502로 응답"},
 		{code("POST <"+policy.TurnstileVerifyURLEnv.Name+">") + "(secret, response 폼)", "게스트 요청",
 			"연결 " + seconds(policy.TurnstileConnectTimeout) + ", 응답 " + seconds(policy.TurnstileTimeout), "요청을 전달하지 않음"},
 		{code("POST <"+policy.MailSubmitHookURLEnv.Name+">") +

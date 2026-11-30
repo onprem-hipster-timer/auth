@@ -60,6 +60,16 @@ func (l *SessionLookup) session(ctx context.Context, token, cookie string) (any,
 	return nil, nil
 }
 
+// IdentityID는 X-Session-Token token과 Cookie 헤더 cookie로 찾은 세션의 identity id다. 세션이 없으면 빈 값이다.
+// Kratos에 닿지 않거나 시간 안에 답하지 않으면 err다.
+func (l *SessionLookup) IdentityID(ctx context.Context, token, cookie string) (string, error) {
+	session, err := l.session(ctx, token, cookie)
+	if err != nil {
+		return "", err
+	}
+	return sessionIdentityID(session), nil
+}
+
 // settingsRefusal은 GET 밖의 설정 제출이 메일 복구 코드로 본인 확인한 세션의 비밀번호 변경이나, Guest가 켜져 있을 때
 // 게스트 세션의 profile 제출이 아니면 거절 응답을 돌려준다. 넘길 제출이면 그 세션의 identity id(없으면 빈 값)와
 // 게스트 세션인지(Guest가 켜져 있을 때만 true)를 돌려준다.

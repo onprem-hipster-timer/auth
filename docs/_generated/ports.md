@@ -5,4 +5,5 @@
 | Envoy | `0.0.0.0:8080` | 클라이언트의 모든 HTTP 요청 |
 | policy 서비스 | `127.0.0.1:9000` | Envoy의 ext_proc gRPC(HTTP/2) |
 | Kratos 공개 API | `127.0.0.1:4433` | `/identity/`로 시작하는 요청(접두사 제거), policy 서비스의 `http://127.0.0.1:4433/sessions/whoami` |
+| 동의 서비스 | `127.0.0.1:9001` | `/consent` 요청과 `/consent/`로 시작하는 요청(경로 유지) |
 | Hydra 공개 API | `127.0.0.1:4444` | 나머지 요청(경로 유지) |

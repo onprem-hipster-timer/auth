@@ -5,6 +5,7 @@ package integration
 import (
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -51,6 +52,35 @@ func TestEnvoyWithPolicyRoutes(t *testing.T) {
 			t.Fatalf("응답 %+v, Kratos가 받은 요청: %+v", resp, got)
 		}
 	})
+}
+
+func TestEnvoyWithPolicyConsentRoutes(t *testing.T) {
+	env := startPolicy(t)
+
+	for _, r := range []struct {
+		path      string
+		toConsent bool
+	}{
+		{"/consent?consent_challenge=c", true},
+		{"/consent/request?consent_challenge=c", true},
+		{"/a/../consent", true},
+		{"/consents", false},
+		{"/Consent", false},
+		{"/x?next=/consent", false},
+	} {
+		name := map[bool]string{true: "동의 서비스에만", false: "Hydra에만"}[r.toConsent]
+		t.Run(r.path+" GET은 "+name+" 경로 그대로 닿는다", func(t *testing.T) {
+			do(t, "GET", r.path, "", "")
+			atHydra, atConsent, atKratos := env.hydra.take(), env.consent.take(), env.kratos.take()
+			reached, missed := atHydra, atConsent
+			if r.toConsent {
+				reached, missed = atConsent, atHydra
+			}
+			if len(reached) != 1 || reached[0].uri != strings.Replace(r.path, "/a/..", "", 1) || len(missed) != 0 || len(atKratos) != 0 {
+				t.Fatalf("Hydra가 받은 요청: %+v, 동의 서비스가 받은 요청: %+v", atHydra, atConsent)
+			}
+		})
+	}
 }
 
 func TestEnvoyWithPolicyAdminPrefix(t *testing.T) {

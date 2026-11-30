@@ -77,6 +77,11 @@ linters:
         linters:
           - gosec
         text: "G101"
+      # 동의 서비스는 Hydra가 반환한 redirect_to와 운영자가 설정한 CONSENT_UI_URL로만 이동시킨다.
+      - path: ^internal/consent/consent\.go$
+        linters:
+          - gosec
+        text: "G710"
       # 한국어 주석은 이름 뒤에 조사를 붙여 쓴다. 주석이 없는 내보낸 이름은 그대로 잡는다.
       - linters:
           - revive

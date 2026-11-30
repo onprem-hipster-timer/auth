@@ -13,7 +13,7 @@ import (
 // clearConfigEnv는 설정 생성 환경 변수와 policy 서비스 환경 변수를 모두 비운다.
 func clearConfigEnv(t *testing.T) {
 	t.Helper()
-	for _, v := range append(slices.Clone(policy.ConfigEnvVars), policy.EnvVars...) {
+	for _, v := range slices.Concat(policy.ConfigEnvVars, policy.EnvVars, policy.ConsentEnvVars) {
 		t.Setenv(v.Name, "")
 	}
 }
@@ -191,11 +191,25 @@ func TestComposePassesServiceEnv(t *testing.T) {
 		t.Fatal("deploy/compose.yaml에 config, envoy 서비스가 없음")
 	}
 	config := string(compose[start:end])
-	for _, v := range serviceEnvVars {
+	for _, v := range slices.Concat(serviceEnvVars, policy.ConsentEnvVars) {
 		t.Run(v.Name+"를 deploy/compose.yaml의 config 서비스가 전달한다", func(t *testing.T) {
 			if !strings.Contains(config, "\n      "+v.Name+": ${"+v.Name+":-") {
 				t.Fatalf("config 서비스에 %s: ${%s:-...} 줄이 없음", v.Name, v.Name)
 			}
 		})
 	}
+}
+
+func TestWriteConfigConsentUIURL(t *testing.T) {
+	t.Run("CONSENT_UI_URL이 http, https 주소가 아니면 writeConfig는 파일을 쓰지 않는다", func(t *testing.T) {
+		clearConfigEnv(t)
+		t.Setenv("CONSENT_UI_URL", "/consent")
+		dir := t.TempDir()
+		if err := writeConfig(dir); err == nil || !strings.Contains(err.Error(), "CONSENT_UI_URL") {
+			t.Fatalf("오류 %v", err)
+		}
+		if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+			t.Fatalf("디렉터리의 파일 %d개", len(entries))
+		}
+	})
 }
