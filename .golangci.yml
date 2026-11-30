@@ -78,6 +78,8 @@ linters:
       disable:
         # 실패해도 이어서 확인하는 오류 검사는 assert로 쓴다.
         - require-error
+        # 응답 본문은 JSON으로서가 아니라 글자 그대로 같은지 확인한다.
+        - encoded-compare
 
     # docs:forbidigo:start
     forbidigo:
