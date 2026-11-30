@@ -58,7 +58,7 @@ nav:
     - 버전 갱신: start/upgrades.md
   - Flow:
     - 요청 경로: flow/request.md
-    - 앱 로그인: flow/app-login.md
+    - 로그인: flow/login.md
     - 검사 순서: flow/checks.md
   - 기능:
     - 앞단 프록시와 CORS: features/proxy.md

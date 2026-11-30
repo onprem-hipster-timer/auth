@@ -80,7 +80,7 @@ auth/
 ├── integration/          # 통합 테스트(실제 Envoy, Kratos, Hydra)
 ├── docs/                 # 문서
 │   ├── start/            # 설치, 버전 갱신
-│   ├── flow/             # 요청 경로, 앱 로그인, 검사 순서
+│   ├── flow/             # 요청 경로, 로그인, 검사 순서
 │   ├── features/         # 기능별 설정과 동작
 │   ├── reference/        # 환경 변수, 포트, 응답, 로그, 설정 파일
 │   ├── contribute/       # 기여 가이드
