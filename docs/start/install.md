@@ -111,6 +111,14 @@ show_verification_ui
 
     정상이라면 `passed_challenge`와 `True`가 출력됩니다.
 
+## 6. 로그인 연결
+
+클라이언트가 로그인하려면 다음 세 가지가 필요합니다.
+
+1. 로그인 화면을 만들어 그 주소를 `KRATOS_LOGIN_UI_URL`에 지정합니다. 화면의 출처가 `AUTH_PUBLIC_URL`과 다르다면 `CORS_ALLOWED_ORIGINS`에도 지정합니다([로그인 화면의 요청](../flow/login.md#로그인-화면의-요청)).
+2. 클라이언트를 등록합니다([클라이언트 등록](../features/clients.md#클라이언트-등록)).
+3. 사용자의 동의가 필요한 클라이언트가 있다면 동의 화면을 만들어 그 주소를 `CONSENT_UI_URL`에 지정합니다([동의 화면](../features/consent.md#동의-화면)).
+
 ## 설정 변경
 
 `.env`를 수정한 뒤 실행 명령을 다시 실행하면 변경된 값이 전체에 적용됩니다. 변경이 없으면 컨테이너를 다시 시작하지 않습니다.

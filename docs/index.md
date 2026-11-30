@@ -8,7 +8,7 @@
 
 ## 시작
 
-- [설치](start/install.md) (배포 파일 복사, 값 설정, 실행, 동작 확인, 설정 변경)
+- [설치](start/install.md) (배포 파일 복사, 값 설정, 실행, 동작 확인, 로그인 연결, 설정 변경)
 - [버전 갱신](start/upgrades.md) (Envoy, Kratos, Hydra, policy 이미지)
 
 ## Flow
