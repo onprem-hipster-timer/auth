@@ -221,7 +221,6 @@ func startPolicy(t *testing.T) *policyEnv {
 		AccessLog:      env.access,
 		Guest:          &policy.Guest{SchemaID: "guest", Turnstile: policy.NewTurnstile(verifyURL, "integration-secret")},
 		ClientIPHeader: "x-client-ip",
-		ForwardHeaders: map[string]bool{"true-client-ip": true},
 	}
 	env.servePolicy(t)
 

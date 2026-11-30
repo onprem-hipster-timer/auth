@@ -60,11 +60,6 @@ func continueResponseBody() *extprocv3.ProcessingResponse {
 	}}
 }
 
-// removingHeaders는 names 헤더를 제거하는 변경이다.
-func removingHeaders(names []string) *extprocv3.CommonResponse {
-	return &extprocv3.CommonResponse{HeaderMutation: &extprocv3.HeaderMutation{RemoveHeaders: names}}
-}
-
 // replacingBody는 본문을 body로 바꾸고 Content-Length를 그 길이로 설정하는 변경이다. Envoy는 Content-Length가 바꾼 본문의
 // 길이와 다르면 전달하지 않는다.
 func replacingBody(body []byte) *extprocv3.CommonResponse {

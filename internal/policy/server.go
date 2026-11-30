@@ -1,8 +1,8 @@
 // Package policy는 Envoy가 ext_proc로 묻는 Kratos 공개 API 요청 검사다. layout.IdentityPrefix 밖의 요청(Hydra로 간다)은
 // 보지 않고 넘긴다. 규칙은 접두사를 뗀 Kratos 쪽 경로로 본다(Envoy는 policy 서비스에 물은 뒤에 접두사를 뗀다).
 //
-//   - 요청 헤더: ForwardHeaders에 없는 ClientAddressHeaders는 제거하고 전달한다. X-Turnstile-Token과 설정 변경의 Authorization은
-//     Envoy가 제거한다(cmd/envoyconfig)
+//   - 요청 헤더: 바꾸지 않는다. 클라이언트 주소 헤더(ClientAddressHeaders), X-Turnstile-Token, 설정 변경의 Authorization은
+//     Envoy가 제거한다(internal/envoyconfig)
 //   - 제출 검사(check): CheckSteps의 순서로 보고 처음 걸린 단계의 응답으로 답한다. 소셜 로그인 제출은 traits.email을 뺀 본문으로 넘긴다
 //   - 메일 제출: 메일을 큐에 넣는 POST에 Kratos가 200이나 303으로 답하면 응답을 내보내기 전에 Courier.Start를 부른다.
 //     실패는 로그로만 남기고 응답은 그대로 내보낸다
@@ -62,8 +62,6 @@ type Server struct {
 	AccessLog io.Writer
 	// ClientIPHeader는 클라이언트 주소를 담은 요청 헤더의 소문자 이름이다(ParseClientIPHeader). 비어 있으면 연결한 쪽 주소를 쓴다
 	ClientIPHeader string
-	// ForwardHeaders는 ClientAddressHeaders 중 Kratos로 전달하는 헤더의 소문자 이름이다(ParseForwardHeaders)
-	ForwardHeaders map[string]bool
 }
 
 // request는 ext_proc 스트림 하나가 받은 Kratos 요청이다.
@@ -160,7 +158,7 @@ func (s *Server) onRequestHeadersMessage(
 	if method == http.MethodPost {
 		r.accessEvent = accessEvents[r.submitPath]
 	}
-	return s.onRequestHeaders(ctx, r, msg.GetEndOfStream(), removingHeaders(removedHeaders(headers, s.ForwardHeaders)))
+	return s.onRequestHeaders(ctx, r, msg.GetEndOfStream())
 }
 
 // onResponseHeaders는 Kratos 응답 상태와 접근 기록을 남길 요청의 Set-Cookie를 기억하고, 메일 제출이 성공했으면
@@ -190,10 +188,8 @@ func (s *Server) onResponseBody(
 	return continueResponseBody()
 }
 
-// onRequestHeaders는 요청 헤더 단계의 응답이다. 거부하지 않으면 common을 적용하고 필요한 단계를 켠다.
-func (s *Server) onRequestHeaders(
-	ctx context.Context, r *request, endOfStream bool, common *extprocv3.CommonResponse,
-) *extprocv3.ProcessingResponse {
+// onRequestHeaders는 요청 헤더 단계의 응답이다. 거부하지 않으면 필요한 단계를 켠다.
+func (s *Server) onRequestHeaders(ctx context.Context, r *request, endOfStream bool) *extprocv3.ProcessingResponse {
 	mode := &extprocconfigv3.ProcessingMode{}
 	if r.readsBody() && !endOfStream {
 		mode.RequestBodyMode = extprocconfigv3.ProcessingMode_BUFFERED
@@ -208,7 +204,7 @@ func (s *Server) onRequestHeaders(
 		// 본문은 Envoy의 버퍼 한도까지만 모아 받는다. 한도를 넘는 응답은 나머지를 policy를 거치지 않고 내보낸다
 		mode.ResponseBodyMode = extprocconfigv3.ProcessingMode_BUFFERED_PARTIAL
 	}
-	return continueRequestHeaders(common, mode)
+	return continueRequestHeaders(nil, mode)
 }
 
 func (s *Server) onRequestBody(ctx context.Context, r *request, body []byte) *extprocv3.ProcessingResponse {

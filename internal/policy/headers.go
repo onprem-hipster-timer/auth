@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 
-	corev3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	"golang.org/x/net/http/httpguts"
 )
 
@@ -14,21 +13,9 @@ import (
 const contentTypeHeader = "content-type"
 
 // ClientAddressHeaders는 Kratos가 세션의 기기 정보(IP 주소, 위치)로 기록하는 요청 헤더의 소문자 이름이다.
-// policy 서비스는 Server.ForwardHeaders에 없는 이 헤더를 제거한다.
+// Envoy는 KratosForwardHeadersEnv에 지정하지 않은 이 헤더를 Kratos로 가는 요청에서 제거한다(internal/envoyconfig).
 var ClientAddressHeaders = []string{
 	"x-forwarded-for", "true-client-ip", "x-real-ip", "cf-connecting-ip", "cf-ipcity", "cf-ipcountry",
-}
-
-// removedHeaders는 headers 중 Kratos로 전달하지 않고 제거할 요청 헤더의 이름이다. forward에 없는 ClientAddressHeaders다.
-func removedHeaders(headers *corev3.HeaderMap, forward map[string]bool) []string {
-	var removed []string
-	for _, h := range headers.GetHeaders() {
-		key := strings.ToLower(h.GetKey())
-		if slices.Contains(ClientAddressHeaders, key) && !forward[key] {
-			removed = append(removed, key)
-		}
-	}
-	return removed
 }
 
 // ParseClientIPHeader는 클라이언트 주소를 담은 헤더 이름 설정을 읽어 소문자 이름을 돌려준다. 비어 있으면 빈 값이다.

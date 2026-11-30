@@ -70,6 +70,12 @@
                             },
                             "requestHeadersToRemove": [
                               "x-turnstile-token",
+                              "x-forwarded-for",
+                              "true-client-ip",
+                              "x-real-ip",
+                              "cf-connecting-ip",
+                              "cf-ipcity",
+                              "cf-ipcountry",
                               "authorization"
                             ]
                           },
@@ -84,7 +90,13 @@
                               "timeout": "15s"
                             },
                             "requestHeadersToRemove": [
-                              "x-turnstile-token"
+                              "x-turnstile-token",
+                              "x-forwarded-for",
+                              "true-client-ip",
+                              "x-real-ip",
+                              "cf-connecting-ip",
+                              "cf-ipcity",
+                              "cf-ipcountry"
                             ]
                           },
                           {

@@ -202,8 +202,6 @@ func TestServerFromEnvError(t *testing.T) {
 			`MAIL_SUBMIT_HOOK_HEADER를 읽을 수 없음: 헤더는 "이름: 값" 꼴이어야 함`},
 		{"CLIENT_IP_HEADER가 헤더 이름이 아니면", map[string]string{"CLIENT_IP_HEADER": "x client"},
 			`CLIENT_IP_HEADER를 읽을 수 없음: 헤더 이름이 아님: "x client"`},
-		{"KRATOS_FORWARD_HEADERS에 목록에 없는 이름이 있으면", map[string]string{"KRATOS_FORWARD_HEADERS": "x-forwarded-for,x-other"},
-			`KRATOS_FORWARD_HEADERS를 읽을 수 없음: 클라이언트 주소 헤더가 아님: "x-other"`},
 	} {
 		t.Run(c.name+" 이유를 담은 오류를 반환한다", func(t *testing.T) {
 			clearServerEnv(t)

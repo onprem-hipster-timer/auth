@@ -5,7 +5,6 @@
 | `MAIL_SUBMIT_HOOK_URL` | policy 서비스 | 없음 | 메일 발송이 필요한 요청이 성공했을 때 POST 요청(본문 `{}`)을 보낼 URL. 설정하지 않으면 호출하지 않는다. 시작 시 검증하지 않는다. 연결할 수 없거나 2xx 이외의 응답이 오면 `메일 제출 훅 요청 실패` 로그를 남기며 클라이언트 응답에는 영향이 없다 |
 | `MAIL_SUBMIT_HOOK_HEADER` | policy 서비스 | 없음 | 메일 제출 훅 요청에 추가할 헤더(`이름: 값` 형식). 설정하지 않으면 추가하지 않는다. 형식이 잘못되면 실행되지 않는다 |
 | `CLIENT_IP_HEADER` | policy 서비스 | 없음 | 클라이언트 주소가 담긴 요청 헤더의 이름. 요청 제한과 접근 기록에서 이 헤더의 값을 클라이언트 주소로 사용한다. 값이 쉼표로 구분되어 있으면 마지막 항목을 사용한다. 설정하지 않으면 요청 헤더를 신뢰하지 않고 Envoy에 연결한 상대의 주소를 사용한다. 요청에 해당 헤더가 없거나 마지막 항목이 비어 있는 경우에도 마찬가지다. 헤더 이름으로 사용할 수 없는 값이면 실행되지 않는다 |
-| `KRATOS_FORWARD_HEADERS` | policy 서비스 | 없음 | Kratos로 전달할 클라이언트 주소 헤더 이름(쉼표로 구분, 대소문자 구분 없음). policy 서비스는 x-forwarded-for, true-client-ip, x-real-ip, cf-connecting-ip, cf-ipcity, cf-ipcountry 중 지정하지 않은 헤더를 제거한다. 설정하지 않으면 모두 제거한다. 이 목록에 없는 이름이나 빈 항목이 있으면 실행되지 않는다 |
 | `RATE_LIMIT_ENABLED` | policy 서비스 | `true` | 요청 제한 사용 여부. `true`, `false`, `1`, `0` 등을 지정한다. 해석할 수 없는 값이면 실행되지 않는다 |
 | `RATE_LIMIT_PER_IP` | policy 서비스 | `60` | 메서드, 클라이언트 IP 단위 요청 제한의 집계 기간당 허용 횟수. 1 이상의 정수를 지정한다. 해석할 수 없거나 1보다 작은 값이면 실행되지 않는다 |
 | `RATE_LIMIT_PER_IDENTIFIER` | policy 서비스 | `5` | 메서드, 클라이언트 IP, 제출 경로, 식별자 단위 요청 제한의 집계 기간당 허용 횟수. 1 이상의 정수를 지정한다. 해석할 수 없거나 1보다 작은 값이면 실행되지 않는다 |
@@ -18,6 +17,7 @@
 | `ORIGIN_HEADER_NAME` | config(Envoy 설정 생성) | 없음 | Envoy가 모든 요청에 요구하는 헤더의 이름. 설정하면 이 헤더의 값이 `ORIGIN_HEADER_VALUE`와 정확히 같지 않은 요청에 policy 서비스를 호출하지 않고 403으로 응답하며(`/healthz` 제외), Kratos와 Hydra로 전달하기 전에 이 헤더를 제거한다. `ORIGIN_HEADER_VALUE`와 함께 설정해야 한다. 헤더 이름으로 사용할 수 없는 값이면 실행되지 않는다 |
 | `ORIGIN_HEADER_VALUE` | config(Envoy 설정 생성) | 없음 | `ORIGIN_HEADER_NAME` 헤더에 요구하는 값. `ORIGIN_HEADER_NAME`과 함께 설정해야 한다. 헤더 값으로 사용할 수 없는 값이면 실행되지 않는다 |
 | `CORS_ALLOWED_ORIGINS` | config(Envoy 설정 생성) | 없음 | 교차 출처 요청을 허용할 출처(쉼표로 구분, 예: `https://app.example.com`). 설정하면 Envoy가 허용한 출처의 사전 요청(preflight)에 직접 응답하고 Kratos, Hydra 경로의 모든 응답에 CORS 헤더를 추가한다. 설정하지 않으면 CORS 헤더를 추가하지 않는다. `스킴://호스트[:포트]` 형식이 아닌 항목이나 빈 항목이 있으면 실행되지 않는다 |
+| `KRATOS_FORWARD_HEADERS` | config(Envoy 설정 생성) | 없음 | Kratos로 전달할 클라이언트 주소 헤더 이름(쉼표로 구분, 대소문자 구분 없음). Envoy는 x-forwarded-for, true-client-ip, x-real-ip, cf-connecting-ip, cf-ipcity, cf-ipcountry 중 지정하지 않은 헤더를 Kratos로 가는 요청에서 제거한다. 설정하지 않으면 모두 제거한다. 이 목록에 없는 이름이나 빈 항목이 있으면 실행되지 않는다 |
 | `AUTH_ADMIN_LISTEN` | config(Envoy 설정 생성) | 없음 | 관리 리스너를 열 호스트 주소와 포트(예: 10.0.0.5:8081). 설정하면 Envoy가 관리 리스너(포트 8081)를 열고 deploy/compose.yaml이 그 포트를 이 주소에 연결한다. 관리 리스너는 관리 경로 표의 요청만 Kratos 관리 API로 전달한다. 설정하지 않으면 관리 리스너를 열지 않는다 |
 | `ADMIN_JWT_ISSUER` | config(Envoy 설정 생성) | 없음 | 공개 리스너의 관리 경로가 요구하는 토큰의 iss. `ADMIN_JWT_ISSUER`, `ADMIN_JWT_JWKS_URI`, `ADMIN_JWT_AUDIENCE`, `ADMIN_JWT_SUBJECTS`를 모두 설정하면 공개 리스너가 관리 경로 표의 요청을 토큰 확인 후 Kratos 관리 API로 전달한다. 일부만 설정하면 실행되지 않는다 |
 | `ADMIN_JWT_JWKS_URI` | config(Envoy 설정 생성) | 없음 | 관리 경로의 토큰 서명을 확인할 JWKS 주소(http 또는 https). Envoy가 시작할 때와 10분마다 받는다. https 주소의 인증서는 Envoy 이미지의 CA 인증서로 확인한다. 주소 형식이 아니면 실행되지 않는다 |

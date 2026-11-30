@@ -9,7 +9,8 @@
 // policy 서비스에는 source.address(X-Forwarded-For가 없으면 클라이언트가 연결한 주소)도 보낸다. router는 x-envoy-* 헤더를
 // 추가하지 않는다.
 //
-// Kratos로 가는 요청은 Host를 Kratos 주소로 바꾸고 layout.KratosRemovedHeaders를 제거하며, 설정 변경의 GET 이외 요청은
+// Kratos로 가는 요청은 Host를 Kratos 주소로 바꾸고 layout.KratosRemovedHeaders와 Settings.ForwardHeaders에 없는
+// policy.ClientAddressHeaders를 제거하며, 설정 변경의 GET 이외 요청은
 // layout.SettingsSubmitRemovedHeaders도 제거한다. 연결은 3초, 응답은 15초까지 기다린다.
 // 리다이렉트는 따라가지 않고 그대로 반환한다. Kratos로 가는 요청은 본문을 1 MiB까지 모두 받은 뒤에 policy 서비스를 호출하고,
 // 초과하면 413으로 응답한다.
@@ -56,6 +57,7 @@ import (
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
 	"github.com/onprem-hipster-timer/auth/internal/layout"
+	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
 const (
@@ -82,6 +84,9 @@ type Settings struct {
 	AdminListener bool
 	// AdminJWT가 nil이 아니면 공개 리스너에 토큰을 확인하는 관리 경로(tokenAdminRoutes)를 둔다
 	AdminJWT *AdminJWT
+	// ForwardHeaders는 policy.ClientAddressHeaders 중 Kratos로 전달하는 헤더의 소문자 이름이다(policy.ParseForwardHeaders).
+	// 나머지는 Kratos로 가는 요청에서 제거한다
+	ForwardHeaders map[string]bool
 }
 
 // Render는 s로 만든 부트스트랩 설정을 들여쓴 JSON으로 반환한다.
@@ -166,7 +171,8 @@ func routes(s Settings) *routev3.RouteConfiguration {
 		extProcFilter: extProcDisabled(),
 		bufferFilter:  mustAny(&bufferv3.BufferPerRoute{Override: &bufferv3.BufferPerRoute_Disabled{Disabled: true}}),
 	}
-	list := append([]*routev3.Route{settingsSubmitRoute(), kratosRoute()}, append(consentRoutes(), hydra)...)
+	removed := kratosRemovedHeaders(s.ForwardHeaders)
+	list := append([]*routev3.Route{settingsSubmitRoute(removed), kratosRoute(removed)}, append(consentRoutes(), hydra)...)
 	// layout.AdminPrefix 하위 요청은 Kratos 공개 API로 전달하지 않는다
 	if s.AdminJWT != nil {
 		list = append(tokenAdminRoutes(s.AdminJWT), list...)
@@ -199,7 +205,20 @@ func route(match *routev3.RouteMatch, cluster string) *routev3.Route {
 	}
 }
 
-func kratosRoute() *routev3.Route {
+// kratosRemovedHeaders는 Kratos로 가는 요청에서 제거하는 헤더다: layout.KratosRemovedHeaders와 forward에 없는
+// policy.ClientAddressHeaders.
+func kratosRemovedHeaders(forward map[string]bool) []string {
+	removed := slices.Clone(layout.KratosRemovedHeaders)
+	for _, name := range policy.ClientAddressHeaders {
+		if !forward[name] {
+			removed = append(removed, name)
+		}
+	}
+	return removed
+}
+
+// kratosRoute는 layout.IdentityPrefix 하위 요청을 접두사를 뗀 경로로 Kratos에 전달하고 removed 헤더를 제거하는 경로다.
+func kratosRoute(removed []string) *routev3.Route {
 	r := route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: layout.IdentityPrefix}}, kratosName)
 	action := r.GetRoute()
 	action.PrefixRewrite = "/"
@@ -207,14 +226,14 @@ func kratosRoute() *routev3.Route {
 		HostRewriteLiteral: net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort)),
 	}
 	action.Timeout = durationpb.New(layout.KratosResponseTimeout)
-	r.RequestHeadersToRemove = slices.Clone(layout.KratosRemovedHeaders)
+	r.RequestHeadersToRemove = slices.Clone(removed)
 	return r
 }
 
 // settingsSubmitRoute는 설정 변경의 GET 이외 요청을 받는 Kratos 경로다. policy 서비스와 같이 접두사 뒤의 경로를 대소문자 구분 없이,
 // 끝 슬래시를 무시하고 layout.SettingsSubmitPath와 비교한다.
-func settingsSubmitRoute() *routev3.Route {
-	r := kratosRoute()
+func settingsSubmitRoute(removed []string) *routev3.Route {
+	r := kratosRoute(removed)
 	submit := regexp.QuoteMeta(strings.TrimPrefix(layout.SettingsSubmitPath, "/"))
 	settings := regexp.QuoteMeta(layout.IdentityPrefix) + "(?i:" + submit + `)/*(\?.*)?`
 	r.Match.Headers = []*routev3.HeaderMatcher{

@@ -36,8 +36,8 @@ var (
 	}
 	KratosForwardHeadersEnv = EnvVar{
 		Name: "KRATOS_FORWARD_HEADERS",
-		Effect: "Kratos로 전달할 클라이언트 주소 헤더 이름(쉼표로 구분, 대소문자 구분 없음). policy 서비스는 " +
-			strings.Join(ClientAddressHeaders, ", ") + " 중 지정하지 않은 헤더를 제거한다. " +
+		Effect: "Kratos로 전달할 클라이언트 주소 헤더 이름(쉼표로 구분, 대소문자 구분 없음). Envoy는 " +
+			strings.Join(ClientAddressHeaders, ", ") + " 중 지정하지 않은 헤더를 Kratos로 가는 요청에서 제거한다. " +
 			"설정하지 않으면 모두 제거한다. 이 목록에 없는 이름이나 빈 항목이 있으면 실행되지 않는다",
 	}
 	RateLimitEnabledEnv = EnvVar{
@@ -162,7 +162,6 @@ var EnvVars = []EnvVar{
 	MailSubmitHookURLEnv,
 	MailSubmitHookHeaderEnv,
 	ClientIPHeaderEnv,
-	KratosForwardHeadersEnv,
 	RateLimitEnabledEnv,
 	RateLimitPerIPEnv,
 	RateLimitPerIdentifierEnv,
@@ -179,6 +178,7 @@ var ConfigEnvVars = []EnvVar{
 	OriginHeaderNameEnv,
 	OriginHeaderValueEnv,
 	CORSAllowedOriginsEnv,
+	KratosForwardHeadersEnv,
 	AdminListenEnv,
 	AdminJWTIssuerEnv,
 	AdminJWTJWKSURIEnv,
@@ -261,9 +261,6 @@ func ServerFromEnv() (*Server, error) {
 	s.Courier = hook
 	if s.ClientIPHeader, err = ParseClientIPHeader(ClientIPHeaderEnv.Value()); err != nil {
 		return nil, fmt.Errorf("%s를 읽을 수 없음: %w", ClientIPHeaderEnv.Name, err)
-	}
-	if s.ForwardHeaders, err = ParseForwardHeaders(KratosForwardHeadersEnv.Value()); err != nil {
-		return nil, fmt.Errorf("%s를 읽을 수 없음: %w", KratosForwardHeadersEnv.Name, err)
 	}
 	return s, nil
 }

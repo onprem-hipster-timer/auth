@@ -76,6 +76,23 @@ func TestFromEnvCORS(t *testing.T) {
 	}
 }
 
+func TestFromEnvForwardHeaders(t *testing.T) {
+	t.Run("쉼표로 구분한 클라이언트 주소 헤더 이름을 소문자로 읽는다", func(t *testing.T) {
+		setEnv(t, map[string]string{"KRATOS_FORWARD_HEADERS": " True-Client-IP , x-real-ip"})
+		s, err := envoyconfig.FromEnv()
+		if err != nil || len(s.ForwardHeaders) != 2 || !s.ForwardHeaders["true-client-ip"] || !s.ForwardHeaders["x-real-ip"] {
+			t.Fatalf("%+v %v", s, err)
+		}
+	})
+	t.Run("목록에 없는 이름이 있으면 이유를 담은 오류를 반환한다", func(t *testing.T) {
+		setEnv(t, map[string]string{"KRATOS_FORWARD_HEADERS": "x-forwarded-for,x-other"})
+		_, err := envoyconfig.FromEnv()
+		if err == nil || err.Error() != `KRATOS_FORWARD_HEADERS를 읽을 수 없음: 클라이언트 주소 헤더가 아님: "x-other"` {
+			t.Fatalf("오류 %v", err)
+		}
+	})
+}
+
 func TestFromEnvAdmin(t *testing.T) {
 	jwt := map[string]string{
 		"ADMIN_JWT_ISSUER": "https://issuer.example.com", "ADMIN_JWT_JWKS_URI": "https://issuer.example.com/jwks.json",

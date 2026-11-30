@@ -2,7 +2,6 @@ package policytest
 
 import (
 	"maps"
-	"slices"
 	"testing"
 
 	extprocconfigv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
@@ -28,30 +27,10 @@ func sentHeaders(path string) *extprocv3.ProcessingRequest {
 }
 
 func TestProcessHeaders(t *testing.T) {
-	t.Run("Kratos로 가는 요청은 클라이언트 주소 헤더만 겹친 것과 대소문자가 다른 것까지 제거한다", func(t *testing.T) {
+	t.Run("Kratos로 가는 요청의 헤더는 클라이언트 주소 헤더까지 바꾸지 않고 넘긴다", func(t *testing.T) {
 		resp := exchange(t, open(t, &fakeCourier{}), sentHeaders("/identity/sessions/whoami"))
-		got := resp.GetRequestHeaders().GetResponse().GetHeaderMutation().GetRemoveHeaders()
-		want := []string{"x-forwarded-for", "true-client-ip", "x-real-ip", "x-real-ip", "cf-connecting-ip", "cf-ipcity", "cf-ipcountry"}
-		if !slices.Equal(got, want) {
-			t.Fatalf("제거하는 헤더: %v", got)
-		}
-	})
-	t.Run("ForwardHeaders에 지정한 클라이언트 주소 헤더는 제거하지 않는다", func(t *testing.T) {
-		forward, err := policy.ParseForwardHeaders("True-Client-IP, x-real-ip")
-		if err != nil {
-			t.Fatal(err)
-		}
-		resp := exchange(t, streams(t, &policy.Server{Courier: &fakeCourier{}, ForwardHeaders: forward})(), sentHeaders("/identity/sessions/whoami"))
-		got := resp.GetRequestHeaders().GetResponse().GetHeaderMutation().GetRemoveHeaders()
-		want := []string{"x-forwarded-for", "cf-connecting-ip", "cf-ipcity", "cf-ipcountry"}
-		if !slices.Equal(got, want) {
-			t.Fatalf("제거하는 헤더: %v", got)
-		}
-	})
-	t.Run("클라이언트 주소를 읽는 헤더를 설정해도 제거하는 헤더는 같다", func(t *testing.T) {
-		resp := exchange(t, streams(t, &policy.Server{Courier: &fakeCourier{}, ClientIPHeader: "x-forwarded-for"})(), sentHeaders("/identity/sessions/whoami"))
-		if got := resp.GetRequestHeaders().GetResponse().GetHeaderMutation().GetRemoveHeaders(); !slices.Contains(got, "x-forwarded-for") || slices.Contains(got, "x-client-ip") {
-			t.Fatalf("제거하는 헤더: %v", got)
+		if resp.GetRequestHeaders() == nil || resp.GetRequestHeaders().GetResponse() != nil {
+			t.Fatalf("요청 헤더를 바꿈: %v", resp)
 		}
 	})
 }
@@ -89,14 +68,13 @@ func TestProcessHeadersPrefix(t *testing.T) {
 	t.Run("접두사 아래의 로그인 제출은 쿼리 문자열 규칙으로 거절한다", func(t *testing.T) {
 		assertUnreadableBody(t, exchange(t, open(t, &fakeCourier{}), requestHeaders("POST", "/identity/self-service/login?x=1", formType, true)))
 	})
-	t.Run("본문을 모아 받는 소셜 가입 제출도 요청 헤더 단계에서 헤더를 제거한다", func(t *testing.T) {
+	t.Run("소셜 가입 제출은 헤더를 바꾸지 않고 본문을 모아 받는다", func(t *testing.T) {
 		resp := exchange(t, open(t, &fakeCourier{}), &extprocv3.ProcessingRequest{Request: &extprocv3.ProcessingRequest_RequestHeaders{
 			RequestHeaders: &extprocv3.HttpHeaders{Headers: headerMap(
 				":method", "POST", ":path", "/identity/self-service/registration?flow=a", "content-type", jsonType, "x-forwarded-for", "203.0.113.1",
 			)},
 		}})
-		got := resp.GetRequestHeaders().GetResponse().GetHeaderMutation().GetRemoveHeaders()
-		if resp.GetModeOverride().GetRequestBodyMode() != extprocconfigv3.ProcessingMode_BUFFERED || !slices.Equal(got, []string{"x-forwarded-for"}) {
+		if resp.GetModeOverride().GetRequestBodyMode() != extprocconfigv3.ProcessingMode_BUFFERED || resp.GetRequestHeaders().GetResponse() != nil {
 			t.Fatalf("응답이 다름: %v", resp)
 		}
 	})

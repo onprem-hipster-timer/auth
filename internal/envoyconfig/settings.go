@@ -33,6 +33,9 @@ func FromEnv() (Settings, error) {
 		return Settings{}, fmt.Errorf("%s를 읽을 수 없음: %w", policy.CORSAllowedOriginsEnv.Name, err)
 	}
 	s.CORSOrigins = origins
+	if s.ForwardHeaders, err = policy.ParseForwardHeaders(policy.KratosForwardHeadersEnv.Value()); err != nil {
+		return Settings{}, fmt.Errorf("%s를 읽을 수 없음: %w", policy.KratosForwardHeadersEnv.Name, err)
+	}
 	s.AdminListener = strings.TrimSpace(policy.AdminListenEnv.Value()) != ""
 	s.AdminJWT, err = adminJWT()
 	if err != nil {

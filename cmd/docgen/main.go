@@ -176,7 +176,7 @@ func headers() [][]string {
 		rows = append(rows, []string{code(name), envoyName, "설정 변경의 GET 이외 요청"})
 	}
 	for _, name := range policy.ClientAddressHeaders {
-		rows = append(rows, []string{code(name), policyName,
+		rows = append(rows, []string{code(name), envoyName,
 			code(layout.IdentityPrefix) + "로 시작하는 모든 요청(" + code(policy.KratosForwardHeadersEnv.Name) + "에 지정한 헤더 제외)"})
 	}
 	return rows
