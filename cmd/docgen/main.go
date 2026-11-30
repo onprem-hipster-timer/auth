@@ -73,7 +73,6 @@ func render(root fs.FS) (map[string][]byte, error) {
 	for name, rows := range files {
 		out[name] = []byte(header + table(rows))
 	}
-	out["checks-flow.md"] = []byte(header + checksFlow(policy.CheckSteps))
 	return out, nil
 }
 
@@ -373,43 +372,6 @@ func checks() [][]string {
 		rows = append(rows, []string{strconv.Itoa(i + 1), step.Name, step.Requests, strings.Join(refusals, ", "), setting})
 	}
 	return rows
-}
-
-// checksFlow는 steps의 순서를 Mermaid 순서도로 그린 코드 블록이다. 단계를 위에서 아래로 한 줄로 잇고, 단계마다 이름, 거부 응답,
-// 관련 환경 변수를 적는다.
-func checksFlow(steps []policy.CheckStep) string {
-	lines := []string{"flowchart TB", `start(["Kratos로 가는 요청"])`}
-	ids := []string{"start"}
-	for i, step := range steps {
-		n := strconv.Itoa(i + 1)
-		var refusals []string
-		for _, r := range step.Responses {
-			refusals = append(refusals, strings.ReplaceAll(status(r), "`", ""))
-		}
-		text := "<b>" + n + ". " + step.Name + "</b><br/>거부 시 " + strings.Join(refusals, " · ")
-		if step.Setting != nil {
-			text += "<br/>" + step.Setting.Name
-		}
-		lines = append(lines, "s"+n+`["`+label(text)+`"]`)
-		ids = append(ids, "s"+n)
-	}
-	lines = append(lines, `done(["Kratos로 전달"])`)
-	ids = append(ids, "done")
-	for i := 1; i < len(ids); i++ {
-		lines = append(lines, ids[i-1]+" --> "+ids[i])
-	}
-	lines = append(lines,
-		"classDef step fill:transparent,stroke:#00ADD8,stroke-width:2px",
-		"classDef edge fill:transparent,stroke:#607D8B,stroke-width:2px",
-		"class "+strings.Join(ids[1:len(ids)-1], ",")+" step",
-		"class start,done edge",
-	)
-	return "```mermaid\n" + lines[0] + "\n    " + strings.Join(lines[1:], "\n    ") + "\n```\n"
-}
-
-// label은 Mermaid의 따옴표 안 글자로 쓸 수 있게 큰따옴표를 바꾼 s다.
-func label(s string) string {
-	return strings.ReplaceAll(s, `"`, "#quot;")
 }
 
 func responses() [][]string {
