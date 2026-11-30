@@ -14,12 +14,13 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
 )
 
-// clearConfigEnv는 설정 생성 환경 변수와 policy 서비스 환경 변수를 모두 비운다.
+// clearConfigEnv는 설정 생성 환경 변수와 policy 서비스 환경 변수를 모두 비우고, 운영자 설정 파일 자리를 파일이 없는 경로로 바꾼다.
 func clearConfigEnv(t *testing.T) {
 	t.Helper()
 	for _, v := range slices.Concat(envvar.Config, envvar.Policy, envvar.Consent) {
 		t.Setenv(v.Name, "")
 	}
+	setOperatorFiles(t, "", "")
 }
 
 func TestWriteConfig(t *testing.T) {

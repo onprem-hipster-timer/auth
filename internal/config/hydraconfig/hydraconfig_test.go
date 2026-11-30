@@ -3,7 +3,10 @@ package hydraconfig_test
 import (
 	"encoding/json"
 	"net"
+	"os"
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -46,5 +49,33 @@ func TestRender(t *testing.T) {
 	t.Run("리프레시 토큰 훅은 승인 서비스의 RefreshHookPath다", func(t *testing.T) {
 		want := "http://" + net.JoinHostPort(layout.ConsentHost, strconv.Itoa(layout.ConsentPort)) + layout.RefreshHookPath
 		require.Equal(t, want, config.OAuth2.RefreshTokenHook)
+	})
+}
+
+func TestComposeEnvironment(t *testing.T) {
+	compose, err := os.ReadFile("../../../deploy/compose.yaml")
+	require.NoError(t, err)
+	_, hydra, ok := strings.Cut(string(compose), "\n  hydra:\n")
+	require.True(t, ok, "deploy/compose.yaml에 hydra 서비스가 없음")
+	_, block, ok := strings.Cut(hydra, "\n    environment:\n")
+	require.True(t, ok, "hydra 서비스에 environment가 없음")
+	env := map[string]string{}
+	for line := range strings.Lines(block) {
+		if !strings.HasPrefix(line, "      ") {
+			break
+		}
+		if name, value, ok := strings.Cut(strings.TrimSpace(line), ": "); ok && !strings.HasPrefix(name, "#") {
+			env[name] = value
+		}
+	}
+	t.Run("ComposeEnvironment는 deploy/compose.yaml의 hydra 서비스가 environment로 넣는 이름 전부다", func(t *testing.T) {
+		var names []string
+		for name := range env {
+			names = append(names, name)
+		}
+		require.Equal(t, slices.Sorted(slices.Values(names)), slices.Sorted(slices.Values(hydraconfig.ComposeEnvironment)))
+	})
+	t.Run("URLS_CONSENT는 AUTH_PUBLIC_URL 뒤에 layout.ConsentPath를 붙인 값이다", func(t *testing.T) {
+		require.Equal(t, "${AUTH_PUBLIC_URL:?AUTH_PUBLIC_URL이 필요함}"+layout.ConsentPath, env["URLS_CONSENT"])
 	})
 }

@@ -3,6 +3,8 @@ package kratosconfig_test
 import (
 	"encoding/json"
 	"net"
+	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -104,4 +106,44 @@ func TestRenderIdentitySchemas(t *testing.T) {
 func toString(v any) string {
 	b, _ := json.Marshal(v)
 	return string(b)
+}
+
+// composeEnvironment는 deploy/compose.yaml의 service 서비스 environment 항목이다(이름과 값).
+func composeEnvironment(t *testing.T, service string) map[string]string {
+	t.Helper()
+	compose, err := os.ReadFile("../../../deploy/compose.yaml")
+	require.NoError(t, err)
+	env := map[string]string{}
+	in, inEnv := false, false
+	for line := range strings.Lines(string(compose)) {
+		line = strings.TrimRight(line, "\n")
+		switch {
+		case strings.HasPrefix(line, "  ") && !strings.HasPrefix(line, "   ") && !strings.HasPrefix(line, "  #"):
+			in = line == "  "+service+":"
+		case in && strings.HasPrefix(line, "    ") && !strings.HasPrefix(line, "     ") && !strings.HasPrefix(line, "    #"):
+			inEnv = line == "    environment:"
+		case in && inEnv && strings.HasPrefix(line, "      ") && !strings.HasPrefix(line, "      #"):
+			name, value, _ := strings.Cut(strings.TrimSpace(line), ": ")
+			env[name] = value
+		}
+	}
+	require.NotEmpty(t, env, "deploy/compose.yaml의 %s 서비스에 environment가 없음", service)
+	return env
+}
+
+func TestComposeEnvironment(t *testing.T) {
+	env := composeEnvironment(t, "kratos")
+	t.Run("ComposeEnvironment는 deploy/compose.yaml의 kratos 서비스가 environment로 넣는 이름 전부다", func(t *testing.T) {
+		names := slices.Sorted(func(yield func(string) bool) {
+			for k := range env {
+				if !yield(k) {
+					return
+				}
+			}
+		})
+		require.Equal(t, names, slices.Sorted(slices.Values(kratosconfig.ComposeEnvironment)))
+	})
+	t.Run("SERVE_PUBLIC_BASE_URL은 AUTH_PUBLIC_URL 뒤에 layout.IdentityPrefix를 붙인 값이다", func(t *testing.T) {
+		require.Equal(t, "${AUTH_PUBLIC_URL:?AUTH_PUBLIC_URL이 필요함}"+layout.IdentityPrefix, env["SERVE_PUBLIC_BASE_URL"])
+	})
 }

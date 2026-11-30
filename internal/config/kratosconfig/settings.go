@@ -17,6 +17,26 @@ const (
 	guestSchemaURL   = "file:///etc/config/kratos/guest.schema.json"
 )
 
+// ComposeEnvironment는 deploy/compose.yaml의 kratos 서비스가 environment로 넣는 Kratos 변수 이름이다.
+var ComposeEnvironment = []string{
+	"DSN",
+	"SERVE_PUBLIC_BASE_URL",
+	"SELFSERVICE_DEFAULT_BROWSER_RETURN_URL",
+	"SELFSERVICE_FLOWS_LOGIN_UI_URL",
+	"SELFSERVICE_FLOWS_REGISTRATION_UI_URL",
+	"SELFSERVICE_FLOWS_VERIFICATION_UI_URL",
+	"SELFSERVICE_FLOWS_RECOVERY_UI_URL",
+	"SELFSERVICE_FLOWS_SETTINGS_UI_URL",
+	"SELFSERVICE_FLOWS_ERROR_UI_URL",
+	"SECRETS_DEFAULT",
+	"SECRETS_COOKIE",
+	"SECRETS_CIPHER",
+	"COURIER_SMTP_CONNECTION_URI",
+}
+
+// Together는 함께, 같은 값으로 바꿔야 하는 설정 키의 짝이다. 계정 복구 플로우는 메일로 보낸 코드와 같은 시간 동안 유효하다.
+var Together = [][2]string{{"selfservice.flows.recovery.lifespan", "selfservice.methods.code.config.lifespan"}}
+
 // settings는 policy 서비스와 승인 서비스가 기대는 Kratos 설정이다. 키는 점으로 구분한 Kratos 설정 키다.
 func settings(h Hooks) (map[string]any, error) {
 	hooks, err := hookLists(h)

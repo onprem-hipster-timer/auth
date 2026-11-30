@@ -10,7 +10,7 @@
 services:
   # docs:config:start
   # policy 이미지로 Envoy 설정(/config/envoy.json)과 Kratos, Hydra 추가 설정(/config/kratos.json, /config/hydra.json)을 생성한 뒤 종료한다.
-  # 값 하나라도 사용할 수 없으면 파일을 쓰지 않고 종료 코드 1로 종료한다
+  # 값 하나라도 사용할 수 없거나 운영자의 kratos.env, hydra.env가 바꿀 수 없는 설정을 담으면 파일을 쓰지 않고 종료 코드 1로 종료한다
   config:
     image: ${POLICY_IMAGE:?POLICY_IMAGE가 필요함}
     network_mode: none
@@ -67,6 +67,10 @@ services:
       HYDRA_DATABASE: ${HYDRA_DATABASE:-hydra}
     volumes:
       - config:/config
+      # 운영자의 kratos/kratos.env, hydra/hydra.env를 읽어 config가 정하는 설정이나 아래 서비스의 environment가 정하는 설정을
+      # 바꾸는지 검사한다
+      - ./kratos:/etc/config/kratos:ro
+      - ./hydra:/etc/config/hydra:ro
   # docs:config:end
 
   # docs:envoy:start

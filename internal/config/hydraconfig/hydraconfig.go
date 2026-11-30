@@ -12,6 +12,18 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/consent"
 )
 
+// ComposeEnvironment는 deploy/compose.yaml의 hydra 서비스가 environment로 넣는 Hydra 변수 이름이다.
+var ComposeEnvironment = []string{
+	"DSN",
+	"URLS_SELF_ISSUER",
+	"SECRETS_SYSTEM",
+	"URLS_LOGIN",
+	"URLS_CONSENT",
+	"TTL_ACCESS_TOKEN",
+	"TTL_ID_TOKEN",
+	"TTL_REFRESH_TOKEN",
+}
+
 // refreshHookURL은 Hydra가 리프레시 토큰으로 토큰을 갱신할 때마다 POST하는 승인 서비스의 주소다.
 var refreshHookURL = "http://" + net.JoinHostPort(layout.ConsentHost, strconv.Itoa(layout.ConsentPort)) +
 	layout.RefreshHookPath

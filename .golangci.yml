@@ -60,6 +60,7 @@ linters:
             - google.golang.org/grpc
             - google.golang.org/protobuf
             - github.com/stretchr/testify
+            - github.com/compose-spec/compose-go/v2/dotenv
         test-only:
           files:
             - $all
