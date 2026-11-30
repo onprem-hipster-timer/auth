@@ -49,9 +49,9 @@ services:
   test:
     <<: *test
     depends_on: [envoy]
-    command: ["go", "test", "-tags", "integration", "-count=1", "-v", "-run", "^TestEnvoyWithPolicy", "./integration/"]
+    command: ["go", "test", "-tags", "integration", "-count=1", "-shuffle=on", "-v", "-run", "^TestEnvoyWithPolicy", "./integration/"]
 
   test-ory:
     <<: *test
     depends_on: [envoy, kratos, hydra]
-    command: ["go", "test", "-tags", "integration", "-count=1", "-v", "-run", "^TestEnvoyWith(Kratos|Hydra)", "./integration/"]
+    command: ["go", "test", "-tags", "integration", "-count=1", "-shuffle=on", "-v", "-run", "^TestEnvoyWith(Kratos|Hydra)", "./integration/"]

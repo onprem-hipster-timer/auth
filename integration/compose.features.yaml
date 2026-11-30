@@ -34,12 +34,12 @@ services:
   test-features:
     <<: *test
     depends_on: [envoy]
-    command: ["go", "test", "-tags", "integration", "-count=1", "-v", "-run", "^TestEnvoyWithFeaturesPolicy", "./integration/"]
+    command: ["go", "test", "-tags", "integration", "-count=1", "-shuffle=on", "-v", "-run", "^TestEnvoyWithFeaturesPolicy", "./integration/"]
 
   test-features-ory:
     <<: *test
     depends_on: [envoy, kratos, hydra]
-    command: ["go", "test", "-tags", "integration", "-count=1", "-v", "-run", "^TestEnvoyWithFeatures(Kratos|Hydra)", "./integration/"]
+    command: ["go", "test", "-tags", "integration", "-count=1", "-shuffle=on", "-v", "-run", "^TestEnvoyWithFeatures(Kratos|Hydra)", "./integration/"]
 
   # ORIGIN_HEADER_VALUE를 features.env와 다른 값으로 바꿔 실행한다. run이 바뀐 값으로 config를 다시 생성하고 envoy와 네임스페이스를
   # 공유하는 컨테이너를 재시작한 뒤 실행한다(TestEnvoyWithFeaturesReconfigured로 시작하는 테스트)
@@ -49,4 +49,4 @@ services:
     environment:
       GOFLAGS: -buildvcs=false
       ORIGIN_HEADER_VALUE: ${ORIGIN_HEADER_VALUE:-}
-    command: ["go", "test", "-tags", "integration", "-count=1", "-v", "-run", "^TestEnvoyWithFeaturesReconfigured", "./integration/"]
+    command: ["go", "test", "-tags", "integration", "-count=1", "-shuffle=on", "-v", "-run", "^TestEnvoyWithFeaturesReconfigured", "./integration/"]
