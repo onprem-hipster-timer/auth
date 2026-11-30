@@ -1,0 +1,47 @@
+package apierror
+
+import "net/http"
+
+// policy 서비스와 승인 서비스가 답하는 오류.
+var (
+	// InvalidRequestBody는 읽을 수 없거나 받지 않는 요청 본문이다.
+	InvalidRequestBody = Error{"invalid_request_body", http.StatusBadRequest, "요청 본문을 읽을 수 없습니다."}
+	// Unavailable은 Kratos, Hydra, 요청 한도 저장소를 쓸 수 없을 때다.
+	Unavailable = Detail{http.StatusBadGateway, "Authentication service unavailable"}
+)
+
+// policy 서비스가 답하는 오류.
+var (
+	// RateLimited는 요청 한도를 넘은 제출이다.
+	RateLimited = RetryDetail{http.StatusTooManyRequests, "요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요."}
+	// InvalidIdentifier는 ASCII가 아닌 문자가 있는 식별자다.
+	InvalidIdentifier = Error{"invalid_identifier", http.StatusBadRequest,
+		"로그인 식별자와 이메일에는 ASCII 문자만 쓸 수 있습니다."}
+	// AddressNotAccepted는 게스트 주소로 한 이메일 인증, 계정 복구다.
+	AddressNotAccepted = Error{"address_not_accepted", http.StatusBadRequest, "이 주소로는 인증·복구를 요청할 수 없습니다."}
+	// SettingsRequireEmailRecovery는 복구 코드로 만든 세션이 아닌 세션의 비밀번호 변경이다.
+	SettingsRequireEmailRecovery = Error{"settings_require_email_recovery", http.StatusForbidden,
+		"비밀번호는 메일로 받은 코드로 본인 확인을 마친 뒤에만 바꿀 수 있습니다."}
+	// GuestHandleImmutable은 게스트 세션의 handle 변경이다.
+	GuestHandleImmutable = Error{"guest_handle_immutable", http.StatusForbidden, "게스트 계정의 handle은 변경할 수 없습니다."}
+	// GuestVerificationFailed는 통과하지 못한 Turnstile 확인이다.
+	GuestVerificationFailed = Error{"guest_verification_failed", http.StatusForbidden, "확인을 통과하지 못했습니다. 다시 시도하세요."}
+	// GuestVerificationUnavailable은 Turnstile에 연결할 수 없거나 응답을 해석할 수 없을 때다.
+	GuestVerificationUnavailable = Error{"guest_verification_unavailable", http.StatusServiceUnavailable,
+		"확인 서비스에 연결할 수 없습니다."}
+)
+
+// 승인 서비스가 답하는 오류.
+var (
+	// ConsentForbidden은 승인 요청의 subject가 아닌 세션이다.
+	ConsentForbidden = Error{"consent_forbidden", http.StatusForbidden, "이 세션으로는 승인 요청을 처리할 수 없습니다."}
+	// IdentityNotFound는 토큰을 갱신할 subject identity가 없을 때다.
+	IdentityNotFound = Error{"identity_not_found", http.StatusForbidden, "토큰의 subject인 identity가 없습니다."}
+	// IdentityInactive는 토큰을 갱신할 subject identity가 비활성일 때다.
+	IdentityInactive = Error{"identity_inactive", http.StatusForbidden, "토큰의 subject인 identity가 비활성 상태입니다."}
+)
+
+// InvalidConsentChallenge는 status로 답하는, 찾을 수 없는 승인 요청이다.
+func InvalidConsentChallenge(status int) Error {
+	return Error{"invalid_consent_challenge", status, "승인 요청을 찾을 수 없습니다."}
+}
