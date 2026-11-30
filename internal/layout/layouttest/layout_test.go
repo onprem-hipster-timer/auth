@@ -1,8 +1,10 @@
-package layout
+package layouttest
 
 import (
 	"regexp"
 	"testing"
+
+	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
 func TestKratosPath(t *testing.T) {
@@ -27,7 +29,7 @@ func TestKratosPath(t *testing.T) {
 	for _, c := range cases {
 		name := map[bool]string{true: " 경로는 접두사를 떼고 Kratos로 간다", false: " 경로는 Hydra로 간다"}[c.toKratos]
 		t.Run(c.path+name, func(t *testing.T) {
-			got, ok := KratosPath(c.path)
+			got, ok := layout.KratosPath(c.path)
 			if ok != c.toKratos || got != c.kratos {
 				t.Fatalf("KratosPath(%q) = %q, %v", c.path, got, ok)
 			}
@@ -36,8 +38,8 @@ func TestKratosPath(t *testing.T) {
 }
 
 func TestAdminPathRegex(t *testing.T) {
-	byPath := map[string]AdminOperation{}
-	for _, op := range AdminOperations {
+	byPath := map[string]layout.AdminOperation{}
+	for _, op := range layout.AdminOperations {
 		byPath[op.Method+" "+op.Path] = op
 	}
 	cases := []struct {
@@ -66,8 +68,8 @@ func TestAdminPathRegex(t *testing.T) {
 			if !ok {
 				t.Fatalf("AdminOperations에 %s가 없음", c.op)
 			}
-			if got := regexp.MustCompile(AdminPathRegex(op)).MatchString(c.path); got != c.match {
-				t.Fatalf("%s: %v", AdminPathRegex(op), got)
+			if got := regexp.MustCompile(layout.AdminPathRegex(op)).MatchString(c.path); got != c.match {
+				t.Fatalf("%s: %v", layout.AdminPathRegex(op), got)
 			}
 		})
 	}
@@ -80,7 +82,7 @@ func TestToConsent(t *testing.T) {
 	} {
 		name := map[bool]string{true: " 경로는 동의 서비스로 간다", false: " 경로는 동의 서비스로 가지 않는다"}[want]
 		t.Run(path+name, func(t *testing.T) {
-			if got := ToConsent(path); got != want {
+			if got := layout.ToConsent(path); got != want {
 				t.Fatalf("ToConsent(%q) = %v", path, got)
 			}
 		})
