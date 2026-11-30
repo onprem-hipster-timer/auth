@@ -32,6 +32,10 @@ CI의 `static` 작업입니다. 각 단계의 `run` 명령을 위에서부터 �
 
 저장소의 `.vscode/settings.json`은 VS Code 탐색기에서 `x_test.go`와 `x_internal_test.go`를 `x.go` 아래로 접어 보여 줍니다.
 
+### 테스트 assertion
+
+테스트의 assertion은 testify의 `require`(실패하면 그 테스트를 멈춤)와 `assert`(실패해도 이어서 확인)로 작성합니다. `require`는 테스트 고루틴에서만 호출할 수 있으므로 별도 고루틴과 테스트용 HTTP 서버의 핸들러에서는 `assert`를 사용합니다. `testifylint`가 사용법을 검사합니다.
+
 ### golangci-lint 설정
 
 #### 허용된 import
@@ -42,7 +46,7 @@ CI의 `static` 작업입니다. 각 단계의 `run` 명령을 위에서부터 �
 {% include "../../.golangci.yml" start="# docs:depguard:start" end="# docs:depguard:end" %}
 ```
 
-새 모듈을 사용하려면 `go get`으로 `go.mod`에 추가한 뒤, 해당 모듈의 import 경로 접두사를 `allow` 목록에 추가하세요.
+`test-only` 규칙에 따라 testify는 테스트 파일에서만 import할 수 있습니다. 새 모듈을 사용하려면 `go get`으로 `go.mod`에 추가한 뒤, 해당 모듈의 import 경로 접두사를 `allow` 목록에 추가하세요.
 
 #### 환경 변수 읽기
 

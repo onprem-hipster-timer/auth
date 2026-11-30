@@ -1,11 +1,12 @@
 package main
 
 import (
-	"bytes"
 	"os"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
@@ -23,39 +24,27 @@ func TestWriteConfig(t *testing.T) {
 	t.Run("환경 변수가 없으면 저장소의 deploy/envoy.json과 같은 envoy.json과 빈 객체의 kratos.json을 쓴다", func(t *testing.T) {
 		clearConfigEnv(t)
 		dir := t.TempDir()
-		if err := writeConfig(dir); err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, writeConfig(dir))
 		want, err := os.ReadFile("../../deploy/envoy.json")
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		got, err := os.ReadFile(dir + "/envoy.json")
-		if err != nil || !bytes.Equal(got, want) {
-			t.Fatalf("envoy.json이 deploy/envoy.json과 다름: %v", err)
-		}
+		require.NoError(t, err)
+		require.Equal(t, want, got, "envoy.json이 deploy/envoy.json과 다름")
 		kratos, err := os.ReadFile(dir + "/kratos.json")
-		if err != nil || string(kratos) != "{}\n" {
-			t.Fatalf("kratos.json %q %v", kratos, err)
-		}
+		require.NoError(t, err)
+		require.Equal(t, "{}\n", string(kratos))
 		entries, _ := os.ReadDir(dir)
-		if len(entries) != 2 {
-			t.Fatalf("디렉터리의 파일 %d개", len(entries))
-		}
+		require.Len(t, entries, 2)
 	})
 	t.Run("기존 파일이 있으면 내용을 바꾸고 권한은 0644다", func(t *testing.T) {
 		clearConfigEnv(t)
 		dir := t.TempDir()
-		if err := os.WriteFile(dir+"/envoy.json", []byte("old"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if err := writeConfig(dir); err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, os.WriteFile(dir+"/envoy.json", []byte("old"), 0o600))
+		require.NoError(t, writeConfig(dir))
 		info, err := os.Stat(dir + "/envoy.json")
-		if err != nil || info.Mode().Perm() != 0o644 || info.Size() < 100 {
-			t.Fatalf("파일 정보 %v %v", info, err)
-		}
+		require.NoError(t, err)
+		require.Equal(t, os.FileMode(0o644), info.Mode().Perm())
+		require.GreaterOrEqual(t, info.Size(), int64(100))
 	})
 }
 
@@ -69,12 +58,9 @@ func TestWriteConfigSettings(t *testing.T) {
 				t.Setenv(k, v)
 			}
 			dir := t.TempDir()
-			if err := writeConfig(dir); err == nil {
-				t.Fatal("오류 없음")
-			}
-			if entries, _ := os.ReadDir(dir); len(entries) != 0 {
-				t.Fatalf("디렉터리의 파일 %d개", len(entries))
-			}
+			require.Error(t, writeConfig(dir))
+			entries, _ := os.ReadDir(dir)
+			require.Empty(t, entries)
 		})
 	}
 }
@@ -93,21 +79,18 @@ func TestWriteConfigServerSettings(t *testing.T) {
 			_, want := extproc.ServerFromEnv()
 			dir := t.TempDir()
 			for _, f := range []string{"envoy.json", "kratos.json"} {
-				if err := os.WriteFile(dir+"/"+f, []byte("old"), 0o644); err != nil {
-					t.Fatal(err)
-				}
+				require.NoError(t, os.WriteFile(dir+"/"+f, []byte("old"), 0o644))
 			}
-			if err := writeConfig(dir); err == nil || want == nil || err.Error() != want.Error() {
-				t.Fatalf("오류 %v, policy 서비스의 오류 %v", err, want)
-			}
+			err := writeConfig(dir)
+			require.Error(t, err)
+			require.Error(t, want, "policy 서비스의 오류")
+			require.Equal(t, want.Error(), err.Error())
 			entries, _ := os.ReadDir(dir)
-			if len(entries) != 2 {
-				t.Fatalf("디렉터리의 파일 %d개", len(entries))
-			}
+			require.Len(t, entries, 2)
 			for _, f := range []string{"envoy.json", "kratos.json"} {
-				if got, err := os.ReadFile(dir + "/" + f); err != nil || string(got) != "old" {
-					t.Fatalf("%s %q %v", f, got, err)
-				}
+				got, err := os.ReadFile(dir + "/" + f)
+				require.NoError(t, err, f)
+				require.Equal(t, "old", string(got), f)
 			}
 		})
 	}
@@ -131,9 +114,7 @@ func TestCheckServiceEnv(t *testing.T) {
 	}
 	t.Run("값이 맞거나 비어 있으면 오류가 없다", func(t *testing.T) {
 		setServiceEnv(t, nil)
-		if err := checkServiceEnv(); err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, checkServiceEnv())
 	})
 	for _, c := range []struct {
 		name, value, want string
@@ -156,40 +137,32 @@ func TestCheckServiceEnv(t *testing.T) {
 	} {
 		t.Run(c.name+"="+c.value+"이면 값을 담지 않은 이유를 반환한다", func(t *testing.T) {
 			setServiceEnv(t, map[string]string{c.name: c.value})
-			if err := checkServiceEnv(); err == nil || err.Error() != c.want {
-				t.Fatalf("오류 %v", err)
-			}
+			err := checkServiceEnv()
+			require.Error(t, err)
+			require.Equal(t, c.want, err.Error())
 		})
 	}
 	t.Run("값이 잘못되면 writeConfig는 파일을 쓰지 않는다", func(t *testing.T) {
 		clearConfigEnv(t)
 		setServiceEnv(t, map[string]string{"KRATOS_SECRETS_CIPHER": "short"})
 		dir := t.TempDir()
-		if err := writeConfig(dir); err == nil {
-			t.Fatal("오류 없음")
-		}
-		if entries, _ := os.ReadDir(dir); len(entries) != 0 {
-			t.Fatalf("디렉터리의 파일 %d개", len(entries))
-		}
+		require.Error(t, writeConfig(dir))
+		entries, _ := os.ReadDir(dir)
+		require.Empty(t, entries)
 	})
 }
 
 func TestComposePassesServiceEnv(t *testing.T) {
 	compose, err := os.ReadFile("../../deploy/compose.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	start := strings.Index(string(compose), "\n  config:\n")
 	end := strings.Index(string(compose), "\n  envoy:\n")
-	if start < 0 || end < start {
-		t.Fatal("deploy/compose.yaml에 config, envoy 서비스가 없음")
-	}
+	require.GreaterOrEqual(t, start, 0, "deploy/compose.yaml에 config 서비스가 없음")
+	require.GreaterOrEqual(t, end, start, "deploy/compose.yaml에 config 다음 envoy 서비스가 없음")
 	config := string(compose[start:end])
 	for _, v := range slices.Concat(serviceEnvVars, envvar.Consent) {
 		t.Run(v.Name+"를 deploy/compose.yaml의 config 서비스가 전달한다", func(t *testing.T) {
-			if !strings.Contains(config, "\n      "+v.Name+": ${"+v.Name+":-") {
-				t.Fatalf("config 서비스에 %s: ${%s:-...} 줄이 없음", v.Name, v.Name)
-			}
+			require.Contains(t, config, "\n      "+v.Name+": ${"+v.Name+":-", "config 서비스에 %s: ${%s:-...} 줄이 없음", v.Name, v.Name)
 		})
 	}
 }
@@ -199,11 +172,10 @@ func TestWriteConfigConsentUIURL(t *testing.T) {
 		clearConfigEnv(t)
 		t.Setenv("CONSENT_UI_URL", "/consent")
 		dir := t.TempDir()
-		if err := writeConfig(dir); err == nil || !strings.Contains(err.Error(), "CONSENT_UI_URL") {
-			t.Fatalf("오류 %v", err)
-		}
-		if entries, _ := os.ReadDir(dir); len(entries) != 0 {
-			t.Fatalf("디렉터리의 파일 %d개", len(entries))
-		}
+		err := writeConfig(dir)
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "CONSENT_UI_URL")
+		entries, _ := os.ReadDir(dir)
+		require.Empty(t, entries)
 	})
 }

@@ -20,6 +20,7 @@ linters:
     - nilerr
     - noctx
     - revive
+    - testifylint
     - unparam
 
   settings:
@@ -39,6 +40,14 @@ linters:
             - golang.org/x/text
             - google.golang.org/grpc
             - google.golang.org/protobuf
+            - github.com/stretchr/testify
+        test-only:
+          files:
+            - $all
+            - "!$test"
+          deny:
+            - pkg: github.com/stretchr/testify
+              desc: testify는 테스트 파일에서만 쓴다
     # docs:depguard:end
         # 규칙은 Envoy와 주고받는 일과 도구를 모른다. 규칙이 묻는 것은 internal/policy가 둔 인터페이스로 받는다.
         policy:
@@ -64,6 +73,11 @@ linters:
               desc: 접근 기록은 internal/extproc가 쓴다
             - pkg: github.com/onprem-hipster-timer/auth/internal/outbound
               desc: 외부 호출은 규칙이 둔 인터페이스를 채우는 패키지가 한다
+
+    testifylint:
+      disable:
+        # 실패해도 이어서 확인하는 오류 검사는 assert로 쓴다.
+        - require-error
 
     # docs:forbidigo:start
     forbidigo:
