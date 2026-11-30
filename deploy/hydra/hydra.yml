@@ -12,10 +12,16 @@ serve:
     host: 127.0.0.1
     port: 4445
 
-# Hydra의 JWKS(/.well-known/jwks.json)에 공개 키를 게시하는 키 세트. app.api-token은 Kratos가 API 토큰을 서명하는 키다
-# (deploy/compose.yaml의 hydra-keys가 생성한다)
+# 액세스 토큰을 JWT로 발급한다. 리소스 서버가 Hydra를 호출하지 않고 JWKS로 서명을 확인할 수 있다.
+# JWT는 만료 전에 취소할 수 없으므로 유효 시간은 ttl.access_token(기본 1시간)으로 정한다
+strategies:
+  access_token: jwt
+
+# Hydra의 JWKS(/.well-known/jwks.json)에 공개 키를 게시하는 키 세트. hydra.jwt.access-token은 액세스 토큰을, app.api-token은
+# Kratos가 API 토큰을 서명하는 키다(app.api-token은 deploy/compose.yaml의 hydra-keys가 생성한다)
 webfinger:
   jwks:
     broadcast_keys:
       - hydra.openid.id-token
+      - hydra.jwt.access-token
       - app.api-token

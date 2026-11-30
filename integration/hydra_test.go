@@ -3,8 +3,16 @@
 package integration
 
 import (
+	"crypto"
+	"crypto/rsa"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
+	"errors"
+	"math/big"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -13,6 +21,69 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
+
+// hydraClients는 Hydra 관리 API의 OAuth 2.0 클라이언트 주소다.
+var hydraClients = "http://127.0.0.1:" + strconv.Itoa(layout.HydraAdminPort) + "/admin/clients"
+
+// newCredentialsClient는 Hydra 관리 API로 client_credentials 클라이언트를 만들고 id와 secret을 반환한다.
+func newCredentialsClient(t *testing.T) (id, secret string) {
+	t.Helper()
+	body := `{"grant_types":["client_credentials"],"token_endpoint_auth_method":"client_secret_post"}`
+	req, err := http.NewRequestWithContext(t.Context(), "POST", hydraClients, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var created struct {
+		ID     string `json:"client_id"`
+		Secret string `json:"client_secret"`
+	}
+	if resp.StatusCode != 201 || json.NewDecoder(resp.Body).Decode(&created) != nil || created.ID == "" || created.Secret == "" {
+		t.Fatalf("클라이언트 생성 응답 %d", resp.StatusCode)
+	}
+	return created.ID, created.Secret
+}
+
+// verifyRS256은 token의 RS256 서명을 keys 중 kid가 같은 RSA 키로 검증하고 payload를 out에 읽는다.
+func verifyRS256(token string, keys []map[string]any, out any) error {
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		return errors.New("JWT 형식이 아님: " + token)
+	}
+	var header struct {
+		Alg string `json:"alg"`
+		Kid string `json:"kid"`
+	}
+	if err := decodeSegment(parts[0], &header); err != nil || header.Alg != "RS256" || header.Kid == "" {
+		return errors.New("헤더 " + parts[0])
+	}
+	var key map[string]any
+	for _, k := range keys {
+		if k["kid"] == header.Kid {
+			key = k
+		}
+	}
+	if key == nil || key["kty"] != "RSA" {
+		return errors.New("게시된 키에 kid " + header.Kid + "의 RSA 키가 없음")
+	}
+	n, errN := base64.RawURLEncoding.DecodeString(key["n"].(string))
+	e, errE := base64.RawURLEncoding.DecodeString(key["e"].(string))
+	signature, errS := base64.RawURLEncoding.DecodeString(parts[2])
+	if err := errors.Join(errN, errE, errS); err != nil {
+		return err
+	}
+	public := &rsa.PublicKey{N: new(big.Int).SetBytes(n), E: int(new(big.Int).SetBytes(e).Int64())}
+	digest := sha256.Sum256([]byte(parts[0] + "." + parts[1]))
+	if err := rsa.VerifyPKCS1v15(public, crypto.SHA256, digest[:], signature); err != nil {
+		return err
+	}
+	return decodeSegment(parts[1], out)
+}
 
 // startHydraPolicy는 규칙을 켜지 않은 policy 서비스를 띄우고 그 gRPC 서버를 반환한다. 테스트가 끝나면 멈춘다.
 func startHydraPolicy(t *testing.T) *grpc.Server {
@@ -80,6 +151,34 @@ func TestEnvoyWithHydra(t *testing.T) {
 		resp := send(t, "GET", "/identity/.well-known/openid-configuration", http.Header{}, "")
 		if resp.err != nil || resp.status != 404 || !strings.Contains(resp.body, "404 page not found") {
 			t.Fatalf("응답: %d %s", resp.status, resp.body)
+		}
+	})
+}
+
+func TestEnvoyWithHydraAccessToken(t *testing.T) {
+	startHydraPolicy(t)
+	waitForEnvoy(t, "/health/ready")
+
+	t.Run("client_credentials로 받은 액세스 토큰은 jwks_uri에 게시된 키로 서명된 JWT이고 iss는 issuer다", func(t *testing.T) {
+		id, secret := newCredentialsClient(t)
+		form := url.Values{"grant_type": {"client_credentials"}, "client_id": {id}, "client_secret": {secret}}.Encode()
+		resp := send(t, "POST", "/oauth2/token", http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}, form)
+		var token struct {
+			AccessToken string `json:"access_token"`
+		}
+		if resp.err != nil || resp.status != 200 || json.Unmarshal([]byte(resp.body), &token) != nil {
+			t.Fatalf("토큰 응답: %+v", resp)
+		}
+		issuer, keys := discovery(t)
+		var claims struct {
+			Iss      string `json:"iss"`
+			ClientID string `json:"client_id"`
+		}
+		if err := verifyRS256(token.AccessToken, keys, &claims); err != nil {
+			t.Fatal(err)
+		}
+		if claims.Iss != issuer || claims.ClientID != id {
+			t.Fatalf("iss %q(issuer %q), client_id %q(클라이언트 %q)", claims.Iss, issuer, claims.ClientID, id)
 		}
 	})
 }

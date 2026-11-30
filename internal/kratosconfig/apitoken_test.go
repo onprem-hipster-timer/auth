@@ -176,7 +176,7 @@ func TestSigningKeySetInDeploy(t *testing.T) {
 		return string(data)
 	}
 	t.Run("deploy/hydra/hydra.yml은 키 세트를 Hydra의 JWKS에 게시한다", func(t *testing.T) {
-		if !strings.Contains(read("../../deploy/hydra/hydra.yml"), "    broadcast_keys:\n      - hydra.openid.id-token\n      - "+SigningKeySet+"\n") {
+		if !strings.Contains(read("../../deploy/hydra/hydra.yml"), "    broadcast_keys:\n      - hydra.openid.id-token\n      - hydra.jwt.access-token\n      - "+SigningKeySet+"\n") {
 			t.Fatal("broadcast_keys에 키 세트가 없음")
 		}
 	})

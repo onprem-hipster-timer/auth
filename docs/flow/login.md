@@ -17,7 +17,7 @@ flowchart LR
 | 경로 | 클라이언트 | 받는 토큰 | 토큰 발급자 |
 | --- | --- | --- | --- |
 | [앱 로그인](#앱-로그인) | 직접 만든 앱 | 세션 토큰, API 토큰(JWT) | Kratos(서명 키는 Hydra가 보관) |
-| [외부 클라이언트 로그인](#외부-클라이언트-로그인) | 등록된 OAuth 2.0 클라이언트 | 액세스 토큰 | Hydra |
+| [외부 클라이언트 로그인](#외부-클라이언트-로그인) | 등록된 OAuth 2.0 클라이언트 | 액세스 토큰(JWT, RS256) | Hydra |
 
 ## 앱 로그인
 
@@ -97,6 +97,8 @@ sequenceDiagram
     C->>H: POST /oauth2/token<br/>code, code_verifier
     H-->>C: 액세스 토큰
 ```
+
+액세스 토큰은 JWT입니다. 리소스 서버는 issuer의 discovery 문서(`/.well-known/openid-configuration`)가 가리키는 JWKS로 서명을 확인하며, Hydra를 호출할 필요가 없습니다. JWT는 만료 전에 취소할 수 없으므로 유효 시간은 Hydra의 `ttl.access_token`(기본 1시간)으로 정합니다.
 
 !!! warning "로그인·동의 화면 미포함"
     `deploy/`에는 로그인·동의 화면이 없으므로, 이 상태로는 외부 클라이언트 로그인을 사용할 수 없습니다. 사용하려면 다음이 필요합니다.
