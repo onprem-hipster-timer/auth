@@ -1,4 +1,4 @@
-package main
+package envoyconfigtest
 
 import (
 	"bytes"
@@ -10,7 +10,7 @@ import (
 
 func TestRenderMatchesDeploy(t *testing.T) {
 	t.Run("생성한 설정이 저장소의 deploy/envoy.json과 같다", func(t *testing.T) {
-		want, err := os.ReadFile("../../deploy/envoy.json")
+		want, err := os.ReadFile("../../../deploy/envoy.json")
 		if err != nil {
 			t.Fatal(err)
 		}

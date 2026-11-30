@@ -1,4 +1,4 @@
-package envoyconfig
+package envoyconfigtest
 
 import (
 	"encoding/json"
@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/onprem-hipster-timer/auth/internal/envoyconfig"
 )
 
 // variantsDir가 비어 있지 않으면 TestVariants가 variants의 설정을 <이름>.json으로 쓴다. 통합 테스트의 envoy-variants가
@@ -13,7 +15,7 @@ import (
 var variantsDir = flag.String("variants", "", "환경 변수 조합별 설정을 쓸 디렉터리")
 
 // variants는 envoy --mode validate로 검사할 설정 조합이다.
-var variants = map[string]Settings{
+var variants = map[string]envoyconfig.Settings{
 	"default": {},
 	"origin":  {OriginHeader: "x-origin-verify", OriginValue: "variant-origin-value"},
 	"cors":    {CORSOrigins: []string{"https://app.example.com", "http://localhost:3100"}},
@@ -22,10 +24,10 @@ var variants = map[string]Settings{
 		CORSOrigins: []string{"https://app.example.com"},
 	},
 	"admin-listener": {AdminListener: true},
-	"admin-jwt-http": {AdminJWT: &AdminJWT{
+	"admin-jwt-http": {AdminJWT: &envoyconfig.AdminJWT{
 		Issuer: "https://issuer.example.com", JWKSURI: "http://127.0.0.1:9100/jwks.json", Audience: "auth-admin", Subjects: []string{"a", "b"},
 	}},
-	"admin-jwt-https": {AdminJWT: &AdminJWT{
+	"admin-jwt-https": {AdminJWT: &envoyconfig.AdminJWT{
 		Issuer: "https://issuer.example.com", JWKSURI: "https://issuer.example.com/.well-known/jwks.json", Audience: "auth-admin",
 		Subjects: []string{"app-server"},
 	}},
@@ -33,7 +35,7 @@ var variants = map[string]Settings{
 		OriginHeader: "x-origin-verify", OriginValue: "variant-origin-value",
 		CORSOrigins:   []string{"https://app.example.com"},
 		AdminListener: true,
-		AdminJWT: &AdminJWT{
+		AdminJWT: &envoyconfig.AdminJWT{
 			Issuer: "https://issuer.example.com", JWKSURI: "https://issuer.example.com:8443/jwks", Audience: "auth-admin", Subjects: []string{"a"},
 		},
 	},
@@ -42,7 +44,7 @@ var variants = map[string]Settings{
 func TestVariants(t *testing.T) {
 	for name, s := range variants {
 		t.Run(name+" 조합의 설정은 JSON 객체로 생성된다", func(t *testing.T) {
-			out, err := Render(s)
+			out, err := envoyconfig.Render(s)
 			if err != nil {
 				t.Fatal(err)
 			}

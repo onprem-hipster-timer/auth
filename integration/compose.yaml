@@ -1,7 +1,7 @@
 # 통합 테스트: deploy/compose.yaml에 테스트 값(test.env)과 덧씌울 것(compose.override.yaml)을 얹고,
 # 테스트가 envoy의 네트워크 네임스페이스에서 policy 서비스를 띄워 Envoy로 요청한다. 호스트에 여는 포트는 없다.
 #
-# envoy-variants는 internal/envoyconfig의 테스트로 환경 변수 조합별 Envoy 설정을 variants 볼륨에 생성한다. 그다음 envoy
+# envoy-variants는 internal/envoyconfig/envoyconfigtest의 테스트로 환경 변수 조합별 Envoy 설정을 variants 볼륨에 생성한다. 그다음 envoy
 # 컨테이너에서 저장소의 deploy/envoy.json과 생성한 설정을 envoy --mode validate로 검사한다.
 #
 #   docker compose -p auth-skel -f integration/compose.yaml run --rm envoy-variants
@@ -44,7 +44,7 @@ services:
       - gocache:/root/.cache/go-build
       - gomod:/go/pkg/mod
       - variants:/variants
-    command: ["go", "test", "-count=1", "-run", "^TestVariants$$", "./internal/envoyconfig/", "-args", "-variants", "/variants"]
+    command: ["go", "test", "-count=1", "-run", "^TestVariants$$", "./internal/envoyconfig/envoyconfigtest/", "-args", "-variants", "/variants"]
 
   test:
     <<: *test
