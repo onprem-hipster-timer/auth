@@ -96,13 +96,13 @@ func TestRefresh(t *testing.T) {
 		},
 		{
 			"동의 뒤에 이름이 바뀌고 이메일 인증을 마친 회원의 갱신은 바뀐 이름과 email_verified true를 담는다",
-			`{"id":"identity-1","schema_id":"default","traits":{"email":"me@example.com","name":"새 이름"},` +
+			`{"id":"identity-1","schema_id":"default","state":"active","traits":{"email":"me@example.com","name":"새 이름"},` +
 				`"verifiable_addresses":[{"value":"me@example.com","via":"email","verified":true}]}`,
 			`{"email":"me@example.com","email_verified":true,"name":"새 이름","schema_id":"default"}`,
 		},
 		{
 			"게스트의 갱신은 게스트 schema_id와 이름을 담고 email 없이 email_verified가 false다",
-			`{"id":"identity-1","schema_id":"guest","traits":{"handle":"g1@guest.invalid","name":"민수"},` +
+			`{"id":"identity-1","schema_id":"guest","state":"active","traits":{"handle":"g1@guest.invalid","name":"민수"},` +
 				`"verifiable_addresses":[{"value":"g1@guest.invalid","via":"email","verified":true}]}`,
 			`{"email_verified":false,"name":"민수","schema_id":"guest"}`,
 		},
@@ -141,6 +141,22 @@ func TestRefreshRejected(t *testing.T) {
 			t.Fatalf("응답 %+v", resp)
 		}
 	})
+}
+
+func TestRefreshInactive(t *testing.T) {
+	for name, state := range map[string]string{
+		"state가 inactive이면": `"state":"inactive",`, "state가 빈 값이면": `"state":"",`, "state가 없으면": ``,
+	} {
+		t.Run("identity가 있어도 "+name+" 403으로 응답한다", func(t *testing.T) {
+			body := strings.Replace(identityJSON, `"state":"active",`, state, 1)
+			server := httptest.NewServer(&fakeKratos{identities: map[string]string{"identity-1": body}})
+			t.Cleanup(server.Close)
+			resp := request(t, "POST", newRefreshService(t, server.URL), hydraHeader, hookBody("identity-1"))
+			if resp.status != 403 || !strings.Contains(resp.body, `"id":"identity_inactive"`) {
+				t.Fatalf("응답 %+v", resp)
+			}
+		})
+	}
 }
 
 func TestRefreshUnavailable(t *testing.T) {

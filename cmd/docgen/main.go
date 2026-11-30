@@ -333,8 +333,8 @@ func outbound() [][]string {
 		{consentName + "의 " + code("GET "+upstreams.KratosAdmin+"/admin/identities/<subject>"),
 			"Hydra의 리프레시 토큰 갱신(" + code("POST "+layout.RefreshHookPath) + ")",
 			"연결을 포함한 호출 전체 " + seconds(consent.RefreshTimeout),
-			"502로 응답(Hydra는 두 번 더 요청한 뒤 토큰 요청에 500 " + code("server_error") + "로 응답), identity가 없으면(404) " +
-				"403으로 응답(Hydra는 토큰 요청에 403 " + code("access_denied") + "로 응답)"},
+			"502로 응답(Hydra는 두 번 더 요청한 뒤 토큰 요청에 500 " + code("server_error") + "로 응답), identity가 없거나(404) " +
+				code("state") + "가 " + code("active") + "가 아니면 403으로 응답(Hydra는 토큰 요청에 403 " + code("access_denied") + "로 응답)"},
 		{code("POST <"+policy.TurnstileVerifyURLEnv.Name+">") + "(secret, response 폼)", "게스트 요청",
 			"연결 " + seconds(policy.TurnstileConnectTimeout) + ", 응답 " + seconds(policy.TurnstileTimeout), "요청을 전달하지 않음"},
 		{code("POST <"+policy.MailSubmitHookURLEnv.Name+">") +

@@ -6,9 +6,11 @@ import "strings"
 // oauth2.allowed_top_level_claims가 같은 이름을 같은 순서로 허용한다.
 var ClaimNames = []string{"schema_id", "email", "email_verified", "name"}
 
-// Identity는 Kratos 관리 API가 반환하는 identity 중 클레임을 만드는 데 쓰는 값이다.
+// Identity는 Kratos 관리 API가 반환하는 identity 중 클레임을 만들고 리프레시 토큰 갱신을 허용할지 정하는 데 쓰는 값이다.
 type Identity struct {
-	SchemaID            string         `json:"schema_id"`
+	SchemaID string `json:"schema_id"`
+	// State는 identity의 상태(active, inactive)다. 클레임에는 넣지 않는다
+	State               string         `json:"state"`
 	Traits              map[string]any `json:"traits"`
 	VerifiableAddresses []struct {
 		Value    string `json:"value"`

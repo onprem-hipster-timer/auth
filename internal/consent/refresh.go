@@ -39,6 +39,10 @@ func (s *Service) refresh(w http.ResponseWriter, r *http.Request) {
 		log.Printf("토큰 갱신의 identity를 읽을 수 없음: %v", err)
 		writeJSON(w, http.StatusBadGateway, unavailableJSON)
 		return
+	case identity.State != "active":
+		// Kratos는 active가 아닌 identity의 로그인을 거부하고 그 세션을 인정하지 않는다
+		writeJSON(w, http.StatusForbidden, identityInactiveJSON)
+		return
 	}
 	claims := Claims(identity)
 	out, err := json.Marshal(map[string]any{"session": map[string]any{"access_token": claims, "id_token": claims}},

@@ -12,7 +12,7 @@
 //     requested_scope, requested_access_token_audience)을 반환한다
 //   - POST layout.RefreshHookPath: Hydra가 리프레시 토큰으로 토큰을 갱신할 때 호출한다(oauth2.refresh_token_hook). Envoy는 이
 //     경로를 전달하지 않는다. 본문의 subject identity가 있으면 그 현재 클레임(Claims)을 200 {"session":{"access_token","id_token"}}로
-//     반환하고, 없으면(Kratos 404) 403으로 응답한다. Kratos에 닿지 않거나 Kratos가 다른 상태로 답하거나 RefreshTimeout 안에
+//     반환하고, 없거나(Kratos 404) state가 active가 아니면 403으로 응답한다. Kratos에 닿지 않거나 Kratos가 다른 상태로 답하거나 RefreshTimeout 안에
 //     끝나지 않으면 502로 응답한다. Hydra는 403에는 갱신을 access_denied로 거부하고, 502에는 두 번 더 요청한 뒤 server_error로
 //     거부한다
 //
@@ -379,6 +379,8 @@ const (
 	unavailableJSON      = `{"detail":"Authentication service unavailable"}`
 	identityNotFoundJSON = `{"error":{"id":"identity_not_found","code":403,"status":"Forbidden",` +
 		`"reason":"토큰의 subject인 identity가 없습니다."}}`
+	identityInactiveJSON = `{"error":{"id":"identity_inactive","code":403,"status":"Forbidden",` +
+		`"reason":"토큰의 subject인 identity가 비활성 상태입니다."}}`
 )
 
 // writeError는 err에 맞는 JSON 오류로 응답한다. errForbidden은 403, errUpstream이 아닌 4xx statusError는 그 상태의

@@ -108,6 +108,19 @@ func TestEnvoyWithHydraRefresh(t *testing.T) {
 		current = got.RefreshToken
 	})
 
+	t.Run("identity를 비활성으로 바꾼 뒤 갱신하면 403 access_denied로 거부되고, 다시 활성으로 바꾸면 같은 리프레시 토큰으로 갱신된다", func(t *testing.T) {
+		for _, state := range []string{"inactive", "active"} {
+			patch := `[{"op":"replace","path":"/state","value":"` + state + `"}]`
+			if status := kratosAdminDo(t, "PATCH", "/admin/identities/"+id, patch); status != 200 {
+				t.Fatalf("state %s 변경 응답 %d", state, status)
+			}
+			if state == "inactive" {
+				assertRefreshRefused(t, a.refresh(t, current), 403, "access_denied")
+			}
+		}
+		current = a.refreshed(t, current).RefreshToken
+	})
+
 	t.Run("identity를 삭제한 뒤 갱신하면 토큰 엔드포인트가 403 access_denied로 응답하고 토큰을 발급하지 않는다", func(t *testing.T) {
 		if status := kratosAdminDo(t, "DELETE", "/admin/identities/"+id, ""); status != 204 {
 			t.Fatalf("삭제 응답 %d", status)

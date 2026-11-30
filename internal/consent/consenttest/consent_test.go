@@ -35,7 +35,7 @@ const (
 	unavailableJSON = `{"detail":"Authentication service unavailable"}`
 )
 
-const identityJSON = `{"id":"identity-1","schema_id":"default","traits":{"email":"me@example.com","name":"나"},` +
+const identityJSON = `{"id":"identity-1","schema_id":"default","state":"active","traits":{"email":"me@example.com","name":"나"},` +
 	`"verifiable_addresses":[{"value":"me@example.com","via":"email","verified":true}]}`
 
 func (f *fakeOry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
