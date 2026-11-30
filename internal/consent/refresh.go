@@ -3,7 +3,6 @@ package consent
 import (
 	"context"
 	"encoding/json/v2"
-	"errors"
 	"io"
 	"log"
 	"mime"
@@ -29,10 +28,9 @@ func (s *Service) refresh(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, invalidBodyJSON)
 		return
 	}
-	identity, err := s.identity(ctx, body.Subject)
-	var status statusError
+	identity, found, err := s.identity(ctx, body.Subject)
 	switch {
-	case errors.As(err, &status) && status == http.StatusNotFound:
+	case err == nil && !found:
 		writeJSON(w, http.StatusForbidden, identityNotFoundJSON)
 		return
 	case err != nil:

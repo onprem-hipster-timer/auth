@@ -34,11 +34,11 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/onprem-hipster-timer/auth/internal/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/hydra"
+	"github.com/onprem-hipster-timer/auth/internal/kratosadmin"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/outbound"
 	"github.com/onprem-hipster-timer/auth/internal/whoami"
@@ -93,24 +93,22 @@ func LocalUpstreams() Upstreams {
 // Service는 승인 경로를 처리한다.
 type Service struct {
 	// UIURL은 사용자 승인이 필요한 승인 요청에서 브라우저를 보낼 화면 주소다. 비어 있으면 그런 승인 요청은 거부한다
-	UIURL     string
-	upstreams Upstreams
-	hydra     *hydra.Client
-	sessions  *whoami.Lookup
-	client    *http.Client
-	timeout   time.Duration
+	UIURL      string
+	hydra      *hydra.Client
+	identities *kratosadmin.Client
+	sessions   *whoami.Lookup
+	timeout    time.Duration
 }
 
 // New는 uiURL(CONSENT_UI_URL)과 upstreams로 처리하는 Service다.
 func New(uiURL string, upstreams Upstreams) *Service {
 	client := outbound.NewClient(ConnectTimeout, RequestTimeout)
 	return &Service{
-		UIURL:     uiURL,
-		upstreams: upstreams,
-		hydra:     hydra.New(upstreams.HydraAdmin, client),
-		sessions:  whoami.New(upstreams.KratosPublic),
-		client:    client,
-		timeout:   RequestTimeout,
+		UIURL:      uiURL,
+		hydra:      hydra.New(upstreams.HydraAdmin, client),
+		identities: kratosadmin.New(upstreams.KratosAdmin, client),
+		sessions:   whoami.New(upstreams.KratosPublic),
+		timeout:    RequestTimeout,
 	}
 }
 
@@ -270,10 +268,9 @@ func (s *Service) consentRequest(ctx context.Context, challenge string) (consent
 // accept는 req를 요청한 scope와 audience, subject identity의 클레임으로 수락하고 redirect_to를 반환한다. subject identity가
 // 없거나(Kratos 404) state가 active가 아니면 수락하지 않고 reject로 거부한다.
 func (s *Service) accept(ctx context.Context, req consentRequest) (string, error) {
-	identity, err := s.identity(ctx, req.Subject)
-	var status statusError
+	identity, found, err := s.identity(ctx, req.Subject)
 	switch {
-	case errors.As(err, &status) && status == http.StatusNotFound, err == nil && identity.State != "active":
+	case err == nil && (!found || identity.State != "active"):
 		// 리프레시 토큰 훅(refresh)과 같은 조건으로, 토큰을 갱신할 수 없는 identity에는 처음부터 발급하지 않는다
 		return s.reject(ctx, req.Challenge)
 	case err != nil:
@@ -288,11 +285,14 @@ func (s *Service) accept(ctx context.Context, req consentRequest) (string, error
 	}))
 }
 
-// identity는 Kratos 관리 API에서 읽은 id의 identity다.
-func (s *Service) identity(ctx context.Context, id string) (Identity, error) {
-	var identity Identity
-	err := s.call(ctx, http.MethodGet, s.upstreams.KratosAdmin+"/admin/identities/"+url.PathEscape(id), nil, &identity)
-	return identity, err
+// identity는 Kratos 관리 API에서 읽은 id의 identity다. Kratos에 없으면(404) found가 false다.
+func (s *Service) identity(ctx context.Context, id string) (identity Identity, found bool, err error) {
+	data, found, err := s.identities.Identity(ctx, id)
+	if err != nil || !found {
+		return identity, found, err
+	}
+	err = json.Unmarshal(data, &identity)
+	return identity, found, err
 }
 
 // reject는 challenge의 승인 요청을 access_denied로 거부하고 redirect_to를 반환한다.
@@ -309,34 +309,6 @@ func redirect(redirectTo string, err error) (string, error) {
 		return "", errors.Join(errUpstream, errors.New("redirect_to가 없음"))
 	}
 	return redirectTo, nil
-}
-
-// call은 address에 body(nil이 아니면 JSON)를 method로 보내고 2xx 응답 본문을 out에 읽는다. 2xx가 아니면 statusError다.
-func (s *Service) call(ctx context.Context, method, address string, body, out any) error {
-	var reader io.Reader
-	if body != nil {
-		data, err := json.Marshal(body)
-		if err != nil {
-			return err
-		}
-		reader = strings.NewReader(string(data))
-	}
-	req, err := http.NewRequestWithContext(ctx, method, address, reader)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Accept", "application/json")
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	status, data, err := outbound.Fetch(s.client, req)
-	if err != nil {
-		return err
-	}
-	if status/100 != 2 {
-		return statusError(status)
-	}
-	return json.Unmarshal(data, out)
 }
 
 // withChallenge는 address의 쿼리 문자열에 consent_challenge를 더한 주소다.
@@ -357,11 +329,6 @@ func nonNil(list []string) []string {
 	}
 	return list
 }
-
-// statusError는 Kratos 관리 API가 답한 2xx가 아닌 상태다.
-type statusError int
-
-func (e statusError) Error() string { return "Hydra 응답 " + strconv.Itoa(int(e)) }
 
 var (
 	errForbidden = errors.New("승인 요청의 subject와 다른 세션")
