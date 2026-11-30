@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/onprem-hipster-timer/auth/internal/outbound"
 )
 
 // MailSubmitHookTimeout은 메일 제출 훅 요청 하나를 기다리는 시간의 상한이다.
@@ -27,7 +29,7 @@ func NewMailSubmitHook(url, header string) (*MailSubmitHook, error) {
 	h := &MailSubmitHook{
 		URL:     url,
 		timeout: MailSubmitHookTimeout,
-		client:  &http.Client{CheckRedirect: noRedirect},
+		client:  &http.Client{CheckRedirect: outbound.NoRedirect},
 	}
 	if header != "" {
 		name, value, ok := strings.Cut(header, ":")

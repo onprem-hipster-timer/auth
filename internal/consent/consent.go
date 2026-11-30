@@ -38,6 +38,7 @@ import (
 	"time"
 
 	"github.com/onprem-hipster-timer/auth/internal/layout"
+	"github.com/onprem-hipster-timer/auth/internal/outbound"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
@@ -103,11 +104,8 @@ func New(uiURL string, upstreams Upstreams) *Service {
 		UIURL:     uiURL,
 		upstreams: upstreams,
 		sessions:  policy.NewSessionLookup(upstreams.KratosPublic),
-		client: &http.Client{
-			Transport:     &http.Transport{DialContext: (&net.Dialer{Timeout: ConnectTimeout}).DialContext},
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		},
-		timeout: RequestTimeout,
+		client:    outbound.NewClient(ConnectTimeout, RequestTimeout),
+		timeout:   RequestTimeout,
 	}
 }
 
@@ -331,17 +329,12 @@ func (s *Service) call(ctx context.Context, method, address string, body, out an
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	resp, err := s.client.Do(req)
+	status, data, err := outbound.Fetch(s.client, req)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = resp.Body.Close() }()
-	data, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return err
-	}
-	if resp.StatusCode/100 != 2 {
-		return statusError(resp.StatusCode)
+	if status/100 != 2 {
+		return statusError(status)
 	}
 	return json.Unmarshal(data, out)
 }

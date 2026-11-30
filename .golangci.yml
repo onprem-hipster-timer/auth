@@ -82,6 +82,11 @@ linters:
         linters:
           - gosec
         text: "G710"
+      # 요청 주소는 layout의 Kratos, Hydra 주소와 운영자가 설정한 Turnstile, 메일 제출 훅 주소다.
+      - path: ^internal/outbound/outbound\.go$
+        linters:
+          - gosec
+        text: "G704"
       # 한국어 주석은 이름 뒤에 조사를 붙여 쓴다. 주석이 없는 내보낸 이름은 그대로 잡는다.
       - linters:
           - revive

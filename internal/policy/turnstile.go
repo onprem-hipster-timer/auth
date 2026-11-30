@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/onprem-hipster-timer/auth/internal/outbound"
 )
 
 // Turnstile siteverify 호출의 시간 상한과 받은 토큰 기록의 상한.
@@ -56,7 +58,7 @@ func NewTurnstile(verifyURL, secret string) *Turnstile {
 	return &Turnstile{
 		url:    verifyURL,
 		secret: secret,
-		client: newOutboundClient(TurnstileConnectTimeout, TurnstileTimeout),
+		client: outbound.NewClient(TurnstileConnectTimeout, TurnstileTimeout),
 		now:    time.Now,
 		spent:  map[[sha256.Size]byte]time.Time{},
 	}
@@ -97,7 +99,7 @@ func (t *Turnstile) verify(ctx context.Context, token string) (bool, error) {
 		return false, fmt.Errorf("%w: %w", errTurnstileUnavailable, err)
 	}
 	req.Header.Set("Content-Type", formMediaType)
-	status, body, err := fetch(t.client, req)
+	status, body, err := outbound.Fetch(t.client, req)
 	if err != nil {
 		return false, fmt.Errorf("%w: %w", errTurnstileUnavailable, err)
 	}

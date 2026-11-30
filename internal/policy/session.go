@@ -9,6 +9,7 @@ import (
 	"time"
 
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
+	"github.com/onprem-hipster-timer/auth/internal/outbound"
 )
 
 // whoami 호출의 연결·응답 시간 상한과 메일 복구 세션의 인증 방법.
@@ -30,7 +31,7 @@ type SessionLookup struct {
 func NewSessionLookup(publicURL string) *SessionLookup {
 	return &SessionLookup{
 		url:    publicURL + "/sessions/whoami",
-		client: newOutboundClient(WhoamiConnectTimeout, WhoamiTimeout),
+		client: outbound.NewClient(WhoamiConnectTimeout, WhoamiTimeout),
 	}
 }
 
@@ -49,7 +50,7 @@ func (l *SessionLookup) session(ctx context.Context, token, cookie string) (any,
 		req.Header.Set("Cookie", cookie)
 	}
 	req.Header.Set("Accept", "application/json")
-	status, body, err := fetch(l.client, req)
+	status, body, err := outbound.Fetch(l.client, req)
 	if err != nil {
 		return nil, err
 	}
