@@ -8,6 +8,7 @@
         "use_continue_with_transitions": true
       },
       "identity": {
+        "default_schema_id": "default",
         "schemas": [
           {
             "id": "default",
@@ -26,6 +27,7 @@
         "flows": {
           "login": {
             "after": {
+              "hooks": [],
               "password": {
                 "hooks": [
                   {
@@ -66,6 +68,7 @@
           },
           "registration": {
             "after": {
+              "hooks": [],
               "oidc": {
                 "hooks": [
                   {
@@ -84,6 +87,7 @@
           },
           "settings": {
             "after": {
+              "hooks": [],
               "oidc": {
                 "hooks": [
                   {
@@ -159,6 +163,9 @@
             }
           },
           "verification": {
+            "after": {
+              "hooks": []
+            },
             "use": "code"
           }
         }
@@ -166,11 +173,31 @@
       "serve": {
         "admin": {
           "host": "127.0.0.1",
-          "port": 4434
+          "port": 4434,
+          "tls": {
+            "cert": {
+              "base64": "",
+              "path": ""
+            },
+            "key": {
+              "base64": "",
+              "path": ""
+            }
+          }
         },
         "public": {
           "host": "127.0.0.1",
-          "port": 4433
+          "port": 4433,
+          "tls": {
+            "cert": {
+              "base64": "",
+              "path": ""
+            },
+            "key": {
+              "base64": "",
+              "path": ""
+            }
+          }
         }
       }
     }

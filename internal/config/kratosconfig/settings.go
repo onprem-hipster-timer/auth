@@ -57,6 +57,8 @@ func settings(h Hooks) (map[string]any, error) {
 		// 브라우저 로그인 플로우가 login_challenge로 시작되면 로그인 성공 뒤 Hydra의 로그인 요청을 수락한다
 		"oauth2_provider." + urlKey: "http://" + net.JoinHostPort(layout.HydraAdminHost, strconv.Itoa(layout.HydraAdminPort)),
 		"identity.schemas":          schemas,
+		// 회원은 회원 schema로 가입한다. 게스트 규칙은 schema id로 게스트를 가린다
+		"identity.default_schema_id": DefaultSchemaID,
 		// policy 서비스는 복구 코드로 만든 세션(code_recovery)의 비밀번호 변경만 넘기고, 이메일 인증 링크의 쿼리 문자열은 code만 넘긴다
 		"selfservice.flows.recovery.use":     "code",
 		"selfservice.flows.verification.use": "code",
@@ -70,6 +72,18 @@ func settings(h Hooks) (map[string]any, error) {
 	}
 	for key, list := range hooks {
 		flat[key+".hooks"] = list
+	}
+	// 메서드별 훅 목록이 비었을 때 대신 쓰는 목록. 비워 두어 위의 메서드별 훅과 Kratos의 기본 동작만 적용한다
+	for _, flow := range []string{"login", "registration", "settings", "verification"} {
+		flat["selfservice.flows."+flow+".after.hooks"] = []map[string]any{}
+	}
+	// Envoy, policy 서비스, 승인 서비스는 두 API를 평문 HTTP로 부른다. Kratos는 인증서와 키가 있으면 TLS로 받으므로 비워 둔다
+	for _, listener := range []string{"public", "admin"} {
+		for _, part := range []string{"cert", "key"} {
+			for _, source := range []string{"path", "base64"} {
+				flat["serve."+listener+".tls."+part+"."+source] = ""
+			}
+		}
 	}
 	config := map[string]any{}
 	for key, value := range flat {

@@ -22,8 +22,11 @@ func TestRender(t *testing.T) {
 	require.NoError(t, err)
 	var config struct {
 		Serve map[string]struct {
-			Host string `json:"host"`
-			Port int    `json:"port"`
+			Host string          `json:"host"`
+			Port int             `json:"port"`
+			TLS  map[string]bool `json:"tls"`
+			// serve.tls(두 API의 기본값)에만 있다
+			Enabled *bool `json:"enabled"`
 		} `json:"serve"`
 		Strategies struct {
 			AccessToken string `json:"access_token"`
@@ -39,6 +42,12 @@ func TestRender(t *testing.T) {
 		require.Equal(t, layout.HydraPort, config.Serve["public"].Port)
 		require.Equal(t, layout.HydraAdminHost, config.Serve["admin"].Host)
 		require.Equal(t, layout.HydraAdminPort, config.Serve["admin"].Port)
+	})
+	t.Run("공개 API, 관리 API와 그 기본값(serve.tls)은 TLS를 끈다", func(t *testing.T) {
+		require.Equal(t, map[string]bool{"enabled": false}, config.Serve["public"].TLS)
+		require.Equal(t, map[string]bool{"enabled": false}, config.Serve["admin"].TLS)
+		require.NotNil(t, config.Serve["tls"].Enabled)
+		require.False(t, *config.Serve["tls"].Enabled)
 	})
 	t.Run("액세스 토큰은 JWT다", func(t *testing.T) {
 		require.Equal(t, "jwt", config.Strategies.AccessToken)

@@ -28,14 +28,21 @@ var ComposeEnvironment = []string{
 var refreshHookURL = "http://" + net.JoinHostPort(layout.ConsentHost, strconv.Itoa(layout.ConsentPort)) +
 	layout.RefreshHookPath
 
+// tlsKey와 tlsOff는 리스너의 TLS 설정 키와 TLS를 끈 값이다.
+const tlsKey = "tls"
+
+var tlsOff = map[string]any{"enabled": false}
+
 // Render는 Hydra 추가 설정(JSON)이다.
 func Render() ([]byte, error) {
 	config := map[string]any{
+		// Envoy, Kratos, 승인 서비스는 두 API를 평문 HTTP로 부르므로 TLS를 끈다(serve.tls는 두 API의 기본값)
 		"serve": map[string]any{
 			// Envoy가 /identity/ 이외의 요청을 전달하는 공개 API
-			"public": map[string]any{"host": layout.HydraHost, "port": layout.HydraPort},
+			"public": map[string]any{"host": layout.HydraHost, "port": layout.HydraPort, tlsKey: tlsOff},
 			// Kratos가 로그인 요청을, 승인 서비스가 승인 요청을 처리하는 관리 API
-			"admin": map[string]any{"host": layout.HydraAdminHost, "port": layout.HydraAdminPort},
+			"admin": map[string]any{"host": layout.HydraAdminHost, "port": layout.HydraAdminPort, tlsKey: tlsOff},
+			tlsKey:  tlsOff,
 		},
 		// 액세스 토큰을 JWT로 발급한다. 리소스 서버가 Hydra를 호출하지 않고 JWKS로 서명을 확인한다
 		"strategies": map[string]any{"access_token": "jwt"},

@@ -61,6 +61,7 @@ func TestRenderSettings(t *testing.T) {
 		"selfservice.flows.recovery.use":              "code",
 		"selfservice.flows.verification.use":          "code",
 		"feature_flags.use_continue_with_transitions": true,
+		"identity.default_schema_id":                  kratosconfig.DefaultSchemaID,
 	} {
 		t.Run(key+"는 "+toString(want)+"이다", func(t *testing.T) {
 			require.Equal(t, want, valueAt(t, config, key))
@@ -74,6 +75,10 @@ func TestRenderSettings(t *testing.T) {
 		"selfservice.flows.settings.after.profile.hooks":      {},
 		"selfservice.flows.settings.after.oidc.hooks":         {},
 		"selfservice.flows.recovery.after.hooks":              {"revoke_active_sessions"},
+		"selfservice.flows.login.after.hooks":                 {},
+		"selfservice.flows.registration.after.hooks":          {},
+		"selfservice.flows.settings.after.hooks":              {},
+		"selfservice.flows.verification.after.hooks":          {},
 	} {
 		t.Run("훅 주소가 없으면 "+key+"는 "+strings.Join(want, ", ")+"만 담는다", func(t *testing.T) {
 			require.Equal(t, want, hookNames(t, config, key))
@@ -85,6 +90,16 @@ func TestRenderSettings(t *testing.T) {
 		require.Equal(t, []string{"web_hook", "revoke_active_sessions"}, hookNames(t, withHooks, "selfservice.flows.settings.after.password.hooks"))
 		require.Equal(t, []string{"web_hook"}, hookNames(t, withHooks, "selfservice.flows.settings.after.profile.hooks"))
 	})
+}
+
+func TestRenderTLSOff(t *testing.T) {
+	config := rendered(t, kratosconfig.Hooks{})
+	for _, listener := range []string{"public", "admin"} {
+		t.Run(listener+" API의 TLS 인증서와 키는 경로와 base64 모두 빈 값이다", func(t *testing.T) {
+			want := map[string]any{"path": "", "base64": ""}
+			require.Equal(t, map[string]any{"cert": want, "key": want}, valueAt(t, config, "serve."+listener+".tls"))
+		})
+	}
 }
 
 func TestRenderIdentitySchemas(t *testing.T) {

@@ -1,6 +1,7 @@
 # Kratos 설정. 외부 주소, 화면 주소, 비밀 값, DSN, SMTP 주소는 deploy/compose.yaml이 환경 변수로 주입한다.
-# 공개·관리 API의 주소와 포트, 훅 목록, 계정 복구와 이메일 인증 방식, oauth2_provider, identity schema 목록, feature_flags는
-# config가 만드는 /config/kratos.json(internal/config/kratosconfig)이 이 파일 뒤에 읽혀 정하므로 이 파일에서 바꿔도 적용되지 않는다.
+# 공개·관리 API의 주소, 포트, TLS, 훅 목록, 계정 복구와 이메일 인증 방식, oauth2_provider, identity schema 목록과 기본 schema,
+# feature_flags는 config가 만드는 /config/kratos.json(internal/config/kratosconfig)이 이 파일 뒤에 읽혀 정하므로 이 파일에서 바꿔도
+# 적용되지 않는다.
 # 그 밖의 설정은 이 파일이나 kratos.env(kratos.env.example 참고)로 바꾼다. kratos.env에 config가 정하는 설정을 쓰면 config가 시작하지 않는다
 version: v26.2.0
 
@@ -47,7 +48,6 @@ session:
   earliest_possible_extend: 24h
 
 identity:
-  default_schema_id: default
   # Kratos 설정 스키마가 요구하는 항목이라 둔다. /config/kratos.json의 목록이 이 목록을 바꾼다: 회원(default, identity.schema.json,
   # traits.email이 로그인 식별자이자 인증, 복구 메일 주소)과 게스트(id는 KRATOS_GUEST_SCHEMA_ID, guest.schema.json)
   schemas:

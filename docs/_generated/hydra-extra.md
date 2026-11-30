@@ -16,11 +16,20 @@
       "serve": {
         "admin": {
           "host": "127.0.0.1",
-          "port": 4445
+          "port": 4445,
+          "tls": {
+            "enabled": false
+          }
         },
         "public": {
           "host": "127.0.0.1",
-          "port": 4444
+          "port": 4444,
+          "tls": {
+            "enabled": false
+          }
+        },
+        "tls": {
+          "enabled": false
         }
       },
       "strategies": {
