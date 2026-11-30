@@ -14,6 +14,7 @@ import (
 	typev3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
 
 	"github.com/onprem-hipster-timer/auth/internal/policy"
+	"github.com/onprem-hipster-timer/auth/internal/turnstile"
 	"github.com/onprem-hipster-timer/auth/internal/whoami"
 )
 
@@ -80,12 +81,12 @@ type siteverifyRequest struct {
 
 const testSecret = "test-secret"
 
-// newTurnstile은 sv를 siteverify로 쓰는 Turnstile이다.
-func newTurnstile(t *testing.T, sv *siteverify, secret string) *policy.Turnstile {
+// newTurnstile은 sv를 siteverify로 쓰는 Client다.
+func newTurnstile(t *testing.T, sv *siteverify, secret string) *turnstile.Client {
 	t.Helper()
 	server := httptest.NewServer(sv)
 	t.Cleanup(server.Close)
-	return policy.NewTurnstile(server.URL+"/turnstile/v0/siteverify", secret)
+	return turnstile.New(server.URL+"/turnstile/v0/siteverify", secret)
 }
 
 var addressPaths = []string{"/identity/self-service/verification?flow=a", "/identity/self-service/recovery?flow=a"}
@@ -277,7 +278,7 @@ func TestProcessGuestLoginSiteverify(t *testing.T) {
 	t.Run("siteverify에 닿지 않으면 503으로 답한다", func(t *testing.T) {
 		server := httptest.NewServer(http.NotFoundHandler())
 		server.Close()
-		stream := streams(t, &policy.Server{Courier: &fakeCourier{}, Guest: &policy.Guest{SchemaID: "guest", Turnstile: policy.NewTurnstile(server.URL, testSecret)}})()
+		stream := streams(t, &policy.Server{Courier: &fakeCourier{}, Guest: &policy.Guest{SchemaID: "guest", Turnstile: turnstile.New(server.URL, testSecret)}})()
 		if resp := submitWith(t, stream, "POST", loginPath, jsonType, guestPassword(guestHandle), "x-turnstile-token", "t"); resp.GetImmediateResponse().GetStatus().GetCode() != 503 {
 			t.Fatalf("응답: %v", resp)
 		}

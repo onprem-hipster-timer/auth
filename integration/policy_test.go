@@ -19,6 +19,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 	"github.com/onprem-hipster-timer/auth/internal/ratelimit"
+	"github.com/onprem-hipster-timer/auth/internal/turnstile"
 	"github.com/onprem-hipster-timer/auth/internal/whoami"
 )
 
@@ -214,14 +215,14 @@ func startPolicy(t *testing.T) *policyEnv {
 	env.hydraServer = serve(t, layout.HydraPort, env.hydra)
 	env.consentServer = serve(t, layout.ConsentPort, env.consent)
 
-	turnstile, verifyURL := newSiteverify(t)
-	env.turnstile = turnstile
+	sv, verifyURL := newSiteverify(t)
+	env.turnstile = sv
 	env.policy = &policy.Server{
 		Courier:        env.mail,
 		Limiter:        policy.NewSubmitLimiter(ratelimit.NewMemoryStore(), policy.DefaultLimits),
 		Sessions:       whoami.New("http://127.0.0.1:" + strconv.Itoa(layout.KratosPort)),
 		AccessLog:      env.access,
-		Guest:          &policy.Guest{SchemaID: "guest", Turnstile: policy.NewTurnstile(verifyURL, "integration-secret")},
+		Guest:          &policy.Guest{SchemaID: "guest", Turnstile: turnstile.New(verifyURL, "integration-secret")},
 		ClientIPHeader: "x-client-ip",
 	}
 	env.servePolicy(t)

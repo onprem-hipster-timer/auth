@@ -5,6 +5,7 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/ratelimit"
+	"github.com/onprem-hipster-timer/auth/internal/turnstile"
 )
 
 // ServerFromEnv는 policy 서비스 환경 변수(envvar.Policy)로 만든 Server다. Sessions는 설정하지 않는다. 값을 사용할 수 없으면 이유를
@@ -35,7 +36,7 @@ func ServerFromEnv() (*Server, error) {
 		}
 		s.Guest = &Guest{
 			SchemaID:  envvar.GuestSchemaID.Value(),
-			Turnstile: NewTurnstile(envvar.TurnstileVerifyURL.Value(), envvar.TurnstileSecretKey.Value()),
+			Turnstile: turnstile.New(envvar.TurnstileVerifyURL.Value(), envvar.TurnstileSecretKey.Value()),
 		}
 	}
 	hook, err := NewMailSubmitHook(envvar.MailSubmitHookURL.Value(), envvar.MailSubmitHookHeader.Value())

@@ -1,4 +1,6 @@
-package policy
+// Package turnstile은 Turnstile siteverify 엔드포인트로 위젯 토큰을 확인한다. 한 번 받은 토큰은 기록해 두고 다시 받지 않는다.
+// 어떤 요청에 토큰을 요구할지는 정하지 않는다(internal/policy).
+package turnstile
 
 import (
 	"context"
@@ -17,10 +19,10 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/outbound"
 )
 
-// Turnstile siteverify 호출의 시간 상한과 받은 토큰 기록의 상한.
+// siteverify 호출의 시간 상한과 받은 토큰 기록의 상한.
 const (
-	TurnstileConnectTimeout = 3 * time.Second
-	TurnstileTimeout        = 5 * time.Second
+	ConnectTimeout = 3 * time.Second
+	Timeout        = 5 * time.Second
 	// SpentTokenTTL은 토큰 유효 시간(300초)에 시계 차이 여유를 더한 기록 유지 시간이다.
 	SpentTokenTTL = 330 * time.Second
 	// SpentTokenMax는 기록 수 상한이다. 넘치면 가장 오래된 기록부터 지운다.
@@ -34,16 +36,18 @@ var testingSecretKeys = map[string]bool{
 	"3x0000000000000000000000000000000AA": true,
 }
 
-// errTurnstileUnavailable은 확인 엔드포인트에 닿지 않거나 200이 아니거나 응답을 읽을 수 없다는 뜻이다.
-var errTurnstileUnavailable = errors.New("Turnstile 확인을 할 수 없음")
+// errUnavailable은 확인 엔드포인트에 닿지 않거나 200이 아니거나 응답을 읽을 수 없다는 뜻이다.
+var errUnavailable = errors.New("Turnstile 확인을 할 수 없음")
 
-// Turnstile은 siteverify 엔드포인트로 토큰을 확인한다. 연결은 3초, 응답은 5초까지 기다린다.
+const formMediaType = "application/x-www-form-urlencoded"
+
+// Client는 siteverify 엔드포인트로 토큰을 확인한다. 연결은 3초, 응답은 5초까지 기다린다.
 // 리다이렉트는 따라가지 않는다. 클라이언트 IP는 보내지 않는다.
 //
 // 토큰은 한 번만 받는다. siteverify를 부르기 전에 토큰의 SHA-256을 330초 동안 기록하고, 이미 기록한 토큰이면 부르지 않고
 // 거절한다. 확인에 실패하거나 확인할 수 없어도 기록은 지우지 않는다. 기록은 프로세스 메모리에 50,000개까지 둔다.
 // 테스트용 비밀 키(testingSecretKeys)로는 기록하지 않는다.
-type Turnstile struct {
+type Client struct {
 	url, secret string
 	client      *http.Client
 
@@ -53,19 +57,19 @@ type Turnstile struct {
 	order [][sha256.Size]byte             // 기록한 순서(끝나는 순서와 같다)
 }
 
-// NewTurnstile은 verifyURL(TURNSTILE_VERIFY_URL)에 secret(TURNSTILE_SECRET_KEY)으로 묻는 Turnstile이다.
-func NewTurnstile(verifyURL, secret string) *Turnstile {
-	return &Turnstile{
+// New는 verifyURL(TURNSTILE_VERIFY_URL)에 secret(TURNSTILE_SECRET_KEY)으로 묻는 Client다.
+func New(verifyURL, secret string) *Client {
+	return &Client{
 		url:    verifyURL,
 		secret: secret,
-		client: outbound.NewClient(TurnstileConnectTimeout, TurnstileTimeout),
+		client: outbound.NewClient(ConnectTimeout, Timeout),
 		now:    time.Now,
 		spent:  map[[sha256.Size]byte]time.Time{},
 	}
 }
 
 // claim은 처음 보는 토큰이면 기록하고 true, 이미 기록한 토큰이면 false다.
-func (t *Turnstile) claim(token string) bool {
+func (t *Client) claim(token string) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	now := t.now()
@@ -86,9 +90,9 @@ func (t *Turnstile) claim(token string) bool {
 	return true
 }
 
-// verify는 토큰이 통과하면 true다. 통과하지 못했거나 이미 받은 토큰이면 false다.
-// siteverify에 닿지 않거나, 200이 아니거나, 본문이 success 키에 bool 값을 둔 JSON 객체가 아니면 errTurnstileUnavailable이다.
-func (t *Turnstile) verify(ctx context.Context, token string) (bool, error) {
+// Verify는 토큰이 통과하면 true다. 통과하지 못했거나 이미 받은 토큰이면 false다.
+// siteverify에 닿지 않거나, 200이 아니거나, 본문이 success 키에 bool 값을 둔 JSON 객체가 아니면 errUnavailable이다.
+func (t *Client) Verify(ctx context.Context, token string) (bool, error) {
 	if !testingSecretKeys[t.secret] && !t.claim(token) {
 		log.Printf("이미 받은 Turnstile 토큰을 거절함")
 		return false, nil
@@ -96,25 +100,25 @@ func (t *Turnstile) verify(ctx context.Context, token string) (bool, error) {
 	form := url.Values{"secret": {t.secret}, "response": {token}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, t.url, strings.NewReader(form.Encode()))
 	if err != nil {
-		return false, fmt.Errorf("%w: %w", errTurnstileUnavailable, err)
+		return false, fmt.Errorf("%w: %w", errUnavailable, err)
 	}
 	req.Header.Set("Content-Type", formMediaType)
 	status, body, err := outbound.Fetch(t.client, req)
 	if err != nil {
-		return false, fmt.Errorf("%w: %w", errTurnstileUnavailable, err)
+		return false, fmt.Errorf("%w: %w", errUnavailable, err)
 	}
 	if status != http.StatusOK {
-		return false, fmt.Errorf("%w: siteverify status=%d", errTurnstileUnavailable, status)
+		return false, fmt.Errorf("%w: siteverify status=%d", errUnavailable, status)
 	}
 	// 겹친 키는 뒤의 값을 읽는다
 	var data any
 	if err := json.Unmarshal(body, &data, jsontext.AllowDuplicateNames(true)); err != nil {
-		return false, fmt.Errorf("%w: siteverify 응답을 읽을 수 없음", errTurnstileUnavailable)
+		return false, fmt.Errorf("%w: siteverify 응답을 읽을 수 없음", errUnavailable)
 	}
 	top, _ := data.(map[string]any)
 	success, isBool := top["success"].(bool)
 	if !isBool {
-		return false, fmt.Errorf("%w: siteverify 응답을 읽을 수 없음", errTurnstileUnavailable)
+		return false, fmt.Errorf("%w: siteverify 응답을 읽을 수 없음", errUnavailable)
 	}
 	return success, nil
 }

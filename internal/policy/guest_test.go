@@ -1,14 +1,17 @@
 package policy
 
 import (
+	"context"
 	"encoding/json/v2"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"regexp"
 	"testing"
 	"time"
 
 	"github.com/onprem-hipster-timer/auth/internal/layout"
+	"github.com/onprem-hipster-timer/auth/internal/turnstile"
 )
 
 func TestGuestSchemaHandlePattern(t *testing.T) {
@@ -45,11 +48,13 @@ func TestGuestSchemaHandlePattern(t *testing.T) {
 
 func TestTurnstileRefusal(t *testing.T) {
 	t.Run("siteverify가 시간 상한 안에 답하지 않으면 503으로 답한다", func(t *testing.T) {
-		turnstile := newTurnstile(t, &siteverify{delay: 500 * time.Millisecond}, testSecret)
-		turnstile.client.Timeout = 100 * time.Millisecond
-		s := &Server{Guest: &Guest{SchemaID: "guest", Turnstile: turnstile}}
+		siteverify := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { time.Sleep(500 * time.Millisecond) }))
+		t.Cleanup(siteverify.Close)
+		s := &Server{Guest: &Guest{SchemaID: "guest", Turnstile: turnstile.New(siteverify.URL, "test-secret")}}
 		r := &request{method: http.MethodPost, submitPath: layout.LoginSubmitPath, turnstileToken: "t", guest: true}
-		if resp := s.turnstileRefusal(t.Context(), r); resp.GetImmediateResponse().GetStatus().GetCode() != 503 {
+		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+		defer cancel()
+		if resp := s.turnstileRefusal(ctx, r); resp.GetImmediateResponse().GetStatus().GetCode() != 503 {
 			t.Fatalf("응답: %v", resp)
 		}
 	})

@@ -26,6 +26,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/kratosconfig"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
+	"github.com/onprem-hipster-timer/auth/internal/turnstile"
 	"github.com/onprem-hipster-timer/auth/internal/whoami"
 )
 
@@ -70,7 +71,7 @@ func render(root fs.FS) (map[string][]byte, error) {
 		"health.md":       health(),
 		"outbound.md":     outbound(),
 		"rate-limits.md":  rateLimits(),
-		"turnstile.md":    turnstile(),
+		"turnstile.md":    turnstileValues(),
 		"checks.md":       checks(),
 		"admin.md":        admin(),
 		"responses.md":    responses(),
@@ -338,7 +339,7 @@ func outbound() [][]string {
 			"502로 응답(Hydra는 두 번 더 요청한 뒤 토큰 요청에 500 " + code("server_error") + "로 응답), identity가 없거나(404) " +
 				code("state") + "가 " + code("active") + "가 아니면 403으로 응답(Hydra는 토큰 요청에 403 " + code("access_denied") + "로 응답)"},
 		{code("POST <"+envvar.TurnstileVerifyURL.Name+">") + "(secret, response 폼)", "게스트 요청",
-			"연결 " + seconds(policy.TurnstileConnectTimeout) + ", 응답 " + seconds(policy.TurnstileTimeout), "요청을 전달하지 않음"},
+			"연결 " + seconds(turnstile.ConnectTimeout) + ", 응답 " + seconds(turnstile.Timeout), "요청을 전달하지 않음"},
 		{code("POST <"+envvar.MailSubmitHookURL.Name+">") +
 			"(본문 `{}`, " + code(envvar.MailSubmitHookHeader.Name) + " 헤더 포함)",
 			"메일 발송이 필요한 POST 요청에 Kratos가 200 또는 303으로 응답했을 때(" + code(envvar.MailSubmitHookURL.Name) + " 설정 시)",
@@ -372,12 +373,12 @@ func rateLimits() [][]string {
 	}
 }
 
-func turnstile() [][]string {
+func turnstileValues() [][]string {
 	return [][]string{
 		{"항목", "값"},
 		{"X-Turnstile-Token 최대 길이", count(policy.TurnstileTokenMaxLength) + "바이트"},
-		{"사용된 토큰의 재사용 차단 시간", seconds(policy.SpentTokenTTL)},
-		{"저장하는 토큰의 최대 개수(초과 시 오래된 것부터 삭제)", count(policy.SpentTokenMax) + "개"},
+		{"사용된 토큰의 재사용 차단 시간", seconds(turnstile.SpentTokenTTL)},
+		{"저장하는 토큰의 최대 개수(초과 시 오래된 것부터 삭제)", count(turnstile.SpentTokenMax) + "개"},
 	}
 }
 

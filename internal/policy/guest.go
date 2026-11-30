@@ -15,7 +15,13 @@ import (
 type Guest struct {
 	// SchemaID는 Kratos의 게스트 identity schema id다(KRATOS_GUEST_SCHEMA_ID)
 	SchemaID  string
-	Turnstile *Turnstile
+	Turnstile TokenVerifier
+}
+
+// TokenVerifier는 게스트 제출의 Turnstile 토큰을 확인한다(internal/turnstile). Verify는 토큰이 통과하면 true, 통과하지 못했거나
+// 이미 받은 토큰이면 false이고, 확인할 수 없으면 err다.
+type TokenVerifier interface {
+	Verify(ctx context.Context, token string) (bool, error)
 }
 
 // 게스트 제출의 Turnstile 토큰을 담는 요청 헤더와 그 길이 상한.
@@ -59,7 +65,7 @@ func (s *Server) turnstileRefusal(ctx context.Context, r *request) *extprocv3.Pr
 	if r.turnstileToken == "" || len(r.turnstileToken) > TurnstileTokenMaxLength {
 		return errorResponse(guestVerifyFailed)
 	}
-	passed, err := s.Guest.Turnstile.verify(ctx, r.turnstileToken)
+	passed, err := s.Guest.Turnstile.Verify(ctx, r.turnstileToken)
 	if err != nil {
 		log.Printf("Turnstile 확인 실패: %s %s: %v", r.method, r.submitPath, err)
 		return errorResponse(guestVerifyUnavailable)
