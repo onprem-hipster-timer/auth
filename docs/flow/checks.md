@@ -9,3 +9,5 @@ policy 서비스는 Envoy가 보낸 Kratos 요청([요청 처리 흐름](request
 셀프서비스 제출 경로는 다음 다섯 가지입니다. policy 서비스는 `/identity` 접두사와 쿼리 문자열, 끝의 슬래시를 제거하고 소문자로 변환한 경로로 비교합니다.
 
 {% include-markdown "../_generated/submit-paths.md" %}
+
+본문 형식 단계가 받는 `method`와 필드, Kratos로 전달되는 본문의 형태는 [제출 본문](../reference/submit-bodies.md)에 있습니다.

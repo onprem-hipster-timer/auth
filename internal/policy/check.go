@@ -75,12 +75,11 @@ var CheckSteps = []CheckStep{
 	},
 	{
 		Name: "본문 형식",
-		Requests: "셀프서비스 제출 경로의 GET 이외 요청. 본문을 JSON 객체나 폼으로 해석할 수 없거나, " +
-			"대소문자만 다른 키가 중복되거나, traits가 객체가 아니면 거부한다. " +
-			"method가 없거나 문자열이 아니거나 Kratos API 명세에서 그 경로에 정의되지 않은 값이면 거부한다" +
-			"(설정 변경은 설정 변경 세션 단계에서 거부한다). " +
-			"method가 정의하지 않은 최상위 필드가 있거나, JSON 값의 형식(문자열, 불리언, 객체)이 정의와 다르거나 null이면 거부하고, " +
-			"경로·method·필드 이름을 로그에 남긴다. 필드 이름은 대소문자 구분 없이 맞추고 정의된 이름으로 바꾼다",
+		Requests: "셀프서비스 제출 경로의 GET 이외 요청. 본문을 method가 정의한 필드와 값 형식으로 읽는다. " +
+			"JSON 객체나 폼으로 해석할 수 없거나, 대소문자만 다른 키가 중복되거나, method가 그 경로에 정의된 값이 아니거나, " +
+			"method가 정의하지 않은 필드가 있거나, 값의 형식이 정의와 다르면 거부한다" +
+			"(설정 변경에서 method가 정의된 값이 아니면 설정 변경 세션 단계가 거부한다). " +
+			"통과한 본문은 정의된 필드 이름으로 다시 만들어 전달한다",
 		Responses: []Response{invalidRequestBody},
 		refuse: func(_ *Rules, _ context.Context, r *request) *Refusal {
 			if !r.readsBody() {

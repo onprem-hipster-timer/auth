@@ -25,6 +25,7 @@ policy 서비스와 승인 서비스가 반환하는 오류 응답은 모두 `in
 | 환경 변수 추가 | `internal/envvar/envvar.go`의 `Policy`(policy 서비스가 읽는 값) 또는 `Config`(설정 생성 단계가 읽는 값), `deploy/compose.yaml`의 해당 서비스, `deploy/env.example`에 모두 추가합니다. `env.example`에는 변수 바로 위에 설명 주석을 한 줄 작성합니다 |
 | 기존 표에 없는 값 추가 | `cmd/docgen/main.go`의 `render`에 표를 추가하고, 해당 표를 보여 줄 문서 페이지에 포함시킵니다 |
 | Kratos, Hydra 버전, 사용하는 API 스키마 | [Kratos, Hydra API 타입](dependencies.md#kratos-hydra-api-타입)의 순서로 `api.json`과 타입을 다시 생성합니다 |
+| 제출 본문에서 읽는 필드 | 규칙은 `internal/policy/submission.go`의 `submission`으로만 본문을 읽습니다. 새 필드는 `submission`의 `values`로 읽고, 본문을 직접 해석하지 않습니다 |
 | 외부 호출 추가, 대기 시간 증가 | `internal/layout`의 `MessageTimeout`이 가장 오래 걸리는 응답보다 길어야 합니다 |
 | 운영자에게 영향을 주는 동작 | [기능](../features/proxy.md)과 [참조](../reference/env.md) 문서의 해당 설명을 수정합니다 |
 

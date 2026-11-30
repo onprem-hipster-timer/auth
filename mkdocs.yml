@@ -78,6 +78,7 @@ nav:
     - 환경 변수: reference/env.md
     - 포트와 시간 제한: reference/limits.md
     - 외부 호출: reference/outbound.md
+    - 제출 본문: reference/submit-bodies.md
     - 오류 응답: reference/responses.md
     - 로그: reference/logs.md
     - Kratos와 Hydra 설정: reference/ory.md
