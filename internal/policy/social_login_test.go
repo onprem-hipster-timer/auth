@@ -2,6 +2,8 @@ package policy
 
 import (
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 const (
@@ -23,8 +25,9 @@ func runWithoutOIDCEmail(t *testing.T, cases []oidcEmailCase) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			got, ok := withoutOIDCEmail(c.contentType, []byte(c.body))
-			if ok != c.ok || ok && string(got) != c.want {
-				t.Fatalf("withoutOIDCEmail(%q, %q) = %q, %v", c.contentType, c.body, got, ok)
+			require.Equal(t, c.ok, ok, "withoutOIDCEmail(%q, %q)", c.contentType, c.body)
+			if ok {
+				require.Equal(t, c.want, string(got), "withoutOIDCEmail(%q, %q)", c.contentType, c.body)
 			}
 		})
 	}

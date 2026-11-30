@@ -2,6 +2,8 @@ package policy
 
 import (
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestResponseIdentityID(t *testing.T) {
@@ -18,9 +20,7 @@ func TestResponseIdentityID(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := responseIdentityID([]byte(c.body)); got != c.want {
-				t.Fatalf("responseIdentityID = %q", got)
-			}
+			require.Equal(t, c.want, responseIdentityID([]byte(c.body)))
 		})
 	}
 }

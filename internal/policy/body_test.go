@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
@@ -64,16 +66,12 @@ var acceptedBodies = []struct{ name, body, contentType string }{
 func TestReadableBody(t *testing.T) {
 	for _, b := range refusedBodies {
 		t.Run(b.name+" 읽을 수 없는 본문이다", func(t *testing.T) {
-			if readableBody(b.contentType, []byte(b.body)) {
-				t.Fatalf("읽을 수 있다고 함: %q %q", b.contentType, b.body)
-			}
+			require.False(t, readableBody(b.contentType, []byte(b.body)), "읽을 수 있다고 함: %q %q", b.contentType, b.body)
 		})
 	}
 	for _, b := range acceptedBodies {
 		t.Run(b.name+" 읽을 수 있는 본문이다", func(t *testing.T) {
-			if !readableBody(b.contentType, []byte(b.body)) {
-				t.Fatalf("읽을 수 없다고 함: %q %q", b.contentType, b.body)
-			}
+			require.True(t, readableBody(b.contentType, []byte(b.body)), "읽을 수 없다고 함: %q %q", b.contentType, b.body)
 		})
 	}
 }
@@ -113,15 +111,11 @@ func TestIdentifierRefusedNonASCII(t *testing.T) {
 		for name, value := range nonASCII {
 			t.Run(f.path+" JSON "+field+"에 "+name+"가 있으면 거절한다", func(t *testing.T) {
 				body := jsonWith(f.keys, `"`+value+`"`)
-				if !identifierRefused(f.path, jsonType, []byte(body)) {
-					t.Fatalf("넘김: %s", body)
-				}
+				require.True(t, identifierRefused(f.path, jsonType, []byte(body)), "넘김: %s", body)
 			})
 			t.Run(f.path+" 폼 "+field+"에 "+name+"가 있으면 거절한다", func(t *testing.T) {
 				body := "method=password&" + field + "=" + strings.ReplaceAll(value, "@", "%40")
-				if !identifierRefused(f.path, formType, []byte(body)) {
-					t.Fatalf("넘김: %s", body)
-				}
+				require.True(t, identifierRefused(f.path, formType, []byte(body)), "넘김: %s", body)
 			})
 		}
 	}
@@ -131,14 +125,10 @@ func TestIdentifierRefusedSurrogate(t *testing.T) {
 	for _, f := range identifierFields {
 		field := strings.Join(f.keys, ".")
 		t.Run(f.path+" JSON "+field+"에 짝 없는 서로게이트 이스케이프가 있으면 거절한다", func(t *testing.T) {
-			if !identifierRefused(f.path, jsonType, []byte(jsonWith(f.keys, `"member\ud800@example.com"`))) {
-				t.Fatal("넘김")
-			}
+			require.True(t, identifierRefused(f.path, jsonType, []byte(jsonWith(f.keys, `"member\ud800@example.com"`))), "넘김")
 		})
 		t.Run(f.path+" 폼 "+field+"에 서로게이트를 UTF-8로 인코딩한 값이 있으면 거절한다", func(t *testing.T) {
-			if !identifierRefused(f.path, formType, []byte(field+"=member%ED%A0%80%40example.com")) {
-				t.Fatal("넘김")
-			}
+			require.True(t, identifierRefused(f.path, formType, []byte(field+"=member%ED%A0%80%40example.com")), "넘김")
 		})
 	}
 }
@@ -148,17 +138,13 @@ func TestIdentifierRefusedPassed(t *testing.T) {
 		field := strings.Join(f.keys, ".")
 		for _, value := range []string{"member@example.com", "\tMember@Example.COM \n", "x+tag@sub.example.com", ""} {
 			t.Run(f.path+" "+field+"이 ASCII "+value+"면 넘긴다", func(t *testing.T) {
-				if identifierRefused(f.path, jsonType, []byte(jsonWith(f.keys, `"`+strings.NewReplacer("\t", `\t`, "\n", `\n`).Replace(value)+`"`))) ||
-					identifierRefused(f.path, formType, []byte("method=password&"+field+"="+value)) {
-					t.Fatal("거절함")
-				}
+				require.False(t, identifierRefused(f.path, jsonType, []byte(jsonWith(f.keys, `"`+strings.NewReplacer("\t", `\t`, "\n", `\n`).Replace(value)+`"`))), "JSON을 거절함")
+				require.False(t, identifierRefused(f.path, formType, []byte("method=password&"+field+"="+value)), "폼을 거절함")
 			})
 		}
 		for _, value := range []string{`123`, `true`, `null`, `["mémber@example.com"]`, `{"address":"mémber@example.com"}`} {
 			t.Run(f.path+" JSON "+field+"이 문자열이 아닌 "+value+"면 넘긴다", func(t *testing.T) {
-				if identifierRefused(f.path, jsonType, []byte(jsonWith(f.keys, value))) {
-					t.Fatal("거절함")
-				}
+				require.False(t, identifierRefused(f.path, jsonType, []byte(jsonWith(f.keys, value))), "거절함")
 			})
 		}
 	}
@@ -188,9 +174,7 @@ func TestIdentifierRefusedKeys(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := identifierRefused(c.path, c.contentType, []byte(c.body)); got != c.refused {
-				t.Fatalf("identifierRefused = %v", got)
-			}
+			require.Equal(t, c.refused, identifierRefused(c.path, c.contentType, []byte(c.body)))
 		})
 	}
 }
@@ -204,9 +188,7 @@ func TestNormalizeIdentifier(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := normalizeIdentifier(c.value); got != c.want {
-				t.Fatalf("normalizeIdentifier(%q) = %q", c.value, got)
-			}
+			require.Equal(t, c.want, normalizeIdentifier(c.value), "normalizeIdentifier(%q)", c.value)
 		})
 	}
 }
@@ -217,9 +199,9 @@ func TestIdentifierKey(t *testing.T) {
 	}
 	plain, _ := login(jsonType, `{"identifier":"info@mail.test"}`)
 	t.Run("키에는 식별자 대신 해시가 들어간다", func(t *testing.T) {
-		if strings.Contains(plain, "info") || strings.Contains(plain, "mail.test") || !strings.HasPrefix(plain, "POST 203.0.113.1 ") {
-			t.Fatalf("키: %q", plain)
-		}
+		require.NotContains(t, plain, "info")
+		require.NotContains(t, plain, "mail.test")
+		require.True(t, strings.HasPrefix(plain, "POST 203.0.113.1 "), "키: %q", plain)
 	})
 	same := []struct{ name, contentType, body string }{
 		{"대문자 식별자", jsonType, `{"identifier":"INFO@MAIL.TEST"}`},
@@ -229,9 +211,9 @@ func TestIdentifierKey(t *testing.T) {
 	}
 	for _, c := range same {
 		t.Run(c.name+"는 같은 키다", func(t *testing.T) {
-			if key, ok := login(c.contentType, c.body); !ok || key != plain {
-				t.Fatalf("키 %q, %v", key, ok)
-			}
+			key, ok := login(c.contentType, c.body)
+			require.True(t, ok)
+			require.Equal(t, plain, key)
 		})
 	}
 	blank, _ := login(jsonType, `{"identifier":""}`)
@@ -245,29 +227,28 @@ func TestIdentifierKey(t *testing.T) {
 	}
 	for _, c := range oneSlot {
 		t.Run(c.name+"는 빈 식별자와 같은 한 칸으로 센다", func(t *testing.T) {
-			if key, ok := login(c.contentType, c.body); !ok || key != blank || key == plain {
-				t.Fatalf("키 %q, %v", key, ok)
-			}
+			key, ok := login(c.contentType, c.body)
+			require.True(t, ok)
+			require.Equal(t, blank, key)
+			require.NotEqual(t, plain, key)
 		})
 	}
 	for _, body := range []string{`{"method":"password"}`, `{"identifier":null}`} {
 		t.Run(body+"는 식별자로 세지 않는다", func(t *testing.T) {
-			if _, ok := login(jsonType, body); ok {
-				t.Fatal("셈")
-			}
+			_, ok := login(jsonType, body)
+			require.False(t, ok, "셈")
 		})
 	}
 	t.Run("같은 식별자라도 제출 경로·메서드·IP가 다르면 다른 키다", func(t *testing.T) {
 		recovery, _ := identifierKey(&request{method: "POST", submitPath: "/self-service/recovery", contentType: jsonType, clientIP: "203.0.113.1"}, []byte(`{"email":"info@mail.test"}`))
 		put, _ := identifierKey(&request{method: "PUT", submitPath: "/self-service/login", contentType: jsonType, clientIP: "203.0.113.1"}, []byte(`{"identifier":"info@mail.test"}`))
 		other, _ := identifierKey(&request{method: "POST", submitPath: "/self-service/login", contentType: jsonType, clientIP: "203.0.113.2"}, []byte(`{"identifier":"info@mail.test"}`))
-		if recovery == plain || put == plain || other == plain {
-			t.Fatal("같은 키")
-		}
+		require.NotEqual(t, plain, recovery, "복구 제출")
+		require.NotEqual(t, plain, put, "PUT")
+		require.NotEqual(t, plain, other, "다른 IP")
 	})
 	t.Run("설정 제출은 식별자로 세지 않는다", func(t *testing.T) {
-		if _, ok := identifierKey(&request{method: "POST", submitPath: "/self-service/settings", contentType: jsonType}, []byte(`{"traits":{"email":"a@b.c"}}`)); ok {
-			t.Fatal("셈")
-		}
+		_, ok := identifierKey(&request{method: "POST", submitPath: "/self-service/settings", contentType: jsonType}, []byte(`{"traits":{"email":"a@b.c"}}`))
+		require.False(t, ok, "셈")
 	})
 }

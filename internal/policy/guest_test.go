@@ -10,15 +10,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/turnstile"
 )
 
 func TestGuestSchemaHandlePattern(t *testing.T) {
 	data, err := os.ReadFile("../../deploy/kratos/guest.schema.json")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	var schema struct {
 		Properties struct {
 			Traits struct {
@@ -30,19 +30,15 @@ func TestGuestSchemaHandlePattern(t *testing.T) {
 			} `json:"traits"`
 		} `json:"properties"`
 	}
-	if err := json.Unmarshal(data, &schema); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, json.Unmarshal(data, &schema))
 	pattern := schema.Properties.Traits.Properties.Handle.Pattern
 	t.Run("guest.schema.json의 traits.handle pattern은 guestHandleDomain 주소만 허용한다", func(t *testing.T) {
-		if want := `^[^@\s]+@` + regexp.QuoteMeta(guestHandleDomain) + `$`; pattern != want {
-			t.Fatalf("pattern %q, guestHandleDomain으로 만든 값 %q", pattern, want)
-		}
+		require.Equal(t, `^[^@\s]+@`+regexp.QuoteMeta(guestHandleDomain)+`$`, pattern, "guestHandleDomain으로 만든 pattern")
 		re := regexp.MustCompile(pattern)
-		if !re.MatchString("a1@"+guestHandleDomain) || re.MatchString("a1@example.com") || re.MatchString("a1@x"+guestHandleDomain) ||
-			re.MatchString("a1@"+guestHandleDomain+".example.com") {
-			t.Fatalf("pattern %q", pattern)
-		}
+		require.True(t, re.MatchString("a1@"+guestHandleDomain), "pattern %q", pattern)
+		require.False(t, re.MatchString("a1@example.com"), "pattern %q", pattern)
+		require.False(t, re.MatchString("a1@x"+guestHandleDomain), "pattern %q", pattern)
+		require.False(t, re.MatchString("a1@"+guestHandleDomain+".example.com"), "pattern %q", pattern)
 	})
 }
 
@@ -54,8 +50,8 @@ func TestTurnstileRefusal(t *testing.T) {
 		r := &request{method: http.MethodPost, submitPath: layout.LoginSubmitPath, turnstileToken: "t", guest: true}
 		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 		defer cancel()
-		if resp := rules.turnstileRefusal(ctx, r); resp == nil || resp.Status != 503 {
-			t.Fatalf("응답: %v", resp)
-		}
+		resp := rules.turnstileRefusal(ctx, r)
+		require.NotNil(t, resp)
+		require.Equal(t, 503, resp.Status)
 	})
 }

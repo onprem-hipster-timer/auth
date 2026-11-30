@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/whoami"
 )
@@ -26,9 +28,7 @@ func TestSameHandle(t *testing.T) {
 		{jsonType, `{"traits":{"handle":"h2@guest.invalid"}}`, false},
 	} {
 		t.Run(c.body+"는 "+strconv.FormatBool(c.want)+"를 반환한다", func(t *testing.T) {
-			if got := sameHandle("h@guest.invalid", c.contentType, []byte(c.body)); got != c.want {
-				t.Fatalf("sameHandle = %v", got)
-			}
+			require.Equal(t, c.want, sameHandle("h@guest.invalid", c.contentType, []byte(c.body)))
 		})
 	}
 }
@@ -47,9 +47,9 @@ func TestSessionHandle(t *testing.T) {
 		t.Run(c.session+"의 handle은 "+c.handle+"이다", func(t *testing.T) {
 			var session any
 			_ = json.Unmarshal([]byte(c.session), &session)
-			if handle, ok := sessionHandle(session); handle != c.handle || ok != c.ok {
-				t.Fatalf("handle %q, ok %v", handle, ok)
-			}
+			handle, ok := sessionHandle(session)
+			require.Equal(t, c.handle, handle)
+			require.Equal(t, c.ok, ok)
 		})
 	}
 }
@@ -62,8 +62,8 @@ func TestSettingsRefusal(t *testing.T) {
 		r := &request{method: http.MethodPost, submitPath: layout.SettingsSubmitPath, contentType: jsonType, sessionToken: "st"}
 		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 		defer cancel()
-		if resp, _, _ := rules.settingsRefusal(ctx, r, []byte(`{"method":"password","password":"New-Pass-123"}`)); resp == nil || resp.Status != 502 {
-			t.Fatalf("응답: %v", resp)
-		}
+		resp, _, _ := rules.settingsRefusal(ctx, r, []byte(`{"method":"password","password":"New-Pass-123"}`))
+		require.NotNil(t, resp)
+		require.Equal(t, 502, resp.Status)
 	})
 }

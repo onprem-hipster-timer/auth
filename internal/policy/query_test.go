@@ -2,6 +2,8 @@ package policy
 
 import (
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestQueryRefused(t *testing.T) {
@@ -39,9 +41,7 @@ func TestQueryRefused(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := queryRefused(c.method, c.path); got != c.refused {
-				t.Fatalf("queryRefused(%q, %q) = %v", c.method, c.path, got)
-			}
+			require.Equal(t, c.refused, queryRefused(c.method, c.path), "queryRefused(%q, %q)", c.method, c.path)
 		})
 	}
 }
