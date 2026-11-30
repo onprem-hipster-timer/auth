@@ -120,11 +120,3 @@ func lastAuthenticationMethod(session any) any {
 	last, _ := methods[len(methods)-1].(map[string]any)
 	return last["method"]
 }
-
-const (
-	settingsForbiddenJSON = `{"error":{"id":"settings_require_email_recovery","code":403,"status":"Forbidden",` +
-		`"reason":"비밀번호는 메일로 받은 코드로 본인 확인을 마친 뒤에만 바꿀 수 있습니다."}}`
-	unavailableJSON          = `{"detail":"Authentication service unavailable"}`
-	guestHandleImmutableJSON = `{"error":{"id":"guest_handle_immutable","code":403,"status":"Forbidden",` +
-		`"reason":"게스트 계정의 handle은 변경할 수 없습니다."}}`
-)

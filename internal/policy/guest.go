@@ -80,12 +80,3 @@ func guestAddressRefused(r *request, body []byte) bool {
 	found, _ := submittedIdentifiers(r.submitPath, r.contentType, body)
 	return len(found) == 1 && isGuestHandle(found[0])
 }
-
-const (
-	addressNotAcceptedJSON = `{"error":{"id":"address_not_accepted","code":400,"status":"Bad Request",` +
-		`"reason":"이 주소로는 인증·복구를 요청할 수 없습니다."}}`
-	guestVerificationFailedJSON = `{"error":{"id":"guest_verification_failed","code":403,"status":"Forbidden",` +
-		`"reason":"확인을 통과하지 못했습니다. 다시 시도하세요."}}`
-	guestVerificationUnavailableJSON = `{"error":{"id":"guest_verification_unavailable","code":503,` +
-		`"status":"Service Unavailable","reason":"확인 서비스에 연결할 수 없습니다."}}`
-)

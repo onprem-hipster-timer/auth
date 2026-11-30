@@ -4,15 +4,13 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/onprem-hipster-timer/auth/internal/apierror"
 	"github.com/onprem-hipster-timer/auth/internal/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
-// Response는 Kratos로 넘기지 않고 바로 답하는 응답의 상태와 JSON 본문이다.
-type Response struct {
-	Status int
-	Body   string
-}
+// Response는 Kratos로 넘기지 않고 바로 답하는 응답의 상태와 JSON 본문이다. 값은 internal/apierror의 목록에서 만든다.
+type Response = apierror.Response
 
 // Refusal은 거절한 요청에 바로 답하는 응답이다. Headers는 응답에 그 순서대로 설정하는 헤더다.
 type Refusal struct {
@@ -28,26 +26,23 @@ type Header struct {
 // Content-Type 헤더의 소문자 이름.
 const contentTypeHeader = "content-type"
 
-const unreadableBodyJSON = `{"error":{"id":"invalid_request_body","code":400,"status":"Bad Request",` +
-	`"reason":"요청 본문을 읽을 수 없습니다."}}`
-
 // errorResponse는 resp의 상태와 JSON 본문으로 답하는 거절 응답이다.
 func errorResponse(resp Response) *Refusal {
 	return &Refusal{Response: resp, Headers: []Header{{contentTypeHeader, jsonMediaType}}}
 }
 
-// 제출 검사가 답하는 응답. 요청 한도의 본문은 retry_after 자리(%d)를 채워 쓴다.
+// 제출 검사가 답하는 응답. 요청 한도는 retry_after 값 자리에 %d를 둔 본문이고, 답할 때는 apierror.RateLimited로 값을 채운다.
 var (
-	tooManyRequests        = Response{http.StatusTooManyRequests, rateLimitedJSON}
-	invalidRequestBody     = Response{http.StatusBadRequest, unreadableBodyJSON}
-	invalidIdentifier      = Response{http.StatusBadRequest, invalidIdentifierJSON}
-	addressNotAccepted     = Response{http.StatusBadRequest, addressNotAcceptedJSON}
-	settingsForbidden      = Response{http.StatusForbidden, settingsForbiddenJSON}
-	guestHandleImmutable   = Response{http.StatusForbidden, guestHandleImmutableJSON}
-	sessionUnavailable     = Response{http.StatusBadGateway, unavailableJSON}
-	limitStoreUnavailable  = Response{http.StatusBadGateway, unavailableJSON}
-	guestVerifyFailed      = Response{http.StatusForbidden, guestVerificationFailedJSON}
-	guestVerifyUnavailable = Response{http.StatusServiceUnavailable, guestVerificationUnavailableJSON}
+	tooManyRequests        = apierror.RateLimited.Template()
+	invalidRequestBody     = apierror.InvalidRequestBody.Response()
+	invalidIdentifier      = apierror.InvalidIdentifier.Response()
+	addressNotAccepted     = apierror.AddressNotAccepted.Response()
+	settingsForbidden      = apierror.SettingsRequireEmailRecovery.Response()
+	guestHandleImmutable   = apierror.GuestHandleImmutable.Response()
+	sessionUnavailable     = apierror.Unavailable.Response()
+	limitStoreUnavailable  = apierror.Unavailable.Response()
+	guestVerifyFailed      = apierror.GuestVerificationFailed.Response()
+	guestVerifyUnavailable = apierror.GuestVerificationUnavailable.Response()
 )
 
 // CheckStep은 제출 검사(Rules.Check)의 한 단계다. Requests는 단계가 보는 요청과 하는 일, Responses는 거절할 때 답하는 응답,

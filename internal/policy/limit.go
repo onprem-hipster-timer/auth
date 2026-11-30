@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/onprem-hipster-timer/auth/internal/apierror"
 	"github.com/onprem-hipster-timer/auth/internal/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
@@ -70,8 +71,6 @@ type Counter interface {
 	Record(ctx context.Context, key string, limit int, window time.Duration) (allowed bool, retryAfter int, err error)
 }
 
-const rateLimitedJSON = `{"detail":"요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요.","retry_after":%d}`
-
 // limitRefusal은 key로 제출 하나를 Counter로 세고, Limits.Window 안에 limit번을 넘으면 429 응답을 돌려준다. 저장소가 오류를
 // 돌려주면 로그를 남기고 502로 답한다.
 func (rules *Rules) limitRefusal(ctx context.Context, key string, limit int) *Refusal {
@@ -90,7 +89,7 @@ func (rules *Rules) limitRefusal(ctx context.Context, key string, limit int) *Re
 func rateLimited(resetAfter, limit int) *Refusal {
 	reset := strconv.Itoa(resetAfter)
 	return &Refusal{
-		Response: Response{tooManyRequests.Status, fmt.Sprintf(tooManyRequests.Body, resetAfter)},
+		Response: apierror.RateLimited.Response(resetAfter),
 		Headers: []Header{
 			{contentTypeHeader, jsonMediaType},
 			{"retry-after", reset},

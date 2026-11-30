@@ -201,6 +201,3 @@ func isASCII(s string) bool {
 	}
 	return true
 }
-
-const invalidIdentifierJSON = `{"error":{"id":"invalid_identifier","code":400,"status":"Bad Request",` +
-	`"reason":"로그인 식별자와 이메일에는 ASCII 문자만 쓸 수 있습니다."}}`
