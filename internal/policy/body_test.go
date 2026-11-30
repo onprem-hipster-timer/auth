@@ -9,71 +9,21 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
-const multipartType = "multipart/form-data; boundary=b0"
-
-var refusedBodies = []struct{ name, body, contentType string }{
-	{"JSON 최상위 키에 점이 있으면", `{"method":"password","traits.email":"a@example.com"}`, jsonType},
-	{"JSON 최상위의 다른 키에 점이 있으면", `{"method":"password","transient_payload.x":"1"}`, jsonType},
-	{"JSON traits가 문자열이면", `{"method":"password","traits":"{\"email\":\"a@example.com\"}"}`, jsonType},
-	{"JSON 대문자 Traits가 문자열이면", `{"method":"password","Traits":"{}"}`, jsonType},
-	{"JSON traits가 배열이면", `{"method":"password","traits":["a@example.com"]}`, jsonType},
-	{"JSON traits가 null이면", `{"method":"password","traits":null}`, jsonType},
-	{"JSON 키가 겹치면", `{"method":"password","method":"password"}`, jsonType},
-	{"JSON 키가 대소문자만 달리 겹치면", `{"method":"password","Method":"password"}`, jsonType},
-	{"JSON traits 안의 키가 대소문자만 달리 겹치면", `{"method":"password","traits":{"email":"a@b.c","Email":"d@e.f"}}`, jsonType},
-	{"JSON 배열 안 객체의 키가 겹치면", `{"method":"password","x":[{"a":1,"A":2}]}`, jsonType},
-	{"JSON이 배열이면", `[{"method":"password"}]`, jsonType},
-	{"JSON이 문자열이면", `"password"`, jsonType},
-	{"JSON이 깨지면", `{"method":"password"`, jsonType},
-	{"JSON 뒤에 값이 더 있으면", `{"method":"password"} {}`, jsonType},
-	{"JSON이 너무 깊게 중첩되면", `{"x":` + strings.Repeat("[", 100000) + strings.Repeat("]", 100000) + `}`, jsonType},
-	{"JSON 본문이 비면", ``, jsonType},
-	{"JSON 본문이 UTF-8이 아니면", "{\"method\":\"password\",\"x\":\"\xff\"}", jsonType},
-	{"JSON 수가 float64 범위를 넘으면", `{"method":"password","x":1e400}`, jsonType},
-	{"JSON에 NaN이 있으면", `{"method":"password","x":NaN}`, jsonType},
-	{"폼에 traits 필드가 있으면", "method=password&traits=%7B%22email%22%3A%22a%40example.com%22%7D", formType},
-	{"폼에 대문자 TRAITS 필드가 있으면", "method=password&TRAITS=%7B%7D", formType},
-	{"폼에 퍼센트 인코딩한 traits 필드가 있으면", "method=password&%74raits=%7B%7D", formType},
-	{"폼에 값 없는 traits 필드가 있으면", "method=password&traits", formType},
-	{"폼 키가 겹치면", "method=password&method=password", formType},
-	{"폼 키가 대소문자만 달리 겹치면", "method=password&Method=password", formType},
-	{"폼 본문이 UTF-8이 아니면", "method=password&x=\xff", formType},
-	{"폼에 잘못된 퍼센트 인코딩이 있으면", "method=password&x=%zz", formType},
-	{"폼에 세미콜론이 있으면", "method=password;x=1", formType},
-	{"multipart 본문이면", "--b0\r\nContent-Disposition: form-data; name=\"method\"\r\n\r\npassword\r\n--b0--\r\n", multipartType},
-	{"Content-Type이 text/plain이면", `{"method":"password"}`, "text/plain"},
-	{"Content-Type이 application/octet-stream이면", `{"method":"password"}`, "application/octet-stream"},
-	{"Content-Type이 없으면", `{"method":"password"}`, ""},
-	{"Content-Type이 +json 접미사 타입이면", `{"method":"password"}`, "application/merge-patch+json"},
-	{"Content-Type에 미디어 타입이 둘이면", `{"method":"password"}`, "application/json, application/x-www-form-urlencoded"},
+// 제출 경로마다 시험 본문에 쓰는 method.
+var testMethods = map[string]string{
+	layout.LoginSubmitPath:        "password",
+	layout.RegistrationSubmitPath: "password",
+	layout.SettingsSubmitPath:     "profile",
+	layout.VerificationSubmitPath: "code",
+	layout.RecoverySubmitPath:     "code",
 }
 
-var acceptedBodies = []struct{ name, body, contentType string }{
-	{"JSON traits가 객체면", `{"method":"password","traits":{"email":"a@example.com","name":"A"}}`, jsonType},
-	{"JSON에 traits가 없으면", `{"method":"code","email":"a@example.com"}`, jsonType},
-	{"JSON Content-Type에 charset이 있으면", `{"method":"password"}`, "application/json; charset=utf-8"},
-	{"JSON Content-Type이 대소문자가 섞이고 앞뒤에 공백이 있으면", `{"method":"password"}`, " Application/JSON "},
-	{"JSON Content-Type의 매개변수를 읽을 수 없어도", `{"method":"password"}`, "application/json; charset"},
-	{"JSON 객체 안 키에 점이 있어도", `{"method":"password","traits":{"a.b":"c"}}`, jsonType},
-	{"JSON에 짝 없는 서로게이트 이스케이프가 있어도", `{"method":"password","x":"\ud800"}`, jsonType},
-	{"폼에 traits.email 필드가 있으면", "method=password&traits.email=a%40example.com&traits.name=A", formType},
-	{"폼 Content-Type에 charset이 있으면", "method=code&email=a%40example.com", "application/x-www-form-urlencoded; charset=UTF-8"},
-	{"폼 Content-Type이 대소문자가 섞여 있으면", "method=password", "Application/X-WWW-Form-Urlencoded"},
-	{"폼 본문이 비면", "", formType},
-	{"폼에 빈 조각이 있어도", "&method=password&&", formType},
-}
-
-func TestReadableBody(t *testing.T) {
-	for _, b := range refusedBodies {
-		t.Run(b.name+" 읽을 수 없는 본문이다", func(t *testing.T) {
-			require.False(t, readableBody(b.contentType, []byte(b.body)), "읽을 수 있다고 함: %q %q", b.contentType, b.body)
-		})
-	}
-	for _, b := range acceptedBodies {
-		t.Run(b.name+" 읽을 수 있는 본문이다", func(t *testing.T) {
-			require.True(t, readableBody(b.contentType, []byte(b.body)), "읽을 수 없다고 함: %q %q", b.contentType, b.body)
-		})
-	}
+// read는 제출 경로 path의 본문 body를 읽은 제출이다. 읽지 못하면 테스트가 실패한다.
+func read(t *testing.T, path, contentType, body string) *submission {
+	t.Helper()
+	sub, err := readSubmission(path, contentType, []byte(body))
+	require.NoError(t, err, "%s %q", path, body)
+	return sub
 }
 
 // 제출 경로와 식별자 자리. 폼 키는 점으로 이은 경로다.
@@ -88,12 +38,18 @@ var identifierFields = []struct {
 	{layout.RecoverySubmitPath, []string{"email"}},
 }
 
-// jsonWith는 keys 자리에 JSON 값 value를 둔 본문이다.
-func jsonWith(keys []string, value string) string {
+// jsonWith는 path의 method와 keys 자리에 JSON 값 value를 둔 본문이다.
+func jsonWith(path string, keys []string, value string) string {
+	method := `{"method":"` + testMethods[path] + `","`
 	if len(keys) == 1 {
-		return `{"method":"password","` + keys[0] + `":` + value + `}`
+		return method + keys[0] + `":` + value + `}`
 	}
-	return `{"method":"password","` + keys[0] + `":{"` + keys[1] + `":` + value + `}}`
+	return method + keys[0] + `":{"` + keys[1] + `":` + value + `}}`
+}
+
+// formWith는 path의 method와 field 필드에 퍼센트 인코딩한 값 value를 둔 폼 본문이다.
+func formWith(path, field, value string) string {
+	return "method=" + testMethods[path] + "&" + field + "=" + value
 }
 
 func TestIdentifierRefusedNonASCII(t *testing.T) {
@@ -110,12 +66,12 @@ func TestIdentifierRefusedNonASCII(t *testing.T) {
 		field := strings.Join(f.keys, ".")
 		for name, value := range nonASCII {
 			t.Run(f.path+" JSON "+field+"에 "+name+"가 있으면 거절한다", func(t *testing.T) {
-				body := jsonWith(f.keys, `"`+value+`"`)
-				require.True(t, identifierRefused(f.path, jsonType, []byte(body)), "넘김: %s", body)
+				body := jsonWith(f.path, f.keys, `"`+value+`"`)
+				require.True(t, identifierRefused(f.path, read(t, f.path, jsonType, body)), "넘김: %s", body)
 			})
 			t.Run(f.path+" 폼 "+field+"에 "+name+"가 있으면 거절한다", func(t *testing.T) {
-				body := "method=password&" + field + "=" + strings.ReplaceAll(value, "@", "%40")
-				require.True(t, identifierRefused(f.path, formType, []byte(body)), "넘김: %s", body)
+				body := formWith(f.path, field, strings.ReplaceAll(value, "@", "%40"))
+				require.True(t, identifierRefused(f.path, read(t, f.path, formType, body)), "넘김: %s", body)
 			})
 		}
 	}
@@ -125,10 +81,12 @@ func TestIdentifierRefusedSurrogate(t *testing.T) {
 	for _, f := range identifierFields {
 		field := strings.Join(f.keys, ".")
 		t.Run(f.path+" JSON "+field+"에 짝 없는 서로게이트 이스케이프가 있으면 거절한다", func(t *testing.T) {
-			require.True(t, identifierRefused(f.path, jsonType, []byte(jsonWith(f.keys, `"member\ud800@example.com"`))), "넘김")
+			sub := read(t, f.path, jsonType, jsonWith(f.path, f.keys, `"member\ud800@example.com"`))
+			require.True(t, identifierRefused(f.path, sub), "넘김")
 		})
 		t.Run(f.path+" 폼 "+field+"에 서로게이트를 UTF-8로 인코딩한 값이 있으면 거절한다", func(t *testing.T) {
-			require.True(t, identifierRefused(f.path, formType, []byte(field+"=member%ED%A0%80%40example.com")), "넘김")
+			sub := read(t, f.path, formType, formWith(f.path, field, "member%ED%A0%80%40example.com"))
+			require.True(t, identifierRefused(f.path, sub), "넘김")
 		})
 	}
 }
@@ -138,15 +96,17 @@ func TestIdentifierRefusedPassed(t *testing.T) {
 		field := strings.Join(f.keys, ".")
 		for _, value := range []string{"member@example.com", "\tMember@Example.COM \n", "x+tag@sub.example.com", ""} {
 			t.Run(f.path+" "+field+"이 ASCII "+value+"면 넘긴다", func(t *testing.T) {
-				require.False(t, identifierRefused(f.path, jsonType, []byte(jsonWith(f.keys, `"`+strings.NewReplacer("\t", `\t`, "\n", `\n`).Replace(value)+`"`))), "JSON을 거절함")
-				require.False(t, identifierRefused(f.path, formType, []byte("method=password&"+field+"="+value)), "폼을 거절함")
+				escaped := strings.NewReplacer("\t", `\t`, "\n", `\n`).Replace(value)
+				require.False(t, identifierRefused(f.path, read(t, f.path, jsonType, jsonWith(f.path, f.keys, `"`+escaped+`"`))), "JSON을 거절함")
+				require.False(t, identifierRefused(f.path, read(t, f.path, formType, formWith(f.path, field, value))), "폼을 거절함")
 			})
 		}
-		for _, value := range []string{`123`, `true`, `null`, `["mémber@example.com"]`, `{"address":"mémber@example.com"}`} {
-			t.Run(f.path+" JSON "+field+"이 문자열이 아닌 "+value+"면 넘긴다", func(t *testing.T) {
-				require.False(t, identifierRefused(f.path, jsonType, []byte(jsonWith(f.keys, value))), "거절함")
-			})
-		}
+	}
+	for _, value := range []string{`123`, `true`, `null`, `["mémber@example.com"]`, `{"address":"mémber@example.com"}`} {
+		t.Run("가입 JSON traits.email이 문자열이 아닌 "+value+"면 넘긴다", func(t *testing.T) {
+			path := layout.RegistrationSubmitPath
+			require.False(t, identifierRefused(path, read(t, path, jsonType, jsonWith(path, []string{"traits", "email"}, value))), "거절함")
+		})
 	}
 }
 
@@ -155,28 +115,26 @@ func TestIdentifierRefusedKeys(t *testing.T) {
 		name, path, contentType, body string
 		refused                       bool
 	}{
-		{"로그인 JSON 식별자 키가 대문자여도 식별자로 보고 거절한다", layout.LoginSubmitPath, jsonType, `{"IDENTIFIER":"mémber@example.com"}`, true},
-		{"로그인 JSON 식별자 키의 s를 ſ로 써도 식별자로 보고 거절한다", layout.LoginSubmitPath, jsonType, `{"paſsword_identifier":"mémber@example.com"}`, true},
-		{"로그인 JSON 식별자 키의 ss를 ß로 써도 식별자로 보고 거절한다", layout.LoginSubmitPath, jsonType, `{"paßword_identifier":"mémber@example.com"}`, true},
-		{"로그인 JSON 식별자 키의 fi를 합자 ﬁ로 써도 식별자로 보고 거절한다", layout.LoginSubmitPath, jsonType, `{"identiﬁer":"mémber@example.com"}`, true},
-		{"로그인 폼 식별자 키가 대문자여도 식별자로 보고 거절한다", layout.LoginSubmitPath, formType, "Identifier=m%C3%A9mber", true},
-		{"로그인 폼 식별자 키의 s를 ſ로 쓰면 식별자로 보지 않는다", layout.LoginSubmitPath, formType, "pa%C5%BFsword_identifier=m%C3%A9mber", false},
-		{"가입 JSON traits·email 키가 대문자여도 식별자로 보고 거절한다", layout.RegistrationSubmitPath, jsonType, `{"Traits":{"EMAIL":"mémber@example.com"}}`, true},
-		{"가입 폼 traits.email 키가 대문자여도 식별자로 보고 거절한다", layout.RegistrationSubmitPath, formType, "TRAITS.Email=m%C3%A9mber", true},
-		{"로그인 식별자가 identifier와 password_identifier 둘이면 거절하지 않는다", layout.LoginSubmitPath, jsonType, `{"identifier":"mémber@example.com","password_identifier":"mémber@example.com"}`, false},
-		{"로그인 폼 식별자가 identifier와 password_identifier 둘이면 거절하지 않는다", layout.LoginSubmitPath, formType, "identifier=m%C3%A9mber&password_identifier=m%C3%A9mber", false},
-		{"가입 폼 traits.email이 두 번 오면 거절하지 않는다", layout.RegistrationSubmitPath, formType, "traits.email=m%C3%A9mber&traits.email=m%C3%A9mber", false},
-		{"가입 JSON 최상위 email은 식별자가 아니다", layout.RegistrationSubmitPath, jsonType, `{"email":"mémber@example.com"}`, false},
+		{"로그인 JSON 식별자 키가 대문자여도 식별자로 보고 거절한다", layout.LoginSubmitPath, jsonType, `{"method":"password","IDENTIFIER":"mémber@example.com"}`, true},
+		{"로그인 JSON 식별자 키의 s를 ſ로 써도 식별자로 보고 거절한다", layout.LoginSubmitPath, jsonType, `{"method":"password","paſsword_identifier":"mémber@example.com"}`, true},
+		{"로그인 폼 식별자 키가 대문자여도 식별자로 보고 거절한다", layout.LoginSubmitPath, formType, "method=password&Identifier=m%C3%A9mber", true},
+		{"로그인 폼 식별자 키의 s를 ſ로 써도 식별자로 보고 거절한다", layout.LoginSubmitPath, formType, "method=password&pa%C5%BFsword_identifier=m%C3%A9mber", true},
+		{"가입 JSON traits·email 키가 대문자여도 식별자로 보고 거절한다", layout.RegistrationSubmitPath, jsonType, `{"method":"password","Traits":{"EMAIL":"mémber@example.com"}}`, true},
+		{"가입 폼 traits.email 키가 대문자여도 식별자로 보고 거절한다", layout.RegistrationSubmitPath, formType, "method=password&TRAITS.Email=m%C3%A9mber", true},
+		{"로그인 식별자가 identifier와 password_identifier 둘이면 거절하지 않는다", layout.LoginSubmitPath, jsonType, `{"method":"password","identifier":"mémber@example.com","password_identifier":"mémber@example.com"}`, false},
+		{"로그인 폼 식별자가 identifier와 password_identifier 둘이면 거절하지 않는다", layout.LoginSubmitPath, formType, "method=password&identifier=m%C3%A9mber&password_identifier=m%C3%A9mber", false},
 		{"가입 JSON traits가 없으면 거절하지 않는다", layout.RegistrationSubmitPath, jsonType, `{"method":"password"}`, false},
-		{"로그인 JSON email은 식별자가 아니다", layout.LoginSubmitPath, jsonType, `{"email":"mémber@example.com"}`, false},
-		{"설정 제출의 식별자 모양 값은 보지 않는다", layout.SettingsSubmitPath, jsonType, `{"traits":{"email":"mémber@example.com"}}`, false},
-		{"검사하지 않는 경로는 보지 않는다", "/self-service/login/api", jsonType, `{"identifier":"mémber@example.com"}`, false},
+		{"설정 제출의 식별자 모양 값은 보지 않는다", layout.SettingsSubmitPath, jsonType, `{"method":"profile","traits":{"email":"mémber@example.com"}}`, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			require.Equal(t, c.refused, identifierRefused(c.path, c.contentType, []byte(c.body)))
+			require.Equal(t, c.refused, identifierRefused(c.path, read(t, c.path, c.contentType, c.body)))
 		})
 	}
+	t.Run("검사하지 않는 경로는 보지 않는다", func(t *testing.T) {
+		sub := read(t, layout.LoginSubmitPath, jsonType, `{"method":"password","identifier":"mémber@example.com"}`)
+		require.False(t, identifierRefused("/self-service/login/api", sub))
+	})
 }
 
 func TestNormalizeIdentifier(t *testing.T) {
@@ -194,61 +152,107 @@ func TestNormalizeIdentifier(t *testing.T) {
 }
 
 func TestIdentifierKey(t *testing.T) {
-	login := func(contentType, body string) (string, bool) {
-		return identifierKey(&request{method: "POST", submitPath: "/self-service/login", contentType: contentType, clientIP: "203.0.113.1"}, []byte(body))
+	key := func(method, path, ip, contentType, body string) (string, bool) {
+		sub := read(t, path, contentType, body)
+		return identifierKey(&request{method: method, submitPath: path, contentType: contentType, clientIP: ip, submission: sub})
 	}
-	plain, _ := login(jsonType, `{"identifier":"info@mail.test"}`)
+	login := func(contentType, body string) (string, bool) {
+		return key("POST", layout.LoginSubmitPath, "203.0.113.1", contentType, body)
+	}
+	plain, _ := login(jsonType, `{"method":"password","identifier":"info@mail.test"}`)
 	t.Run("키에는 식별자 대신 해시가 들어간다", func(t *testing.T) {
 		require.NotContains(t, plain, "info")
 		require.NotContains(t, plain, "mail.test")
 		require.True(t, strings.HasPrefix(plain, "POST 203.0.113.1 "), "키: %q", plain)
 	})
 	same := []struct{ name, contentType, body string }{
-		{"대문자 식별자", jsonType, `{"identifier":"INFO@MAIL.TEST"}`},
-		{"앞뒤 공백이 있는 식별자", jsonType, `{"identifier":"\t info@mail.test \n"}`},
-		{"password_identifier", jsonType, `{"password_identifier":"Info@Mail.Test"}`},
-		{"폼의 대문자 키", formType, "Identifier=info%40mail.test"},
+		{"대문자 식별자", jsonType, `{"method":"password","identifier":"INFO@MAIL.TEST"}`},
+		{"앞뒤 공백이 있는 식별자", jsonType, `{"method":"password","identifier":"\t info@mail.test \n"}`},
+		{"password_identifier", jsonType, `{"method":"password","password_identifier":"Info@Mail.Test"}`},
+		{"폼의 대문자 키", formType, "method=password&Identifier=info%40mail.test"},
 	}
 	for _, c := range same {
 		t.Run(c.name+"는 같은 키다", func(t *testing.T) {
-			key, ok := login(c.contentType, c.body)
+			got, ok := login(c.contentType, c.body)
 			require.True(t, ok)
-			require.Equal(t, plain, key)
+			require.Equal(t, plain, got)
 		})
 	}
-	blank, _ := login(jsonType, `{"identifier":""}`)
+	blank, _ := login(jsonType, `{"method":"password","identifier":""}`)
 	oneSlot := []struct{ name, contentType, body string }{
-		{"식별자가 둘", jsonType, `{"identifier":"a@example.com","password_identifier":"b@example.com"}`},
-		{"폼 식별자가 둘", formType, "identifier=a&password_identifier=b"},
-		{"ſ로 쓴 식별자 키까지 식별자가 둘", jsonType, `{"identifier":"a@example.com","paſſword_identifier":"b@example.com"}`},
-		{"수 식별자", jsonType, `{"identifier":123}`},
-		{"배열 식별자", jsonType, `{"identifier":["a@example.com"]}`},
-		{"객체 식별자", jsonType, `{"identifier":{"address":"a@example.com"}}`},
+		{"식별자가 둘", jsonType, `{"method":"password","identifier":"a@example.com","password_identifier":"b@example.com"}`},
+		{"폼 식별자가 둘", formType, "method=password&identifier=a&password_identifier=b"},
+		{"ſ로 쓴 식별자 키까지 식별자가 둘", jsonType, `{"method":"password","identifier":"a@example.com","paſſword_identifier":"b@example.com"}`},
 	}
 	for _, c := range oneSlot {
 		t.Run(c.name+"는 빈 식별자와 같은 한 칸으로 센다", func(t *testing.T) {
-			key, ok := login(c.contentType, c.body)
+			got, ok := login(c.contentType, c.body)
 			require.True(t, ok)
-			require.Equal(t, blank, key)
-			require.NotEqual(t, plain, key)
+			require.Equal(t, blank, got)
+			require.NotEqual(t, plain, got)
 		})
 	}
-	for _, body := range []string{`{"method":"password"}`, `{"identifier":null}`} {
+}
+
+func TestIdentifierKeyNotCounted(t *testing.T) {
+	key := func(method, path, ip, contentType, body string) (string, bool) {
+		sub := read(t, path, contentType, body)
+		return identifierKey(&request{method: method, submitPath: path, contentType: contentType, clientIP: ip, submission: sub})
+	}
+	login := func(contentType, body string) (string, bool) {
+		return key("POST", layout.LoginSubmitPath, "203.0.113.1", contentType, body)
+	}
+	t.Run("가입 traits.email이 문자열이 아니면 빈 식별자와 같은 한 칸으로 센다", func(t *testing.T) {
+		number, ok := key("POST", layout.RegistrationSubmitPath, "203.0.113.1", jsonType, `{"method":"password","traits":{"email":123}}`)
+		require.True(t, ok)
+		empty, _ := key("POST", layout.RegistrationSubmitPath, "203.0.113.1", jsonType, `{"method":"password","traits":{"email":""}}`)
+		require.Equal(t, empty, number)
+	})
+	for _, body := range []string{`{"method":"password"}`, `{"method":"password","password":"x"}`} {
 		t.Run(body+"는 식별자로 세지 않는다", func(t *testing.T) {
 			_, ok := login(jsonType, body)
 			require.False(t, ok, "셈")
 		})
 	}
+	t.Run("가입 traits.email이 null이면 식별자로 세지 않는다", func(t *testing.T) {
+		_, ok := key("POST", layout.RegistrationSubmitPath, "203.0.113.1", jsonType, `{"method":"password","traits":{"email":null}}`)
+		require.False(t, ok, "셈")
+	})
+}
+
+func TestIdentifierKeyScope(t *testing.T) {
+	key := func(method, path, ip, contentType, body string) (string, bool) {
+		sub := read(t, path, contentType, body)
+		return identifierKey(&request{method: method, submitPath: path, contentType: contentType, clientIP: ip, submission: sub})
+	}
+	plain, _ := key("POST", layout.LoginSubmitPath, "203.0.113.1", jsonType, `{"method":"password","identifier":"info@mail.test"}`)
 	t.Run("같은 식별자라도 제출 경로·메서드·IP가 다르면 다른 키다", func(t *testing.T) {
-		recovery, _ := identifierKey(&request{method: "POST", submitPath: "/self-service/recovery", contentType: jsonType, clientIP: "203.0.113.1"}, []byte(`{"email":"info@mail.test"}`))
-		put, _ := identifierKey(&request{method: "PUT", submitPath: "/self-service/login", contentType: jsonType, clientIP: "203.0.113.1"}, []byte(`{"identifier":"info@mail.test"}`))
-		other, _ := identifierKey(&request{method: "POST", submitPath: "/self-service/login", contentType: jsonType, clientIP: "203.0.113.2"}, []byte(`{"identifier":"info@mail.test"}`))
+		recovery, _ := key("POST", layout.RecoverySubmitPath, "203.0.113.1", jsonType, `{"method":"code","email":"info@mail.test"}`)
+		put, _ := key("PUT", layout.LoginSubmitPath, "203.0.113.1", jsonType, `{"method":"password","identifier":"info@mail.test"}`)
+		other, _ := key("POST", layout.LoginSubmitPath, "203.0.113.2", jsonType, `{"method":"password","identifier":"info@mail.test"}`)
 		require.NotEqual(t, plain, recovery, "복구 제출")
 		require.NotEqual(t, plain, put, "PUT")
 		require.NotEqual(t, plain, other, "다른 IP")
 	})
 	t.Run("설정 제출은 식별자로 세지 않는다", func(t *testing.T) {
-		_, ok := identifierKey(&request{method: "POST", submitPath: "/self-service/settings", contentType: jsonType}, []byte(`{"traits":{"email":"a@b.c"}}`))
+		_, ok := key("POST", layout.SettingsSubmitPath, "203.0.113.1", jsonType, `{"method":"profile","traits":{"email":"a@b.c"}}`)
 		require.False(t, ok, "셈")
 	})
+}
+
+func TestIdentifierNotString(t *testing.T) {
+	for _, f := range identifierFields {
+		if f.path == layout.RegistrationSubmitPath {
+			continue // traits는 내용을 보지 않고 넘기는 객체다(TestIdentifierRefusedPassed)
+		}
+		for _, value := range []string{`123`, `true`, `null`, `["a@example.com"]`, `{"address":"a@example.com"}`} {
+			t.Run(f.path+" JSON "+f.keys[0]+"이 문자열이 아닌 "+value+"면 형식 오류로 읽지 않는다", func(t *testing.T) {
+				_, err := readSubmission(f.path, jsonType, []byte(jsonWith(f.path, f.keys, value)))
+				var wrong *wrongTypeError
+				require.ErrorAs(t, err, &wrong)
+				require.Equal(t, f.keys[0], wrong.name)
+				require.Equal(t, "문자열", wrong.want)
+			})
+		}
+	}
 }

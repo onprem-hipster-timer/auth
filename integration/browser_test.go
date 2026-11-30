@@ -131,6 +131,20 @@ func (f browserFlow) submitJSON(t *testing.T, b *browser, header http.Header, fi
 	return b.do(t, "POST", f.Action, h, string(data))
 }
 
+// submitForm은 b로 플로우의 ui.action에 values와 csrf_token을 담은 폼 본문을 header와 함께 POST한다.
+func (f browserFlow) submitForm(t *testing.T, b *browser, header http.Header, values url.Values) reply {
+	t.Helper()
+	body := url.Values{"csrf_token": {f.CSRF}}
+	for k, v := range values {
+		body[k] = v
+	}
+	h := http.Header{"Content-Type": {"application/x-www-form-urlencoded"}, "Accept": {"application/json"}}
+	for k, v := range header {
+		h[k] = v
+	}
+	return b.do(t, "POST", f.Action, h, body.Encode())
+}
+
 // locationChange는 resp가 422 browser_location_change_required 응답이면 그 redirect_browser_to다.
 func locationChange(t *testing.T, resp reply) string {
 	t.Helper()

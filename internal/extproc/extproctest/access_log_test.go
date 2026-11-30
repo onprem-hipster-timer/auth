@@ -62,7 +62,12 @@ const (
 // 본문 단계의 답을 돌려준다(본문을 받지 않는 요청이면 nil).
 func answer(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, method, path, status, body string) *extprocv3.ProcessingResponse {
 	t.Helper()
-	resp := exchange(t, stream, fromIP(method, path, formType, "203.0.113.9", true))
+	var resp *extprocv3.ProcessingResponse
+	if method == "GET" {
+		resp = exchange(t, stream, fromIP(method, path, formType, "203.0.113.9", true))
+	} else {
+		resp = submitForm(t, stream, method, path, "203.0.113.9")
+	}
 	mode := resp.GetModeOverride()
 	require.NotNil(t, resp.GetRequestHeaders(), "넘기지 않음: %v", resp)
 	if mode.GetResponseHeaderMode() != extprocconfigv3.ProcessingMode_SEND {
@@ -146,7 +151,7 @@ func TestProcessAccessRecordNotLogged(t *testing.T) {
 	t.Run("버퍼 한도를 넘어 일부만 온 200 로그인 응답 본문은 기록을 남기지 않고 바꾸지 않는다", func(t *testing.T) {
 		out := &syncBuffer{}
 		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, AccessLog: out, ClientIPHeader: testClientIPHeader})()
-		exchange(t, stream, fromIP("POST", "/identity/self-service/login?flow=a", formType, "203.0.113.9", true))
+		submitForm(t, stream, "POST", "/identity/self-service/login?flow=a", "203.0.113.9")
 		exchange(t, stream, responseHeaders("200"))
 		resp := exchange(t, stream, responseBody(loginResponse, false))
 		require.NotNil(t, resp.GetResponseBody(), "응답 %v", resp)
@@ -161,7 +166,7 @@ func TestProcessAccessRecordMode(t *testing.T) {
 		endOfStream             bool
 		requestBody             extprocconfigv3.ProcessingMode_BodySendMode
 	}{
-		{"본문 없는 로그인 POST는", "/identity/self-service/login?flow=a", formType, true, extprocconfigv3.ProcessingMode_NONE},
+		{"본문을 모아 받는 로그인 POST는 요청 헤더 단계에서", "/identity/self-service/login?flow=a", formType, false, extprocconfigv3.ProcessingMode_BUFFERED},
 		{"본문을 모아 받는 가입 POST도 요청 헤더 단계에서", "/identity/self-service/registration?flow=a", jsonType, false, extprocconfigv3.ProcessingMode_BUFFERED},
 	} {
 		t.Run(c.name+" 응답 헤더를 받고 응답 본문을 버퍼 한도까지 모아 받는다", func(t *testing.T) {
@@ -171,6 +176,12 @@ func TestProcessAccessRecordMode(t *testing.T) {
 			require.Equal(t, extprocconfigv3.ProcessingMode_BUFFERED_PARTIAL, mode.GetResponseBodyMode(), "처리 모드 %v", mode)
 		})
 	}
+	t.Run("본문 없는 로그인 POST는 요청 헤더 단계에서 400 invalid_request_body로 답하고 접근 기록을 남기지 않는다", func(t *testing.T) {
+		out := &syncBuffer{}
+		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, AccessLog: out, ClientIPHeader: testClientIPHeader})()
+		assertUnreadableBody(t, exchange(t, stream, fromIP("POST", "/identity/self-service/login?flow=a", formType, "203.0.113.9", true)))
+		require.Empty(t, out.lines(t))
+	})
 }
 
 // handOffBody는 브라우저 로그인 플로우가 Hydra의 로그인 요청을 수락한 뒤 Kratos가 답하는 422 본문이다.
@@ -186,7 +197,7 @@ var handOffSetCookies = []string{
 // answerWithCookies는 로그인 POST를 넘긴 뒤 Kratos가 status, setCookies, body로 답한 것처럼 응답 헤더·본문을 보내고 본문 단계의 답을 돌려준다.
 func answerWithCookies(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, status string, setCookies []string, body string) *extprocv3.ProcessingResponse {
 	t.Helper()
-	exchange(t, stream, fromIP("POST", "/identity/self-service/login?flow=a", formType, "203.0.113.9", true))
+	submitForm(t, stream, "POST", "/identity/self-service/login?flow=a", "203.0.113.9")
 	pairs := []string{":status", status}
 	for _, c := range setCookies {
 		pairs = append(pairs, "set-cookie", c)

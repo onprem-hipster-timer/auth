@@ -37,7 +37,6 @@ linters:
             - github.com/onprem-hipster-timer/auth
             - github.com/envoyproxy/go-control-plane/envoy
             - golang.org/x/net
-            - golang.org/x/text
             - google.golang.org/grpc
             - google.golang.org/protobuf
             - github.com/stretchr/testify

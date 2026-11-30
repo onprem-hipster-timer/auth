@@ -3,7 +3,7 @@
 | 순서 | 단계 | 대상 요청과 처리 | 거부 응답 | 관련 환경 변수 |
 | --- | --- | --- | --- | --- |
 | 1 | IP별 요청 제한 | `/identity/` 하위 요청 중 셀프서비스 제출 경로의 GET 요청과, 설정 변경을 제외한 POST·PUT·PATCH·DELETE 요청. 메서드와 클라이언트 IP 단위로 집계한다. 이 단계를 통과한 요청만 집계하며, 이후 단계에서 거부된 요청도 집계에 포함된다 | 429 | `RATE_LIMIT_ENABLED` |
-| 2 | 본문 형식 | 셀프서비스 제출 경로의 GET 이외 요청. 본문을 JSON 객체나 폼으로 해석할 수 없거나, 대소문자만 다른 키가 중복되거나, traits가 객체가 아니면 거부한다 | 400 `invalid_request_body` | 없음(항상 적용) |
+| 2 | 본문 형식 | 셀프서비스 제출 경로의 GET 이외 요청. 본문을 JSON 객체나 폼으로 해석할 수 없거나, 대소문자만 다른 키가 중복되거나, traits가 객체가 아니면 거부한다. method가 없거나 문자열이 아니거나 Kratos API 명세에서 그 경로에 정의되지 않은 값이면 거부한다(설정 변경은 설정 변경 세션 단계에서 거부한다). method가 정의하지 않은 최상위 필드가 있거나, JSON 값의 형식(문자열, 불리언, 객체)이 정의와 다르거나 null이면 거부하고, 경로·method·필드 이름을 로그에 남긴다. 필드 이름은 대소문자 구분 없이 맞추고 정의된 이름으로 바꾼다 | 400 `invalid_request_body` | 없음(항상 적용) |
 | 3 | 식별자 문자 | 로그인, 회원 가입, 이메일 인증, 계정 복구의 GET 이외 요청. 식별자에 ASCII가 아닌 문자가 있으면 거부한다 | 400 `invalid_identifier` | 없음(항상 적용) |
 | 4 | 식별자별 요청 제한 | 로그인, 회원 가입, 이메일 인증, 계정 복구의 POST·PUT·PATCH·DELETE 요청. 메서드, 클라이언트 IP, 제출 경로, 식별자(앞뒤 공백을 제거하고 소문자로 변환한 값) 단위로 집계한다. 이 단계를 통과한 요청만 집계하며, 이후 단계에서 거부된 요청도 집계에 포함된다 | 429 | `RATE_LIMIT_ENABLED` |
 | 5 | 쿼리 문자열 | 셀프서비스 제출 경로의 모든 요청. 쿼리 문자열에 flow 이외의 키가 있으면 거부한다(이메일 인증의 GET 요청은 code도 허용) | 400 `invalid_request_body` | 없음(항상 적용) |
@@ -12,4 +12,4 @@
 | 8 | 설정 변경 요청 제한 | 앞 단계를 통과한 설정 변경의 POST·PUT·PATCH·DELETE 요청. 메서드와 세션의 identity(identity id가 없으면 클라이언트 IP) 단위로 집계한다. 이 단계를 통과한 요청만 집계하며, 이후 단계에서 거부된 요청도 집계에 포함된다 | 429 | `RATE_LIMIT_ENABLED` |
 | 9 | Turnstile | 앞 단계에서 게스트 요청으로 분류된 로그인, 설정 변경 요청. X-Turnstile-Token이 없거나, 최대 길이를 초과하거나, 검증에 실패하거나, 이미 사용된 토큰이면 guest_verification_failed로 응답한다. Turnstile에 연결할 수 없거나 응답을 해석할 수 없으면 guest_verification_unavailable로 응답한다 | 403 `guest_verification_failed`, 503 `guest_verification_unavailable` | `GUEST_ENABLED` |
 | 10 | 게스트 주소 | 이메일 인증, 계정 복구의 GET 이외 요청. email이 @guest.invalid 주소이면 거부한다(게스트 기능 비활성화 시에도 적용) | 400 `address_not_accepted` | 없음(항상 적용) |
-| 11 | 소셜 로그인 | 회원 가입, 로그인의 GET 이외 요청. method가 oidc이면 본문에서 traits.email을 제거하고 전달한다. 본문을 수정할 수 없으면 거부한다 | 400 `invalid_request_body` | 없음(항상 적용) |
+| 11 | 소셜 로그인 | 회원 가입, 로그인의 GET 이외 요청. method가 oidc이면 traits.email을 제거하고 전달한다 |  | 없음(항상 적용) |

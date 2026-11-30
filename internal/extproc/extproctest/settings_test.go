@@ -102,12 +102,30 @@ func TestProcessSettingsMethod(t *testing.T) {
 		`{"method":"oidc","unlink":"example"}`,
 		`{"method":"totp","totp_code":"123456"}`,
 		`{"password":"no-method"}`,
-		`{"Method":"password","password":"x"}`,
 		`{"method":["password"]}`,
+		`{"method":"Password","password":"x"}`,
+		`{"method":"unknown","password":"x"}`,
 	}
 	for _, body := range otherMethods {
 		t.Run("메일 복구 세션이어도 "+body+" 제출은 whoami를 묻지 않고 403으로 답한다", func(t *testing.T) {
 			assertRefusedBeforeWhoami(t, map[string]string{"st": recoverySession}, "st", body)
+		})
+	}
+	t.Run("메일 복구 세션의 Method 키 비밀번호 변경은 method 키로 바꾼 본문을 넘긴다", func(t *testing.T) {
+		kratos := &fakeWhoami{sessions: map[string]string{"st": recoverySession}}
+		resp := settingsSubmit(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, "st", `{"Method":"password","password":"x"}`)
+		require.Equal(t, `{"method":"password","password":"x"}`, string(resp.GetRequestBody().GetResponse().GetBodyMutation().GetBody()), "응답 %v", resp)
+		require.Len(t, kratos.calls(), 1, "whoami 요청")
+	})
+	for _, c := range []struct{ name, body string }{
+		{"method 키가 대소문자만 달리 겹치는 설정 제출은", `{"method":"profile","Method":"password"}`},
+		{"메일 복구 세션의 비밀번호 변경에 password 메서드가 정의하지 않은 필드가 있으면", `{"method":"password","password":"x","traits":{}}`},
+		{"메일 복구 세션의 비밀번호 변경의 password가 수이면", `{"method":"password","password":1}`},
+	} {
+		t.Run(c.name+" whoami를 묻지 않고 400 invalid_request_body로 답한다", func(t *testing.T) {
+			kratos := &fakeWhoami{sessions: map[string]string{"st": recoverySession}}
+			assertUnreadableBody(t, settingsSubmit(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, "st", c.body))
+			require.Empty(t, kratos.calls(), "whoami 요청")
 		})
 	}
 }

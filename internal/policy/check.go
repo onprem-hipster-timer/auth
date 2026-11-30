@@ -2,6 +2,8 @@ package policy
 
 import (
 	"context"
+	"errors"
+	"log"
 	"net/http"
 
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
@@ -52,7 +54,7 @@ type CheckStep struct {
 	Requests  string
 	Responses []Response
 	Setting   *envvar.Var
-	refuse    func(rules *Rules, ctx context.Context, r *request, body *[]byte) *Refusal
+	refuse    func(rules *Rules, ctx context.Context, r *request) *Refusal
 }
 
 // CheckSteps는 Rules.Check가 보는 순서대로 둔 단계다. Rules.Check는 처음 걸린 단계의 응답으로 답하고, 모두 지나면 본문을 넘긴다.
@@ -64,7 +66,7 @@ var CheckSteps = []CheckStep{
 			"이 단계를 통과한 요청만 집계하며, 이후 단계에서 거부된 요청도 집계에 포함된다",
 		Responses: []Response{tooManyRequests},
 		Setting:   &envvar.RateLimitEnabled,
-		refuse: func(rules *Rules, ctx context.Context, r *request, _ *[]byte) *Refusal {
+		refuse: func(rules *Rules, ctx context.Context, r *request) *Refusal {
 			if rules.Counter == nil || !counted(r) {
 				return nil
 			}
@@ -74,12 +76,22 @@ var CheckSteps = []CheckStep{
 	{
 		Name: "본문 형식",
 		Requests: "셀프서비스 제출 경로의 GET 이외 요청. 본문을 JSON 객체나 폼으로 해석할 수 없거나, " +
-			"대소문자만 다른 키가 중복되거나, traits가 객체가 아니면 거부한다",
+			"대소문자만 다른 키가 중복되거나, traits가 객체가 아니면 거부한다. " +
+			"method가 없거나 문자열이 아니거나 Kratos API 명세에서 그 경로에 정의되지 않은 값이면 거부한다" +
+			"(설정 변경은 설정 변경 세션 단계에서 거부한다). " +
+			"method가 정의하지 않은 최상위 필드가 있거나, JSON 값의 형식(문자열, 불리언, 객체)이 정의와 다르거나 null이면 거부하고, " +
+			"경로·method·필드 이름을 로그에 남긴다. 필드 이름은 대소문자 구분 없이 맞추고 정의된 이름으로 바꾼다",
 		Responses: []Response{invalidRequestBody},
-		refuse: func(_ *Rules, _ context.Context, r *request, body *[]byte) *Refusal {
-			if r.readsBody() && !readableBody(r.contentType, *body) {
+		refuse: func(_ *Rules, _ context.Context, r *request) *Refusal {
+			if !r.readsBody() {
+				return nil
+			}
+			sub, err := readSubmission(r.submitPath, r.contentType, r.body)
+			if err != nil {
+				logSubmissionRefusal(r, err)
 				return errorResponse(invalidRequestBody)
 			}
+			r.submission = sub
 			return nil
 		},
 	},
@@ -87,8 +99,8 @@ var CheckSteps = []CheckStep{
 		Name:      "식별자 문자",
 		Requests:  "로그인, 회원 가입, 이메일 인증, 계정 복구의 GET 이외 요청. 식별자에 ASCII가 아닌 문자가 있으면 거부한다",
 		Responses: []Response{invalidIdentifier},
-		refuse: func(_ *Rules, _ context.Context, r *request, body *[]byte) *Refusal {
-			if r.readsBody() && identifierRefused(r.submitPath, r.contentType, *body) {
+		refuse: func(_ *Rules, _ context.Context, r *request) *Refusal {
+			if r.readsBody() && identifierRefused(r.submitPath, r.submission) {
 				return errorResponse(invalidIdentifier)
 			}
 			return nil
@@ -101,11 +113,11 @@ var CheckSteps = []CheckStep{
 			"이 단계를 통과한 요청만 집계하며, 이후 단계에서 거부된 요청도 집계에 포함된다",
 		Responses: []Response{tooManyRequests},
 		Setting:   &envvar.RateLimitEnabled,
-		refuse: func(rules *Rules, ctx context.Context, r *request, body *[]byte) *Refusal {
+		refuse: func(rules *Rules, ctx context.Context, r *request) *Refusal {
 			if rules.Counter == nil || !submitMethods[r.method] {
 				return nil
 			}
-			if key, ok := identifierKey(r, *body); ok {
+			if key, ok := identifierKey(r); ok {
 				return rules.limitRefusal(ctx, key, rules.Limits.PerIdentifier)
 			}
 			return nil
@@ -115,7 +127,7 @@ var CheckSteps = []CheckStep{
 		Name:      "쿼리 문자열",
 		Requests:  "셀프서비스 제출 경로의 모든 요청. 쿼리 문자열에 flow 이외의 키가 있으면 거부한다(이메일 인증의 GET 요청은 code도 허용)",
 		Responses: []Response{invalidRequestBody},
-		refuse: func(_ *Rules, _ context.Context, r *request, _ *[]byte) *Refusal {
+		refuse: func(_ *Rules, _ context.Context, r *request) *Refusal {
 			if queryRefused(r.method, r.path) {
 				return errorResponse(invalidRequestBody)
 			}
@@ -128,8 +140,8 @@ var CheckSteps = []CheckStep{
 			"식별자가 @" + guestHandleDomain + " 주소이면 게스트 요청으로 분류한다",
 		Responses: []Response{invalidRequestBody},
 		Setting:   &envvar.GuestEnabled,
-		refuse: func(rules *Rules, _ context.Context, r *request, body *[]byte) *Refusal {
-			return rules.guestLoginRefusal(r, *body)
+		refuse: func(rules *Rules, _ context.Context, r *request) *Refusal {
+			return rules.guestLoginRefusal(r)
 		},
 	},
 	{
@@ -139,11 +151,11 @@ var CheckSteps = []CheckStep{
 			"게스트 세션의 profile 변경은 traits.handle이 세션의 handle과 같을 때만 허용하고, 다르면 guest_handle_immutable로 응답한다. " +
 			"게스트 세션의 요청은 게스트 요청으로 분류한다. Kratos에 연결할 수 없거나 제한 시간 안에 응답이 없는 경우에도 거부한다",
 		Responses: []Response{settingsForbidden, guestHandleImmutable, sessionUnavailable},
-		refuse: func(rules *Rules, ctx context.Context, r *request, body *[]byte) *Refusal {
+		refuse: func(rules *Rules, ctx context.Context, r *request) *Refusal {
 			if !r.settingsSubmit() {
 				return nil
 			}
-			refusal, identityID, guest := rules.settingsRefusal(ctx, r, *body)
+			refusal, identityID, guest := rules.settingsRefusal(ctx, r)
 			r.identityID, r.guest = identityID, guest
 			return refusal
 		},
@@ -155,7 +167,7 @@ var CheckSteps = []CheckStep{
 			"이 단계를 통과한 요청만 집계하며, 이후 단계에서 거부된 요청도 집계에 포함된다",
 		Responses: []Response{tooManyRequests},
 		Setting:   &envvar.RateLimitEnabled,
-		refuse: func(rules *Rules, ctx context.Context, r *request, _ *[]byte) *Refusal {
+		refuse: func(rules *Rules, ctx context.Context, r *request) *Refusal {
 			if rules.Counter == nil || !r.settingsSubmit() || !submitMethods[r.method] {
 				return nil
 			}
@@ -173,7 +185,7 @@ var CheckSteps = []CheckStep{
 			"Turnstile에 연결할 수 없거나 응답을 해석할 수 없으면 guest_verification_unavailable로 응답한다",
 		Responses: []Response{guestVerifyFailed, guestVerifyUnavailable},
 		Setting:   &envvar.GuestEnabled,
-		refuse: func(rules *Rules, ctx context.Context, r *request, _ *[]byte) *Refusal {
+		refuse: func(rules *Rules, ctx context.Context, r *request) *Refusal {
 			return rules.turnstileRefusal(ctx, r)
 		},
 	},
@@ -181,40 +193,71 @@ var CheckSteps = []CheckStep{
 		Name:      "게스트 주소",
 		Requests:  "이메일 인증, 계정 복구의 GET 이외 요청. email이 @" + guestHandleDomain + " 주소이면 거부한다(게스트 기능 비활성화 시에도 적용)",
 		Responses: []Response{addressNotAccepted},
-		refuse: func(_ *Rules, _ context.Context, r *request, body *[]byte) *Refusal {
-			if guestAddressRefused(r, *body) {
+		refuse: func(_ *Rules, _ context.Context, r *request) *Refusal {
+			if guestAddressRefused(r) {
 				return errorResponse(addressNotAccepted)
 			}
 			return nil
 		},
 	},
 	{
-		Name: "소셜 로그인",
-		Requests: "회원 가입, 로그인의 GET 이외 요청. method가 oidc이면 본문에서 traits.email을 제거하고 전달한다. " +
-			"본문을 수정할 수 없으면 거부한다",
-		Responses: []Response{invalidRequestBody},
-		refuse: func(_ *Rules, _ context.Context, r *request, body *[]byte) *Refusal {
-			if r.method == http.MethodGet || !oidcSubmitPaths[r.submitPath] {
+		Name:     "소셜 로그인",
+		Requests: "회원 가입, 로그인의 GET 이외 요청. method가 oidc이면 traits.email을 제거하고 전달한다",
+		refuse: func(_ *Rules, _ context.Context, r *request) *Refusal {
+			if r.method == http.MethodGet {
 				return nil
 			}
-			cleaned, ok := withoutOIDCEmail(r.contentType, *body)
-			if !ok {
+			if err := dropOIDCEmail(r); err != nil {
 				return errorResponse(invalidRequestBody)
 			}
-			*body = cleaned
 			return nil
 		},
 	},
 }
 
 // Check는 요청을 검사해 넘기지 않을 요청이면 거절 응답을, 넘길 요청이면 넘길 본문을 돌려준다. body는 본문을 읽는 요청
-// (Request.ReadsBody)이면 다 받은 본문이고, 본문 없이 검사하는 요청이면 nil이다(빈 본문으로 본다).
+// (Request.ReadsBody)이면 다 받은 본문이고, 본문 없이 검사하는 요청이면 nil이다(빈 본문으로 본다). 본문을 읽는 요청은
+// 읽은 제출(submission)로 다시 만든 본문을 넘긴다.
 func (rules *Rules) Check(ctx context.Context, req *Request, body []byte) (refusal *Refusal, forwarded []byte) {
-	r := newRequest(req)
+	r := newRequest(req, body)
 	for _, step := range CheckSteps {
-		if refusal := step.refuse(rules, ctx, r, &body); refusal != nil {
+		if refusal := step.refuse(rules, ctx, r); refusal != nil {
 			return refusal, nil
 		}
 	}
-	return nil, body
+	if r.submission == nil {
+		return nil, body
+	}
+	forwarded, err := r.submission.encode()
+	if err != nil {
+		return errorResponse(invalidRequestBody), nil
+	}
+	return nil, forwarded
+}
+
+// 로그에 남기는 필드 이름의 최대 바이트 수.
+const loggedFieldNameMax = 64
+
+// logSubmissionRefusal은 method나 필드 때문에 거절한 제출을 로그에 남긴다. 필드 값은 남기지 않는다.
+func logSubmissionRefusal(r *request, err error) {
+	var unknown *unknownFieldError
+	var wrong *wrongTypeError
+	switch {
+	case errors.As(err, &unknown):
+		log.Printf("%s %s 제출의 method %q가 정의하지 않은 필드 %q가 있어 거절함",
+			r.method, r.submitPath, unknown.method, loggedName(unknown.name))
+	case errors.As(err, &wrong):
+		log.Printf("%s %s 제출의 method %q에서 필드 %q의 형식이 달라 거절함(받는 형식: %s)",
+			r.method, r.submitPath, wrong.method, loggedName(wrong.name), wrong.want)
+	case errors.Is(err, errNoMethod):
+		log.Printf("%s %s 제출의 method가 그 경로에 정의된 값이 아니어서 거절함", r.method, r.submitPath)
+	}
+}
+
+// loggedName은 로그에 남기는 필드 이름이다. loggedFieldNameMax 바이트까지만 남긴다.
+func loggedName(name string) string {
+	if len(name) > loggedFieldNameMax {
+		return name[:loggedFieldNameMax]
+	}
+	return name
 }

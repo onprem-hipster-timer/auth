@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -163,6 +164,29 @@ func sourceAddress(address string) map[string]*structpb.Struct {
 
 // 단위 테스트가 클라이언트 주소를 담는 헤더.
 const testClientIPHeader = "x-client-ip"
+
+// validForm은 제출 경로 path(대소문자 구분 없이)에 넘기는 폼 본문이다.
+func validForm(path string) string {
+	lower := strings.ToLower(path)
+	switch {
+	case strings.Contains(lower, "/registration"):
+		return "method=password&password=x&traits.email=a%40example.com"
+	case strings.Contains(lower, "/verification"), strings.Contains(lower, "/recovery"):
+		return "method=code&email=a%40example.com"
+	}
+	return "identifier=a%40example.com&method=password&password=x"
+}
+
+// submitForm은 ip가 path에 method로 폼 본문 validForm(path)을 보내고 요청 헤더 단계의 답을 돌려준다. 본문 단계에서 넘기지
+// 않으면 실패한다.
+func submitForm(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, method, path, ip string) *extprocv3.ProcessingResponse {
+	t.Helper()
+	resp := exchange(t, stream, fromIP(method, path, formType, ip, false))
+	require.NotNil(t, resp.GetRequestHeaders(), "넘기지 않음: %v", resp)
+	body := exchange(t, stream, requestBody(validForm(path)))
+	require.NotNil(t, body.GetRequestBody(), "본문을 넘기지 않음: %v", body)
+	return resp
+}
 
 // fromIP는 ip를 testClientIPHeader에 담은 요청 헤더다.
 func fromIP(method, path, contentType, ip string, endOfStream bool) *extprocv3.ProcessingRequest {

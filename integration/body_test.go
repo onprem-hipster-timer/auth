@@ -28,9 +28,9 @@ func sendChunked(t *testing.T, path, payload string, header http.Header) reply {
 	return reply{status: resp.StatusCode, body: string(data)}
 }
 
-// passwordBody는 길이가 size인 비밀번호를 담은 JSON 로그인 본문이다.
+// passwordBody는 길이가 size인 비밀번호를 담은 JSON 로그인 본문이다. 키는 policy가 넘기는 순서대로 둔다.
 func passwordBody(size int) string {
-	return `{"method":"password","identifier":"member@example.com","password":"` + strings.Repeat("p", size) + `"}`
+	return `{"identifier":"member@example.com","method":"password","password":"` + strings.Repeat("p", size) + `"}`
 }
 
 // assertDelivered는 payload를 chunked로 path에 보내면 200으로 응답하고 to가 같은 바이트의 요청 하나를 받는지 검사한다.

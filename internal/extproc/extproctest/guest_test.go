@@ -129,9 +129,6 @@ func TestProcessGuestAddress(t *testing.T) {
 			`{"method":"code","email":"guest.invalid"}`,
 			`{"method":"code","email":"x@guest.invalid."}`,
 			`{"method":"code","email":"x@guest.invalid\u001f"}`,
-			`{"method":"code","email":123}`,
-			`{"method":"code","email":["x@guest.invalid"]}`,
-			`{"method":"code","email":null}`,
 		} {
 			t.Run(path+"에 "+body+"를 보내면 전달한다", func(t *testing.T) {
 				assertForwarded(t, submitBody(t, open(t, &fakeCourier{}), "POST", path, jsonType, body))
@@ -155,6 +152,20 @@ func TestProcessGuestAddress(t *testing.T) {
 	t.Run("인증 GET의 쿼리 문자열 email은 쿼리 문자열 규칙으로 400 invalid_request_body로 응답한다", func(t *testing.T) {
 		assertUnreadableBody(t, exchange(t, open(t, &fakeCourier{}), requestHeaders("GET", "/identity/self-service/verification?flow=a&email=x%40guest.invalid", "", true)))
 	})
+}
+
+func TestProcessGuestAddressNotString(t *testing.T) {
+	for _, path := range addressPaths {
+		for _, body := range []string{
+			`{"method":"code","email":123}`,
+			`{"method":"code","email":["x@guest.invalid"]}`,
+			`{"method":"code","email":null}`,
+		} {
+			t.Run(path+"에 email이 문자열이 아닌 "+body+"를 보내면 400 invalid_request_body로 응답한다", func(t *testing.T) {
+				assertUnreadableBody(t, submitBody(t, open(t, &fakeCourier{}), "POST", path, jsonType, body))
+			})
+		}
+	}
 }
 
 func TestProcessGuestAddressRuleOrder(t *testing.T) {
@@ -326,8 +337,8 @@ func TestProcessGuestLoginHandle(t *testing.T) {
 	}
 	for _, body := range []string{
 		`{"method":"code","identifier":"` + guestHandle + `"}`,
-		`{"method":"oidc","identifier":"` + guestHandle + `"}`,
-		`{"identifier":"` + guestHandle + `"}`,
+		`{"method":"identifier_first","identifier":"` + guestHandle + `"}`,
+		`{"method":"webauthn","identifier":"` + guestHandle + `"}`,
 	} {
 		t.Run("method가 비밀번호가 아니어도 게스트 handle 로그인 "+body+"은 토큰 없이 보내면 403으로 답한다", func(t *testing.T) {
 			assertGuestVerificationFailed(t, submitWith(t, newGuestStreams(t, &siteverify{}, nil)(), "POST", loginPath, jsonType, body))
@@ -353,9 +364,6 @@ func TestProcessGuestLoginNotGuest(t *testing.T) {
 		guestPassword("guest.invalid"),
 		guestPassword("x@guest.invalid."),
 		`{"method":"password","password":"1234"}`,
-		`{"method":"password","identifier":3,"password":"1234"}`,
-		`{"method":"password","identifier":null,"password":"1234"}`,
-		`{"method":"password","identifier":["` + guestHandle + `"],"password":"1234"}`,
 	} {
 		t.Run("게스트 handle이 아닌 로그인 "+body+"은 토큰 없이 넘기고 siteverify를 부르지 않는다", func(t *testing.T) {
 			sv := &siteverify{}
@@ -363,17 +371,41 @@ func TestProcessGuestLoginNotGuest(t *testing.T) {
 			require.Empty(t, sv.calls(), "siteverify 요청")
 		})
 	}
-	t.Run("본문 없는 폼 로그인은 식별자가 없어 토큰 없이 넘긴다", func(t *testing.T) {
-		resp := exchange(t, newGuestStreams(t, &siteverify{}, nil)(), requestHeaders("POST", loginPath, formType, true))
-		require.NotNil(t, resp.GetRequestHeaders(), "거절함: %v", resp)
-	})
+}
+
+func TestProcessGuestLoginUnreadable(t *testing.T) {
+	refused := []struct {
+		name string
+		send func(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient) *extprocv3.ProcessingResponse
+	}{
+		{"식별자가 수인 로그인", jsonLogin(`{"method":"password","identifier":3,"password":"1234"}`)},
+		{"식별자가 null인 로그인", jsonLogin(`{"method":"password","identifier":null,"password":"1234"}`)},
+		{"식별자가 배열인 로그인", jsonLogin(`{"method":"password","identifier":["` + guestHandle + `"],"password":"1234"}`)},
+		{"본문 없는 폼 로그인(요청 헤더 단계)", func(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient) *extprocv3.ProcessingResponse {
+			return exchange(t, stream, requestHeaders("POST", loginPath, formType, true))
+		}},
+	}
+	for _, r := range refused {
+		t.Run(r.name+"은 siteverify를 부르지 않고 400 invalid_request_body로 답한다", func(t *testing.T) {
+			sv := &siteverify{}
+			assertUnreadableBody(t, r.send(t, newGuestStreams(t, sv, nil)()))
+			require.Empty(t, sv.calls(), "siteverify 요청")
+		})
+	}
+}
+
+// jsonLogin은 JSON 로그인 제출 body를 보내는 함수다.
+func jsonLogin(body string) func(*testing.T, extprocv3.ExternalProcessor_ProcessClient) *extprocv3.ProcessingResponse {
+	return func(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient) *extprocv3.ProcessingResponse {
+		return submitWith(t, stream, "POST", loginPath, jsonType, body)
+	}
 }
 
 func TestProcessGuestLoginTwoIdentifiers(t *testing.T) {
 	doubled := []struct{ contentType, body string }{
-		{jsonType, `{"identifier":"a@example.com","password_identifier":"` + guestHandle + `"}`},
-		{jsonType, `{"identifier":"a@example.com","pa` + "ſſ" + `word_identifier":"` + guestHandle + `"}`},
-		{formType, "identifier=a%40example.com&password_identifier=" + url.QueryEscape(guestHandle)},
+		{jsonType, `{"method":"password","identifier":"a@example.com","password_identifier":"` + guestHandle + `"}`},
+		{jsonType, `{"method":"password","identifier":"a@example.com","pa` + "ſſ" + `word_identifier":"` + guestHandle + `"}`},
+		{formType, "method=password&identifier=a%40example.com&password_identifier=" + url.QueryEscape(guestHandle)},
 	}
 	for _, d := range doubled {
 		t.Run("식별자가 둘인 로그인 "+d.body+"은 siteverify를 부르지 않고 400 invalid_request_body로 답한다", func(t *testing.T) {
@@ -602,7 +634,12 @@ func TestProcessGuestSettingsSession(t *testing.T) {
 }
 
 func TestProcessGuestSettingsMethod(t *testing.T) {
-	for _, body := range []string{`{"Method":"profile","traits":{"name":"철수"}}`, `{"method":"Profile","traits":{"name":"철수"}}`, `{"method":["profile"]}`} {
+	t.Run("게스트 세션의 Method 키 profile 제출은 profile 제출로 보고 handle이 없어 whoami를 물은 뒤 403 guest_handle_immutable로 답한다", func(t *testing.T) {
+		kratos := &fakeWhoami{sessions: map[string]string{"st": guestSession}}
+		assertHandleImmutable(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, &siteverify{}, nil, "guest"), jsonType, `{"Method":"profile","traits":{"name":"철수"}}`, "x-turnstile-token", "t"))
+		require.Len(t, kratos.calls(), 1, "whoami 요청")
+	})
+	for _, body := range []string{`{"method":"Profile","traits":{"name":"철수"}}`, `{"method":["profile"]}`} {
 		t.Run("method가 profile 하나가 아닌 게스트 세션 제출 "+body+"은 whoami를 묻지 않고 403으로 답한다", func(t *testing.T) {
 			kratos := &fakeWhoami{sessions: map[string]string{"st": guestSession}}
 			assertForbidden(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, &siteverify{}, nil, "guest"), jsonType, body, "x-turnstile-token", "t"))

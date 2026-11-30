@@ -28,7 +28,7 @@ flowchart TB
         s9["<b>9. Turnstile</b><br/>거부 시 403 guest_verification_failed<br/>503 guest_verification_unavailable<br/>GUEST_ENABLED"]
         s10["<b>10. 게스트 주소</b><br/>거부 시 400 address_not_accepted"]
         s9 --> s10
-        s11["<b>11. 소셜 로그인</b><br/>거부 시 400 invalid_request_body"]
+        s11["<b>11. 소셜 로그인</b><br/>거부 시 "]
         s10 --> s11
     end
     done(["Kratos로 전달"])

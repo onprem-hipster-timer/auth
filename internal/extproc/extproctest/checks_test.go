@@ -39,6 +39,14 @@ func assertHeadersOnly(t *testing.T, resp *extprocv3.ProcessingResponse) {
 	require.Equal(t, extprocconfigv3.ProcessingMode_NONE, resp.GetModeOverride().GetRequestBodyMode(), "응답 %v", resp)
 }
 
+// canonicalBodies는 제출 경로마다 필드 이름과 키 순서가 넘기는 본문과 같은 JSON 본문이다.
+var canonicalBodies = map[string]string{
+	"/identity/self-service/login":        `{"identifier":"a@example.com","method":"password","password":"x"}`,
+	"/identity/self-service/registration": `{"method":"password","traits":{"email":"a@example.com"}}`,
+	"/identity/self-service/verification": `{"email":"a@example.com","method":"code"}`,
+	"/identity/self-service/recovery":     `{"email":"a@example.com","method":"code"}`,
+}
+
 func TestProcessBodyRules(t *testing.T) {
 	submits := []string{"/identity/self-service/login?flow=a", "/identity/self-service/registration?flow=a", "/identity/self-service/settings?flow=a",
 		"/identity/self-service/verification?flow=a", "/identity/self-service/recovery?flow=a"}
@@ -48,9 +56,9 @@ func TestProcessBodyRules(t *testing.T) {
 				assertUnreadableBody(t, submitBody(t, open(t, &fakeCourier{}), method, path, jsonType, `{"method":"password","traits.email":"a@example.com"}`))
 			})
 		}
-		if !strings.Contains(path, "settings") { // 설정 제출은 세션도 본다(TestProcessSettings)
-			t.Run("POST "+path+"에 읽을 수 있는 본문을 보내면 본문을 바꾸지 않고 넘긴다", func(t *testing.T) {
-				resp := submitBody(t, open(t, &fakeCourier{}), "POST", path, jsonType, `{"method":"password","traits":{"email":"a@example.com"}}`)
+		if body, ok := canonicalBodies[strings.Split(path, "?")[0]]; ok { // 설정 제출은 세션도 본다(TestProcessSettings)
+			t.Run("POST "+path+"에 필드 이름과 키 순서가 정해진 대로인 본문을 보내면 본문을 바꾸지 않고 넘긴다", func(t *testing.T) {
+				resp := submitBody(t, open(t, &fakeCourier{}), "POST", path, jsonType, body)
 				require.NotNil(t, resp.GetRequestBody(), "응답 %v", resp)
 				require.Nil(t, resp.GetRequestBody().GetResponse().GetBodyMutation(), "응답 %v", resp)
 			})

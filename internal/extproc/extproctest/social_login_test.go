@@ -20,10 +20,10 @@ func TestProcessOIDCBody(t *testing.T) {
 		require.Equal(t, "content-length", set[0].GetHeader().GetKey())
 		require.Equal(t, "29", string(set[0].GetHeader().GetRawValue()))
 	})
-	t.Run("비밀번호 로그인 제출은 본문을 바꾸지 않는다", func(t *testing.T) {
+	t.Run("비밀번호 가입 제출은 traits.email을 빼지 않고 본문을 바꾸지 않는다", func(t *testing.T) {
 		stream := open(t, &fakeCourier{})
-		exchange(t, stream, requestHeaders("POST", "/identity/self-service/login", formType, false))
-		resp := exchange(t, stream, requestBody("method=password&identifier=a&traits.email=b"))
+		exchange(t, stream, requestHeaders("POST", "/identity/self-service/registration", formType, false))
+		resp := exchange(t, stream, requestBody("method=password&password=x&traits.email=b"))
 		common := resp.GetRequestBody().GetResponse()
 		require.NotNil(t, resp.GetRequestBody(), "본문을 바꿈: %v", resp)
 		require.Nil(t, common.GetBodyMutation(), "본문을 바꿈: %v", resp)
@@ -38,11 +38,9 @@ func TestProcessOIDCBody(t *testing.T) {
 		stream := open(t, &fakeCourier{})
 		assertUnreadableBody(t, exchange(t, stream, requestHeaders("POST", "/identity/self-service/login", jsonType, true)))
 	})
-	t.Run("본문 없는 폼 로그인 제출은 본문을 기다리지 않고 넘긴다", func(t *testing.T) {
+	t.Run("본문 없는 폼 로그인 제출은 method가 없어 요청 헤더 단계에서 400 invalid_request_body로 답한다", func(t *testing.T) {
 		stream := open(t, &fakeCourier{})
-		resp := exchange(t, stream, requestHeaders("POST", "/identity/self-service/login", formType, true))
-		require.NotNil(t, resp.GetRequestHeaders(), "넘기지 않음: %v", resp)
-		require.Equal(t, extprocconfigv3.ProcessingMode_NONE, resp.GetModeOverride().GetRequestBodyMode(), "넘기지 않음: %v", resp)
+		assertUnreadableBody(t, exchange(t, stream, requestHeaders("POST", "/identity/self-service/login", formType, true)))
 	})
 	t.Run("가입 GET은 본문을 보지 않는다", func(t *testing.T) {
 		stream := open(t, &fakeCourier{})

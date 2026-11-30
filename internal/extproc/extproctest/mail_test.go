@@ -38,7 +38,8 @@ func TestProcessCourierStatus(t *testing.T) {
 	for _, p := range paths {
 		t.Run(p.name+" 응답 헤더를 받지 않는다", func(t *testing.T) {
 			stream := open(t, &fakeCourier{})
-			resp := exchange(t, stream, requestHeaders(p.method, p.path, formType, true))
+			resp := exchange(t, stream, requestHeaders(p.method, p.path, formType, p.method == "GET"))
+			require.NotNil(t, resp.GetRequestHeaders(), "넘기지 않음: %v", resp)
 			require.Equal(t, extprocconfigv3.ProcessingMode_DEFAULT, resp.GetModeOverride().GetResponseHeaderMode(), "응답 헤더를 받음: %v", resp)
 		})
 	}
@@ -48,18 +49,23 @@ func TestProcessCourierRefused(t *testing.T) {
 	t.Run("응답 헤더를 받지 않은 로그인 POST에 응답 헤더가 와도 courier를 부르지 않는다", func(t *testing.T) {
 		courier := &fakeCourier{}
 		stream := open(t, courier)
-		exchange(t, stream, requestHeaders("POST", "/identity/self-service/login?flow=a", formType, true))
+		submitForm(t, stream, "POST", "/identity/self-service/login?flow=a", "203.0.113.1")
 		resp := exchange(t, stream, responseHeaders("200"))
 		require.NotNil(t, resp.GetResponseHeaders(), "응답을 내보내지 않음: %v", resp)
 		require.Zero(t, courier.count(), "courier 호출 횟수")
 	})
-	t.Run("쿼리 문자열로 거절한 복구 POST는 응답 헤더가 와도 courier를 부르지 않는다", func(t *testing.T) {
-		courier := &fakeCourier{}
-		stream := open(t, courier)
-		assertUnreadableBody(t, exchange(t, stream, requestHeaders("POST", "/identity/self-service/recovery?flow=a&email=x", formType, true)))
-		exchange(t, stream, responseHeaders("200"))
-		require.Zero(t, courier.count(), "courier 호출 횟수")
-	})
+	for _, c := range []struct{ name, path string }{
+		{"본문 없는 인증 POST는 요청 헤더 단계에서 400 invalid_request_body로 답하고", "/identity/self-service/verification?flow=a"},
+		{"쿼리 문자열로 거절한 복구 POST는", "/identity/self-service/recovery?flow=a&email=x"},
+	} {
+		t.Run(c.name+" 응답 헤더가 와도 courier를 부르지 않는다", func(t *testing.T) {
+			courier := &fakeCourier{}
+			stream := open(t, courier)
+			assertUnreadableBody(t, exchange(t, stream, requestHeaders("POST", c.path, formType, true)))
+			exchange(t, stream, responseHeaders("200"))
+			require.Zero(t, courier.count(), "courier 호출 횟수")
+		})
+	}
 	t.Run("본문으로 거절한 소셜 가입 POST는 응답 헤더가 와도 courier를 부르지 않는다", func(t *testing.T) {
 		courier := &fakeCourier{}
 		stream := open(t, courier)
@@ -74,7 +80,7 @@ func TestProcessCourierFailure(t *testing.T) {
 	t.Run("courier가 실패해도 응답은 그대로 내보낸다", func(t *testing.T) {
 		courier := &fakeCourier{err: errors.New("실패")}
 		stream := open(t, courier)
-		exchange(t, stream, requestHeaders("POST", "/identity/self-service/verification", formType, true))
+		submitForm(t, stream, "POST", "/identity/self-service/verification", "203.0.113.1")
 		resp := exchange(t, stream, responseHeaders("200"))
 		require.NotNil(t, resp.GetResponseHeaders(), "응답을 바꿈: %v", resp)
 		require.Nil(t, resp.GetResponseHeaders().GetResponse(), "응답을 바꿈: %v", resp)
@@ -83,7 +89,7 @@ func TestProcessCourierFailure(t *testing.T) {
 	t.Run("courier가 늦으면 끝날 때까지 응답을 내보내지 않는다", func(t *testing.T) {
 		courier := &fakeCourier{release: make(chan struct{})}
 		stream := open(t, courier)
-		exchange(t, stream, requestHeaders("POST", "/identity/self-service/verification?flow=a", formType, true))
+		submitForm(t, stream, "POST", "/identity/self-service/verification?flow=a", "203.0.113.1")
 		require.NoError(t, stream.Send(responseHeaders("200")))
 		got := make(chan *extprocv3.ProcessingResponse, 1)
 		go func() {

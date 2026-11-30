@@ -315,7 +315,7 @@ func TestProcessIdentifierLimit(t *testing.T) {
 	})
 	t.Run("경로 표기와 식별자 표기가 달라도 같은 제출 경로·식별자면 함께 센다", func(t *testing.T) {
 		stream, _ := newIdentifierLimitStreams(t)
-		bodies := []string{memberLogin, `{"identifier":"MEMBER@example.com"}`, `{"identifier":" member@example.com\t"}`, `{"password_identifier":"member@example.com"}`, memberLogin}
+		bodies := []string{memberLogin, `{"method":"password","identifier":"MEMBER@example.com"}`, `{"method":"password","identifier":" member@example.com\t"}`, `{"method":"password","password_identifier":"member@example.com"}`, memberLogin}
 		paths := []string{"/identity/self-service/login", "/identity/self-service/login/", "/identity/Self-Service/Login", "/identity/self-service/login?flow=b", "/identity/self-service/login"}
 		for i := range 5 {
 			resp := loginFrom(t, stream, paths[i], "203.0.113.1", bodies[i])
@@ -330,7 +330,7 @@ func TestProcessIdentifierLimit(t *testing.T) {
 			loginFrom(t, stream, "/identity/self-service/login", "203.0.113.1", memberLogin)
 		}
 		others := []struct{ path, ip, body string }{
-			{"/identity/self-service/login", "203.0.113.1", `{"identifier":"other@example.com"}`},
+			{"/identity/self-service/login", "203.0.113.1", `{"method":"password","identifier":"other@example.com"}`},
 			{"/identity/self-service/login", "203.0.113.2", memberLogin},
 			{"/identity/self-service/recovery", "203.0.113.1", `{"method":"code","email":"member@example.com"}`},
 		}
@@ -361,19 +361,19 @@ func TestProcessIdentifierLimitNotCounted(t *testing.T) {
 	t.Run("ASCII 밖의 식별자로 거절한 제출은 식별자로 세지 않는다", func(t *testing.T) {
 		stream, _ := newIdentifierLimitStreams(t)
 		for range 5 {
-			assertInvalidIdentifier(t, loginFrom(t, stream, "/identity/self-service/login", "203.0.113.1", `{"identifier":"İnfo@mail.test"}`))
+			assertInvalidIdentifier(t, loginFrom(t, stream, "/identity/self-service/login", "203.0.113.1", `{"method":"password","identifier":"İnfo@mail.test"}`))
 		}
 		for i := range 5 {
-			resp := loginFrom(t, stream, "/identity/self-service/login", "203.0.113.1", `{"identifier":"info@mail.test"}`)
+			resp := loginFrom(t, stream, "/identity/self-service/login", "203.0.113.1", `{"method":"password","identifier":"info@mail.test"}`)
 			require.True(t, passedBody(resp), "%d번째를 거절함: %v", i+1, resp)
 		}
 	})
 	t.Run("본문의 표현으로 거절한 제출은 식별자로 세지 않는다", func(t *testing.T) {
 		stream, _ := newIdentifierLimitStreams(t)
 		for range 5 {
-			assertUnreadableBody(t, loginFrom(t, stream, "/identity/self-service/login", "203.0.113.1", `{"identifier":"info@mail.test","traits.email":"x"}`))
+			assertUnreadableBody(t, loginFrom(t, stream, "/identity/self-service/login", "203.0.113.1", `{"method":"password","identifier":"info@mail.test","traits.email":"x"}`))
 		}
-		resp := loginFrom(t, stream, "/identity/self-service/login", "203.0.113.1", `{"identifier":"info@mail.test"}`)
+		resp := loginFrom(t, stream, "/identity/self-service/login", "203.0.113.1", `{"method":"password","identifier":"info@mail.test"}`)
 		require.True(t, passedBody(resp), "거절함: %v", resp)
 	})
 	t.Run("쿼리 문자열 규칙으로 거절한 제출도 식별자로 세어 6번째는 429로 답한다", func(t *testing.T) {

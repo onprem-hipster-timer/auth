@@ -21,7 +21,7 @@ func (req *Request) AccessEvent() string {
 	if req.Method != http.MethodPost {
 		return ""
 	}
-	return accessEvents[newRequest(req).submitPath]
+	return accessEvents[newRequest(req, nil).submitPath]
 }
 
 // AccessIdentity는 접근 기록을 남길 요청에 Kratos가 답한 응답(상태 status, Set-Cookie 값 setCookies, 본문 body)에서 기록에
