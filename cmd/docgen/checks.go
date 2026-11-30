@@ -1,0 +1,133 @@
+package main
+
+import (
+	"encoding/json/v2"
+	"strconv"
+	"strings"
+
+	"github.com/onprem-hipster-timer/auth/internal/adapter/turnstile"
+	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
+	"github.com/onprem-hipster-timer/auth/internal/policy"
+)
+
+func rateLimits() [][]string {
+	l := policy.DefaultLimits
+	window := seconds(l.Window)
+	setting := func(v envvar.Var) string {
+		return code(v.Name) + ", " + code(envvar.RateLimitWindow.Name)
+	}
+	return [][]string{
+		{"집계 단위", "기본 허용 횟수", "환경 변수"},
+		{"메서드, 클라이언트 IP", window + "당 " + strconv.Itoa(l.PerIP) + "회", setting(envvar.RateLimitPerIP)},
+		{"메서드, 클라이언트 IP, 제출 경로, 식별자", window + "당 " + strconv.Itoa(l.PerIdentifier) + "회",
+			setting(envvar.RateLimitPerIdentifier)},
+		{"메서드, 설정 변경 세션의 identity(없으면 클라이언트 IP)", window + "당 " + strconv.Itoa(l.PerIdentity) + "회",
+			setting(envvar.RateLimitPerIdentity)},
+	}
+}
+
+func turnstileValues() [][]string {
+	return [][]string{
+		{"항목", "값"},
+		{"X-Turnstile-Token 최대 길이", count(policy.TurnstileTokenMaxLength) + "바이트"},
+		{"사용된 토큰의 재사용 차단 시간", seconds(turnstile.SpentTokenTTL)},
+		{"저장하는 토큰의 최대 개수(초과 시 오래된 것부터 삭제)", count(turnstile.SpentTokenMax) + "개"},
+	}
+}
+
+// status는 응답의 상태 코드와, 본문에 error.id가 있으면 그 값이다.
+func status(r policy.Response) string {
+	var body struct {
+		Error struct {
+			ID string `json:"id"`
+		} `json:"error"`
+	}
+	s := strconv.Itoa(int(r.Status))
+	if json.Unmarshal([]byte(r.Body), &body) == nil && body.Error.ID != "" {
+		s += " " + code(body.Error.ID)
+	}
+	return s
+}
+
+func checks() [][]string {
+	rows := [][]string{{"순서", "단계", "대상 요청과 처리", "거부 응답", "관련 환경 변수"}}
+	for i, step := range policy.CheckSteps {
+		var refusals []string
+		for _, r := range step.Responses {
+			refusals = append(refusals, status(r))
+		}
+		setting := "없음(항상 적용)"
+		if step.Setting != nil {
+			setting = code(step.Setting.Name)
+		}
+		rows = append(rows, []string{strconv.Itoa(i + 1), step.Name, step.Requests, strings.Join(refusals, ", "), setting})
+	}
+	return rows
+}
+
+// checksFlowRow는 순서도의 한 줄에 놓는 단계 수다.
+const checksFlowRow = 4
+
+// checksFlow는 steps의 순서를 Mermaid 순서도로 그린 코드 블록이다. 단계를 checksFlowRow개씩 왼쪽에서 오른쪽으로 잇고, 그 줄을
+// 위에서 아래로 쌓는다. 줄마다 테두리와 제목이 보이지 않는 subgraph로 두고 subgraph끼리 이어야 Mermaid가 줄 안의 방향을 따른다.
+// 단계마다 이름, 거부 응답(한 줄에 하나), 관련 환경 변수를 적는다.
+func checksFlow(steps []policy.CheckStep) string {
+	lines := []string{"flowchart TB", `start(["Kratos로 가는 요청"])`}
+	var stepIDs, rowIDs []string
+	for i, step := range steps {
+		n := strconv.Itoa(i + 1)
+		if i%checksFlowRow == 0 {
+			if i > 0 {
+				lines = append(lines, "end")
+			}
+			rowIDs = append(rowIDs, "row"+strconv.Itoa(len(rowIDs)+1))
+			lines = append(lines, "subgraph "+rowIDs[len(rowIDs)-1]+` [" "]`, "    direction LR")
+		}
+		var refusals []string
+		for _, r := range step.Responses {
+			refusals = append(refusals, strings.ReplaceAll(status(r), "`", ""))
+		}
+		text := "<b>" + n + ". " + step.Name + "</b><br/>거부 시 " + strings.Join(refusals, "<br/>")
+		if step.Setting != nil {
+			text += "<br/>" + step.Setting.Name
+		}
+		lines = append(lines, "    s"+n+`["`+label(text)+`"]`)
+		if i%checksFlowRow != 0 {
+			lines = append(lines, "    "+stepIDs[i-1]+" --> s"+n)
+		}
+		stepIDs = append(stepIDs, "s"+n)
+	}
+	if len(steps) > 0 {
+		lines = append(lines, "end")
+	}
+	lines = append(lines, `done(["Kratos로 전달"])`)
+	ids := append(append([]string{"start"}, rowIDs...), "done")
+	for i := 1; i < len(ids); i++ {
+		lines = append(lines, ids[i-1]+" --> "+ids[i])
+	}
+	lines = append(lines,
+		"classDef step fill:transparent,stroke:#00ADD8,stroke-width:2px",
+		"classDef edge fill:transparent,stroke:#607D8B,stroke-width:2px",
+		"classDef row fill:transparent,stroke:transparent",
+		"class "+strings.Join(stepIDs, ",")+" step",
+		"class start,done edge",
+		"class "+strings.Join(rowIDs, ",")+" row",
+	)
+	return "```mermaid\n" + lines[0] + "\n    " + strings.Join(lines[1:], "\n    ") + "\n```\n"
+}
+
+func responses() [][]string {
+	rows := [][]string{{"상태", "본문"}}
+	seen := map[policy.Response]bool{}
+	for _, step := range policy.CheckSteps {
+		for _, r := range step.Responses {
+			if seen[r] {
+				continue
+			}
+			seen[r] = true
+			body := strings.ReplaceAll(r.Body, "%d", "<Retry-After 값>")
+			rows = append(rows, []string{strconv.Itoa(int(r.Status)), code(body)})
+		}
+	}
+	return rows
+}

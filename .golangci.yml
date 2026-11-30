@@ -171,7 +171,7 @@ linters:
           - gosec
         text: "G710"
       # 응답 본문은 JSON으로 인코딩한 값이고 Content-Type은 application/json이다.
-      - path: ^internal/consent/handler\.go$
+      - path: ^internal/consent/response\.go$
         linters:
           - gosec
         text: "G705"

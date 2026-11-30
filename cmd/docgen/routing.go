@@ -1,0 +1,81 @@
+package main
+
+import (
+	"net"
+	"strconv"
+	"strings"
+
+	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
+)
+
+func ports() [][]string {
+	kratos := "http://" + net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort))
+	return [][]string{
+		{"프로세스", "수신 주소", "수신하는 요청"},
+		{envoyName, address(layout.ListenHost, layout.ListenPort), "클라이언트의 모든 HTTP 요청"},
+		{policyName, address(layout.PolicyHost, layout.PolicyPort), "Envoy의 ext_proc gRPC(HTTP/2)"},
+		{"Kratos 공개 API", address(layout.KratosHost, layout.KratosPort),
+			code(layout.IdentityPrefix) + "로 시작하는 요청(접두사 제거), policy 서비스의 " + code(kratos+"/sessions/whoami")},
+		{consentName, address(layout.ConsentHost, layout.ConsentPort),
+			code(layout.ConsentPath) + " 요청과 " + code(layout.ConsentPath+"/") + "로 시작하는 요청(경로 유지), Hydra의 " +
+				code("POST "+layout.RefreshHookPath) + "(리프레시 토큰 갱신)"},
+		{"Hydra 공개 API", address(layout.HydraHost, layout.HydraPort), "나머지 요청(경로 유지)"},
+	}
+}
+
+func paths() [][]string {
+	rows := [][]string{{"요청 경로", "전달 대상", "전달되는 경로"}}
+	for _, path := range []string{
+		"/identity/self-service/login/api",
+		"/identity/self-service/login?flow=f",
+		"/identity/sessions/whoami",
+		"/identity/",
+		"/identity",
+		"/Identity/x",
+		"/consent?consent_challenge=c",
+		"/consent/request?consent_challenge=c",
+		"/consents",
+		layout.RefreshHookPath,
+		"/oauth2/token",
+		"/.well-known/openid-configuration",
+		"/health/ready",
+		layout.HealthPath,
+	} {
+		if path == layout.HealthPath {
+			rows = append(rows, []string{code(path), "없음(Envoy가 직접 응답)", "없음"})
+		} else if kratos, ok := layout.KratosPath(path); ok {
+			rows = append(rows, []string{code(path), "Kratos", code(kratos)})
+		} else if layout.ToConsent(path) {
+			rows = append(rows, []string{code(path), consentName, code(path)})
+		} else {
+			rows = append(rows, []string{code(path), "Hydra", code(path)})
+		}
+	}
+	return rows
+}
+
+func headers() [][]string {
+	rows := [][]string{{"Kratos로 전달하지 않는 요청 헤더", "제거하는 곳", "대상 요청"}}
+	for _, name := range layout.KratosRemovedHeaders {
+		rows = append(rows, []string{code(name), envoyName, code(layout.IdentityPrefix) + "로 시작하는 모든 요청"})
+	}
+	for _, name := range layout.SettingsSubmitRemovedHeaders {
+		rows = append(rows, []string{code(name), envoyName, "설정 변경의 GET 이외 요청"})
+	}
+	for _, name := range layout.ClientAddressHeaders {
+		rows = append(rows, []string{code(name), envoyName,
+			code(layout.IdentityPrefix) + "로 시작하는 모든 요청(" + code(envvar.KratosForwardHeaders.Name) + "에 지정한 헤더 제외)"})
+	}
+	return rows
+}
+
+func admin() [][]string {
+	rows := [][]string{{"메서드", "요청 경로", "Kratos 관리 API 경로", "쿼리 문자열", "요청"}}
+	for _, op := range layout.AdminOperations {
+		query := map[bool]string{true: "허용", false: "거부"}[op.Query]
+		external := strings.TrimSuffix(layout.IdentityPrefix, "/") + op.Path
+		rows = append(rows, []string{op.Method, code(external), code(op.Path), query, op.Description})
+	}
+	return rows
+}

@@ -25,72 +25,16 @@ package consent
 import (
 	"context"
 	"encoding/json/v2"
-	"errors"
-	"fmt"
 	"io"
-	"log"
 	"mime"
-	"net"
 	"net/http"
-	"net/url"
-	"strconv"
-	"time"
 
-	"github.com/onprem-hipster-timer/auth/internal/adapter/outbound"
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
-	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
-	"github.com/onprem-hipster-timer/auth/internal/consent/internal/hydra"
-	"github.com/onprem-hipster-timer/auth/internal/consent/internal/kratosadmin"
-	"github.com/onprem-hipster-timer/auth/internal/ory/whoami"
-)
-
-// Hydra, Kratos 호출의 시간 상한.
-const (
-	// ConnectTimeout은 Hydra, Kratos에 연결하는 시간의 상한이다.
-	ConnectTimeout = 3 * time.Second
-	// RequestTimeout은 요청 하나를 처리하며 Hydra, Kratos를 호출하는 시간 전부의 상한이다.
-	RequestTimeout = 10 * time.Second
 )
 
 // maxBodyBytes는 POST 본문의 상한이다.
 const maxBodyBytes = 1 << 16
-
-// UIURLFromEnv는 envvar.ConsentUIURL을 읽는다. 비어 있으면 빈 값이다. http, https 절대 주소가 아니면 이유를 한 줄로 적은
-// 오류를 반환한다.
-func UIURLFromEnv() (string, error) {
-	value := envvar.ConsentUIURL.Value()
-	if value == "" {
-		return "", nil
-	}
-	u, err := url.Parse(value)
-	if err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Host == "" {
-		return "", fmt.Errorf("%s가 http, https 주소가 아님: %q", envvar.ConsentUIURL.Name, value)
-	}
-	return value, nil
-}
-
-// LocalUpstreams는 같은 네트워크 네임스페이스의 Hydra 관리 API, Kratos 관리 API, Kratos 공개 API(internal/config/layout)다.
-func LocalUpstreams() Upstreams {
-	address := func(host string, port int) string { return "http://" + net.JoinHostPort(host, strconv.Itoa(port)) }
-	return Upstreams{
-		HydraAdmin:   address(layout.HydraAdminHost, layout.HydraAdminPort),
-		KratosAdmin:  address(layout.KratosAdminHost, layout.KratosAdminPort),
-		KratosPublic: address(layout.KratosHost, layout.KratosPort),
-	}
-}
-
-// New는 uiURL(CONSENT_UI_URL)과 upstreams의 Hydra 관리 API(internal/consent/internal/hydra),
-// Kratos 관리 API(internal/consent/internal/kratosadmin), Kratos 공개 API(internal/ory/whoami)로 처리하는 Service다.
-func New(uiURL string, upstreams Upstreams) *Service {
-	client := outbound.NewClient(ConnectTimeout, RequestTimeout)
-	return &Service{
-		UIURL:      uiURL,
-		Requests:   hydra.New(upstreams.HydraAdmin, client),
-		Identities: kratosadmin.New(upstreams.KratosAdmin, client),
-		Sessions:   whoami.New(upstreams.KratosPublic),
-	}
-}
 
 // handler는 s의 판정을 HTTP 요청과 응답으로 잇는다.
 type handler struct {
@@ -178,35 +122,4 @@ func (h *handler) describe(w http.ResponseWriter, r *http.Request) {
 // session은 r의 X-Session-Token과 Cookie 헤더 값이다.
 func session(r *http.Request) Session {
 	return Session{Token: r.Header.Get("X-Session-Token"), Cookie: r.Header.Get("Cookie")}
-}
-
-// writeError는 err에 맞는 JSON 오류로 응답한다. ErrForbidden은 403, errUpstream이 아닌 4xx hydra.StatusError는 그 상태의
-// invalid_consent_challenge, 그 밖에는 502다.
-func writeError(w http.ResponseWriter, err error) {
-	var status hydra.StatusError
-	switch {
-	case errors.Is(err, ErrForbidden):
-		writeRefusal(w, apierror.ConsentForbidden.Response())
-	case !errors.Is(err, errUpstream) && errors.As(err, &status) && status < http.StatusInternalServerError:
-		writeInvalidChallenge(w, int(status))
-	default:
-		log.Printf("승인 요청을 처리할 수 없음: %v", err)
-		writeRefusal(w, apierror.Unavailable.Response())
-	}
-}
-
-// writeInvalidChallenge는 status의 invalid_consent_challenge로 응답한다.
-func writeInvalidChallenge(w http.ResponseWriter, status int) {
-	writeRefusal(w, apierror.InvalidConsentChallenge(status).Response())
-}
-
-// writeRefusal은 resp의 상태와 본문으로 응답한다.
-func writeRefusal(w http.ResponseWriter, resp apierror.Response) {
-	writeJSON(w, resp.Status, resp.Body)
-}
-
-func writeJSON(w http.ResponseWriter, status int, body string) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_, _ = io.WriteString(w, body)
 }

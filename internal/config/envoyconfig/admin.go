@@ -13,7 +13,6 @@ import (
 	rbacconfigv3 "github.com/envoyproxy/go-control-plane/envoy/config/rbac/v3"
 	routev3 "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
 	bufferv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/buffer/v3"
-	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
 	jwtv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/jwt_authn/v3"
 	rbacv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/rbac/v3"
 	routerv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/router/v3"
@@ -81,24 +80,6 @@ func adminNotFound() *routev3.Route {
 		// 응답만 하므로 policy 서비스를 호출하지 않는다
 		TypedPerFilterConfig: map[string]*anypb.Any{extProcFilter: extProcDisabled()},
 	}
-}
-
-func exactHeader(name, value string) *routev3.HeaderMatcher {
-	return headerMatcher(name, &matcherv3.StringMatcher{MatchPattern: &matcherv3.StringMatcher_Exact{Exact: value}})
-}
-
-func regexHeader(name, regex string) *routev3.HeaderMatcher {
-	return headerMatcher(name, &matcherv3.StringMatcher{
-		MatchPattern: &matcherv3.StringMatcher_SafeRegex{SafeRegex: &matcherv3.RegexMatcher{Regex: regex}},
-	})
-}
-
-func headerMatcher(name string, m *matcherv3.StringMatcher) *routev3.HeaderMatcher {
-	return &routev3.HeaderMatcher{Name: name, HeaderMatchSpecifier: &routev3.HeaderMatcher_StringMatch{StringMatch: m}}
-}
-
-func extProcDisabled() *anypb.Any {
-	return mustAny(&extprocv3.ExtProcPerRoute{Override: &extprocv3.ExtProcPerRoute_Disabled{Disabled: true}})
 }
 
 // tokenAdminRoutes는 공개 리스너의 관리 경로다. 전달하는 경로는 토큰을 확인하고(jwtFilter, subjectFilter) policy 서비스와
