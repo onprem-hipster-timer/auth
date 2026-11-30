@@ -24,7 +24,7 @@ func New(adminURL string, client *http.Client) *Client {
 // statusError는 Kratos 관리 API가 답한 2xx가 아닌 상태다.
 type statusError int
 
-func (e statusError) Error() string { return "Hydra 응답 " + strconv.Itoa(int(e)) }
+func (e statusError) Error() string { return "Kratos 응답 " + strconv.Itoa(int(e)) }
 
 // Identity는 id의 identity JSON 본문이다. Kratos가 404로 답하면 found가 false이고 err는 nil이다. 그 밖의 2xx가 아닌
 // 상태로 답하거나 Kratos에 닿지 않으면 err다.
