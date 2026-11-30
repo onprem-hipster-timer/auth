@@ -16,21 +16,21 @@ CI의 `static` 작업입니다. 각 단계의 `run` 명령을 위에서부터 �
 
 ### 테스트 파일 배치
 
-`internal/repocheck`의 테스트가 모듈의 모든 디렉터리에서 테스트 파일의 위치를 검사합니다. `go test ./...`에 포함되어 있으며, 단독으로는 `go test ./internal/repocheck/`로 실행합니다.
+테스트는 검사하는 소스 파일 옆에 두고, 파일 이름을 소스 파일과 짝지어 짓습니다. 예를 들어 `internal/ratelimit/store.go`의 테스트는 다음과 같습니다.
 
-| 테스트의 종류 | 위치 |
-| --- | --- |
-| 공개 API만 사용하는 테스트 | 패키지 옆의 테스트 전용 디렉터리(예를 들어 `internal/policy/policytest`, `package policytest`) |
-| 비공개 이름을 사용하는 테스트 | 소스 파일 옆. 파일 이름은 검사하는 소스 파일과 같아야 합니다(`body.go`와 `body_test.go`) |
+| 테스트의 종류 | 파일 | 패키지 |
+| --- | --- | --- |
+| 공개 API만 사용하는 테스트 | `store_test.go` | 외부 테스트 패키지(`package ratelimit_test`) |
+| 비공개 이름을 사용하는 테스트 | 공개 API 테스트 파일이 없으면 `store_test.go`, 있으면 `store_internal_test.go` | 같은 패키지(`package ratelimit`) |
 
-소스 파일 옆의 테스트는 다음 조건을 충족해야 합니다. 위반하면 `<파일>: <함수>: <규칙>: <조치>` 형식의 메시지와 함께 실패합니다.
+여러 테스트가 함께 쓰는 도우미는 가장 관련 있는 테스트 파일에 둡니다. 소스 파일과 짝이 맞지 않는 테스트 파일은 두지 않습니다.
 
-- 테스트 함수(`Test`, `Benchmark`, `Fuzz`, `Example`)마다 그 디렉터리 소스의 비공개 이름(함수, 변수, 필드, 메서드)을 직접 또는 같은 디렉터리의 테스트 도우미를 거쳐 사용해야 합니다.
-- 이름이 같은 소스 파일이 있어야 합니다.
-- 테스트 함수 없이 도우미만 있는 파일은 둘 수 없습니다.
-- 외부 테스트 패키지(`package x_test`)는 둘 수 없습니다.
+동작별로 묶은 테스트는 소스 파일과 짝짓지 않고 별도 디렉터리에 둡니다.
 
-`.`이나 `_`로 시작하는 디렉터리, `testdata`, `vendor`, 생성 파일은 검사하지 않습니다.
+- `internal/extproc/extproctest`: Envoy가 보내는 ext_proc 메시지로 검사 규칙을 확인하는 테스트. 파일은 요청 제한, 게스트, 설정처럼 동작별로 나눕니다.
+- `integration/`: 실제 Envoy, Kratos, Hydra로 확인하는 통합 테스트.
+
+저장소의 `.vscode/settings.json`은 VS Code 탐색기에서 `x_test.go`와 `x_internal_test.go`를 `x.go` 아래로 접어 보여 줍니다.
 
 ### golangci-lint 설정
 

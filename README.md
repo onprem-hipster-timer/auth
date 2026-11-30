@@ -67,8 +67,8 @@ auth/
 │   ├── envoyconfig/      # 기본 Envoy 설정 파일 생성
 │   └── docgen/           # 문서에 들어가는 표 생성
 ├── internal/
-│   ├── policy/           # 요청 검사 규칙, 요청 제한 기준, 메일 제출·접근 기록 대상(공개 API 테스트는 policytest/)
-│   ├── extproc/          # ext_proc gRPC 서버(공개 API 테스트는 extproctest/)
+│   ├── policy/           # 요청 검사 규칙, 요청 제한 기준, 메일 제출·접근 기록 대상
+│   ├── extproc/          # ext_proc gRPC 서버(동작별 테스트는 extproctest/)
 │   ├── ratelimit/        # 요청 제한 집계 저장소
 │   ├── turnstile/        # Turnstile 토큰 확인
 │   ├── mailhook/         # 메일 제출 훅 호출
@@ -76,7 +76,6 @@ auth/
 │   ├── consent/          # 승인 요청 처리, 토큰 클레임
 │   ├── envoyconfig/      # Envoy 설정 생성
 │   ├── kratosconfig/     # Kratos 추가 설정 생성
-│   ├── repocheck/        # 테스트 파일 배치 검사
 │   └── layout/           # 주소, 포트, 경로, Envoy 제한 값
 ├── deploy/               # 배포 파일
 │   ├── compose.yaml      # 컨테이너 구성
