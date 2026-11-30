@@ -38,6 +38,7 @@ import (
 	"time"
 
 	"github.com/onprem-hipster-timer/auth/internal/envvar"
+	"github.com/onprem-hipster-timer/auth/internal/hydra"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/outbound"
 	"github.com/onprem-hipster-timer/auth/internal/whoami"
@@ -94,6 +95,7 @@ type Service struct {
 	// UIURL은 사용자 승인이 필요한 승인 요청에서 브라우저를 보낼 화면 주소다. 비어 있으면 그런 승인 요청은 거부한다
 	UIURL     string
 	upstreams Upstreams
+	hydra     *hydra.Client
 	sessions  *whoami.Lookup
 	client    *http.Client
 	timeout   time.Duration
@@ -101,11 +103,13 @@ type Service struct {
 
 // New는 uiURL(CONSENT_UI_URL)과 upstreams로 처리하는 Service다.
 func New(uiURL string, upstreams Upstreams) *Service {
+	client := outbound.NewClient(ConnectTimeout, RequestTimeout)
 	return &Service{
 		UIURL:     uiURL,
 		upstreams: upstreams,
+		hydra:     hydra.New(upstreams.HydraAdmin, client),
 		sessions:  whoami.New(upstreams.KratosPublic),
-		client:    outbound.NewClient(ConnectTimeout, RequestTimeout),
+		client:    client,
 		timeout:   RequestTimeout,
 	}
 }
@@ -143,7 +147,7 @@ func (s *Service) start(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	challenge := r.URL.Query().Get("consent_challenge")
 	if challenge == "" {
-		writeError(w, statusError(http.StatusBadRequest))
+		writeInvalidChallenge(w, http.StatusBadRequest)
 		return
 	}
 	req, err := s.consentRequest(ctx, challenge)
@@ -211,7 +215,7 @@ func (s *Service) describe(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	challenge := r.URL.Query().Get("consent_challenge")
 	if challenge == "" {
-		writeError(w, statusError(http.StatusBadRequest))
+		writeInvalidChallenge(w, http.StatusBadRequest)
 		return
 	}
 	req, err := s.authorized(ctx, r, challenge)
@@ -255,7 +259,11 @@ func (s *Service) authorized(ctx context.Context, r *http.Request, challenge str
 
 func (s *Service) consentRequest(ctx context.Context, challenge string) (consentRequest, error) {
 	var req consentRequest
-	err := s.call(ctx, http.MethodGet, s.hydraConsent("", challenge), nil, &req)
+	data, err := s.hydra.ConsentRequest(ctx, challenge)
+	if err != nil {
+		return req, err
+	}
+	err = json.Unmarshal(data, &req)
 	return req, err
 }
 
@@ -273,11 +281,11 @@ func (s *Service) accept(ctx context.Context, req consentRequest) (string, error
 		return "", errors.Join(errUpstream, err)
 	}
 	claims := Claims(identity)
-	return s.redirect(ctx, s.hydraConsent("/accept", req.Challenge), map[string]any{
+	return redirect(s.hydra.AcceptConsentRequest(ctx, req.Challenge, map[string]any{
 		"grant_scope":                 nonNil(req.RequestedScope),
 		"grant_access_token_audience": nonNil(req.RequestedAudience),
 		"session":                     map[string]any{"access_token": claims, "id_token": claims},
-	})
+	}))
 }
 
 // identity는 Kratos 관리 API에서 읽은 id의 identity다.
@@ -289,27 +297,18 @@ func (s *Service) identity(ctx context.Context, id string) (Identity, error) {
 
 // reject는 challenge의 승인 요청을 access_denied로 거부하고 redirect_to를 반환한다.
 func (s *Service) reject(ctx context.Context, challenge string) (string, error) {
-	return s.redirect(ctx, s.hydraConsent("/reject", challenge), rejection)
+	return redirect(s.hydra.RejectConsentRequest(ctx, challenge, rejection))
 }
 
-// redirect는 Hydra 관리 API의 address에 body를 PUT하고 응답의 redirect_to를 반환한다.
-func (s *Service) redirect(ctx context.Context, address string, body any) (string, error) {
-	var out struct {
-		RedirectTo string `json:"redirect_to"`
-	}
-	if err := s.call(ctx, http.MethodPut, address, body, &out); err != nil {
+// redirect는 승인 요청을 수락하거나 거부한 Hydra 응답의 redirect_to다. redirect_to가 없으면 errUpstream이다.
+func redirect(redirectTo string, err error) (string, error) {
+	if err != nil {
 		return "", err
 	}
-	if out.RedirectTo == "" {
+	if redirectTo == "" {
 		return "", errors.Join(errUpstream, errors.New("redirect_to가 없음"))
 	}
-	return out.RedirectTo, nil
-}
-
-// hydraConsent는 Hydra 관리 API의 승인 요청 주소 뒤에 action(빈 값, /accept, /reject)을 붙이고 challenge를 쿼리 문자열로 담은 주소다.
-func (s *Service) hydraConsent(action, challenge string) string {
-	return s.upstreams.HydraAdmin + "/admin/oauth2/auth/requests/consent" + action + "?" +
-		url.Values{"consent_challenge": {challenge}}.Encode()
+	return redirectTo, nil
 }
 
 // call은 address에 body(nil이 아니면 JSON)를 method로 보내고 2xx 응답 본문을 out에 읽는다. 2xx가 아니면 statusError다.
@@ -359,7 +358,7 @@ func nonNil(list []string) []string {
 	return list
 }
 
-// statusError는 Hydra 관리 API가 승인 요청에 답한 2xx가 아닌 상태다.
+// statusError는 Kratos 관리 API가 답한 2xx가 아닌 상태다.
 type statusError int
 
 func (e statusError) Error() string { return "Hydra 응답 " + strconv.Itoa(int(e)) }
@@ -384,19 +383,24 @@ const (
 		`"reason":"토큰의 subject인 identity가 비활성 상태입니다."}}`
 )
 
-// writeError는 err에 맞는 JSON 오류로 응답한다. errForbidden은 403, errUpstream이 아닌 4xx statusError는 그 상태의
+// writeError는 err에 맞는 JSON 오류로 응답한다. errForbidden은 403, errUpstream이 아닌 4xx hydra.StatusError는 그 상태의
 // invalid_consent_challenge, 그 밖에는 502다.
 func writeError(w http.ResponseWriter, err error) {
-	var status statusError
+	var status hydra.StatusError
 	switch {
 	case errors.Is(err, errForbidden):
 		writeJSON(w, http.StatusForbidden, forbiddenJSON)
 	case !errors.Is(err, errUpstream) && errors.As(err, &status) && status < http.StatusInternalServerError:
-		writeJSON(w, int(status), fmt.Sprintf(invalidChallengeJSON, int(status), http.StatusText(int(status))))
+		writeInvalidChallenge(w, int(status))
 	default:
 		log.Printf("승인 요청을 처리할 수 없음: %v", err)
 		writeJSON(w, http.StatusBadGateway, unavailableJSON)
 	}
+}
+
+// writeInvalidChallenge는 status의 invalid_consent_challenge로 응답한다.
+func writeInvalidChallenge(w http.ResponseWriter, status int) {
+	writeJSON(w, status, fmt.Sprintf(invalidChallengeJSON, status, http.StatusText(status)))
 }
 
 func writeJSON(w http.ResponseWriter, status int, body string) {
