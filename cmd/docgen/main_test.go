@@ -80,3 +80,21 @@ func TestDotenv(t *testing.T) {
 	}
 }
 
+func TestKratosExtra(t *testing.T) {
+	t.Run("추가 설정의 base64 값은 모두 번호로 바뀌고 번호마다 풀어 쓴 Jsonnet이 있다", func(t *testing.T) {
+		got, err := kratosExtra()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, line := range strings.Split(got, "\n") {
+			if strings.Contains(line, base64Prefix) && !strings.Contains(line, base64Prefix+"<Jsonnet ") {
+				t.Errorf("base64 값이 그대로 남았다: %s", line)
+			}
+		}
+		for _, want := range []string{"<Jsonnet 1>", "<Jsonnet 2>", "<Jsonnet 3>", "**Jsonnet 3**", "error 'cancel'", "email_verified"} {
+			if !strings.Contains(got, want) {
+				t.Errorf("%q가 없다", want)
+			}
+		}
+	})
+}

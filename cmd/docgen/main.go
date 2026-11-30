@@ -5,6 +5,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -20,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/onprem-hipster-timer/auth/internal/kratosconfig"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
@@ -73,6 +75,11 @@ func render(root fs.FS) (map[string][]byte, error) {
 	for name, rows := range files {
 		out[name] = []byte(header + table(rows))
 	}
+	extra, err := kratosExtra()
+	if err != nil {
+		return nil, err
+	}
+	out["kratos-extra.md"] = []byte(header + extra)
 	return out, nil
 }
 
@@ -388,4 +395,74 @@ func responses() [][]string {
 		}
 	}
 	return rows
+}
+
+// 예시 Kratos 추가 설정에 쓰는 값. 훅과 API 토큰을 모두 설정한 경우다.
+var (
+	exampleHooks = kratosconfig.Hooks{
+		URL: "https://app.example.com/kratos-hooks", Authorization: "(KRATOS_HOOK_AUTHORIZATION)", SchemaID: "guest",
+	}
+	exampleToken = kratosconfig.APIToken{Issuer: "https://auth.example.com/", Audience: "app", TTL: 15 * time.Minute}
+)
+
+const base64Prefix = "base64://"
+
+// kratosExtra는 예시 값으로 만든 Kratos 추가 설정(JSON)과, 그 안에 base64로 들어간 Jsonnet을 풀어 쓴 코드 블록이다.
+// JSON의 base64 값은 아래 Jsonnet 블록의 번호로 바꿔 적는다.
+func kratosExtra() (string, error) {
+	out, err := kratosconfig.Render(exampleHooks, exampleToken)
+	if err != nil {
+		return "", err
+	}
+	var config any
+	if err := json.Unmarshal(out, &config); err != nil {
+		return "", err
+	}
+	var encoded []string
+	keys := map[string][]string{}
+	walkBase64(config, "", func(key, value string) {
+		if _, ok := keys[value]; !ok {
+			encoded = append(encoded, value)
+		}
+		keys[value] = append(keys[value], key)
+	})
+	text := string(out)
+	var b strings.Builder
+	for i, value := range encoded {
+		n := strconv.Itoa(i + 1)
+		text = strings.ReplaceAll(text, `"`+value+`"`, `"`+base64Prefix+"<Jsonnet "+n+`>"`)
+		decoded, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(value, base64Prefix))
+		if err != nil {
+			return "", err
+		}
+		var used []string
+		for _, k := range keys[value] {
+			used = append(used, code(k))
+		}
+		b.WriteString("**Jsonnet " + n + "** (" + strings.Join(used, ", ") + ")\n\n```jsonnet\n" +
+			strings.TrimSuffix(string(decoded), "\n") + "\n```\n\n")
+	}
+	return "```json\n" + text + "```\n\n" + strings.TrimSuffix(b.String(), "\n"), nil
+}
+
+// walkBase64는 v 안의 base64Prefix로 시작하는 문자열마다 키 경로와 값으로 f를 부른다. 객체의 키는 정렬한 순서로 돈다.
+func walkBase64(v any, key string, f func(key, value string)) {
+	switch v := v.(type) {
+	case map[string]any:
+		for _, k := range slices.Sorted(maps.Keys(v)) {
+			next := k
+			if key != "" {
+				next = key + "." + k
+			}
+			walkBase64(v[k], next, f)
+		}
+	case []any:
+		for i, item := range v {
+			walkBase64(item, key+"["+strconv.Itoa(i)+"]", f)
+		}
+	case string:
+		if strings.HasPrefix(v, base64Prefix) {
+			f(key, v)
+		}
+	}
 }
