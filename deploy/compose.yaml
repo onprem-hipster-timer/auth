@@ -43,7 +43,7 @@ services:
       GUEST_ENABLED: ${GUEST_ENABLED:-false}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       TURNSTILE_VERIFY_URL: ${TURNSTILE_VERIFY_URL:-https://challenges.cloudflare.com/turnstile/v0/siteverify}
-      # 동의 서비스가 읽는 값. 동의 서비스의 시작과 같은 방법으로 검사한다
+      # 승인 서비스가 읽는 값. 승인 서비스의 시작과 같은 방법으로 검사한다
       CONSENT_UI_URL: ${CONSENT_UI_URL:-}
   # docs:consent:end
       # Kratos와 Hydra가 읽는 값. 길이와 형식이 맞지 않아 Kratos, Hydra가 실행되지 않는 값인지 검사한다
@@ -83,7 +83,7 @@ services:
       - "${AUTH_LISTEN:?AUTH_LISTEN이 필요함}:8080"
       # AUTH_ADMIN_LISTEN을 설정하면 관리 리스너(8081)를 그 주소에 연다. 설정하지 않으면 위와 같은 항목이 되어 추가로 열지 않는다
       - "${AUTH_ADMIN_LISTEN:-${AUTH_LISTEN}:8080}${AUTH_ADMIN_LISTEN:+:8081}"
-    # Envoy의 /healthz가 200이면 정상이다(policy 서비스, 동의 서비스, Kratos, Hydra가 모두 정상). 이미지에 있는 bash로 요청한다
+    # Envoy의 /healthz가 200이면 정상이다(policy 서비스, 승인 서비스, Kratos, Hydra가 모두 정상). 이미지에 있는 bash로 요청한다
     healthcheck:
       test:
         - CMD
@@ -226,7 +226,7 @@ services:
       SECRETS_SYSTEM: ${HYDRA_SECRETS_SYSTEM:?HYDRA_SECRETS_SYSTEM이 필요함}
       # 인가 요청에서 브라우저를 보낼 로그인 화면 주소. Kratos의 로그인 화면과 같으며, 화면은 login_challenge로 Kratos 브라우저 로그인 플로우를 시작한다
       URLS_LOGIN: ${KRATOS_LOGIN_UI_URL:-${AUTH_PUBLIC_URL}/}
-      # 로그인 뒤 브라우저를 보낼 동의 화면 주소. Envoy가 동의 서비스로 전달한다
+      # 로그인 뒤 브라우저를 보낼 승인 화면 주소. Envoy가 승인 서비스로 전달한다
       URLS_CONSENT: ${AUTH_PUBLIC_URL:?AUTH_PUBLIC_URL이 필요함}/consent
       # 액세스 토큰과 ID 토큰, 리프레시 토큰의 유효 시간
       TTL_ACCESS_TOKEN: ${ACCESS_TOKEN_TTL:-10m}

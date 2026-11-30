@@ -2,7 +2,7 @@ package consent
 
 import "strings"
 
-// ClaimNames는 동의 수락이 액세스 토큰과 ID 토큰에 넣는 클레임 이름이다. deploy/hydra/hydra.yml의
+// ClaimNames는 승인 요청 수락이 액세스 토큰과 ID 토큰에 넣는 클레임 이름이다. deploy/hydra/hydra.yml의
 // oauth2.allowed_top_level_claims가 같은 이름을 같은 순서로 허용한다.
 var ClaimNames = []string{"schema_id", "email", "email_verified", "name"}
 

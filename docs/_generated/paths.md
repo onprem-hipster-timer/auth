@@ -8,8 +8,8 @@
 | `/identity/` | Kratos | `/` |
 | `/identity` | Hydra | `/identity` |
 | `/Identity/x` | Hydra | `/Identity/x` |
-| `/consent?consent_challenge=c` | 동의 서비스 | `/consent?consent_challenge=c` |
-| `/consent/request?consent_challenge=c` | 동의 서비스 | `/consent/request?consent_challenge=c` |
+| `/consent?consent_challenge=c` | 승인 서비스 | `/consent?consent_challenge=c` |
+| `/consent/request?consent_challenge=c` | 승인 서비스 | `/consent/request?consent_challenge=c` |
 | `/consents` | Hydra | `/consents` |
 | `/hooks/refresh-token` | Hydra | `/hooks/refresh-token` |
 | `/oauth2/token` | Hydra | `/oauth2/token` |

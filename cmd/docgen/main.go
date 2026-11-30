@@ -31,7 +31,7 @@ import (
 const (
 	envoyName   = "Envoy"
 	policyName  = "policy 서비스"
-	consentName = "동의 서비스"
+	consentName = "승인 서비스"
 )
 
 const header = "<!-- go run ./cmd/docgen docs/_generated 가 만든다. 손으로 고치지 않는다 -->\n\n"

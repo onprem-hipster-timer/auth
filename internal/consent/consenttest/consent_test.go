@@ -15,8 +15,8 @@ import (
 // fakeOry는 Hydra 관리 API, Kratos 관리 API, Kratos 공개 API의 whoami 자리의 서버다.
 type fakeOry struct {
 	mu       sync.Mutex
-	requests map[string]string // consent_challenge → 동의 요청 본문(없으면 404)
-	status   int               // 0이 아니면 동의 요청 조회에 이 상태로 답한다
+	requests map[string]string // consent_challenge → 승인 요청 본문(없으면 404)
+	status   int               // 0이 아니면 승인 요청 조회에 이 상태로 답한다
 	sessions map[string]string // X-Session-Token이나 Cookie 값 → identity id
 	identity string            // identity-1의 본문(비어 있으면 identityJSON)
 	idStatus int               // 0이 아니면 identity-1 조회에 이 상태로 답한다
@@ -28,12 +28,12 @@ type put struct {
 	body   map[string]any
 }
 
-// 동의 서비스가 답하는 오류 본문.
+// 승인 서비스가 답하는 오류 본문.
 const (
 	invalidBodyJSON = `{"error":{"id":"invalid_request_body","code":400,"status":"Bad Request",` +
 		`"reason":"요청 본문을 읽을 수 없습니다."}}`
 	forbiddenJSON = `{"error":{"id":"consent_forbidden","code":403,"status":"Forbidden",` +
-		`"reason":"이 세션으로는 동의 요청을 처리할 수 없습니다."}}`
+		`"reason":"이 세션으로는 승인 요청을 처리할 수 없습니다."}}`
 	unavailableJSON = `{"detail":"Authentication service unavailable"}`
 )
 
@@ -96,7 +96,7 @@ func (f *fakeOry) taken() []put {
 	return got
 }
 
-// consentRequestJSON은 challenge c1, subject identity-1, scope openid offline_access, audience app-api인 동의 요청 본문이다.
+// consentRequestJSON은 challenge c1, subject identity-1, scope openid offline_access, audience app-api인 승인 요청 본문이다.
 func consentRequestJSON(skip, skipConsent bool) string {
 	return `{"challenge":"c1","subject":"identity-1","skip":` + boolString(skip) +
 		`,"requested_scope":["openid","offline_access"],"requested_access_token_audience":["app-api"],` +
@@ -166,7 +166,7 @@ func TestStart(t *testing.T) {
 		name              string
 		skip, skipConsent bool
 	}{{"skip_consent 클라이언트", false, true}, {"Hydra가 skip으로 답한", true, false}} {
-		t.Run(c.name+"의 동의 요청은 요청한 scope, audience와 identity 클레임으로 수락하고 redirect_to로 303 응답한다", func(t *testing.T) {
+		t.Run(c.name+"의 승인 요청은 요청한 scope, audience와 identity 클레임으로 수락하고 redirect_to로 303 응답한다", func(t *testing.T) {
 			f := &fakeOry{requests: map[string]string{"c1": consentRequestJSON(c.skip, c.skipConsent)}}
 			resp := request(t, "GET", newTestService(t, f, "")+"/consent?consent_challenge=c1", nil, "")
 			if resp.status != 303 || resp.location != "https://auth.example.com/oauth2/auth?accept=1" {
@@ -175,14 +175,14 @@ func TestStart(t *testing.T) {
 			assertAccepted(t, f.taken())
 		})
 	}
-	t.Run("동의가 필요한 동의 요청은 CONSENT_UI_URL이 있으면 consent_challenge를 붙인 그 주소로 303 응답하고 수락·거부하지 않는다", func(t *testing.T) {
+	t.Run("승인이 필요한 승인 요청은 CONSENT_UI_URL이 있으면 consent_challenge를 붙인 그 주소로 303 응답하고 수락·거부하지 않는다", func(t *testing.T) {
 		f := &fakeOry{requests: map[string]string{"c1": consentRequestJSON(false, false)}}
 		resp := request(t, "GET", newTestService(t, f, "https://app.example.com/consent?lang=ko")+"/consent?consent_challenge=c1", nil, "")
 		if resp.status != 303 || resp.location != "https://app.example.com/consent?consent_challenge=c1&lang=ko" || len(f.taken()) != 0 {
 			t.Fatalf("응답 %+v", resp)
 		}
 	})
-	t.Run("동의가 필요한 동의 요청은 CONSENT_UI_URL이 없으면 access_denied로 거부하고 redirect_to로 303 응답한다", func(t *testing.T) {
+	t.Run("승인이 필요한 승인 요청은 CONSENT_UI_URL이 없으면 access_denied로 거부하고 redirect_to로 303 응답한다", func(t *testing.T) {
 		f := &fakeOry{requests: map[string]string{"c1": consentRequestJSON(false, false)}}
 		resp := request(t, "GET", newTestService(t, f, "")+"/consent?consent_challenge=c1", nil, "")
 		puts := f.taken()
@@ -201,7 +201,7 @@ func TestStartErrors(t *testing.T) {
 		}
 	})
 	for _, status := range []int{404, 410} {
-		t.Run("Hydra가 동의 요청 조회에 "+http.StatusText(status)+"로 답하면 그 상태의 invalid_consent_challenge로 응답한다", func(t *testing.T) {
+		t.Run("Hydra가 승인 요청 조회에 "+http.StatusText(status)+"로 답하면 그 상태의 invalid_consent_challenge로 응답한다", func(t *testing.T) {
 			resp := request(t, "GET", newTestService(t, &fakeOry{status: status}, "")+"/consent?consent_challenge=c1", nil, "")
 			if resp.status != status || !strings.Contains(resp.body, `"id":"invalid_consent_challenge"`) {
 				t.Fatalf("응답 %+v", resp)
@@ -311,7 +311,7 @@ func TestAcceptAccount(t *testing.T) {
 		{"Kratos에 없는(404) identity", "", http.StatusNotFound},
 	}
 	for _, c := range accounts {
-		t.Run(c.name+"의 skip_consent 동의 요청은 수락하지 않고 access_denied로 거부한 뒤 redirect_to로 303 응답한다", func(t *testing.T) {
+		t.Run(c.name+"의 skip_consent 승인 요청은 수락하지 않고 access_denied로 거부한 뒤 redirect_to로 303 응답한다", func(t *testing.T) {
 			f := &fakeOry{requests: map[string]string{"c1": consentRequestJSON(false, true)}, identity: c.identity, idStatus: c.idStatus}
 			resp := request(t, "GET", newTestService(t, f, "")+"/consent?consent_challenge=c1", nil, "")
 			if resp.status != 303 || resp.location != "https://auth.example.com/oauth2/auth?reject=1" {

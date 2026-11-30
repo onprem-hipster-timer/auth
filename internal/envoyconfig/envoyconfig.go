@@ -2,7 +2,7 @@
 // policy 이미지(cmd/policy config)는 시작할 때 환경 변수로 읽은 Settings로 만든 설정을 Envoy와 공유하는 볼륨에 쓴다.
 //
 // 0.0.0.0:8080에서 받아 layout.IdentityPrefix로 시작하는 경로는 접두사를 제거한 경로로 Kratos에, layout.ToConsent인 경로는
-// 경로 그대로 동의 서비스에, 그 밖은 경로 그대로 Hydra로 전달한다. layout.AdminPrefix 하위 요청(대소문자 구분 없음)은 Kratos
+// 경로 그대로 승인 서비스에, 그 밖은 경로 그대로 Hydra로 전달한다. layout.AdminPrefix 하위 요청(대소문자 구분 없음)은 Kratos
 // 공개 API로 전달하지 않고 404로 응답한다(토큰을 확인하는 관리 경로를 설정하면 그 경로의 요청은 제외). 모든 요청은 전달하기 전에
 // ext_proc로 policy 서비스를 호출하고, policy 서비스에 연결할 수 없으면 전달하지 않는다.
 // policy 서비스에는 source.address(X-Forwarded-For가 없으면 클라이언트가 연결한 주소)도 보낸다. router는 x-envoy-* 헤더를
@@ -15,7 +15,7 @@
 //
 // 요청은 수신 시작부터 Kratos·Hydra로 전달 완료까지(policy 서비스 대기 시간 포함) 60초 안에 끝나야 하고, 초과하면 408로 응답한다.
 //
-// Envoy는 policy 서비스(gRPC 상태 확인), 동의 서비스, Kratos, Hydra(GET layout.UpstreamHealthPath)를 검사하고, :path가
+// Envoy는 policy 서비스(gRPC 상태 확인), 승인 서비스, Kratos, Hydra(GET layout.UpstreamHealthPath)를 검사하고, :path가
 // layout.HealthPath인 요청에는 policy 서비스를 호출하지 않고 직접 응답한다(네 대상이 모두 정상이면 200, 아니면 503). 대상이 비정상이어도 그 대상으로
 // 가는 요청은 전과 같이 전달한다(대상마다 호스트가 하나라 패닉 임계값 아래에서 모든 호스트로 보낸다).
 //
@@ -234,7 +234,7 @@ func settingsSubmitRoute() *routev3.Route {
 	return r
 }
 
-// consentRoutes는 layout.ConsentPath(정확히 같은 경로)와 그 하위 경로를 경로 그대로 동의 서비스로 전달하는 경로다(대소문자 구분).
+// consentRoutes는 layout.ConsentPath(정확히 같은 경로)와 그 하위 경로를 경로 그대로 승인 서비스로 전달하는 경로다(대소문자 구분).
 func consentRoutes() []*routev3.Route {
 	exact := route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Path{Path: layout.ConsentPath}}, consentName)
 	below := route(

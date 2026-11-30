@@ -28,7 +28,7 @@ const (
 	AdminListenHost = "0.0.0.0"
 	AdminListenPort = 8081
 
-	// ConsentHost와 ConsentPort는 동의 서비스(cmd/policy consent)가 받는 주소다.
+	// ConsentHost와 ConsentPort는 승인 서비스(cmd/policy consent)가 받는 주소다.
 	ConsentHost = "127.0.0.1"
 	ConsentPort = 9001
 
@@ -36,8 +36,8 @@ const (
 	KratosAdminHost = "127.0.0.1"
 	KratosAdminPort = 4434
 
-	// HydraAdminHost와 HydraAdminPort는 Hydra 관리 API의 주소다. Kratos가 브라우저 로그인 뒤 Hydra의 로그인 요청을, 동의 서비스가
-	// 동의 요청을 이곳에서 처리한다.
+	// HydraAdminHost와 HydraAdminPort는 Hydra 관리 API의 주소다. Kratos가 브라우저 로그인 뒤 Hydra의 로그인 요청을, 승인 서비스가
+	// 승인 요청을 이곳에서 처리한다.
 	HydraAdminHost = "127.0.0.1"
 	HydraAdminPort = 4445
 )
@@ -75,21 +75,21 @@ func AdminPathRegex(op AdminOperation) string {
 	return "^" + pattern + "$"
 }
 
-// ConsentPath와 그 하위 경로(ConsentPath 뒤에 /)는 경로 그대로 동의 서비스로 간다(대소문자 구분). Hydra의 동의 화면 주소는
+// ConsentPath와 그 하위 경로(ConsentPath 뒤에 /)는 경로 그대로 승인 서비스로 간다(대소문자 구분). Hydra의 승인 화면 주소는
 // AUTH_PUBLIC_URL 뒤에 ConsentPath를 붙인 값이다.
 const ConsentPath = "/consent"
 
-// ToConsent는 :path(경로?쿼리 문자열)가 동의 서비스로 가는 경로인지 답한다.
+// ToConsent는 :path(경로?쿼리 문자열)가 승인 서비스로 가는 경로인지 답한다.
 func ToConsent(path string) bool {
 	p, _, _ := strings.Cut(path, "?")
 	return p == ConsentPath || strings.HasPrefix(p, ConsentPath+"/")
 }
 
-// RefreshHookPath는 Hydra가 리프레시 토큰으로 토큰을 갱신할 때마다 동의 서비스(ConsentHost:ConsentPort)에 POST하는
-// 경로다(deploy/hydra/hydra.yml의 oauth2.refresh_token_hook). ConsentPath 밖의 경로라 Envoy는 이 경로를 동의 서비스로 전달하지 않는다.
+// RefreshHookPath는 Hydra가 리프레시 토큰으로 토큰을 갱신할 때마다 승인 서비스(ConsentHost:ConsentPort)에 POST하는
+// 경로다(deploy/hydra/hydra.yml의 oauth2.refresh_token_hook). ConsentPath 밖의 경로라 Envoy는 이 경로를 승인 서비스로 전달하지 않는다.
 const RefreshHookPath = "/hooks/refresh-token"
 
-// IdentityPrefix로 시작하는 경로는 접두사를 뗀 경로(앞의 /는 남긴다)로 Kratos에, ConsentPath와 그 하위 경로는 동의 서비스로,
+// IdentityPrefix로 시작하는 경로는 접두사를 뗀 경로(앞의 /는 남긴다)로 Kratos에, ConsentPath와 그 하위 경로는 승인 서비스로,
 // 그 밖의 경로는 그대로 Hydra로 간다.
 // Envoy가 정규화한 경로를 대소문자까지 같게 비교한다.
 const IdentityPrefix = "/identity/"
@@ -131,7 +131,7 @@ const (
 	KratosResponseTimeout = 15 * time.Second
 )
 
-// ConsentResponseTimeout은 Envoy가 동의 서비스의 응답을 기다리는 시간이다. 동의 서비스가 Hydra, Kratos 호출에 쓰는 시간의
+// ConsentResponseTimeout은 Envoy가 승인 서비스의 응답을 기다리는 시간이다. 승인 서비스가 Hydra, Kratos 호출에 쓰는 시간의
 // 상한(consent.RequestTimeout)보다 길다.
 const ConsentResponseTimeout = 15 * time.Second
 
@@ -142,14 +142,14 @@ const KratosMaxRequestBytes = 1 << 20
 // RequestTimeout은 Envoy가 요청을 다 받아 넘기기까지 기다리는 시간이다: policy 서비스의 한 메시지(MessageTimeout)에 본문을 보내는 시간의 여유를 더한다.
 const RequestTimeout = 60 * time.Second
 
-// HealthPath는 Envoy가 policy 서비스, 동의 서비스, Kratos, Hydra로 전달하지 않고 직접 응답하는 상태 확인 경로다. 네 대상이 모두 정상이면
+// HealthPath는 Envoy가 policy 서비스, 승인 서비스, Kratos, Hydra로 전달하지 않고 직접 응답하는 상태 확인 경로다. 네 대상이 모두 정상이면
 // 200, 하나라도 비정상이면 503으로 응답한다. 쿼리 문자열이 붙은 경로는 다른 경로처럼 Hydra로 전달한다.
 const HealthPath = "/healthz"
 
-// UpstreamHealthPath는 Envoy가 동의 서비스, Kratos, Hydra의 상태를 검사하는 GET 경로다.
+// UpstreamHealthPath는 Envoy가 승인 서비스, Kratos, Hydra의 상태를 검사하는 GET 경로다.
 const UpstreamHealthPath = "/health/ready"
 
-// Envoy가 policy 서비스(gRPC 상태 확인 프로토콜), 동의 서비스, Kratos, Hydra(GET UpstreamHealthPath)를 검사하는 간격, 응답 제한 시간,
+// Envoy가 policy 서비스(gRPC 상태 확인 프로토콜), 승인 서비스, Kratos, Hydra(GET UpstreamHealthPath)를 검사하는 간격, 응답 제한 시간,
 // 비정상과 정상으로 바꾸는 연속 실패·성공 횟수.
 const (
 	HealthCheckInterval    = 2 * time.Second

@@ -38,7 +38,7 @@ func TestEnvoyWithPolicyHealth(t *testing.T) {
 	env.kratos.take()
 	env.hydra.take()
 
-	t.Run("모두 정상이면 /healthz는 200이고 policy 서비스, 동의 서비스, Kratos, Hydra로 전달하지 않는다", func(t *testing.T) {
+	t.Run("모두 정상이면 /healthz는 200이고 policy 서비스, 승인 서비스, Kratos, Hydra로 전달하지 않는다", func(t *testing.T) {
 		before := env.processStreams.Load()
 		for _, method := range []string{"GET", "HEAD", "POST"} {
 			if resp := send(t, method, layout.HealthPath, http.Header{"X-Client-Ip": {"203.0.113.9"}}, ""); resp.err != nil || resp.status != 200 {
@@ -107,7 +107,7 @@ type upstreamFailure struct {
 	body    string
 }
 
-// upstreamFailures는 기록용 Kratos·Hydra·동의 서비스가 상태 검사에 503으로 답하거나 멈추는 경우와, 그때 그쪽으로 가는 요청이 받는 응답이다.
+// upstreamFailures는 기록용 Kratos·Hydra·승인 서비스가 상태 검사에 503으로 답하거나 멈추는 경우와, 그때 그쪽으로 가는 요청이 받는 응답이다.
 // 다시 띄운 서버는 t가 끝날 때 닫는다.
 func upstreamFailures(t *testing.T, env *policyEnv) []upstreamFailure {
 	return []upstreamFailure{
@@ -122,7 +122,7 @@ func upstreamFailures(t *testing.T, env *policyEnv) []upstreamFailure {
 			"/identity/sessions/whoami", 503, connectFailure,
 		},
 		{
-			"동의 서비스가 멈추면 /healthz는 503이고 동의 서비스로 가는 요청은 전과 같이 503이며, 다시 띄우면 /healthz는 200이다",
+			"승인 서비스가 멈추면 /healthz는 503이고 승인 서비스로 가는 요청은 전과 같이 503이며, 다시 띄우면 /healthz는 200이다",
 			func() { _ = env.consentServer.Close() }, func() { env.consentServer = serve(t, layout.ConsentPort, env.consent) },
 			layout.ConsentPath, 503, connectFailure,
 		},

@@ -80,7 +80,7 @@ func TestToConsent(t *testing.T) {
 		"/consent": true, "/consent?consent_challenge=c": true, "/consent/request?consent_challenge=c": true, "/consent/": true,
 		"/consents": false, "/Consent": false, "/x?next=/consent": false, "/identity/consent": false, "/oauth2/consent": false,
 	} {
-		name := map[bool]string{true: " 경로는 동의 서비스로 간다", false: " 경로는 동의 서비스로 가지 않는다"}[want]
+		name := map[bool]string{true: " 경로는 승인 서비스로 간다", false: " 경로는 승인 서비스로 가지 않는다"}[want]
 		t.Run(path+name, func(t *testing.T) {
 			if got := layout.ToConsent(path); got != want {
 				t.Fatalf("ToConsent(%q) = %v", path, got)
@@ -90,9 +90,9 @@ func TestToConsent(t *testing.T) {
 }
 
 func TestRefreshHookPath(t *testing.T) {
-	t.Run("RefreshHookPath는 Envoy가 동의 서비스나 Kratos로 전달하는 경로가 아니다", func(t *testing.T) {
+	t.Run("RefreshHookPath는 Envoy가 승인 서비스나 Kratos로 전달하는 경로가 아니다", func(t *testing.T) {
 		if _, toKratos := layout.KratosPath(layout.RefreshHookPath); layout.ToConsent(layout.RefreshHookPath) || toKratos {
-			t.Fatalf("%s가 동의 서비스나 Kratos로 감", layout.RefreshHookPath)
+			t.Fatalf("%s가 승인 서비스나 Kratos로 감", layout.RefreshHookPath)
 		}
 	})
 }

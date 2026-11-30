@@ -17,15 +17,15 @@ serve:
 strategies:
   access_token: jwt
 
-# 동의 서비스가 동의 수락의 session.access_token에 담는 클레임(internal/consent의 ClaimNames) 가운데 액세스 토큰의 최상위에 넣을 이름
+# 승인 서비스가 승인 요청 수락의 session.access_token에 담는 클레임(internal/consent의 ClaimNames) 가운데 액세스 토큰의 최상위에 넣을 이름
 oauth2:
   allowed_top_level_claims:
     - schema_id
     - email
     - email_verified
     - name
-  # 리프레시 토큰으로 토큰을 갱신할 때마다 동의 서비스(internal/layout의 ConsentHost·ConsentPort·RefreshHookPath)에 POST한다.
-  # 동의 서비스는 subject의 identity가 있으면 현재 클레임으로 답하고, 없으면 갱신을 거부한다
+  # 리프레시 토큰으로 토큰을 갱신할 때마다 승인 서비스(internal/layout의 ConsentHost·ConsentPort·RefreshHookPath)에 POST한다.
+  # 승인 서비스는 subject의 identity가 있으면 현재 클레임으로 답하고, 없으면 갱신을 거부한다
   refresh_token_hook: http://127.0.0.1:9001/hooks/refresh-token
 
 # Hydra의 JWKS(/.well-known/jwks.json)에 공개 키를 게시하는 키 세트. hydra.openid.id-token은 ID 토큰을, hydra.jwt.access-token은

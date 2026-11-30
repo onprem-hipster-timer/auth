@@ -193,7 +193,7 @@ func TestEnvoyWithHydraAccessToken(t *testing.T) {
 // hydraCallback은 인증 코드 플로우 클라이언트의 redirect_uri다. 이 주소에서 응답하는 서버는 없고 Location에서 code만 읽는다.
 const hydraCallback = "http://127.0.0.1:9/callback"
 
-// hydraAccept는 Hydra 관리 API의 로그인·동의 요청(kind는 login 또는 consent)을 body로 수락하고 redirect_to를 반환한다.
+// hydraAccept는 Hydra 관리 API의 로그인·승인 요청(kind는 login 또는 consent)을 body로 수락하고 redirect_to를 반환한다.
 func hydraAccept(t *testing.T, kind, challenge, body string) string {
 	t.Helper()
 	address := "http://127.0.0.1:" + strconv.Itoa(layout.HydraAdminPort) + "/admin/oauth2/auth/requests/" + kind + "/accept?" +
@@ -240,8 +240,8 @@ func redirectQuery(t *testing.T, browser *http.Client, address, name string) str
 	return location.Query().Get(name)
 }
 
-// authorizationCodeToken은 인증 코드 플로우로 subject의 액세스 토큰을 받는다. 동의는 session.access_token에 accessToken을
-// 담아 수락한다. 로그인·동의 화면 대신 Hydra 관리 API로 수락하고, 단계 사이에 Hydra의 쿠키를 유지한다.
+// authorizationCodeToken은 인증 코드 플로우로 subject의 액세스 토큰을 받는다. 승인은 session.access_token에 accessToken을
+// 담아 수락한다. 로그인·승인 화면 대신 Hydra 관리 API로 수락하고, 단계 사이에 Hydra의 쿠키를 유지한다.
 func authorizationCodeToken(t *testing.T, subject string, accessToken map[string]any) string {
 	t.Helper()
 	id, secret := newHydraClient(t, `{"grant_types":["authorization_code"],"response_types":["code"],`+
@@ -294,7 +294,7 @@ func TestEnvoyWithHydraAccessTokenClaims(t *testing.T) {
 	waitForEnvoy(t, "/health/ready")
 	_, keys := discovery(t)
 
-	t.Run("동의 수락의 session.access_token 중 허용한 이름은 액세스 토큰의 최상위 클레임이 되고 나머지는 되지 않는다", func(t *testing.T) {
+	t.Run("승인 요청 수락의 session.access_token 중 허용한 이름은 액세스 토큰의 최상위 클레임이 되고 나머지는 되지 않는다", func(t *testing.T) {
 		given := map[string]any{"schema_id": "member", "email": "member@example.com", "email_verified": true, "name": "회원", "plan": "basic"}
 		var claims map[string]any
 		if err := verifyRS256(authorizationCodeToken(t, "identity-1", given), keys, &claims); err != nil {

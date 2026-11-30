@@ -1,14 +1,14 @@
-// Package consent는 Hydra가 로그인 뒤 브라우저를 보내는 동의 경로(layout.ConsentPath)를 처리하는 HTTP 서비스다. policy 이미지의
+// Package consent는 Hydra가 로그인 뒤 브라우저를 보내는 클라이언트 승인(Hydra의 consent) 경로(layout.ConsentPath)를 처리하는 HTTP 서비스다. policy 이미지의
 // consent 명령(cmd/policy consent)이 layout.ConsentHost:ConsentPort에서 실행하고, Envoy가 공개 리스너의 layout.ConsentPath와
 // 그 하위 경로를 전달한다. 상태를 저장하지 않는다.
 //
-//   - GET ConsentPath?consent_challenge=: Hydra 관리 API에서 동의 요청을 읽는다. Hydra가 skip으로 답하거나 클라이언트의
+//   - GET ConsentPath?consent_challenge=: Hydra 관리 API에서 승인 요청을 읽는다. Hydra가 skip으로 답하거나 클라이언트의
 //     skip_consent가 true이면 요청한 scope와 audience를 그대로 수락하고 Hydra가 반환한 redirect_to로 303 응답한다. 그 밖의
-//     동의 요청은 UIURL이 있으면 consent_challenge를 붙인 UIURL로 303 응답하고, 없으면 access_denied로 거부한 뒤 redirect_to로
+//     승인 요청은 UIURL이 있으면 consent_challenge를 붙인 UIURL로 303 응답하고, 없으면 access_denied로 거부한 뒤 redirect_to로
 //     303 응답한다
 //   - POST ConsentPath(JSON {"consent_challenge", "accept"}): 요청의 X-Session-Token이나 Cookie로 찾은 Kratos 세션의 identity가
-//     동의 요청의 subject와 같을 때만 수락하거나 거부하고 200 {"redirect_to"}로 응답한다
-//   - GET ConsentPath/request?consent_challenge=: POST와 같은 세션 확인 뒤 동의 화면이 보여 줄 값(client_id, client_name,
+//     승인 요청의 subject와 같을 때만 수락하거나 거부하고 200 {"redirect_to"}로 응답한다
+//   - GET ConsentPath/request?consent_challenge=: POST와 같은 세션 확인 뒤 승인 화면이 보여 줄 값(client_id, client_name,
 //     requested_scope, requested_access_token_audience)을 반환한다
 //   - POST layout.RefreshHookPath: Hydra가 리프레시 토큰으로 토큰을 갱신할 때 호출한다(oauth2.refresh_token_hook). Envoy는 이
 //     경로를 전달하지 않는다. 본문의 subject identity가 있으면 그 현재 클레임(Claims)을 200 {"session":{"access_token","id_token"}}로
@@ -18,7 +18,7 @@
 //
 // 수락은 액세스 토큰과 ID 토큰의 클레임(Claims)을 subject identity로 만든다(Kratos 관리 API). subject identity가 없거나
 // state가 active가 아니면 수락 대신 access_denied로 거부하고 거부와 같이 응답한다(GET은 303, POST는 200 {"redirect_to"}).
-// Hydra가 2xx가 아닌 상태로 답한 동의 요청은 그 상태의 invalid_consent_challenge로, Hydra가 5xx로 답하거나 Hydra·Kratos에
+// Hydra가 2xx가 아닌 상태로 답한 승인 요청은 그 상태의 invalid_consent_challenge로, Hydra가 5xx로 답하거나 Hydra·Kratos에
 // 닿지 않거나 RequestTimeout 안에 끝나지 않으면 502로 응답한다.
 package consent
 
@@ -52,7 +52,7 @@ const (
 // maxBodyBytes는 POST 본문의 상한이다.
 const maxBodyBytes = 1 << 16
 
-// rejection은 사용자 동의가 필요한 동의 요청을 거부할 때 Hydra에 보내는 OAuth 2.0 오류다(RFC 6749 4.1.2.1).
+// rejection은 사용자 승인이 필요한 승인 요청을 거부할 때 Hydra에 보내는 OAuth 2.0 오류다(RFC 6749 4.1.2.1).
 var rejection = map[string]any{
 	"error":             "access_denied",
 	"error_description": "The resource owner or authorization server denied the request.",
@@ -87,9 +87,9 @@ func LocalUpstreams() Upstreams {
 	}
 }
 
-// Service는 동의 경로를 처리한다.
+// Service는 승인 경로를 처리한다.
 type Service struct {
-	// UIURL은 사용자 동의가 필요한 동의 요청에서 브라우저를 보낼 화면 주소다. 비어 있으면 그런 동의 요청은 거부한다
+	// UIURL은 사용자 승인이 필요한 승인 요청에서 브라우저를 보낼 화면 주소다. 비어 있으면 그런 승인 요청은 거부한다
 	UIURL     string
 	upstreams Upstreams
 	sessions  *policy.SessionLookup
@@ -111,7 +111,7 @@ func New(uiURL string, upstreams Upstreams) *Service {
 	}
 }
 
-// Handler는 동의 경로, 리프레시 토큰 훅 경로(layout.RefreshHookPath), 상태 확인 경로(layout.UpstreamHealthPath)를 처리하는 핸들러다.
+// Handler는 승인 경로, 리프레시 토큰 훅 경로(layout.RefreshHookPath), 상태 확인 경로(layout.UpstreamHealthPath)를 처리하는 핸들러다.
 func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+layout.ConsentPath, s.start)
@@ -124,7 +124,7 @@ func (s *Service) Handler() http.Handler {
 	return mux
 }
 
-// consentRequest는 Hydra 관리 API의 동의 요청 중 Service가 읽는 값이다.
+// consentRequest는 Hydra 관리 API의 승인 요청 중 Service가 읽는 값이다.
 type consentRequest struct {
 	Challenge         string   `json:"challenge"`
 	Subject           string   `json:"subject"`
@@ -233,7 +233,7 @@ func (s *Service) describe(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, string(out))
 }
 
-// authorized는 challenge의 동의 요청이다. r의 X-Session-Token이나 Cookie로 찾은 세션의 identity가 동의 요청의 subject가
+// authorized는 challenge의 승인 요청이다. r의 X-Session-Token이나 Cookie로 찾은 세션의 identity가 승인 요청의 subject가
 // 아니면(세션이 없는 경우 포함) errForbidden이다.
 func (s *Service) authorized(ctx context.Context, r *http.Request, challenge string) (consentRequest, error) {
 	token, cookie := r.Header.Get("X-Session-Token"), r.Header.Get("Cookie")
@@ -270,7 +270,7 @@ func (s *Service) accept(ctx context.Context, req consentRequest) (string, error
 		// 리프레시 토큰 훅(refresh)과 같은 조건으로, 토큰을 갱신할 수 없는 identity에는 처음부터 발급하지 않는다
 		return s.reject(ctx, req.Challenge)
 	case err != nil:
-		// identity를 읽지 못한 것은 동의 요청의 문제가 아니다
+		// identity를 읽지 못한 것은 승인 요청의 문제가 아니다
 		return "", errors.Join(errUpstream, err)
 	}
 	claims := Claims(identity)
@@ -288,7 +288,7 @@ func (s *Service) identity(ctx context.Context, id string) (Identity, error) {
 	return identity, err
 }
 
-// reject는 challenge의 동의 요청을 access_denied로 거부하고 redirect_to를 반환한다.
+// reject는 challenge의 승인 요청을 access_denied로 거부하고 redirect_to를 반환한다.
 func (s *Service) reject(ctx context.Context, challenge string) (string, error) {
 	return s.redirect(ctx, s.hydraConsent("/reject", challenge), rejection)
 }
@@ -307,7 +307,7 @@ func (s *Service) redirect(ctx context.Context, address string, body any) (strin
 	return out.RedirectTo, nil
 }
 
-// hydraConsent는 Hydra 관리 API의 동의 요청 주소 뒤에 action(빈 값, /accept, /reject)을 붙이고 challenge를 쿼리 문자열로 담은 주소다.
+// hydraConsent는 Hydra 관리 API의 승인 요청 주소 뒤에 action(빈 값, /accept, /reject)을 붙이고 challenge를 쿼리 문자열로 담은 주소다.
 func (s *Service) hydraConsent(action, challenge string) string {
 	return s.upstreams.HydraAdmin + "/admin/oauth2/auth/requests/consent" + action + "?" +
 		url.Values{"consent_challenge": {challenge}}.Encode()
@@ -365,14 +365,14 @@ func nonNil(list []string) []string {
 	return list
 }
 
-// statusError는 Hydra 관리 API가 동의 요청에 답한 2xx가 아닌 상태다.
+// statusError는 Hydra 관리 API가 승인 요청에 답한 2xx가 아닌 상태다.
 type statusError int
 
 func (e statusError) Error() string { return "Hydra 응답 " + strconv.Itoa(int(e)) }
 
 var (
-	errForbidden = errors.New("동의 요청의 subject와 다른 세션")
-	errUpstream  = errors.New("동의 요청을 처리할 Hydra, Kratos 응답을 사용할 수 없음")
+	errForbidden = errors.New("승인 요청의 subject와 다른 세션")
+	errUpstream  = errors.New("승인 요청을 처리할 Hydra, Kratos 응답을 사용할 수 없음")
 )
 
 // 응답 본문.
@@ -380,9 +380,9 @@ const (
 	invalidBodyJSON = `{"error":{"id":"invalid_request_body","code":400,"status":"Bad Request",` +
 		`"reason":"요청 본문을 읽을 수 없습니다."}}`
 	forbiddenJSON = `{"error":{"id":"consent_forbidden","code":403,"status":"Forbidden",` +
-		`"reason":"이 세션으로는 동의 요청을 처리할 수 없습니다."}}`
+		`"reason":"이 세션으로는 승인 요청을 처리할 수 없습니다."}}`
 	invalidChallengeJSON = `{"error":{"id":"invalid_consent_challenge","code":%d,"status":"%s",` +
-		`"reason":"동의 요청을 찾을 수 없습니다."}}`
+		`"reason":"승인 요청을 찾을 수 없습니다."}}`
 	unavailableJSON      = `{"detail":"Authentication service unavailable"}`
 	identityNotFoundJSON = `{"error":{"id":"identity_not_found","code":403,"status":"Forbidden",` +
 		`"reason":"토큰의 subject인 identity가 없습니다."}}`
@@ -400,7 +400,7 @@ func writeError(w http.ResponseWriter, err error) {
 	case !errors.Is(err, errUpstream) && errors.As(err, &status) && status < http.StatusInternalServerError:
 		writeJSON(w, int(status), fmt.Sprintf(invalidChallengeJSON, int(status), http.StatusText(int(status))))
 	default:
-		log.Printf("동의 요청을 처리할 수 없음: %v", err)
+		log.Printf("승인 요청을 처리할 수 없음: %v", err)
 		writeJSON(w, http.StatusBadGateway, unavailableJSON)
 	}
 }

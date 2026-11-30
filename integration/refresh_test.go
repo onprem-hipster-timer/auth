@@ -165,7 +165,7 @@ func (k *kratosStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.WriteString(w, `{}`)
 }
 
-// useKratosStub은 이후 동의 서비스가 Kratos 관리 API 대신 stub을 호출하게 한다. 테스트가 끝나면 되돌린다.
+// useKratosStub은 이후 승인 서비스가 Kratos 관리 API 대신 stub을 호출하게 한다. 테스트가 끝나면 되돌린다.
 func useKratosStub(t *testing.T, stub *kratosStub) {
 	t.Helper()
 	lis := listen(t, 0)
@@ -223,7 +223,7 @@ func TestEnvoyWithHydraRefreshHookScope(t *testing.T) {
 		}
 	})
 
-	t.Run("동의 서비스는 RefreshHookPath의 POST에 현재 클레임으로 답하지만, 공개 리스너로 보낸 같은 요청은 Hydra가 404로 답한다", func(t *testing.T) {
+	t.Run("승인 서비스는 RefreshHookPath의 POST에 현재 클레임으로 답하지만, 공개 리스너로 보낸 같은 요청은 Hydra가 404로 답한다", func(t *testing.T) {
 		body := `{"subject":"` + id + `"}`
 		address := "http://" + net.JoinHostPort(layout.ConsentHost, strconv.Itoa(layout.ConsentPort)) + layout.RefreshHookPath
 		req, err := http.NewRequestWithContext(t.Context(), "POST", address, strings.NewReader(body))
@@ -240,7 +240,7 @@ func TestEnvoyWithHydraRefreshHookScope(t *testing.T) {
 		public := send(t, "POST", layout.RefreshHookPath, http.Header{"Content-Type": {"application/json"}}, body)
 		if resp.StatusCode != 200 || !strings.Contains(string(data), `"session"`) ||
 			public.status != 404 || strings.Contains(public.body, `"session"`) {
-			t.Fatalf("동의 서비스 %d %s, 공개 리스너 %d %s", resp.StatusCode, data, public.status, public.body)
+			t.Fatalf("승인 서비스 %d %s, 공개 리스너 %d %s", resp.StatusCode, data, public.status, public.body)
 		}
 	})
 }
