@@ -1,4 +1,4 @@
-package consent
+package consenttest
 
 import (
 	"encoding/json/v2"
@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/onprem-hipster-timer/auth/internal/consent"
 )
 
 // fakeOry는 Hydra 관리 API, Kratos 관리 API, Kratos 공개 API의 whoami 자리의 서버다.
@@ -23,6 +25,15 @@ type put struct {
 	action string
 	body   map[string]any
 }
+
+// 동의 서비스가 답하는 오류 본문.
+const (
+	invalidBodyJSON = `{"error":{"id":"invalid_request_body","code":400,"status":"Bad Request",` +
+		`"reason":"요청 본문을 읽을 수 없습니다."}}`
+	forbiddenJSON = `{"error":{"id":"consent_forbidden","code":403,"status":"Forbidden",` +
+		`"reason":"이 세션으로는 동의 요청을 처리할 수 없습니다."}}`
+	unavailableJSON = `{"detail":"Authentication service unavailable"}`
+)
 
 const identityJSON = `{"id":"identity-1","schema_id":"default","traits":{"email":"me@example.com","name":"나"},` +
 	`"verifiable_addresses":[{"value":"me@example.com","via":"email","verified":true}]}`
@@ -95,7 +106,7 @@ func newTestService(t *testing.T, f http.Handler, uiURL string) string {
 	t.Helper()
 	ory := httptest.NewServer(f)
 	t.Cleanup(ory.Close)
-	service := httptest.NewServer(New(uiURL, Upstreams{HydraAdmin: ory.URL, KratosAdmin: ory.URL, KratosPublic: ory.URL}).Handler())
+	service := httptest.NewServer(consent.New(uiURL, consent.Upstreams{HydraAdmin: ory.URL, KratosAdmin: ory.URL, KratosPublic: ory.URL}).Handler())
 	t.Cleanup(service.Close)
 	return service.URL
 }
@@ -197,7 +208,7 @@ func TestStartErrors(t *testing.T) {
 	t.Run("Hydra에 닿지 않으면 502로 응답한다", func(t *testing.T) {
 		closed := httptest.NewServer(http.NotFoundHandler())
 		closed.Close()
-		service := httptest.NewServer(New("", Upstreams{HydraAdmin: closed.URL, KratosAdmin: closed.URL, KratosPublic: closed.URL}).Handler())
+		service := httptest.NewServer(consent.New("", consent.Upstreams{HydraAdmin: closed.URL, KratosAdmin: closed.URL, KratosPublic: closed.URL}).Handler())
 		t.Cleanup(service.Close)
 		resp := request(t, "GET", service.URL+"/consent?consent_challenge=c1", nil, "")
 		if resp.status != 502 || resp.body != unavailableJSON {
