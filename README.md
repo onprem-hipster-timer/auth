@@ -15,6 +15,7 @@ flowchart TB
     subgraph compose["Docker Compose"]
         envoy["<b>Envoy</b><br/>요청 수신과 전달"]
         policy["<b>policy 서비스 · Go</b><br/>요청 검사 · 요청 제한<br/>접근 기록"]
+        consent["<b>동의 서비스 · Go</b><br/>동의 처리 · 토큰 클레임"]
         hydra["<b>Ory Hydra</b><br/>OAuth 2.0 · OpenID Connect"]
         kratos["<b>Ory Kratos</b><br/>회원 가입 · 로그인<br/>세션 · 메일 발송"]
     end
@@ -27,6 +28,7 @@ flowchart TB
 
     client -->|"1. 요청"| envoy
     envoy -->|"3. 전달(나머지 경로)"| hydra
+    envoy -->|"3. 전달(/consent)"| consent
     envoy -->|"3. 전달(/identity/ 하위 경로)"| kratos
     envoy <-->|"2. 요청 허용 여부 확인"| policy
     policy ~~~ hydra
@@ -44,7 +46,7 @@ flowchart TB
     classDef infra fill:transparent,stroke:#607D8B,stroke-width:2px
     classDef opt fill:transparent,stroke:#F38020,stroke-width:2px,stroke-dasharray:5 4
     class envoy proxy
-    class policy go
+    class policy,consent go
     class kratos,hydra ory
     class db,smtp infra
     class turnstile,hook opt
@@ -54,7 +56,7 @@ flowchart TB
 
 - **게스트 계정**(이메일 없이 만드는 임시 계정)을 지원합니다. 게스트 로그인에는 Turnstile 검증을 요구하고, 게스트는 이름만 변경할 수 있으며, 게스트 주소로는 이메일 인증이나 계정 복구를 요청할 수 없습니다.
 - **회원 계정**의 비밀번호는 메일로 받은 복구 코드로 본인 확인을 마친 세션에서만 변경할 수 있습니다. IP, 식별자, 계정 단위로 요청 횟수를 제한하고, 로그인과 회원 가입 기록을 남깁니다.
-- **토큰 방식**(쿠키 미사용)으로 동작합니다. 클라이언트는 Kratos의 API 플로우와 세션 토큰을 사용합니다.
+- **OAuth 2.0 인가 코드 Flow**(PKCE)로 로그인합니다. 회원, 게스트, 외부 클라이언트가 같은 순서로 토큰을 받고, 애플리케이션 서버는 issuer 하나로 토큰을 검증합니다.
 <!-- docs:end -->
 
 ## 프로젝트 구조
@@ -63,11 +65,12 @@ flowchart TB
 ```text
 auth/
 ├── cmd/
-│   ├── policy/           # policy 서비스 실행 파일(ext_proc gRPC 서버, 설정 생성 명령)
+│   ├── policy/           # policy 서비스 실행 파일(ext_proc gRPC 서버, 동의 서비스, 설정 생성 명령)
 │   ├── envoyconfig/      # 기본 Envoy 설정 파일 생성
 │   └── docgen/           # 문서에 들어가는 표 생성
 ├── internal/
 │   ├── policy/           # 요청 검사, 요청 제한, 접근 기록
+│   ├── consent/          # 동의 요청 처리, 토큰 클레임
 │   ├── envoyconfig/      # Envoy 설정 생성
 │   ├── kratosconfig/     # Kratos 추가 설정 생성
 │   └── layout/           # 주소, 포트, 경로, Envoy 제한 값

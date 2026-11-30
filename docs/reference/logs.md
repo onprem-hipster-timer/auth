@@ -4,7 +4,7 @@ policy 서비스는 접근 기록을 표준 출력에, 그 외의 로그를 표�
 
 ## 접근 기록
 
-로그인이나 회원 가입 POST 요청에 Kratos가 200으로 응답하면, policy 서비스는 표준 출력에 JSON 한 줄을 기록합니다.
+로그인이나 회원 가입 POST 요청이 성공하면 policy 서비스는 표준 출력에 JSON 한 줄을 기록합니다. Kratos의 응답이 200이거나, `login_challenge`로 시작한 로그인의 422(`browser_location_change_required`)일 때 성공으로 봅니다.
 
 ```json
 {"audit":"account_access","event":"login","identity_id":"9dbffebd-0c29-484f-a914-4cd7a9d98e7d","ip":"203.0.113.5","at":"2026-11-29T13:53:55.609861+00:00"}
@@ -14,7 +14,7 @@ policy 서비스는 접근 기록을 표준 출력에, 그 외의 로그를 표�
 | --- | --- |
 | `audit` | 항상 `account_access` |
 | `event` | 로그인은 `login`, 회원 가입은 `registration` |
-| `identity_id` | 응답 본문의 `session.identity.id`. 없으면 `identity.id` |
+| `identity_id` | 응답 본문의 `session.identity.id`. 없으면 `identity.id`. 422 응답에서는 응답의 세션 쿠키로 Kratos whoami를 호출해 확인합니다 |
 | `ip` | 클라이언트 주소([앞단 프록시 요구 사항](../features/proxy.md#앞단-프록시-요구-사항)). 알 수 없으면 `null` |
 | `at` | UTC 시각. 오프셋은 `+00:00`으로 표기하고, 마이크로초가 0이 아니면 여섯 자리까지 표기합니다 |
 

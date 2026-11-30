@@ -44,6 +44,8 @@ markdown_extensions:
           format: !!python/name:pymdownx.superfences.fence_code_format
   - admonition
   - pymdownx.details
+  - pymdownx.tabbed:
+      alternate_style: true
   - tables
   - toc:
       permalink: true
@@ -64,7 +66,8 @@ nav:
     - 앞단 프록시와 CORS: features/proxy.md
     - 요청 제한: features/rate-limits.md
     - 게스트: features/guest.md
-    - API 토큰: features/api-token.md
+    - 클라이언트와 토큰: features/clients.md
+    - 동의: features/consent.md
     - 관리 API: features/admin-api.md
     - 메일: features/mail.md
   - 참조:

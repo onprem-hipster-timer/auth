@@ -1,78 +1,89 @@
 # 로그인
 
-로그인 경로는 세 가지입니다. 회원과 게스트는 앱에서 Kratos(`/identity/`)의 API 플로우로 로그인하고, 외부 클라이언트(MCP 클라이언트 등)는 Hydra(그 외 경로)의 OAuth 2.0 인가 코드 흐름을 사용합니다. 어느 경로든 애플리케이션 서버에 제출하는 토큰은 issuer가 같은 JWT입니다.
+모든 클라이언트는 OAuth 2.0 인가 코드 Flow(PKCE)로 로그인합니다. 직접 만든 앱의 회원과 게스트, 외부 클라이언트(MCP 클라이언트 등)가 같은 순서를 따르며, 토큰은 Hydra가 발급합니다. 사용자 확인은 로그인 화면이 Kratos로 처리합니다.
 
 ```mermaid
 flowchart LR
-    app["앱<br/>(회원, 게스트)"] -- "1. 로그인(API 플로우)" --> kratos["Kratos<br/>/identity/"]
-    ext["외부 클라이언트<br/>(MCP 등)"] -- "1. 로그인(인가 코드)" --> hydra["Hydra<br/>/oauth2/"]
-    app -- "2. API 토큰" --> server[애플리케이션 서버]
-    ext -- "2. 액세스 토큰" --> server
+    client["클라이언트<br/>(앱, 외부 클라이언트)"] -- "1. 인가 요청" --> hydra["Hydra<br/>/oauth2/"]
+    hydra -- "2. 로그인" --> ui[로그인 화면]
+    ui -- "3. 브라우저 플로우" --> kratos["Kratos<br/>/identity/"]
+    hydra -- "4. 동의" --> consent["동의 서비스<br/>/consent"]
+    client -- "5. 토큰" --> server[애플리케이션 서버]
 ```
 
-| 경로 | 클라이언트 | 로그인 방법 | 서버에 제출하는 토큰 |
-| --- | --- | --- | --- |
-| [회원 로그인](#회원-로그인) | 앱 | 이메일과 비밀번호 | API 토큰(JWT, ES256) |
-| [게스트 로그인](#게스트-로그인) | 앱 | 애플리케이션 서버가 만든 게스트 계정의 handle과 비밀번호, Turnstile 토큰 | API 토큰(JWT, ES256) |
-| [외부 클라이언트 로그인](#외부-클라이언트-로그인) | 등록된 OAuth 2.0 클라이언트 | Hydra의 인가 코드 흐름 | 액세스 토큰(JWT, RS256) |
-
-## 토큰 검증
-
-API 토큰과 액세스 토큰은 `iss`가 같고(`AUTH_PUBLIC_URL` 뒤에 `/`를 붙인 값), 서명 키도 같은 JWKS에 게시됩니다. 애플리케이션 서버는 issuer 하나만 설정하면 discovery 문서(`/.well-known/openid-configuration`)가 가리키는 JWKS로 두 토큰을 모두 검증할 수 있습니다. 키는 토큰 헤더의 `kid`로 선택합니다.
-
-| 클레임 | API 토큰 | 액세스 토큰 |
+| 구성 요소 | 위치 | 역할 |
 | --- | --- | --- |
-| `iss` | `AUTH_PUBLIC_URL` 뒤에 `/`를 붙인 값 | 같은 값 |
-| `sub` | 계정의 identity id | 로그인 화면이 로그인 수락에 지정한 `subject` |
-| `aud` | `API_TOKEN_AUDIENCE`(문자열) | 클라이언트가 토큰 요청에 지정한 `audience`의 배열. 지정하지 않으면 빈 배열 |
-| `schema_id`, `email`, `email_verified`, `name` | 계정 정보([API 토큰](../features/api-token.md)) | 동의 화면이 동의 수락의 `session.access_token`에 지정한 값 |
+| Hydra | auth(`/oauth2/` 등) | 인가 요청을 받고 토큰을 발급합니다 |
+| 로그인 화면 | 운영자가 만드는 웹 페이지(`KRATOS_LOGIN_UI_URL`) | 사용자를 Kratos로 로그인시킵니다 |
+| Kratos | auth(`/identity/`) | 계정과 세션을 관리하고, 로그인 결과를 Hydra에 알립니다 |
+| 동의 서비스 | auth(`/consent`) | 클라이언트에 줄 권한을 확정하고 토큰에 넣을 클레임을 정합니다 |
 
-두 토큰은 `aud`로 구분합니다. 액세스 토큰의 `aud`에 값을 넣으려면 Hydra에 등록한 클라이언트의 `audience` 목록에 그 값이 있어야 합니다.
-
-## 회원 로그인
-
-앱은 Kratos의 API 플로우를 사용하고, 로그인하면 세션 토큰을 받습니다. 쿠키는 사용하지 않습니다. 아래 요청은 모두 Envoy를 거치며, 제출 요청에는 [검사 순서](checks.md)의 검사가 적용됩니다.
-
-### 회원 가입과 이메일 인증
-
-회원 가입 직후에는 세션 토큰이 발급되지 않습니다. Kratos가 인증 코드를 메일로 보내고, 앱이 그 코드를 제출해야 이메일 인증이 완료됩니다.
+## 인가 코드 Flow
 
 ```mermaid
 sequenceDiagram
-    participant A as 앱
-    participant K as auth(/identity/)
-    participant M as 메일
-    A->>K: GET /identity/self-service/registration/api
-    K-->>A: 플로우 id
-    A->>K: POST /identity/self-service/registration?flow=(플로우 id)<br/>method=password, traits.email, password
-    K-->>A: 200, continue_with[0].action=show_verification_ui, 인증 플로우 id
-    K->>M: 인증 코드
-    A->>K: POST /identity/self-service/verification?flow=(인증 플로우 id)<br/>method=code, code
-    K-->>A: 200, state=passed_challenge
+    participant C as 클라이언트
+    participant B as 브라우저
+    participant H as Hydra
+    participant U as 로그인 화면
+    participant K as Kratos(/identity/)
+    participant S as 동의 서비스(/consent)
+    C->>B: 인가 요청 주소 열기
+    B->>H: GET /oauth2/auth<br/>client_id, redirect_uri, scope, audience, state, code_challenge
+    H-->>B: 302 로그인 화면(login_challenge)
+    B->>U: 로그인 화면
+    U->>K: GET /identity/self-service/login/browser?login_challenge=...
+    K-->>U: 플로우(ui.action, csrf_token)
+    U->>K: POST ui.action<br/>method=password, identifier, password, csrf_token
+    K->>H: 로그인 수락(관리 API, subject=identity id)
+    K-->>U: 422 redirect_browser_to
+    U->>B: redirect_browser_to로 이동
+    B->>H: GET /oauth2/auth?...&login_verifier=...
+    H-->>B: 302 /consent?consent_challenge=...
+    B->>S: GET /consent
+    S->>H: 동의 수락(관리 API, scope, audience, 클레임)
+    S-->>B: 303 Hydra
+    B->>H: GET /oauth2/auth?...&consent_verifier=...
+    H-->>B: 302 redirect_uri(code)
+    B->>C: code
+    C->>H: POST /oauth2/token<br/>code, code_verifier
+    H-->>C: 액세스 토큰, ID 토큰, 리프레시 토큰
 ```
 
-### 로그인과 API 토큰
+1. 클라이언트가 브라우저로 Hydra의 인가 요청 주소를 엽니다. 네이티브 앱은 앱 안 브라우저 탭이나 시스템 브라우저를 사용합니다.
+2. Hydra가 브라우저를 로그인 화면으로 보냅니다. 주소에 `login_challenge`가 붙습니다.
+3. 로그인 화면이 `login_challenge`로 Kratos의 브라우저 플로우를 만들고 로그인을 제출합니다([로그인 화면의 요청](#로그인-화면의-요청)).
+4. Kratos가 Hydra에 로그인 수락을 보내고, 로그인 화면에는 다음에 이동할 주소(`redirect_browser_to`)를 422로 응답합니다.
+5. Hydra가 브라우저를 동의 서비스로 보냅니다. 동의 서비스는 클라이언트 설정에 따라 바로 수락하거나 동의 화면으로 보냅니다([동의](../features/consent.md)).
+6. Hydra가 브라우저를 클라이언트의 `redirect_uri`로 보냅니다. 주소에 `code`가 붙습니다.
+7. 클라이언트가 `code`와 `code_verifier`를 토큰 엔드포인트에 보내 토큰을 받습니다([클라이언트와 토큰](../features/clients.md)).
 
-```mermaid
-sequenceDiagram
-    participant A as 앱
-    participant K as auth(/identity/)
-    participant S as 애플리케이션 서버
-    A->>K: GET /identity/self-service/login/api
-    K-->>A: 플로우 id
-    A->>K: POST /identity/self-service/login?flow=(플로우 id)<br/>method=password, identifier, password
-    K-->>A: 200, session_token
-    A->>K: GET /identity/sessions/whoami?tokenize_as=api<br/>X-Session-Token
-    K-->>A: tokenized(JWT)
-    A->>S: Authorization: Bearer JWT
-    S->>S: issuer의 JWKS로 서명 확인
-```
+브라우저 플로우의 제출 요청에는 [검사 순서](checks.md)의 검사가 적용됩니다. 로그인에 성공하면 policy 서비스가 [접근 기록](../reference/logs.md#접근-기록)을 남깁니다.
 
+## 로그인 화면의 요청
+
+로그인 화면은 Kratos의 브라우저 플로우를 JSON으로 호출합니다. 요청에는 `Accept: application/json`을 지정하고 쿠키를 포함해야 합니다(`fetch`의 `credentials: 'include'`).
+
+| 순서 | 요청 | 응답 |
+| --- | --- | --- |
+| 1 | `GET /identity/self-service/login/browser?login_challenge=<값>` | 200. 플로우의 `ui.action`이 제출 주소이고, `ui.nodes`에 `csrf_token`이 있습니다. `csrf_token_<해시>` 쿠키가 설정됩니다 |
+| 2 | `POST <ui.action>` (JSON `method`, `identifier`, `password`, `csrf_token`) | 422(`browser_location_change_required`). 본문의 `redirect_browser_to`로 이동합니다. `ory_kratos_session` 쿠키가 설정됩니다 |
+
+!!! note "422 응답"
+    `login_challenge`로 만든 플로우에서 로그인에 성공하면 Kratos는 200이 아니라 422로 응답합니다. 본문의 `error.id`가 `browser_location_change_required`이면 로그인 화면은 `redirect_browser_to`로 브라우저를 이동시켜야 합니다.
+
+!!! warning "로그인 화면의 출처"
+    Kratos의 쿠키는 `Secure`, `HttpOnly`, `SameSite=Lax`이고 auth 호스트에만 설정됩니다. 로그인 화면이 이 쿠키를 주고받으려면 다음 조건을 충족해야 합니다.
+
+    - `AUTH_PUBLIC_URL`이 https여야 합니다.
+    - 로그인 화면의 출처가 `AUTH_PUBLIC_URL`과 같은 사이트(등록 도메인이 같은 주소. 예를 들어 `app.example.com`과 `auth.example.com`)여야 합니다.
+    - 출처가 다르다면 그 출처를 `CORS_ALLOWED_ORIGINS`에 지정해야 합니다([교차 출처 요청](../features/proxy.md#교차-출처-요청cors)).
+
+회원 가입, 이메일 인증, 계정 복구, 설정 변경도 같은 방식으로 호출합니다. 플로우 생성 주소는 `/identity/self-service/<플로우>/browser`이고, 제출 주소는 플로우의 `ui.action`입니다.
+
+- 회원 가입 직후에는 로그인되지 않습니다. Kratos가 인증 코드를 메일로 보내고, 그 코드를 제출해야 이메일 인증이 완료됩니다.
 - 인증하지 않은 계정의 비밀번호 로그인은 403(`session_verified_address_required`)으로 거부되며, 이때 Kratos가 인증 코드를 다시 보냅니다.
-- 로그인에 성공하면 policy 서비스가 [접근 기록](../reference/logs.md#접근-기록)을 남깁니다.
-- API 토큰 교환은 `API_TOKEN_AUDIENCE`를 설정했을 때만 동작합니다. 클레임과 검증 방법은 [API 토큰](../features/api-token.md)을 참고하세요.
-
-[설치](../start/install.md#5-동작-확인)의 동작 확인 명령이 이 순서를 그대로 실행합니다.
+- 세션 쿠키가 있는 상태에서 로그인이나 회원 가입 플로우를 만들면 400(`session_already_available`)으로 응답합니다.
 
 ### 비밀번호 변경
 
@@ -80,94 +91,57 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
-    participant A as 앱
-    participant K as auth(/identity/)
+    participant U as 로그인 화면
+    participant K as Kratos(/identity/)
     participant M as 메일
-    A->>K: GET /identity/self-service/recovery/api
-    K-->>A: 플로우 id
-    A->>K: POST /identity/self-service/recovery?flow=(플로우 id)<br/>method=code, email
+    U->>K: GET /identity/self-service/recovery/browser
+    K-->>U: 플로우(ui.action, csrf_token)
+    U->>K: POST ui.action<br/>method=code, email, csrf_token
     K->>M: 복구 코드
-    A->>K: POST /identity/self-service/recovery?flow=(플로우 id)<br/>method=code, code
-    K-->>A: continue_with(set_ory_session_token, show_settings_ui)
-    A->>K: POST /identity/self-service/settings?flow=(설정 플로우 id)<br/>X-Session-Token, method=password, password
-    K-->>A: 200, state=success
+    U->>K: POST ui.action<br/>method=code, code, csrf_token
+    K-->>U: 200 continue_with(show_settings_ui), 세션 쿠키
+    U->>K: POST 설정 플로우의 ui.action<br/>method=password, password, csrf_token
+    K-->>U: 200 state=success
 ```
 
-- 복구 코드를 제출하면 그 계정의 기존 세션이 모두 만료되고, 응답의 `continue_with`에 새 세션 토큰과 설정 플로우 id가 들어 있습니다.
+- 복구 코드를 제출하면 그 계정의 기존 세션이 모두 만료되고, 새 세션 쿠키와 설정 플로우 id를 받습니다.
 - 비밀번호를 변경하면 변경에 사용한 세션을 제외한 다른 세션이 모두 만료됩니다.
 
 ## 게스트 로그인
 
-게스트는 이메일 없이 만드는 임시 계정입니다. 계정은 애플리케이션 서버가 [관리 API](../features/admin-api.md)로 만들고, 앱은 그 계정의 handle과 비밀번호로 로그인합니다. `GUEST_ENABLED`를 설정했을 때만 동작합니다([게스트](../features/guest.md)).
+게스트는 이메일 없이 만드는 임시 계정입니다. 게스트도 위의 인가 코드 Flow를 그대로 따르며, 로그인 화면이 제출하는 자격 증명만 다릅니다. `GUEST_ENABLED`를 설정했을 때만 동작합니다([게스트](../features/guest.md)).
+
+| | 회원 | 게스트 |
+| --- | --- | --- |
+| 계정 생성 | 로그인 화면의 회원 가입 | 애플리케이션 서버가 [관리 API](../features/admin-api.md)로 생성 |
+| 로그인 제출의 자격 증명 | 사용자가 입력한 이메일과 비밀번호 | 애플리케이션 서버가 생성한 handle과 비밀번호 |
+| 로그인 제출의 추가 헤더 | 없음 | `X-Turnstile-Token` |
+| 토큰의 `schema_id` | 회원 schema의 id | `KRATOS_GUEST_SCHEMA_ID` |
 
 ```mermaid
 sequenceDiagram
-    participant A as 앱
-    participant S as 애플리케이션 서버
+    participant U as 로그인 화면
+    participant A as 애플리케이션 서버
     participant K as auth(/identity/)
     participant T as Turnstile
-    A->>S: 게스트 계정 요청
-    S->>K: POST /identity/admin/identities<br/>schema_id=guest, handle, password
-    K-->>S: 201, identity id
-    S-->>A: handle, password
-    A->>K: GET /identity/self-service/login/api
-    K-->>A: 플로우 id
-    A->>K: POST /identity/self-service/login?flow=(플로우 id)<br/>X-Turnstile-Token, method=password, identifier=handle, password
+    U->>A: 게스트 계정 요청
+    A->>K: POST /identity/admin/identities<br/>schema_id=guest, handle, password
+    K-->>A: 201 identity id
+    A-->>U: handle, password
+    U->>K: POST ui.action<br/>X-Turnstile-Token, method=password, identifier=handle, password, csrf_token
     K->>T: 토큰 검증
     T-->>K: 성공
-    K->>S: 애플리케이션 훅(/login)
-    S-->>K: 허용
-    K-->>A: 200, session_token
-    A->>K: GET /identity/sessions/whoami?tokenize_as=api<br/>X-Session-Token
-    K-->>A: tokenized(JWT, schema_id=guest)
+    K->>A: 애플리케이션 훅(/login)
+    A-->>K: 허용
+    K-->>U: 422 redirect_browser_to
 ```
 
-- 애플리케이션 서버가 앱에 handle과 비밀번호를 전달하는 방법은 애플리케이션이 정합니다.
-- Turnstile 토큰이 없거나 검증에 실패하면 로그인 요청은 Kratos로 전달되지 않고 403(`guest_verification_failed`)으로 거부됩니다.
+- 로그인 화면이 애플리케이션 서버에서 handle과 비밀번호를 받는 방법은 애플리케이션이 정합니다.
+- Turnstile 토큰이 없거나 검증에 실패하면 로그인 제출은 Kratos로 전달되지 않고 403(`guest_verification_failed`)으로 거부됩니다. 세션은 생성되지 않습니다.
 - 애플리케이션 훅은 `KRATOS_HOOK_URL`을 설정했을 때만 호출되며, 애플리케이션이 거부하면 로그인이 처리되지 않습니다.
 - 게스트의 이름 변경 요청에도 Turnstile 토큰이 필요합니다. handle은 변경할 수 없습니다.
-- 게스트의 API 토큰은 `schema_id`가 `KRATOS_GUEST_SCHEMA_ID`이고 `email`이 없습니다. 애플리케이션 서버는 이 값으로 회원과 게스트를 구분합니다.
+- 422 응답 이후의 순서와 받는 토큰의 형식은 회원과 같습니다. 애플리케이션 서버는 토큰의 `schema_id`로 회원과 게스트를 구분합니다.
 
-## 외부 클라이언트 로그인
+## API 플로우
 
-외부 클라이언트는 Hydra에 OAuth 2.0 클라이언트로 등록한 뒤 인가 코드 흐름을 사용합니다. 토큰은 Hydra가 발급하지만, Hydra에는 사용자 계정과 로그인 화면이 없습니다. 사용자 계정과 비밀번호는 Kratos에 있습니다. 그래서 두 서비스 사이에 로그인·동의 화면이 필요합니다.
-
-1. Hydra가 인가 요청을 받으면 브라우저를 로그인 화면으로 보냅니다.
-2. 로그인 화면이 Kratos로 사용자를 로그인시키고, 그 사용자의 identity id를 Hydra에 알립니다(로그인 수락).
-3. 동의 화면이 클라이언트에 줄 권한(scope)을 사용자에게 확인받고 Hydra에 알립니다(동의 수락).
-4. Hydra가 클라이언트에 인가 코드를 주고, 클라이언트는 이 코드로 액세스 토큰을 받습니다.
-
-브라우저가 Kratos(`/identity/`)를 호출하는 것은 2단계, 즉 로그인 화면이 사용자를 확인하는 단계뿐입니다. 그 외의 요청은 모두 Hydra로 갑니다.
-
-```mermaid
-sequenceDiagram
-    participant C as 외부 클라이언트
-    participant B as 브라우저
-    participant H as Hydra(/oauth2/)
-    participant U as 로그인·동의 화면
-    participant K as Kratos(/identity/)
-    C->>B: 인가 요청 주소 열기
-    B->>H: GET /oauth2/auth<br/>client_id, redirect_uri, code_challenge
-    H-->>B: 로그인 화면으로 이동(login_challenge)
-    B->>U: 로그인 화면
-    U->>K: 로그인, 세션 확인
-    U->>H: 로그인 수락(관리 API, subject=identity id)
-    H-->>B: 동의 화면으로 이동(consent_challenge)
-    B->>U: 동의 화면
-    U->>H: 동의 수락(관리 API, scope, session.access_token)
-    H-->>B: redirect_uri로 이동(code)
-    B->>C: code
-    C->>H: POST /oauth2/token<br/>code, code_verifier
-    H-->>C: 액세스 토큰
-```
-
-액세스 토큰은 JWT이므로 애플리케이션 서버는 Hydra를 호출하지 않고 [토큰 검증](#토큰-검증)의 방법으로 확인합니다. JWT는 만료 전에 취소할 수 없으므로 유효 시간은 Hydra의 `ttl.access_token`(기본 1시간)으로 정합니다.
-
-동의 화면이 동의 수락의 `session.access_token`에 지정한 값 가운데 `schema_id`, `email`, `email_verified`, `name`은 액세스 토큰의 최상위 클레임이 됩니다(`deploy/hydra/hydra.yml`의 `oauth2.allowed_top_level_claims`). 그 밖의 이름은 `ext` 아래에만 들어갑니다. 애플리케이션 서버가 API 토큰과 같은 방법으로 사용자를 확인하려면, 동의 화면이 로그인한 계정의 이 네 값을 API 토큰과 같은 값으로 지정해야 합니다.
-
-!!! warning "로그인·동의 화면 미포함"
-    `deploy/`에는 로그인·동의 화면이 없으므로, 이 상태로는 외부 클라이언트 로그인을 사용할 수 없습니다. 사용하려면 다음이 필요합니다.
-
-    - 로그인·동의 화면을 만들어 실행합니다.
-    - 화면 주소를 `deploy/hydra/hydra.yml`의 `urls.login`, `urls.consent`에 지정합니다.
-    - 로그인 수락과 동의 수락은 Hydra 관리 API(`127.0.0.1:4445`)로 요청합니다. 이 주소는 auth의 네트워크 네임스페이스 안에서만 열려 있고 Envoy도 전달하지 않으므로([관리 API](../features/admin-api.md)), 화면의 서버 부분은 그 네임스페이스 안에서 실행해야 합니다.
+Kratos의 API 플로우(`/identity/self-service/<플로우>/api`)도 호출할 수 있습니다. 다만 API 플로우의 로그인은 Hydra에 전달되지 않으므로, 세션 토큰만 받고 인가 코드 Flow는 이어지지 않습니다. [설치](../start/install.md#5-동작-확인)의 동작 확인 명령은 API 플로우를 사용합니다.

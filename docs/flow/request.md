@@ -1,13 +1,14 @@
 # 요청 경로
 
-auth는 프로세스 네 개로 구성됩니다. 네 프로세스는 네트워크 네임스페이스 하나를 공유하고 루프백 주소로 통신합니다. 주소와 포트는 코드에 고정되어 있어 변경할 수 없습니다.
+auth는 프로세스 다섯 개로 구성됩니다. 다섯 프로세스는 네트워크 네임스페이스 하나를 공유하고 루프백 주소로 통신합니다. 주소와 포트는 코드에 고정되어 있어 변경할 수 없습니다.
 
 ## 컨테이너
 
 | 컨테이너 | 이미지 | 역할 |
 | --- | --- | --- |
-| Envoy | 공식 이미지 `envoyproxy/envoy` | 모든 요청을 받아 policy 서비스의 검사를 거친 뒤 Kratos나 Hydra로 전달합니다 |
+| Envoy | 공식 이미지 `envoyproxy/envoy` | 모든 요청을 받아 policy 서비스의 검사를 거친 뒤 Kratos, Hydra, 동의 서비스로 전달합니다 |
 | policy 서비스 | 이 저장소의 `cmd/policy`를 ko로 빌드한 이미지 | Envoy의 ext_proc 호출을 받아 Kratos로 가는 요청을 검사합니다 |
+| 동의 서비스 | policy 서비스와 같은 이미지(`consent` 명령) | Hydra의 동의 요청을 처리합니다([동의](../features/consent.md)) |
 | Kratos | `oryd/kratos` | 회원 가입, 로그인, 이메일 인증, 계정 복구, 설정 변경, 세션을 처리합니다 |
 | Hydra | `oryd/hydra` | OAuth 2.0과 OpenID Connect를 처리합니다 |
 
@@ -19,7 +20,10 @@ flowchart LR
     subgraph instance[네트워크 네임스페이스]
         envoy[Envoy] -- "ext_proc gRPC" --> policy[policy 서비스]
         envoy -- "/identity/ 하위 경로" --> kratos[Kratos 공개 API]
+        envoy -- "/consent" --> consent[동의 서비스]
         envoy -- "나머지 경로" --> hydra[Hydra 공개 API]
+        kratos -- "로그인 수락" --> admin[Hydra 관리 API]
+        consent -- "동의 수락, 거부" --> admin
         policy -- "whoami" --> kratos
     end
     policy -.-> turnstile[Turnstile siteverify]
@@ -30,7 +34,7 @@ flowchart LR
 
 ## 경로 구분
 
-Envoy는 경로를 정규화한 다음 `/identity/`로 시작하는지 확인합니다. 대소문자를 구분합니다. `/identity/`로 시작하면 접두사를 제거한 경로를 Kratos로 전달하고, 그렇지 않으면 경로를 그대로 Hydra로 전달합니다.
+Envoy는 경로를 정규화한 다음 `/identity/`로 시작하는지 확인합니다. 대소문자를 구분합니다. `/identity/`로 시작하면 접두사를 제거한 경로를 Kratos로 전달합니다. `/consent`와 `/consent/`로 시작하는 경로는 동의 서비스로, 그 밖의 경로는 Hydra로 경로를 그대로 전달합니다.
 
 {% include-markdown "../_generated/paths.md" %}
 
@@ -41,7 +45,7 @@ Envoy는 경로를 정규화한 다음 `/identity/`로 시작하는지 확인합
 
 ## 요청 처리 흐름
 
-Envoy는 모든 요청을 전달하기 전에 policy 서비스를 호출합니다. policy 서비스는 Hydra로 가는 요청은 검사하지 않고 통과시킵니다. Kratos 셀프서비스 플로우의 제출 요청은 다음과 같이 처리됩니다.
+Envoy는 모든 요청을 전달하기 전에 policy 서비스를 호출합니다. policy 서비스는 Hydra와 동의 서비스로 가는 요청은 검사하지 않고 통과시킵니다. Kratos 셀프서비스 플로우의 제출 요청은 다음과 같이 처리됩니다.
 
 ```mermaid
 sequenceDiagram
@@ -64,7 +68,7 @@ sequenceDiagram
         K-->>E: 응답
         E->>P: 응답 헤더와 본문(메일 발송 요청, 로그인, 회원 가입만)
         P-->>E: 변경 없음
-        E-->>C: Set-Cookie를 제거한 응답
+        E-->>C: 응답
     end
 ```
 
@@ -80,7 +84,7 @@ Kratos는 세션의 기기 정보(`devices[].ip_address`)에 `X-Forwarded-For`, 
 
 ### Kratos 응답
 
-Envoy는 Kratos 응답에서 `Set-Cookie`를 제거합니다. 리다이렉트 응답은 따라가지 않고 `Location` 헤더와 함께 그대로 반환합니다. 쿠키를 사용하지 않으므로 클라이언트는 API 플로우(`/identity/self-service/<플로우>/api`)를 사용하고, 세션 토큰을 `X-Session-Token` 헤더로 보내야 합니다.
+Envoy는 Kratos 응답을 `Set-Cookie`를 포함해 그대로 반환합니다. 리다이렉트 응답은 따라가지 않고 `Location` 헤더와 함께 반환합니다. 세션은 브라우저 플로우에서는 쿠키(`ory_kratos_session`)로, API 플로우에서는 `X-Session-Token` 헤더로 전달됩니다.
 
 ### Hydra 요청
 
@@ -93,9 +97,9 @@ Hydra로 가는 요청은 헤더를 제거하지 않으며, 본문을 버퍼링�
 
 ## 상태 확인
 
-`/healthz`는 Envoy가 직접 응답합니다. Envoy, policy 서비스, Kratos, Hydra가 모두 정상이면 200, 하나라도 비정상이면 503입니다. policy 서비스의 검사와 요청 제한, 앞단 프록시 확인은 적용되지 않습니다.
+`/healthz`는 Envoy가 직접 응답합니다. Envoy, policy 서비스, 동의 서비스, Kratos, Hydra가 모두 정상이면 200, 하나라도 비정상이면 503입니다. policy 서비스의 검사와 요청 제한, 앞단 프록시 확인은 적용되지 않습니다.
 
-Envoy는 세 서비스의 상태를 다음과 같이 주기적으로 확인합니다.
+Envoy는 네 서비스의 상태를 다음과 같이 주기적으로 확인합니다.
 
 {% include-markdown "../_generated/health.md" %}
 

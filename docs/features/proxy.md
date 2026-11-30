@@ -15,7 +15,7 @@ Envoy는 평문 HTTP만 받습니다. TLS는 Envoy 앞단의 프록시에서 처
 
 ## 교차 출처 요청(CORS)
 
-웹 클라이언트가 다른 출처에서 요청한다면 `CORS_ALLOWED_ORIGINS`에 그 출처를 지정합니다. 설정하면 Envoy가 사전 요청(preflight)에 직접 응답하고, policy 서비스의 거부 응답과 Envoy의 오류 응답을 포함한 모든 응답에 CORS 헤더를 추가합니다. 쿠키는 허용하지 않습니다.
+웹 클라이언트가 다른 출처에서 요청한다면 `CORS_ALLOWED_ORIGINS`에 그 출처를 지정합니다. 설정하면 Envoy가 사전 요청(preflight)에 직접 응답하고, policy 서비스의 거부 응답과 Envoy의 오류 응답을 포함한 모든 응답에 CORS 헤더를 추가합니다. 지정한 출처에는 쿠키를 포함한 요청(`credentials: 'include'`)을 허용합니다.
 
 | 항목 | 값 |
 | --- | --- |

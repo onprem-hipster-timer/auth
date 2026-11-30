@@ -68,7 +68,7 @@ docker compose -f "$DEPLOY/compose.yaml" up -d
 
 1. `config`가 `.env`의 값으로 Envoy 설정과 Kratos 추가 설정을 생성하고 종료합니다.
 2. `kratos-migrate`와 `hydra-migrate`가 데이터베이스 스키마를 생성하거나 갱신하고 종료합니다.
-3. policy 서비스와 Hydra가 시작되고, `hydra-keys`가 API 토큰 서명 키를 준비한 뒤 Kratos가 시작됩니다.
+3. policy 서비스, 동의 서비스, Kratos, Hydra가 시작됩니다.
 4. Envoy는 policy 서비스가 연결을 받기 시작한 뒤에 요청을 받습니다.
 
 !!! warning "설정 값 오류"
@@ -97,7 +97,7 @@ https://auth.example.com/
 show_verification_ui
 ```
 
-회원 가입 직후에는 세션 토큰이 발급되지 않습니다. 메일로 받은 인증 코드를 제출한 뒤에 로그인할 수 있습니다.
+이 명령은 Kratos의 API 플로우로 계정 생성까지만 확인합니다. 회원 가입 직후에는 로그인되지 않으며, 메일로 받은 인증 코드를 제출한 뒤에 로그인할 수 있습니다.
 
 ??? note "인증 코드 제출과 로그인 확인"
     `CODE`에는 `$EMAIL` 주소로 받은 인증 코드를 입력합니다.

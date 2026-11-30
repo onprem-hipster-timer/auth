@@ -14,7 +14,7 @@
 ## Flow
 
 - [요청 경로](flow/request.md) (컨테이너, 경로 구분, 요청 처리, 상태 확인)
-- [로그인](flow/login.md) (회원 로그인, 비밀번호 변경, 게스트 로그인, 외부 클라이언트 로그인, 토큰 검증)
+- [로그인](flow/login.md) (인가 코드 Flow, 로그인 화면의 요청, 비밀번호 변경, 게스트 로그인)
 - [검사 순서](flow/checks.md) (policy 서비스의 검사 단계와 거부 응답)
 
 ## 기능
@@ -22,7 +22,8 @@
 - [앞단 프록시와 CORS](features/proxy.md)
 - [요청 제한](features/rate-limits.md)
 - [게스트](features/guest.md) (게스트 계정, 애플리케이션 훅, Turnstile)
-- [API 토큰](features/api-token.md) (클레임, 서명 키 교체)
+- [클라이언트와 토큰](features/clients.md) (클라이언트 등록, 토큰 클레임, 검증, 유효 시간, 로그아웃)
+- [동의](features/consent.md) (동의 없는 수락, 동의 화면)
 - [관리 API](features/admin-api.md)
 - [메일](features/mail.md) (SMTP, 메일 제출 훅)
 

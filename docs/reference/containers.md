@@ -10,11 +10,12 @@ policy 서비스 이미지는 ko로 빌드합니다. 저장소 루트에서 실�
 
 `--local` 옵션을 사용하면 이미지가 로컬 Docker에 `ko.local/policy:<digest>`와 `ko.local/policy:latest`로 등록됩니다.
 
-이 이미지는 두 가지 용도로 실행됩니다.
+이 이미지는 세 가지 용도로 실행됩니다.
 
 | 명령 | 용도 |
 | --- | --- |
 | (기본) | policy 서비스. Envoy의 ext_proc 호출을 받습니다 |
+| `consent` | 동의 서비스. Hydra의 동의 요청을 처리합니다 |
 | `config` | 환경 변수로 Envoy 설정과 Kratos 추가 설정을 생성하고 종료합니다 |
 
 !!! tip "설정 값 검증"
@@ -41,6 +42,11 @@ policy 서비스 이미지는 ko로 빌드합니다. 저장소 루트에서 실�
 ??? note "policy"
     ```yaml
     {% include "../../deploy/compose.yaml" start="# docs:policy:start" end="# docs:policy:end" %}
+    ```
+
+??? note "consent"
+    ```yaml
+    {% include "../../deploy/compose.yaml" start="# docs:consent:start" end="# docs:consent:end" %}
     ```
 
 ??? note "kratos-migrate, kratos"
