@@ -2,7 +2,7 @@
 
 ## 한눈에 보기
 
-실행 파일이 두 서비스를 조립하고, 두 서비스는 아래의 패키지를 함께 씁니다. 화살표는 import 방향입니다.
+실행 파일이 두 서비스를 조립하고, 두 서비스는 공용 패키지를 사용합니다. 화살표는 import 방향입니다.
 
 ```mermaid
 flowchart TD
@@ -23,7 +23,7 @@ flowchart TD
         consent --> admin
     end
 
-    subgraph shared["함께 쓰는 패키지"]
+    subgraph shared["공용 패키지"]
         direction LR
         apierror["apierror<br/>거절 응답 목록"]
         ory["ory/<br/>Kratos, Hydra 타입과 세션 조회"]
@@ -54,11 +54,11 @@ flowchart TD
 | 진한 상자 | 실행 파일 |
 | 채운 상자 | 서비스가 하는 일을 맡은 패키지 |
 | 점선 상자 | 한 패키지만 쓰는 패키지(그 패키지의 `internal/` 아래) |
-| 회색 상자 | 여러 패키지가 함께 쓰는 패키지 |
+| 회색 상자 | 공용 패키지 |
 
-함께 쓰는 패키지를 누가 쓰는지는 다음과 같습니다.
+공용 패키지를 사용하는 쪽은 다음과 같습니다.
 
-| 쓰는 쪽 | `apierror` | `ory/` | `adapter/` | `config/` |
+| 사용하는 쪽 | `apierror` | `ory/` | `adapter/` | `config/` |
 | --- | :---: | :---: | :---: | :---: |
 | `extproc` | | | ● | ● |
 | `policy` | ● | ● | | ● |
@@ -93,7 +93,7 @@ flowchart TD
 
 ???+ abstract "internal/ | 서비스의 코드"
 
-    서비스가 하는 일을 맡은 패키지 셋과, 그 패키지들이 함께 쓰는 묶음으로 나뉩니다.
+    서비스가 하는 일을 맡은 패키지 셋과 공용 패키지 묶음으로 나뉩니다.
 
     ??? note "policy | 요청 검사 규칙"
 
