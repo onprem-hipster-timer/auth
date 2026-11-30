@@ -6,13 +6,13 @@
 
 - Docker와 Docker Compose
 - Go(policy 이미지 빌드에 사용)
-- Kratos와 Hydra가 각각 사용할 데이터베이스
+- 데이터베이스 서버 하나와 그 안의 데이터베이스 둘(Kratos용, Hydra용). 두 서비스는 같은 데이터베이스를 함께 쓸 수 없습니다
 - Kratos가 메일을 보낼 SMTP 서버
 - TLS를 처리할 앞단 프록시. Envoy는 평문 HTTP만 받습니다.
 - 게스트 기능이나 메일 제출 훅을 사용한다면 해당 주소로 나가는 네트워크 연결([외부 호출](../reference/outbound.md))
 
 !!! warning "데이터베이스와 SMTP 서버 주소"
-    모든 컨테이너는 Envoy 컨테이너의 네트워크 네임스페이스를 공유합니다. DSN이나 SMTP 주소에 `127.0.0.1`을 쓰면 호스트가 아니라 이 네임스페이스를 가리키므로, 컨테이너에서 접근할 수 있는 호스트 이름이나 주소를 지정해야 합니다.
+    모든 컨테이너는 Envoy 컨테이너의 네트워크 네임스페이스를 공유합니다. `DATABASE_URL`이나 SMTP 주소에 `127.0.0.1`을 쓰면 호스트가 아니라 이 네임스페이스를 가리키므로, 컨테이너에서 접근할 수 있는 호스트 이름이나 주소를 지정해야 합니다.
 
 ## 1. 배포 파일 복사
 
@@ -26,7 +26,11 @@ cp "$DEPLOY/env.example" "$DEPLOY/.env"
 
 ## 2. 값 설정
 
-`$DEPLOY/.env`를 열어 값을 입력합니다. 필수 항목은 위쪽의 열 개이고, 나머지는 필요한 기능만 설정합니다. 각 항목의 설명은 [설정 항목](../reference/env.md#설정-항목)을 참고하세요.
+`$DEPLOY/.env`를 열어 값을 입력합니다. 필수 항목은 [설정 항목](../reference/env.md#설정-항목) 표의 "필수" 열에 표시되어 있고, 나머지는 필요한 기능만 설정합니다.
+
+데이터베이스는 서버 주소(`DATABASE_URL`)를 한 번 적고, 데이터베이스 이름은 Kratos와 Hydra에 따로 지정합니다. 이름의 기본값은 `kratos`와 `hydra`입니다.
+
+세션이나 플로우의 유효 시간처럼 Kratos, Hydra의 설정을 바꾸려면 [설정 변경](../reference/ory.md#설정-변경)을 참고하세요.
 
 ??? note "deploy/env.example"
     ```bash
@@ -66,7 +70,7 @@ docker compose -f "$DEPLOY/compose.yaml" up -d
 
 실행 순서는 다음과 같습니다.
 
-1. `config`가 `.env`의 값으로 Envoy 설정과 Kratos 추가 설정을 생성하고 종료합니다.
+1. `config`가 `.env`의 값과 `kratos.env`, `hydra.env`를 검사하고, Envoy 설정과 Kratos, Hydra 추가 설정을 생성한 뒤 종료합니다.
 2. `kratos-migrate`와 `hydra-migrate`가 데이터베이스 스키마를 생성하거나 갱신하고 종료합니다.
 3. policy 서비스, 승인 서비스, Kratos, Hydra가 시작됩니다.
 4. Envoy는 policy 서비스가 연결을 받기 시작한 뒤에 요청을 받습니다.

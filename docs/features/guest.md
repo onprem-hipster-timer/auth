@@ -2,7 +2,7 @@
 
 게스트는 이메일 없이 만드는 임시 계정입니다. `GUEST_ENABLED`를 `true`로 설정하면 활성화되며, 다음 조건을 충족해야 합니다.
 
-- 게스트 schema의 id가 `KRATOS_GUEST_SCHEMA_ID`와 일치해야 합니다. `deploy/kratos/`에 포함된 schema의 id와 변수의 기본값은 모두 `guest`입니다.
+- 게스트 schema의 id는 `KRATOS_GUEST_SCHEMA_ID`의 값입니다(기본값 `guest`). 회원 schema의 id인 `default`는 지정할 수 없습니다.
 - 게스트의 로그인 식별자(handle)는 `<게스트 id>@guest.invalid` 형식이어야 합니다. 게스트는 handle을 변경할 수 없습니다.
 - 게스트 계정은 [관리 API](admin-api.md)로 생성합니다. 인증된 주소(`verifiable_addresses`)를 함께 지정해야 로그인할 수 있습니다.
 - 게스트의 로그인 요청과 설정 변경 요청에는 Turnstile 토큰이 필요합니다([Turnstile](#turnstile)).

@@ -26,6 +26,7 @@ policy 서비스와 승인 서비스가 반환하는 오류 응답은 모두 `in
 | 기존 표에 없는 값 추가 | `cmd/docgen/main.go`의 `render`에 표를 추가하고, 해당 표를 보여 줄 문서 페이지에 포함시킵니다 |
 | Kratos, Hydra 버전, 사용하는 API 스키마 | [Kratos, Hydra API 타입](dependencies.md#kratos-hydra-api-타입)의 순서로 `api.json`과 타입을 다시 생성합니다 |
 | 제출 본문에서 읽는 필드 | 규칙은 `internal/policy/internal/submission`의 `Submission`이 제공하는 함수(`Method`, `LoginIdentifiers`, `Email`, `TraitsEmail`, `TraitsHandle`)로만 본문을 읽습니다. 새 필드를 읽으려면 `submission/dto.go`에 읽는 함수를 추가하고, 규칙에서 본문을 직접 해석하지 않습니다 |
+| policy 서비스나 승인 서비스가 기대는 Kratos, Hydra 설정 | `internal/config/kratosconfig`나 `internal/config/hydraconfig`가 만드는 추가 설정에 넣습니다. 추가 설정의 키는 `kratos.env`, `hydra.env`에서 자동으로 거절되고 [고정된 설정](../reference/ory.md#고정된-설정) 표에 나타납니다. `deploy/compose.yaml`의 `environment`로 넣는 값은 `ComposeEnvironment`에도 추가합니다 |
 | 외부 호출 추가, 대기 시간 증가 | `internal/config/layout`의 `MessageTimeout`이 가장 오래 걸리는 응답보다 길어야 합니다 |
 | 운영자에게 영향을 주는 동작 | [기능](../features/proxy.md)과 [참조](../reference/env.md) 문서의 해당 설명을 수정합니다 |
 

@@ -157,6 +157,8 @@ flowchart TD
         | `layout` | 주소, 포트, 경로, Envoy 제한 값 |
         | `envoyconfig` | Envoy 설정 생성 |
         | `kratosconfig` | Kratos 추가 설정 생성 |
+        | `hydraconfig` | Hydra 추가 설정 생성 |
+        | `operatorenv` | 운영자 설정 파일(`kratos.env`, `hydra.env`) 검사 |
 
     ??? note "apierror, structcheck"
 
@@ -172,8 +174,8 @@ flowchart TD
     | `compose.yaml` | 컨테이너 구성 |
     | `env.example` | 설정 항목 |
     | `envoy.json` | 기본 Envoy 설정(생성 파일) |
-    | `kratos/` | Kratos 설정, identity schema |
-    | `hydra/` | Hydra 설정 |
+    | `kratos/` | Kratos 설정, identity schema, 운영자 설정 파일의 예시(`kratos.env.example`) |
+    | `hydra/` | Hydra 설정, 운영자 설정 파일의 예시(`hydra.env.example`) |
 
 ??? abstract "integration/ | 통합 테스트"
 

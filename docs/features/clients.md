@@ -88,8 +88,8 @@
 | --- | --- | --- |
 | 액세스 토큰, ID 토큰 | 10분 | `ACCESS_TOKEN_TTL` |
 | 리프레시 토큰 | 720시간. 갱신할 때마다 새로 계산됩니다 | `REFRESH_TOKEN_TTL` |
-| 인가 코드 | 10분(Hydra 기본값) | `deploy/hydra/hydra.yml`의 `ttl.auth_code` |
-| Kratos 세션(로그인 화면의 쿠키) | 720시간 | `deploy/kratos/kratos.yml`의 `session.lifespan` |
+| 인가 코드 | 10분(Hydra 기본값) | `hydra.env`의 `TTL_AUTH_CODE` |
+| Kratos 세션(로그인 화면의 쿠키) | 720시간 | `kratos.env`의 `SESSION_LIFESPAN` |
 
 액세스 토큰은 JWT이므로 만료 전에 취소할 수 없습니다.
 

@@ -1,5 +1,72 @@
 # Kratos와 Hydra 설정
 
+Kratos와 Hydra의 설정은 네 곳에서 정해지며, 위에 있는 것이 우선합니다.
+
+| 정하는 곳 | 내용 | 바꾸는 방법 |
+| --- | --- | --- |
+| `deploy/compose.yaml` | 데이터베이스, 비밀 값, 주소, 토큰 유효 시간 | `.env`의 [설정 항목](env.md#설정-항목) |
+| `kratos.env`, `hydra.env` | 운영자가 바꾸는 설정 | [설정 변경](#설정-변경) |
+| `config`가 만드는 추가 설정 | policy 서비스와 승인 서비스가 기대는 설정 | 바꿀 수 없습니다([고정된 설정](#고정된-설정)) |
+| `kratos.yml`, `hydra.yml` | 그 밖의 기본값 | 파일을 수정하거나 `kratos.env`, `hydra.env`로 바꿉니다 |
+
+## 설정 변경
+
+Kratos와 Hydra는 설정 키를 환경 변수로도 읽습니다. 변수 이름은 설정 키를 대문자로 바꾸고 `.`을 `_`로 바꾼 이름입니다(`session.lifespan`은 `SESSION_LIFESPAN`). 설정 키의 목록은 Kratos와 Hydra의 설정 문서에 있습니다.
+
+배포 디렉터리에서 예시 파일을 복사한 뒤 바꿀 줄의 주석을 지우고 값을 입력합니다. 파일이 없으면 기본값으로 실행됩니다.
+
+```bash
+cp "$DEPLOY/kratos/kratos.env.example" "$DEPLOY/kratos/kratos.env"
+cp "$DEPLOY/hydra/hydra.env.example" "$DEPLOY/hydra/hydra.env"
+```
+
+| 파일 | 읽는 서비스 |
+| --- | --- |
+| `kratos/kratos.env` | `kratos` |
+| `hydra/hydra.env` | `hydra` |
+
+### 유효 시간
+
+`kratos.env`로 바꿀 수 있는 유효 시간입니다.
+
+| 변수 | 기본값 | 내용 |
+| --- | --- | --- |
+| `SESSION_LIFESPAN` | `720h` | 세션의 유효 시간 |
+| `SESSION_EARLIEST_POSSIBLE_EXTEND` | `24h` | 세션 연장 요청을 처리하는 기준. 만료까지 이 시간보다 적게 남았을 때만 연장합니다 |
+| `SELFSERVICE_FLOWS_LOGIN_LIFESPAN` | `10m` | 로그인 플로우의 유효 시간 |
+| `SELFSERVICE_FLOWS_REGISTRATION_LIFESPAN` | `10m` | 회원 가입 플로우의 유효 시간 |
+| `SELFSERVICE_FLOWS_RECOVERY_LIFESPAN` | `15m` | 계정 복구 플로우의 유효 시간 |
+| `SELFSERVICE_METHODS_CODE_CONFIG_LIFESPAN` | `15m` | 메일로 보낸 코드의 유효 시간 |
+| `SELFSERVICE_FLOWS_SETTINGS_PRIVILEGED_SESSION_MAX_AGE` | `15m` | 로그인 후 비밀번호 등 보호된 항목을 바꿀 수 있는 시간 |
+
+`SELFSERVICE_FLOWS_RECOVERY_LIFESPAN`과 `SELFSERVICE_METHODS_CODE_CONFIG_LIFESPAN`은 함께, 같은 값으로 설정해야 합니다. 액세스 토큰과 리프레시 토큰의 유효 시간은 `.env`의 `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_TTL`로 바꿉니다.
+
+### 쓸 수 없는 변수
+
+`config`는 시작할 때 두 파일을 검사합니다. 아래에 해당하는 줄이 있으면 파일과 변수 이름, 이유를 한 줄 출력하고 종료하며 서비스는 시작되지 않습니다.
+
+| 경우 | 출력 |
+| --- | --- |
+| [고정된 설정](#고정된-설정)을 바꾸는 변수. 그 설정의 상위나 하위 키를 가리키는 변수도 해당합니다 | `kratos.env의 SELFSERVICE_FLOWS_RECOVERY_USE: config가 정하는 설정(selfservice.flows.recovery.use)을 바꾸므로 쓸 수 없음` |
+| `deploy/compose.yaml`이 정하는 변수 | `kratos.env의 dsn: deploy/compose.yaml이 정하는 설정(DSN)을 바꾸므로 쓸 수 없음` |
+| 같은 설정을 가리키는 변수 둘 | `kratos.env의 A와 B가 같은 설정(session.lifespan)을 가리킴` |
+| 계정 복구 플로우와 코드의 유효 시간 중 하나만 있거나 값이 다름 | `kratos.env는 SELFSERVICE_FLOWS_RECOVERY_LIFESPAN와 SELFSERVICE_METHODS_CODE_CONFIG_LIFESPAN를 함께 같은 값으로 설정해야 함` |
+| 읽을 수 없는 파일 | `kratos.env를 env_file 형식으로 읽을 수 없음` |
+
+변수 이름은 대소문자를 구분하지 않고 비교합니다. `docker compose -f "$DEPLOY/compose.yaml" logs config`로 출력을 확인할 수 있습니다.
+
+## 고정된 설정
+
+policy 서비스와 승인 서비스가 기대는 설정은 `config`가 코드에서 만들어 Kratos와 Hydra에 넘깁니다. `kratos.yml`이나 `hydra.yml`에서 같은 키를 수정해도 적용되지 않으며, `kratos.env`와 `hydra.env`에는 쓸 수 없습니다.
+
+### Kratos
+
+{% include-markdown "../_generated/fixed-settings.md" start="<!-- fixed-settings:kratos:start -->" end="<!-- fixed-settings:kratos:end -->" %}
+
+### Hydra
+
+{% include-markdown "../_generated/fixed-settings.md" start="<!-- fixed-settings:hydra:start -->" end="<!-- fixed-settings:hydra:end -->" %}
+
 ## Kratos
 
 Kratos 설정 파일은 `deploy/kratos/kratos.yml`입니다. 각 항목의 주석에 그 설정의 용도가 적혀 있습니다.
@@ -31,9 +98,9 @@ policy 서비스는 요청 본문의 정해진 필드에서 식별자를 읽습�
 
 ### config가 추가하는 설정
 
-`KRATOS_HOOK_URL`을 설정하면 `config`가 `kratos.yml` 뒤에 읽는 추가 설정을 만듭니다. Kratos는 뒤에 읽은 파일의 훅 목록으로 앞 파일의 목록을 통째로 바꾸므로, 추가 설정에는 `kratos.yml`의 훅도 다시 들어 있습니다. Jsonnet은 base64로 들어가며, 아래 상자에서 원문을 확인할 수 있습니다.
+`config`는 `kratos.yml` 뒤에 읽는 추가 설정(`/config/kratos.json`)을 만듭니다. [고정된 설정](#고정된-설정)이 여기에 들어 있으며, `KRATOS_HOOK_URL`을 설정하면 애플리케이션 훅도 훅 목록에 들어갑니다. Jsonnet은 base64로 들어가며, 아래 상자에서 원문을 확인할 수 있습니다.
 
-아래는 설정했을 때의 예시입니다(`KRATOS_HOOK_URL=https://app.example.com/kratos-hooks`, `KRATOS_GUEST_SCHEMA_ID=guest`).
+아래는 훅을 설정했을 때의 예시입니다(`KRATOS_HOOK_URL=https://app.example.com/kratos-hooks`, `KRATOS_GUEST_SCHEMA_ID=guest`).
 
 {% include-markdown "../_generated/kratos-extra.md" %}
 
@@ -50,3 +117,9 @@ Hydra 설정 파일은 `deploy/hydra/hydra.yml`입니다. issuer는 `AUTH_PUBLIC
     ```yaml
     {% include "../../deploy/compose.yaml" start="# docs:hydra:start" end="# docs:hydra:end" %}
     ```
+
+### Hydra 추가 설정
+
+`config`는 `hydra.yml` 뒤에 읽는 추가 설정(`/config/hydra.json`)을 만듭니다.
+
+{% include-markdown "../_generated/hydra-extra.md" %}
