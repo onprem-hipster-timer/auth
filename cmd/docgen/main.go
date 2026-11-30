@@ -74,6 +74,11 @@ func render(root fs.FS) (map[string][]byte, error) {
 		return nil, err
 	}
 	out["hydra-extra.md"] = []byte(header + collapsed("Hydra 추가 설정(JSON)", nil, "json", string(hydra)))
+	fixed, err := fixedSettings()
+	if err != nil {
+		return nil, err
+	}
+	out["fixed-settings.md"] = []byte(header + fixed)
 	out["checks-flow.md"] = []byte(header + checksFlow(policy.CheckSteps))
 	out["submit-fields.md"] = []byte(header + submitFields())
 	return out, nil
