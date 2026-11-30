@@ -353,12 +353,13 @@ func TestEnvoyWithHydraTokenLifetime(t *testing.T) {
 	_, keys := discovery(t)
 	a := newAuthorization(t, true)
 	email, _ := newNamedMember(t, "회원")
-	t.Run("로그인으로 받은 액세스 토큰과 ID 토큰의 exp - iat는 ACCESS_TOKEN_TTL이다", func(t *testing.T) {
+	t.Run("로그인으로 받은 ID 토큰의 exp - iat는 ACCESS_TOKEN_TTL이고 액세스 토큰은 그보다 1초까지 길다", func(t *testing.T) {
 		want := testEnvDuration(t, "ACCESS_TOKEN_TTL")
 		b := newBrowser(t)
 		got := a.exchange(t, callback(t, b, redirected(t, b, a.consentLocation(t, b, email, nil))).Get("code"))
 		access, id := lifetime(t, got.AccessToken, keys), lifetime(t, got.IDToken, keys)
-		require.Equal(t, want, access, "액세스 토큰(ID 토큰 %v)과 ACCESS_TOKEN_TTL", id)
+		// Hydra는 액세스 토큰의 iat와 exp를 따로 계산해, 그 사이에 초가 바뀌면 exp - iat가 1초 길다
+		require.Contains(t, []time.Duration{want, want + time.Second}, access, "액세스 토큰(ID 토큰 %v)과 ACCESS_TOKEN_TTL", id)
 		require.Equal(t, want, id, "ID 토큰(액세스 토큰 %v)과 ACCESS_TOKEN_TTL", access)
 	})
 }
