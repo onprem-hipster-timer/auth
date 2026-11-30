@@ -47,13 +47,6 @@ const (
 // 설정하지 않은 공개 리스너는 AdminPrefix 하위 요청 모두에 404로 응답한다.
 const AdminPrefix = IdentityPrefix + "admin/"
 
-// AdminOperation은 관리 경로가 Kratos 관리 API로 전달하는 요청이다. Path는 Kratos 관리 API 경로이고 {id}는 경로의 한
-// 단계(/, ?, %가 없는 1글자 이상)다. Query가 true이면 쿼리 문자열을 허용한다.
-type AdminOperation struct {
-	Method, Path, Description string
-	Query                     bool
-}
-
 // AdminOperations는 관리 경로가 전달하는 요청 전부다. 메서드와 경로(Envoy가 정규화한 경로, 대소문자 구분)가 모두 같아야 한다.
 var AdminOperations = []AdminOperation{
 	{Method: "POST", Path: "/admin/identities", Description: "identity 생성"},

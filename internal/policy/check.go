@@ -12,20 +12,6 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/policy/internal/submission"
 )
 
-// Response는 Kratos로 넘기지 않고 바로 답하는 응답의 상태와 JSON 본문이다. 값은 internal/apierror의 목록에서 만든다.
-type Response = apierror.Response
-
-// Refusal은 거절한 요청에 바로 답하는 응답이다. Headers는 응답에 그 순서대로 설정하는 헤더다.
-type Refusal struct {
-	Response
-	Headers []Header
-}
-
-// Header는 응답 헤더 하나의 소문자 이름과 값이다.
-type Header struct {
-	Name, Value string
-}
-
 // Content-Type 헤더의 소문자 이름과 거절 응답 본문의 미디어 타입.
 const (
 	contentTypeHeader = "content-type"
@@ -55,15 +41,8 @@ var (
 	guestVerifyUnavailable = apierror.GuestVerificationUnavailable.Response()
 )
 
-// CheckStep은 제출 검사(Rules.Check)의 한 단계다. Requests는 단계가 보는 요청과 하는 일, Responses는 거절할 때 답하는 응답,
-// Setting은 단계를 켜고 끄는 환경 변수다(nil이면 늘 본다).
-type CheckStep struct {
-	Name      string
-	Requests  string
-	Responses []Response
-	Setting   *envvar.Var
-	refuse    func(rules *Rules, ctx context.Context, r *request) *Refusal
-}
+// refuseFunc는 단계가 요청 r을 거절하면 거절 응답을, 넘기면 nil을 돌려준다.
+type refuseFunc func(rules *Rules, ctx context.Context, r *request) *Refusal
 
 // CheckSteps는 Rules.Check가 보는 순서대로 둔 단계다. Rules.Check는 처음 걸린 단계의 응답으로 답하고, 모두 지나면 본문을 넘긴다.
 var CheckSteps = []CheckStep{

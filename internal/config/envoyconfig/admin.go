@@ -27,13 +27,6 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
-// AdminJWT는 공개 리스너의 관리 경로가 요구하는 토큰의 조건이다. Authorization: Bearer 토큰의 서명을 JWKSURI의 키로 확인하고
-// iss가 Issuer, aud에 Audience가 있으며 만료되지 않았고 sub가 Subjects 중 하나여야 한다.
-type AdminJWT struct {
-	Issuer, JWKSURI, Audience string
-	Subjects                  []string
-}
-
 // 이름.
 const (
 	schemeHTTP      = "http"

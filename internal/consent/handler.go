@@ -70,11 +70,6 @@ func UIURLFromEnv() (string, error) {
 	return value, nil
 }
 
-// Upstreams는 Service가 호출하는 주소다.
-type Upstreams struct {
-	HydraAdmin, KratosAdmin, KratosPublic string
-}
-
 // LocalUpstreams는 같은 네트워크 네임스페이스의 Hydra 관리 API, Kratos 관리 API, Kratos 공개 API(internal/config/layout)다.
 func LocalUpstreams() Upstreams {
 	address := func(host string, port int) string { return "http://" + net.JoinHostPort(host, strconv.Itoa(port)) }

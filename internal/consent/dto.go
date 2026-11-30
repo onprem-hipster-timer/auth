@@ -36,3 +36,8 @@ type refreshResponse struct {
 		IDToken     map[string]any `json:"id_token"`
 	} `json:"session"`
 }
+
+// Upstreams는 Service가 호출하는 주소다.
+type Upstreams struct {
+	HydraAdmin, KratosAdmin, KratosPublic string
+}

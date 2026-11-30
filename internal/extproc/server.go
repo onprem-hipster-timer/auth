@@ -51,15 +51,6 @@ type Server struct {
 	ClientIPHeader string
 }
 
-// request는 ext_proc 스트림 하나가 받은 Kratos 요청이다.
-type request struct {
-	policy.Request
-	setCookies    []string // 접근 기록을 남길 요청의 Kratos 응답 Set-Cookie 값
-	accessEvent   string   // Kratos가 답하면 남길 접근 기록의 이벤트 (없으면 빈 값)
-	status        string   // Kratos 응답 상태
-	startsCourier bool
-}
-
 // Process는 HTTP 요청 하나의 ext_proc 스트림을 처리한다.
 func (s *Server) Process(stream extprocv3.ExternalProcessor_ProcessServer) error {
 	var r request

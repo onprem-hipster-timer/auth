@@ -14,12 +14,6 @@ import (
 	"unicode/utf8"
 )
 
-// Response는 오류 응답의 HTTP 상태와 JSON 본문이다.
-type Response struct {
-	Status int
-	Body   string
-}
-
 // Error는 Kratos 오류 형식의 오류다. 본문의 code는 Status, status는 Status의 HTTP 상태 문구다.
 type Error struct {
 	ID     string

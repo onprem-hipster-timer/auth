@@ -8,15 +8,6 @@ import (
 	"time"
 )
 
-// accessRecord는 계정 접근 기록 한 줄이다. 이메일 등 다른 값은 넣지 않는다.
-type accessRecord struct {
-	Audit      string  `json:"audit"`
-	Event      string  `json:"event"`
-	IdentityID string  `json:"identity_id"`
-	IP         *string `json:"ip"`
-	At         string  `json:"at"`
-}
-
 // Write는 event의 접근 기록을 JSON 한 줄로 w에 쓴다. ip가 비면 null이다.
 // at은 UTC ISO 8601(마이크로초가 0이 아니면 여섯 자리, 오프셋 +00:00)이다.
 func Write(w io.Writer, event, identityID, ip string, at time.Time) error {

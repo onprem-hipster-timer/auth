@@ -13,15 +13,6 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
-// Limits는 요청 제한의 허용 횟수와 집계 기간이다. 제출은 키마다 지난 Window 안에 허용 횟수만큼 받는다. 키는 셋이다
-//   - 메서드와 클라이언트 IP: PerIP번
-//   - 메서드, 클라이언트 IP, 제출 경로, 식별자(normalizeIdentifier): PerIdentifier번
-//   - 메서드와 설정 제출 세션의 identity(identity id가 없으면 클라이언트 IP): PerIdentity번
-type Limits struct {
-	PerIP, PerIdentifier, PerIdentity int
-	Window                            time.Duration
-}
-
 // DefaultLimits는 환경 변수를 설정하지 않았을 때의 Limits다.
 var DefaultLimits = Limits{PerIP: 60, PerIdentifier: 5, PerIdentity: 10, Window: 60 * time.Second}
 

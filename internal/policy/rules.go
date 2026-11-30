@@ -30,22 +30,6 @@ type Rules struct {
 	Guest *Guest
 }
 
-// Request는 Kratos로 가는 요청 하나다.
-type Request struct {
-	// Method와 Path는 요청의 메서드와 layout.IdentityPrefix를 뗀 경로(쿼리 문자열 포함)다
-	Method, Path string
-	ContentType  string
-	// ClientIP는 제출을 세고 접근 기록에 남기는 클라이언트 주소다
-	ClientIP string
-	// SessionToken, Cookie, TurnstileToken은 X-Session-Token, Cookie, X-Turnstile-Token 헤더 값이다
-	SessionToken, Cookie, TurnstileToken string
-}
-
-// ReadsBody는 본문을 다 받은 뒤에 검사할 요청인지 답한다. 그 밖의 요청은 본문 없이 검사한다.
-func (req *Request) ReadsBody() bool {
-	return newRequest(req, nil).readsBody()
-}
-
 // request는 검사하는 요청이다. submission, identityID, guest는 앞 단계가 채우고 뒤 단계가 읽는다.
 type request struct {
 	method, path, contentType string
