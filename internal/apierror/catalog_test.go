@@ -2,6 +2,7 @@ package apierror_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -68,6 +69,55 @@ func TestCatalog(t *testing.T) {
 			assert.Equal(t, tt.want, tt.got)
 		})
 	}
+}
+
+func TestSubmissionCatalog(t *testing.T) {
+	tests := []struct {
+		name string
+		got  apierror.Response
+		want apierror.Response
+	}{
+		{"InvalidMethod", apierror.InvalidMethod.Response(), apierror.Response{http.StatusBadRequest,
+			`{"error":{"id":"invalid_method","code":400,"status":"Bad Request",` +
+				`"reason":"method가 없거나 이 요청에 쓸 수 없는 값입니다."}}`}},
+		{"UndefinedField", apierror.UndefinedField("x").Response(), undefinedField(`x`)},
+		{"큰따옴표가 있는 이름의 UndefinedField", apierror.UndefinedField(`a"b`).Response(), undefinedField(`a\"b`)},
+		{"역슬래시가 있는 이름의 UndefinedField", apierror.UndefinedField(`a\b`).Response(), undefinedField(`a\\b`)},
+		{"줄바꿈이 있는 이름의 UndefinedField", apierror.UndefinedField("x\n1").Response(), undefinedField(`x\n1`)},
+		{"한국어 이름의 UndefinedField", apierror.UndefinedField("이름").Response(), undefinedField(`이름`)},
+		{"64바이트인 이름의 UndefinedField", apierror.UndefinedField(strings.Repeat("a", 61) + "가").Response(),
+			undefinedField(strings.Repeat("a", 61) + "가")},
+		{"64바이트 경계에 걸친 문자가 있는 이름의 UndefinedField", apierror.UndefinedField(strings.Repeat("a", 62) + "가").Response(),
+			undefinedField(strings.Repeat("a", 62))},
+		{"64바이트를 넘는 ASCII 이름의 UndefinedField", apierror.UndefinedField(strings.Repeat("a", 100)).Response(),
+			undefinedField(strings.Repeat("a", 64))},
+		{"UTF-8이 아닌 바이트가 있는 이름의 UndefinedField", apierror.UndefinedField("a\xffb").Response(), undefinedField("a\uFFFDb")},
+		{"UndefinedField 문서용", apierror.UndefinedFieldTemplate(), undefinedField(`<필드 이름>`)},
+		{"문자열 필드의 InvalidFieldType", apierror.InvalidFieldType("password", "문자열").Response(),
+			invalidFieldType(`password(문자열)`)},
+		{"불리언 필드의 InvalidFieldType", apierror.InvalidFieldType("resend", "불리언").Response(), invalidFieldType(`resend(불리언)`)},
+		{"객체 필드의 InvalidFieldType", apierror.InvalidFieldType("traits", "객체").Response(), invalidFieldType(`traits(객체)`)},
+		{"64바이트 경계에 걸친 문자가 있는 이름의 InvalidFieldType", apierror.InvalidFieldType(strings.Repeat("a", 63)+"가", "문자열").Response(),
+			invalidFieldType(strings.Repeat("a", 63) + "(문자열)")},
+		{"InvalidFieldType 문서용", apierror.InvalidFieldTypeTemplate(), invalidFieldType(`<필드 이름>(<형식>)`)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name+"의 상태와 본문은 정해 둔 값 그대로다", func(t *testing.T) {
+			assert.Equal(t, tt.want, tt.got)
+		})
+	}
+}
+
+// undefinedField는 reason이 "method가 받지 않는 필드입니다: "에 name(JSON 문자열 안의 표기)을 이은 400 undefined_field다.
+func undefinedField(name string) apierror.Response {
+	return apierror.Response{http.StatusBadRequest, `{"error":{"id":"undefined_field","code":400,"status":"Bad Request",` +
+		`"reason":"method가 받지 않는 필드입니다: ` + name + `"}}`}
+}
+
+// invalidFieldType은 reason이 "필드의 값 형식이 맞지 않습니다: "에 field(JSON 문자열 안의 표기)를 이은 400 invalid_field_type이다.
+func invalidFieldType(field string) apierror.Response {
+	return apierror.Response{http.StatusBadRequest, `{"error":{"id":"invalid_field_type","code":400,"status":"Bad Request",` +
+		`"reason":"필드의 값 형식이 맞지 않습니다: ` + field + `"}}`}
 }
 
 func TestFormat(t *testing.T) {

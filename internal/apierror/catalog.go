@@ -17,6 +17,8 @@ var (
 	// InvalidIdentifier는 ASCII가 아닌 문자가 있는 식별자다.
 	InvalidIdentifier = Error{"invalid_identifier", http.StatusBadRequest,
 		"로그인 식별자와 이메일에는 ASCII 문자만 쓸 수 있습니다."}
+	// InvalidMethod는 method가 없거나, 문자열이 아니거나, 그 제출 경로에 정의되지 않은 값인 제출이다.
+	InvalidMethod = Error{"invalid_method", http.StatusBadRequest, "method가 없거나 이 요청에 쓸 수 없는 값입니다."}
 	// AddressNotAccepted는 게스트 주소로 한 이메일 인증, 계정 복구다.
 	AddressNotAccepted = Error{"address_not_accepted", http.StatusBadRequest, "이 주소로는 인증·복구를 요청할 수 없습니다."}
 	// SettingsRequireEmailRecovery는 복구 코드로 만든 세션이 아닌 세션의 비밀번호 변경이다.
@@ -30,6 +32,27 @@ var (
 	GuestVerificationUnavailable = Error{"guest_verification_unavailable", http.StatusServiceUnavailable,
 		"확인 서비스에 연결할 수 없습니다."}
 )
+
+// UndefinedField는 method가 받지 않는 필드 name이 있는 제출이다. name은 FieldName으로 적는다.
+func UndefinedField(name string) Error {
+	return Error{"undefined_field", http.StatusBadRequest, "method가 받지 않는 필드입니다: " + FieldName(name)}
+}
+
+// InvalidFieldType은 값의 형식이 want(문자열, 불리언, 객체)가 아닌 필드 name이 있는 제출이다. name은 FieldName으로 적는다.
+func InvalidFieldType(name, want string) Error {
+	return Error{"invalid_field_type", http.StatusBadRequest, "필드의 값 형식이 맞지 않습니다: " + FieldName(name) + "(" + want + ")"}
+}
+
+// UndefinedFieldTemplate은 필드 이름 자리에 <필드 이름>을 둔 UndefinedField의 상태와 본문이다. 문서의 응답 표가 쓴다.
+func UndefinedFieldTemplate() Response {
+	return UndefinedField("<필드 이름>").Response()
+}
+
+// InvalidFieldTypeTemplate은 필드 이름과 형식 자리에 <필드 이름>, <형식>을 둔 InvalidFieldType의 상태와 본문이다. 문서의
+// 응답 표가 쓴다.
+func InvalidFieldTypeTemplate() Response {
+	return InvalidFieldType("<필드 이름>", "<형식>").Response()
+}
 
 // 승인 서비스가 답하는 오류.
 var (

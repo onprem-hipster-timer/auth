@@ -11,6 +11,7 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 )
 
 // Response는 오류 응답의 HTTP 상태와 JSON 본문이다.
@@ -71,6 +72,23 @@ func (d RetryDetail) Template() Response {
 	resp := d.Response(0)
 	resp.Body = strings.TrimSuffix(resp.Body, "0}") + "%d}"
 	return resp
+}
+
+// fieldNameMax는 FieldName이 남기는 최대 바이트 수다.
+const fieldNameMax = 64
+
+// FieldName은 응답과 로그에 적는 필드 이름이다. UTF-8이 아닌 바이트는 U+FFFD로 바꾸고, fieldNameMax 바이트를 넘으면 그 안에
+// 온전히 드는 문자까지만 남긴다.
+func FieldName(name string) string {
+	name = strings.ToValidUTF8(name, string(utf8.RuneError))
+	if len(name) <= fieldNameMax {
+		return name
+	}
+	cut := fieldNameMax
+	for !utf8.RuneStart(name[cut]) {
+		cut--
+	}
+	return name[:cut]
 }
 
 // marshal은 v의 JSON이다. 오류 형식의 값은 문자열과 정수뿐이라 인코딩이 실패하지 않는다.
