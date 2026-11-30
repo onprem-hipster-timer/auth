@@ -2,6 +2,10 @@
 
 policy 서비스의 검사 규칙은 `internal/policy/check.go`의 `CheckSteps`에 순서대로 정의되어 있습니다. 요청은 첫 단계부터 차례로 검사되며, 처음으로 거부한 단계의 응답이 반환됩니다.
 
+## 거절 응답
+
+policy 서비스와 승인 서비스가 반환하는 오류 응답은 모두 `internal/apierror/catalog.go`의 목록에서 만듭니다. 새 거절 응답은 이 목록에 id, 상태, 문구를 추가하고, `catalog_test.go`에 기대하는 본문을 그대로 적습니다. 본문의 JSON은 형식(`Error`, `Detail`, `RetryDetail`)이 생성하므로 상태 코드를 본문에 따로 적지 않습니다. 검사 단계가 반환하는 응답은 `CheckSteps`의 `Responses`에도 추가해야 [응답](../reference/responses.md) 표에 나타납니다.
+
 ## 단계 순서
 
 `CheckSteps`에 정의된 순서가 곧 검사 순서입니다. 하나의 요청이 두 단계에서 거부될 수 있다면 앞 단계의 응답이 반환됩니다. 요청 제한은 해당 단계를 통과한 요청만 집계합니다. 앞 단계의 결과를 사용하는 단계는 반드시 그 뒤에 배치해야 합니다. 현재 순서는 [검사 순서](../flow/checks.md) 표에서 확인할 수 있습니다.
@@ -16,7 +20,7 @@ policy 서비스의 검사 규칙은 `internal/policy/check.go`의 `CheckSteps`�
 
 | 변경한 내용 | 함께 해야 하는 작업 |
 | --- | --- |
-| 검사 단계, 환경 변수, 제한 값 상수 | `go run ./cmd/docgen docs/_generated` 실행 |
+| 검사 단계, 환경 변수, 제한 값 상수, 거절 응답 | `go run ./cmd/docgen docs/_generated` 실행 |
 | 주소, 경로, Envoy 제한 값, `internal/envoyconfig` | `go run ./cmd/envoyconfig deploy/envoy.json` 실행 |
 | 환경 변수 추가 | `internal/envvar/envvar.go`의 `Policy`(policy 서비스가 읽는 값) 또는 `Config`(설정 생성 단계가 읽는 값), `deploy/compose.yaml`의 해당 서비스, `deploy/env.example`에 모두 추가합니다. `env.example`에는 변수 바로 위에 설명 주석을 한 줄 작성합니다 |
 | 기존 표에 없는 값 추가 | `cmd/docgen/main.go`의 `render`에 표를 추가하고, 해당 표를 보여 줄 문서 페이지에 포함시킵니다 |

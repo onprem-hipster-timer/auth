@@ -68,6 +68,7 @@ auth/
 │   └── docgen/           # 문서에 들어가는 표 생성
 ├── internal/
 │   ├── policy/           # 요청 검사 규칙, 요청 제한 기준, 메일 제출·접근 기록 대상
+│   ├── apierror/         # 거절 응답의 형식과 목록
 │   ├── extproc/          # ext_proc gRPC 서버(동작별 테스트는 extproctest/)
 │   ├── ratelimit/        # 요청 제한 집계 저장소
 │   ├── turnstile/        # Turnstile 토큰 확인
