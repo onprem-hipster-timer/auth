@@ -2,23 +2,25 @@ package consent
 
 import (
 	"context"
-	"encoding/json/v2"
 	"errors"
 	"net/url"
+
+	"github.com/onprem-hipster-timer/auth/internal/hydraapi"
+	"github.com/onprem-hipster-timer/auth/internal/kratosapi"
 )
 
-// Requests는 Hydra 관리 API의 승인 요청을 읽고 수락하거나 거부한다(internal/hydra). ConsentRequest는 승인 요청 JSON
-// 본문이고, 수락과 거부는 body를 JSON으로 보내고 Hydra가 반환한 redirect_to(없으면 빈 값)를 반환한다.
+// Requests는 Hydra 관리 API의 승인 요청을 읽고 수락하거나 거부한다(internal/hydra). 수락과 거부는 body를 JSON으로 보내고
+// Hydra가 반환한 redirect_to(없으면 빈 값)를 반환한다.
 type Requests interface {
-	ConsentRequest(ctx context.Context, challenge string) ([]byte, error)
+	ConsentRequest(ctx context.Context, challenge string) (*hydraapi.OAuth2ConsentRequest, error)
 	AcceptConsentRequest(ctx context.Context, challenge string, body any) (string, error)
 	RejectConsentRequest(ctx context.Context, challenge string, body any) (string, error)
 }
 
-// IdentityReader는 Kratos 관리 API에서 identity JSON 본문을 읽는다(internal/kratosadmin). Kratos에 없으면(404) found가
-// false이고 err는 nil이다.
+// IdentityReader는 Kratos 관리 API에서 identity를 읽는다(internal/kratosadmin). Kratos에 없으면(404) found가 false이고
+// err는 nil이다.
 type IdentityReader interface {
-	Identity(ctx context.Context, id string) (body []byte, found bool, err error)
+	Identity(ctx context.Context, id string) (identity *kratosapi.Identity, found bool, err error)
 }
 
 // SessionFinder는 X-Session-Token token과 Cookie 헤더 cookie로 찾은 세션의 identity id를 반환한다(internal/whoami). 세션이
@@ -53,29 +55,24 @@ var rejection = map[string]any{
 	"error_description": "The resource owner or authorization server denied the request.",
 }
 
-// consentRequest는 Hydra 관리 API의 승인 요청 중 Service가 읽는 값이다.
-type consentRequest struct {
-	Challenge         string   `json:"challenge"`
-	Subject           string   `json:"subject"`
-	Skip              bool     `json:"skip"`
-	RequestedScope    []string `json:"requested_scope"`
-	RequestedAudience []string `json:"requested_access_token_audience"`
-	Client            struct {
-		ClientID    string `json:"client_id"`
-		ClientName  string `json:"client_name"`
-		SkipConsent bool   `json:"skip_consent"`
-	} `json:"client"`
+// value는 p가 가리키는 값이다. p가 nil이면 빈 값이다.
+func value[T any](p *T) T {
+	var zero T
+	if p == nil {
+		return zero
+	}
+	return *p
 }
 
 // Start는 challenge의 승인 요청을 처음 받았을 때 브라우저를 보낼 주소다. Hydra가 skip으로 답하거나 클라이언트의 skip_consent가
 // true이면 수락하고(accept), 그 밖에는 UIURL이 있으면 consent_challenge를 붙인 UIURL, 없으면 거부한(reject) redirect_to다.
 func (s *Service) Start(ctx context.Context, challenge string) (string, error) {
-	req, err := s.consentRequest(ctx, challenge)
+	req, err := s.Requests.ConsentRequest(ctx, challenge)
 	if err != nil {
 		return "", err
 	}
 	switch {
-	case req.Skip || req.Client.SkipConsent:
+	case value(req.Skip) || value(value(req.Client).SkipConsent):
 		return s.accept(ctx, req)
 	case s.UIURL != "":
 		return withChallenge(s.UIURL, challenge)
@@ -104,10 +101,10 @@ func (s *Service) Describe(ctx context.Context, session Session, challenge strin
 		return Description{}, err
 	}
 	return Description{
-		ClientID:          req.Client.ClientID,
-		ClientName:        req.Client.ClientName,
-		RequestedAudience: nonNil(req.RequestedAudience),
-		RequestedScope:    nonNil(req.RequestedScope),
+		ClientID:          value(value(req.Client).ClientId),
+		ClientName:        value(value(req.Client).ClientName),
+		RequestedAudience: nonNil(value(req.RequestedAccessTokenAudience)),
+		RequestedScope:    nonNil(value(req.RequestedScope)),
 	}, nil
 }
 
@@ -120,7 +117,7 @@ func (s *Service) Refresh(ctx context.Context, subject string) (map[string]any, 
 		return nil, err
 	case !found:
 		return nil, ErrIdentityNotFound
-	case identity.State != "active":
+	case value(identity.State) != kratosapi.Active:
 		// Kratos는 active가 아닌 identity의 로그인을 거부하고 그 세션을 인정하지 않는다
 		return nil, ErrIdentityInactive
 	}
@@ -129,40 +126,32 @@ func (s *Service) Refresh(ctx context.Context, subject string) (map[string]any, 
 
 // authorized는 challenge의 승인 요청이다. session으로 찾은 세션의 identity가 승인 요청의 subject가
 // 아니면(세션이 없는 경우 포함) ErrForbidden이다.
-func (s *Service) authorized(ctx context.Context, session Session, challenge string) (consentRequest, error) {
+func (s *Service) authorized(
+	ctx context.Context, session Session, challenge string,
+) (*hydraapi.OAuth2ConsentRequest, error) {
 	if session.Token == "" && session.Cookie == "" {
-		return consentRequest{}, ErrForbidden
+		return nil, ErrForbidden
 	}
 	identityID, err := s.Sessions.IdentityID(ctx, session.Token, session.Cookie)
 	if err != nil {
-		return consentRequest{}, err
+		return nil, err
 	}
-	req, err := s.consentRequest(ctx, challenge)
+	req, err := s.Requests.ConsentRequest(ctx, challenge)
 	if err != nil {
-		return consentRequest{}, err
+		return nil, err
 	}
-	if identityID == "" || identityID != req.Subject {
-		return consentRequest{}, ErrForbidden
+	if identityID == "" || identityID != value(req.Subject) {
+		return nil, ErrForbidden
 	}
 	return req, nil
 }
 
-func (s *Service) consentRequest(ctx context.Context, challenge string) (consentRequest, error) {
-	var req consentRequest
-	data, err := s.Requests.ConsentRequest(ctx, challenge)
-	if err != nil {
-		return req, err
-	}
-	err = json.Unmarshal(data, &req)
-	return req, err
-}
-
 // accept는 req를 요청한 scope와 audience, subject identity의 클레임으로 수락하고 redirect_to를 반환한다. subject identity가
 // 없거나(Kratos 404) state가 active가 아니면 수락하지 않고 reject로 거부한다.
-func (s *Service) accept(ctx context.Context, req consentRequest) (string, error) {
-	identity, found, err := s.identity(ctx, req.Subject)
+func (s *Service) accept(ctx context.Context, req *hydraapi.OAuth2ConsentRequest) (string, error) {
+	identity, found, err := s.identity(ctx, value(req.Subject))
 	switch {
-	case err == nil && (!found || identity.State != "active"):
+	case err == nil && (!found || value(identity.State) != kratosapi.Active):
 		// 리프레시 토큰 갱신(Refresh)과 같은 조건으로, 토큰을 갱신할 수 없는 identity에는 처음부터 발급하지 않는다
 		return s.reject(ctx, req.Challenge)
 	case err != nil:
@@ -171,20 +160,23 @@ func (s *Service) accept(ctx context.Context, req consentRequest) (string, error
 	}
 	claims := Claims(identity)
 	return redirect(s.Requests.AcceptConsentRequest(ctx, req.Challenge, map[string]any{
-		"grant_scope":                 nonNil(req.RequestedScope),
-		"grant_access_token_audience": nonNil(req.RequestedAudience),
+		"grant_scope":                 nonNil(value(req.RequestedScope)),
+		"grant_access_token_audience": nonNil(value(req.RequestedAccessTokenAudience)),
 		"session":                     map[string]any{"access_token": claims, "id_token": claims},
 	}))
 }
 
-// identity는 Kratos 관리 API에서 읽은 id의 identity다. Kratos에 없으면(404) found가 false다.
-func (s *Service) identity(ctx context.Context, id string) (identity Identity, found bool, err error) {
-	data, found, err := s.Identities.Identity(ctx, id)
+// identity는 Kratos 관리 API에서 읽은 id의 identity다. Kratos에 없으면(404) found가 false다. traits가 객체나 null이
+// 아니면 err다.
+func (s *Service) identity(ctx context.Context, id string) (identity *kratosapi.Identity, found bool, err error) {
+	identity, found, err = s.Identities.Identity(ctx, id)
 	if err != nil || !found {
-		return identity, found, err
+		return nil, found, err
 	}
-	err = json.Unmarshal(data, &identity)
-	return identity, found, err
+	if _, isObject := identity.Traits.(map[string]any); identity.Traits != nil && !isObject {
+		return nil, false, errors.New("identity의 traits가 객체가 아님")
+	}
+	return identity, true, nil
 }
 
 // reject는 challenge의 승인 요청을 access_denied로 거부하고 redirect_to를 반환한다.

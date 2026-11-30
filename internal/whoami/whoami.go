@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/onprem-hipster-timer/auth/internal/kratosapi"
 	"github.com/onprem-hipster-timer/auth/internal/outbound"
 )
 
@@ -31,9 +32,9 @@ func New(publicURL string) *Lookup {
 }
 
 // Session은 X-Session-Token token과 Cookie 헤더 cookie(빈 값이면 보내지 않는다)로 찾은 세션이다. Kratos는 두 헤더가 함께
-// 있으면 X-Session-Token의 세션을 찾는다. Kratos가 200이 아니거나 JSON이 아닌 본문으로 답하면 nil이다.
-// Kratos에 닿지 않거나 시간 안에 답하지 않으면 err다.
-func (l *Lookup) Session(ctx context.Context, token, cookie string) (any, error) {
+// 있으면 X-Session-Token의 세션을 찾는다. Kratos가 200이 아니거나 세션 JSON으로 읽을 수 없는 본문으로 답하면 nil이다.
+// 모르는 필드는 무시한다. Kratos에 닿지 않거나 시간 안에 답하지 않으면 err다.
+func (l *Lookup) Session(ctx context.Context, token, cookie string) (*kratosapi.Session, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, l.url, nil)
 	if err != nil {
 		return nil, err
@@ -49,9 +50,9 @@ func (l *Lookup) Session(ctx context.Context, token, cookie string) (any, error)
 	if err != nil {
 		return nil, err
 	}
-	var session any
+	var session kratosapi.Session
 	if status == http.StatusOK && json.Unmarshal(body, &session) == nil {
-		return session, nil
+		return &session, nil
 	}
 	return nil, nil
 }
@@ -66,10 +67,10 @@ func (l *Lookup) IdentityID(ctx context.Context, token, cookie string) (string, 
 	return IdentityID(session), nil
 }
 
-// IdentityID는 whoami 세션의 identity.id다. 비었거나 문자열이 아니면 빈 값이다.
-func IdentityID(session any) string {
-	top, _ := session.(map[string]any)
-	identity, _ := top["identity"].(map[string]any)
-	id, _ := identity["id"].(string)
-	return id
+// IdentityID는 세션의 identity.id다. 세션이나 identity가 없으면 빈 값이다.
+func IdentityID(session *kratosapi.Session) string {
+	if session == nil || session.Identity == nil {
+		return ""
+	}
+	return session.Identity.Id
 }

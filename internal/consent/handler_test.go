@@ -205,6 +205,13 @@ func TestStartErrors(t *testing.T) {
 		require.Equal(t, 502, resp.status, "응답 %+v", resp)
 		require.Equal(t, unavailableJSON, resp.body)
 	})
+	t.Run("Hydra가 승인 요청으로 읽을 수 없는 본문으로 답하면 수락·거부하지 않고 502로 응답한다", func(t *testing.T) {
+		ory := &fakeOry{requests: map[string]string{"c1": `{"challenge":"c1","subject":["identity-1"]}`}}
+		resp := request(t, "GET", newTestService(t, ory, "")+"/consent?consent_challenge=c1", nil, "")
+		require.Equal(t, 502, resp.status, "응답 %+v", resp)
+		require.Equal(t, unavailableJSON, resp.body)
+		require.Empty(t, ory.taken())
+	})
 	t.Run("Hydra에 닿지 않으면 502로 응답한다", func(t *testing.T) {
 		closed := httptest.NewServer(http.NotFoundHandler())
 		closed.Close()

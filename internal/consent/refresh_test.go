@@ -176,6 +176,20 @@ func TestRefreshUnavailable(t *testing.T) {
 		resp := request(t, "POST", newRefreshService(t, server.URL), hydraHeader, hookBody("identity-1"))
 		require.Equal(t, 502, resp.status, "응답 %+v", resp)
 	})
+	for name, body := range map[string]string{
+		"traits가 문자열인 identity":  `{"id":"identity-1","schema_id":"default","state":"active","traits":"me@example.com"}`,
+		"schema_id가 수인 identity": `{"id":"identity-1","schema_id":1,"state":"active","traits":{}}`,
+	} {
+		t.Run("Kratos가 "+name+"로 답하면 502로 응답한다", func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = io.WriteString(w, body)
+			}))
+			t.Cleanup(server.Close)
+			resp := request(t, "POST", newRefreshService(t, server.URL), hydraHeader, hookBody("identity-1"))
+			require.Equal(t, 502, resp.status, "응답 %+v", resp)
+			require.Equal(t, unavailableJSON, resp.body)
+		})
+	}
 	t.Run("Kratos에 연결할 수 없으면 502로 응답한다", func(t *testing.T) {
 		server := httptest.NewServer(&fakeKratos{})
 		server.Close()

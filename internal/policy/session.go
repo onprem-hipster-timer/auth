@@ -4,16 +4,18 @@ import (
 	"context"
 	"log"
 	"net/url"
+
+	"github.com/onprem-hipster-timer/auth/internal/kratosapi"
 )
 
 // SessionFinder는 X-Session-Token token과 Cookie 헤더 cookie로 세션을 찾는다(internal/whoami). Session은 Kratos whoami가 답한
-// 세션 JSON이고, 세션이 없으면 nil이다. Kratos에 닿지 않거나 시간 안에 답하지 않으면 err다.
+// 세션이고, 세션이 없으면 nil이다. Kratos에 닿지 않거나 시간 안에 답하지 않으면 err다.
 type SessionFinder interface {
-	Session(ctx context.Context, token, cookie string) (any, error)
+	Session(ctx context.Context, token, cookie string) (*kratosapi.Session, error)
 }
 
 // 메일로 받은 복구 코드로 만든 세션의 인증 방법 (whoami의 authentication_methods).
-const emailRecoveryMethod = "code_recovery"
+const emailRecoveryMethod = kratosapi.SessionAuthenticationMethodMethodCodeRecovery
 
 // settingsRefusal은 GET 밖의 설정 제출이 메일 복구 코드로 본인 확인한 세션의 비밀번호 변경이나, Guest가 켜져 있을 때
 // 게스트 세션의 profile 제출이 아니면 거절 응답을 돌려준다. 넘길 제출이면 그 세션의 identity id(없으면 빈 값)와
@@ -26,7 +28,7 @@ const emailRecoveryMethod = "code_recovery"
 //     traits.handle이 세션의 handle과 같으면(sameHandle) 전달한다(인증 방법은 보지 않는다). handle이 다르면
 //     403 guest_handle_immutable, 그 밖에는 403 settings_require_email_recovery
 //   - password: whoami 세션의 authentication_methods 마지막 방법이 code_recovery가 아니면 403
-//     (세션이 없거나 끝났거나 whoami가 JSON 객체가 아닌 경우 포함)
+//     (세션이 없거나 끝났거나 whoami 본문을 세션으로 읽을 수 없는 경우 포함)
 //   - Kratos에 닿지 않거나 시간 안에 답하지 않으면 502
 func (rules *Rules) settingsRefusal(
 	ctx context.Context, r *request, body []byte,
@@ -60,26 +62,34 @@ func (rules *Rules) settingsRefusal(
 }
 
 // guestSession은 whoami 세션의 identity.schema_id가 Guest.SchemaID인지 답한다.
-func (rules *Rules) guestSession(session any) bool {
-	top, _ := session.(map[string]any)
-	identity, _ := top["identity"].(map[string]any)
-	schemaID, isString := identity["schema_id"].(string)
-	return isString && schemaID == rules.Guest.SchemaID
+func (rules *Rules) guestSession(session *kratosapi.Session) bool {
+	identity := sessionIdentity(session)
+	return identity != nil && identity.SchemaId == rules.Guest.SchemaID
 }
 
-// sessionIdentityID는 whoami 세션의 identity.id다. 비었거나 문자열이 아니면 빈 값이다.
-func sessionIdentityID(session any) string {
-	top, _ := session.(map[string]any)
-	identity, _ := top["identity"].(map[string]any)
-	id, _ := identity["id"].(string)
-	return id
+// sessionIdentity는 whoami 세션의 identity다. 세션이나 identity가 없으면 nil이다.
+func sessionIdentity(session *kratosapi.Session) *kratosapi.Identity {
+	if session == nil {
+		return nil
+	}
+	return session.Identity
+}
+
+// sessionIdentityID는 whoami 세션의 identity.id다. 없으면 빈 값이다.
+func sessionIdentityID(session *kratosapi.Session) string {
+	if identity := sessionIdentity(session); identity != nil {
+		return identity.Id
+	}
+	return ""
 }
 
 // sessionHandle은 whoami 세션의 identity.traits.handle이다. 문자열이 아니면 ok가 false다.
-func sessionHandle(session any) (handle string, ok bool) {
-	top, _ := session.(map[string]any)
-	identity, _ := top["identity"].(map[string]any)
-	traits, _ := identity[traitsField].(map[string]any)
+func sessionHandle(session *kratosapi.Session) (handle string, ok bool) {
+	identity := sessionIdentity(session)
+	if identity == nil {
+		return "", false
+	}
+	traits, _ := identity.Traits.(map[string]any)
 	handle, ok = traits[handleField].(string)
 	return handle, ok
 }
@@ -111,12 +121,14 @@ func submittedMethod(contentType string, body []byte) string {
 	return method
 }
 
-func lastAuthenticationMethod(session any) any {
-	top, _ := session.(map[string]any)
-	methods, _ := top["authentication_methods"].([]any)
-	if len(methods) == 0 {
-		return nil
+// lastAuthenticationMethod는 whoami 세션의 authentication_methods 마지막 방법이다. 없으면 빈 값이다.
+func lastAuthenticationMethod(session *kratosapi.Session) kratosapi.SessionAuthenticationMethodMethod {
+	if session == nil || session.AuthenticationMethods == nil || len(*session.AuthenticationMethods) == 0 {
+		return ""
 	}
-	last, _ := methods[len(methods)-1].(map[string]any)
-	return last["method"]
+	last := (*session.AuthenticationMethods)[len(*session.AuthenticationMethods)-1]
+	if last.Method == nil {
+		return ""
+	}
+	return *last.Method
 }

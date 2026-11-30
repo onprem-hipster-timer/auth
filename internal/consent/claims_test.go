@@ -8,14 +8,15 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/consent"
+	"github.com/onprem-hipster-timer/auth/internal/kratosapi"
 )
 
 // identity는 JSON 표현의 Kratos identity를 읽은 값이다.
-func identity(t *testing.T, raw string) consent.Identity {
+func identity(t *testing.T, raw string) *kratosapi.Identity {
 	t.Helper()
-	var i consent.Identity
+	var i kratosapi.Identity
 	require.NoError(t, json.Unmarshal([]byte(raw), &i))
-	return i
+	return &i
 }
 
 func TestClaims(t *testing.T) {

@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/onprem-hipster-timer/auth/internal/hydraapi"
 	"github.com/onprem-hipster-timer/auth/internal/outbound"
 )
 
@@ -30,9 +31,18 @@ type StatusError int
 
 func (e StatusError) Error() string { return "Hydra 응답 " + strconv.Itoa(int(e)) }
 
-// ConsentRequest는 challenge의 승인 요청 JSON 본문이다. Hydra가 2xx가 아닌 상태로 답하면 StatusError다.
-func (c *Client) ConsentRequest(ctx context.Context, challenge string) ([]byte, error) {
-	return c.call(ctx, http.MethodGet, c.consentURL("", challenge), nil)
+// ConsentRequest는 challenge의 승인 요청이다. 모르는 필드는 무시한다. Hydra가 2xx가 아닌 상태로 답하면 StatusError이고,
+// 본문을 승인 요청으로 읽을 수 없으면 err다.
+func (c *Client) ConsentRequest(ctx context.Context, challenge string) (*hydraapi.OAuth2ConsentRequest, error) {
+	data, err := c.call(ctx, http.MethodGet, c.consentURL("", challenge), nil)
+	if err != nil {
+		return nil, err
+	}
+	var req hydraapi.OAuth2ConsentRequest
+	if err := json.Unmarshal(data, &req); err != nil {
+		return nil, err
+	}
+	return &req, nil
 }
 
 // AcceptConsentRequest는 challenge의 승인 요청을 body(JSON)로 수락하고 응답의 redirect_to를 반환한다. 응답에 redirect_to가
@@ -53,9 +63,7 @@ func (c *Client) redirect(ctx context.Context, address string, body any) (string
 	if err != nil {
 		return "", err
 	}
-	var out struct {
-		RedirectTo string `json:"redirect_to"`
-	}
+	var out hydraapi.OAuth2RedirectTo
 	if err := json.Unmarshal(data, &out); err != nil {
 		return "", err
 	}

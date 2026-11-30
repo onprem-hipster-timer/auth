@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/onprem-hipster-timer/auth/internal/kratosapi"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/whoami"
 )
@@ -45,9 +46,9 @@ func TestSessionHandle(t *testing.T) {
 		{`{"identity":{}}`, "", false},
 	} {
 		t.Run(c.session+"의 handle은 "+c.handle+"이다", func(t *testing.T) {
-			var session any
-			_ = json.Unmarshal([]byte(c.session), &session)
-			handle, ok := sessionHandle(session)
+			var session kratosapi.Session
+			require.NoError(t, json.Unmarshal([]byte(c.session), &session))
+			handle, ok := sessionHandle(&session)
 			require.Equal(t, c.handle, handle)
 			require.Equal(t, c.ok, ok)
 		})

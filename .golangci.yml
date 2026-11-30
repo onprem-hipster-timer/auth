@@ -80,7 +80,7 @@ linters:
             - "**/internal/consent/claims.go"
             - "**/internal/consent/dto.go"
           deny:
-            - pkg: github.com/onprem-hipster-timer/auth/internal/hydra
+            - pkg: github.com/onprem-hipster-timer/auth/internal/hydra$
               desc: 승인 요청은 consent.Requests로 읽고 수락·거부한다
             - pkg: github.com/onprem-hipster-timer/auth/internal/kratosadmin
               desc: identity는 consent.IdentityReader로 읽는다

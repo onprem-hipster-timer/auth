@@ -3,10 +3,12 @@ package kratosadmin
 
 import (
 	"context"
+	"encoding/json/v2"
 	"net/http"
 	"net/url"
 	"strconv"
 
+	"github.com/onprem-hipster-timer/auth/internal/kratosapi"
 	"github.com/onprem-hipster-timer/auth/internal/outbound"
 )
 
@@ -26,9 +28,9 @@ type statusError int
 
 func (e statusError) Error() string { return "Kratos 응답 " + strconv.Itoa(int(e)) }
 
-// Identity는 id의 identity JSON 본문이다. Kratos가 404로 답하면 found가 false이고 err는 nil이다. 그 밖의 2xx가 아닌
-// 상태로 답하거나 Kratos에 닿지 않으면 err다.
-func (c *Client) Identity(ctx context.Context, id string) (body []byte, found bool, err error) {
+// Identity는 id의 identity다. 모르는 필드는 무시한다. Kratos가 404로 답하면 found가 false이고 err는 nil이다. 그 밖의 2xx가
+// 아닌 상태로 답하거나, 본문을 identity로 읽을 수 없거나, Kratos에 닿지 않으면 err다.
+func (c *Client) Identity(ctx context.Context, id string) (identity *kratosapi.Identity, found bool, err error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.adminURL+"/admin/identities/"+url.PathEscape(id), nil)
 	if err != nil {
 		return nil, false, err
@@ -43,5 +45,9 @@ func (c *Client) Identity(ctx context.Context, id string) (body []byte, found bo
 	case status/100 != 2:
 		return nil, false, statusError(status)
 	}
-	return data, true, nil
+	identity = new(kratosapi.Identity)
+	if err := json.Unmarshal(data, identity); err != nil {
+		return nil, false, err
+	}
+	return identity, true, nil
 }

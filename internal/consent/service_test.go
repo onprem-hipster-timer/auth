@@ -2,12 +2,15 @@ package consent_test
 
 import (
 	"context"
+	"encoding/json/v2"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/consent"
+	"github.com/onprem-hipster-timer/auth/internal/hydraapi"
+	"github.com/onprem-hipster-timer/auth/internal/kratosapi"
 )
 
 // fakeRequests는 승인 요청 하나(request)를 가진 Hydra 자리다. 수락·거부한 순서를 actions에 남긴다.
@@ -16,8 +19,10 @@ type fakeRequests struct {
 	actions []string
 }
 
-func (f *fakeRequests) ConsentRequest(context.Context, string) ([]byte, error) {
-	return []byte(f.request), nil
+func (f *fakeRequests) ConsentRequest(context.Context, string) (*hydraapi.OAuth2ConsentRequest, error) {
+	var req hydraapi.OAuth2ConsentRequest
+	err := json.Unmarshal([]byte(f.request), &req)
+	return &req, err
 }
 
 func (f *fakeRequests) AcceptConsentRequest(context.Context, string, any) (string, error) {
@@ -35,11 +40,13 @@ type fakeIdentities struct {
 	body string
 }
 
-func (f fakeIdentities) Identity(context.Context, string) ([]byte, bool, error) {
+func (f fakeIdentities) Identity(context.Context, string) (*kratosapi.Identity, bool, error) {
 	if f.body == "" {
 		return nil, false, nil
 	}
-	return []byte(f.body), true, nil
+	var identity kratosapi.Identity
+	err := json.Unmarshal([]byte(f.body), &identity)
+	return &identity, true, err
 }
 
 // fakeSessions는 세션 토큰 → identity id인 whoami 자리다.
