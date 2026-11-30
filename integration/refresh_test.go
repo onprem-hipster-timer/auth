@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/onprem-hipster-timer/auth/internal/consent"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
@@ -41,10 +43,13 @@ func (a authorization) refreshed(t *testing.T, refreshToken string) tokens {
 	t.Helper()
 	resp := a.refresh(t, refreshToken)
 	var out tokens
-	if resp.err != nil || resp.status != 200 || json.Unmarshal([]byte(resp.body), &out) != nil ||
-		out.AccessToken == "" || out.IDToken == "" || out.RefreshToken == "" || out.RefreshToken == refreshToken {
-		t.Fatalf("갱신 응답 %d %s", resp.status, resp.body)
-	}
+	require.NoError(t, resp.err, "갱신 응답 %d %s", resp.status, resp.body)
+	require.Equal(t, 200, resp.status, "갱신 응답 %s", resp.body)
+	require.NoError(t, json.Unmarshal([]byte(resp.body), &out), "갱신 응답 %s", resp.body)
+	require.NotEmpty(t, out.AccessToken, "갱신 응답 %s", resp.body)
+	require.NotEmpty(t, out.IDToken, "갱신 응답 %s", resp.body)
+	require.NotEmpty(t, out.RefreshToken, "갱신 응답 %s", resp.body)
+	require.NotEqual(t, refreshToken, out.RefreshToken, "갱신 응답의 리프레시 토큰이 제출한 것과 같음")
 	return out
 }
 
@@ -52,13 +57,12 @@ func (a authorization) refreshed(t *testing.T, refreshToken string) tokens {
 func assertRefreshRefused(t *testing.T, resp reply, status int, code string) {
 	t.Helper()
 	var body map[string]any
-	if resp.err != nil || resp.status != status || json.Unmarshal([]byte(resp.body), &body) != nil || body["error"] != code {
-		t.Fatalf("갱신 응답 %d %s", resp.status, resp.body)
-	}
+	require.NoError(t, resp.err, "갱신 응답 %d %s", resp.status, resp.body)
+	require.Equal(t, status, resp.status, "갱신 응답 %s", resp.body)
+	require.NoError(t, json.Unmarshal([]byte(resp.body), &body), "갱신 응답 %s", resp.body)
+	require.Equal(t, code, body["error"], "갱신 응답 %s", resp.body)
 	for _, name := range []string{"access_token", "id_token", "refresh_token"} {
-		if _, ok := body[name]; ok {
-			t.Fatalf("거부 응답에 %s가 있음: %s", name, resp.body)
-		}
+		require.NotContains(t, body, name, "거부 응답에 %s가 있음: %s", name, resp.body)
 	}
 }
 
@@ -66,16 +70,12 @@ func assertRefreshRefused(t *testing.T, resp reply, status int, code string) {
 func kratosAdminDo(t *testing.T, method, path, body string) int {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), method, kratosAdmin+path, strings.NewReader(body))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	resp, err := client.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	_ = resp.Body.Close()
 	return resp.StatusCode
 }
@@ -98,9 +98,7 @@ func TestEnvoyWithHydraRefresh(t *testing.T) {
 
 	t.Run("Kratos 관리 API로 이름을 바꾼 뒤 갱신하면 새 액세스 토큰과 ID 토큰에 바뀐 이름이 담긴다", func(t *testing.T) {
 		patch := `[{"op":"replace","path":"/traits/name","value":"새 이름"}]`
-		if status := kratosAdminDo(t, "PATCH", "/admin/identities/"+id, patch); status != 200 {
-			t.Fatalf("이름 변경 응답 %d", status)
-		}
+		require.Equal(t, 200, kratosAdminDo(t, "PATCH", "/admin/identities/"+id, patch), "이름 변경 응답")
 		got := a.refreshed(t, current)
 		want := map[string]any{"schema_id": "default", "email": email, "email_verified": true, "name": "새 이름"}
 		assertClaims(t, got.AccessToken, keys, id, want)
@@ -111,9 +109,7 @@ func TestEnvoyWithHydraRefresh(t *testing.T) {
 	t.Run("identity를 비활성으로 바꾼 뒤 갱신하면 403 access_denied로 거부되고, 다시 활성으로 바꾸면 같은 리프레시 토큰으로 갱신된다", func(t *testing.T) {
 		for _, state := range []string{"inactive", "active"} {
 			patch := `[{"op":"replace","path":"/state","value":"` + state + `"}]`
-			if status := kratosAdminDo(t, "PATCH", "/admin/identities/"+id, patch); status != 200 {
-				t.Fatalf("state %s 변경 응답 %d", state, status)
-			}
+			require.Equal(t, 200, kratosAdminDo(t, "PATCH", "/admin/identities/"+id, patch), "state %s 변경 응답", state)
 			if state == "inactive" {
 				assertRefreshRefused(t, a.refresh(t, current), 403, "access_denied")
 			}
@@ -122,9 +118,7 @@ func TestEnvoyWithHydraRefresh(t *testing.T) {
 	})
 
 	t.Run("identity를 삭제한 뒤 갱신하면 토큰 엔드포인트가 403 access_denied로 응답하고 토큰을 발급하지 않는다", func(t *testing.T) {
-		if status := kratosAdminDo(t, "DELETE", "/admin/identities/"+id, ""); status != 204 {
-			t.Fatalf("삭제 응답 %d", status)
-		}
+		require.Equal(t, 204, kratosAdminDo(t, "DELETE", "/admin/identities/"+id, ""), "삭제 응답")
 		resp := a.refresh(t, current)
 		t.Logf("삭제 뒤 갱신 응답 %d %s", resp.status, resp.body)
 		assertRefreshRefused(t, resp, 403, "access_denied")
@@ -194,9 +188,7 @@ func TestEnvoyWithHydraRefreshUnavailable(t *testing.T) {
 			resp := a.refresh(t, current)
 			t.Logf("갱신 응답 %d %s, 걸린 시간 %v, 훅 호출 %d회", resp.status, resp.body, time.Since(start), stub.requests.Load())
 			assertRefreshRefused(t, resp, 500, "server_error")
-			if n := stub.requests.Load(); n != 3 {
-				t.Fatalf("훅 호출 %d회", n)
-			}
+			require.Equal(t, int64(3), stub.requests.Load(), "훅 호출 횟수")
 		})
 	}
 
@@ -218,29 +210,23 @@ func TestEnvoyWithHydraRefreshHookScope(t *testing.T) {
 		a.exchange(t, code)
 		clientID, secret := newCredentialsClient(t)
 		credentialsToken(t, clientID, secret, "")
-		if n := stub.requests.Load(); n != 0 {
-			t.Fatalf("훅 호출 %d회", n)
-		}
+		require.Zero(t, stub.requests.Load(), "훅 호출 횟수")
 	})
 
 	t.Run("승인 서비스는 RefreshHookPath의 POST에 현재 클레임으로 답하지만, 공개 리스너로 보낸 같은 요청은 Hydra가 404로 답한다", func(t *testing.T) {
 		body := `{"subject":"` + id + `"}`
 		address := "http://" + net.JoinHostPort(layout.ConsentHost, strconv.Itoa(layout.ConsentPort)) + layout.RefreshHookPath
 		req, err := http.NewRequestWithContext(t.Context(), "POST", address, strings.NewReader(body))
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		req.Header.Set("Content-Type", "application/json")
 		resp, err := client.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		data, _ := io.ReadAll(resp.Body)
 		_ = resp.Body.Close()
 		public := send(t, "POST", layout.RefreshHookPath, http.Header{"Content-Type": {"application/json"}}, body)
-		if resp.StatusCode != 200 || !strings.Contains(string(data), `"session"`) ||
-			public.status != 404 || strings.Contains(public.body, `"session"`) {
-			t.Fatalf("승인 서비스 %d %s, 공개 리스너 %d %s", resp.StatusCode, data, public.status, public.body)
-		}
+		require.Equal(t, 200, resp.StatusCode, "승인 서비스 %s, 공개 리스너 %d %s", data, public.status, public.body)
+		require.Contains(t, string(data), `"session"`)
+		require.Equal(t, 404, public.status, "공개 리스너 응답 %s", public.body)
+		require.NotContains(t, public.body, `"session"`)
 	})
 }

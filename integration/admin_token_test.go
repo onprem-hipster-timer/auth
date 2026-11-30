@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 // jwksPort는 테스트가 JWKS 서버를 띄우는 포트다(features.env의 ADMIN_JWT_JWKS_URI).
@@ -27,9 +29,7 @@ type signer struct {
 func newSigner(t *testing.T, kid string) *signer {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	return &signer{key: key, kid: kid}
 }
 
@@ -53,9 +53,7 @@ func (s *signer) token(t *testing.T, claims map[string]any) string {
 	input := b64.EncodeToString(header) + "." + b64.EncodeToString(payload)
 	digest := sha256.Sum256([]byte(input))
 	r, sv, err := ecdsa.Sign(rand.Reader, s.key, digest[:])
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	sig := make([]byte, 64)
 	r.FillBytes(sig[:32])
 	sv.FillBytes(sig[32:])

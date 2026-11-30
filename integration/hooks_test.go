@@ -6,10 +6,11 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 // hookPort는 테스트가 기록용 애플리케이션 훅 서버를 띄우는 포트다(features.env의 KRATOS_HOOK_URL).
@@ -70,9 +71,8 @@ func guestLogin(t *testing.T, handle string) string {
 	resp := submit(t, "/identity/self-service/login?flow="+newFlow(t, "login"), http.Header{"X-Turnstile-Token": {"accept-" + handle + time.Now().String()}},
 		`{"method":"password","identifier":"`+handle+`","password":"`+password+`"}`)
 	token := sessionToken(resp.body)
-	if resp.status != 200 || token == "" {
-		t.Fatalf("게스트 로그인 응답: %d %s", resp.status, resp.body)
-	}
+	require.Equal(t, 200, resp.status, "게스트 로그인 응답: %s", resp.body)
+	require.NotEmpty(t, token, "게스트 로그인 응답: %s", resp.body)
 	return token
 }
 
@@ -94,22 +94,27 @@ func TestEnvoyWithFeaturesKratosHooks(t *testing.T) {
 	t.Run("게스트 로그인은 Authorization 헤더와 identity_id, schema_id 본문으로 /hooks/login을 호출한다", func(t *testing.T) {
 		token = guestLogin(t, handle)
 		got := hooks.take()
-		if len(got) != 1 || got[0].path != "/hooks/login" || got[0].key != "Bearer integration-hook-key" ||
-			got[0].body["identity_id"] != guestID || got[0].body["schema_id"] != "guest" || len(got[0].body) != 2 {
-			t.Fatalf("훅 요청 %+v", got)
-		}
+		require.Len(t, got, 1, "훅 요청")
+		require.Equal(t, "/hooks/login", got[0].path, "훅 요청 %+v", got)
+		require.Equal(t, "Bearer integration-hook-key", got[0].key, "훅 요청 %+v", got)
+		require.Equal(t, guestID, got[0].body["identity_id"], "훅 요청 %+v", got)
+		require.Equal(t, "guest", got[0].body["schema_id"], "훅 요청 %+v", got)
+		require.Len(t, got[0].body, 2, "훅 요청 본문")
 	})
 
 	t.Run("게스트 세션의 이름 변경은 바뀐 traits로 /hooks/settings/profile을 호출하고 훅이 허용하면 저장된다", func(t *testing.T) {
 		resp := rename(t, token, handle, "철수")
 		got := hooks.take()
 		whoami := send(t, "GET", "/identity/sessions/whoami", http.Header{"X-Session-Token": {token}}, "")
-		if resp.status != 200 || len(got) != 1 || got[0].path != "/hooks/settings/profile" || got[0].key != "Bearer integration-hook-key" ||
-			got[0].body["identity_id"] != guestID || got[0].body["schema_id"] != "guest" ||
-			got[0].body["traits"].(map[string]any)["name"] != "철수" || got[0].body["traits"].(map[string]any)["handle"] != handle ||
-			!strings.Contains(whoami.body, `"name":"철수"`) {
-			t.Fatalf("설정 응답 %d %s, 훅 요청 %+v", resp.status, resp.body, got)
-		}
+		require.Equal(t, 200, resp.status, "설정 응답 %s, 훅 요청 %+v", resp.body, got)
+		require.Len(t, got, 1, "훅 요청")
+		require.Equal(t, "/hooks/settings/profile", got[0].path, "훅 요청 %+v", got)
+		require.Equal(t, "Bearer integration-hook-key", got[0].key, "훅 요청 %+v", got)
+		require.Equal(t, guestID, got[0].body["identity_id"], "훅 요청 %+v", got)
+		require.Equal(t, "guest", got[0].body["schema_id"], "훅 요청 %+v", got)
+		require.Equal(t, "철수", got[0].body["traits"].(map[string]any)["name"], "훅 요청 %+v", got)
+		require.Equal(t, handle, got[0].body["traits"].(map[string]any)["handle"], "훅 요청 %+v", got)
+		require.Contains(t, whoami.body, `"name":"철수"`)
 	})
 
 	t.Run("훅이 거부한 이름 변경은 훅의 메시지 id로 거부되고 저장되지 않는다", func(t *testing.T) {
@@ -117,10 +122,10 @@ func TestEnvoyWithFeaturesKratosHooks(t *testing.T) {
 		got := hooks.take()
 		whoami := send(t, "GET", "/identity/sessions/whoami", http.Header{"X-Session-Token": {token}}, "")
 		t.Logf("설정 응답 %d %s", resp.status, resp.body)
-		if resp.status == 200 || !strings.Contains(resp.body, `"id":4000001`) || len(got) != 1 ||
-			!strings.Contains(whoami.body, `"name":"철수"`) {
-			t.Fatalf("설정 응답 %d %s, 훅 요청 %+v", resp.status, resp.body, got)
-		}
+		require.NotEqual(t, 200, resp.status, "설정 응답 %s, 훅 요청 %+v", resp.body, got)
+		require.Contains(t, resp.body, `"id":4000001`, "훅 요청 %+v", got)
+		require.Len(t, got, 1, "훅 요청")
+		require.Contains(t, whoami.body, `"name":"철수"`)
 	})
 
 	t.Run("회원의 로그인은 훅을 호출하지 않고, 이메일 인증 전 로그인은 계속 403 session_verified_address_required로 응답한다", func(t *testing.T) {
@@ -131,9 +136,7 @@ func TestEnvoyWithFeaturesKratosHooks(t *testing.T) {
 		resp := submit(t, "/identity/self-service/login?flow="+newFlow(t, "login"), nil,
 			`{"method":"password","identifier":"`+unverified+`","password":"`+password+`"}`)
 		verificationRequired(t, resp)
-		if got := hooks.take(); len(got) != 0 {
-			t.Fatalf("훅 요청 %+v", got)
-		}
+		require.Empty(t, hooks.take(), "훅 요청")
 	})
 }
 
@@ -145,11 +148,8 @@ func TestEnvoyWithKratosHooksDisabled(t *testing.T) {
 
 	t.Run("KRATOS_HOOK_URL을 설정하지 않으면 게스트 로그인과 이름 변경에 훅을 호출하지 않는다", func(t *testing.T) {
 		token := guestLogin(t, handle)
-		if resp := rename(t, token, handle, "거부"); resp.status != 200 {
-			t.Fatalf("설정 응답 %d %s", resp.status, resp.body)
-		}
-		if got := hooks.take(); len(got) != 0 {
-			t.Fatalf("훅 요청 %+v", got)
-		}
+		resp := rename(t, token, handle, "거부")
+		require.Equal(t, 200, resp.status, "설정 응답 %s", resp.body)
+		require.Empty(t, hooks.take(), "훅 요청")
 	})
 }

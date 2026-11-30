@@ -15,6 +15,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/onprem-hipster-timer/auth/internal/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
@@ -40,22 +42,16 @@ type browser struct{ client *http.Client }
 func newBrowser(t *testing.T) *browser {
 	t.Helper()
 	jar, err := cookiejar.New(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	return &browser{client: &http.Client{Jar: secureJar{jar}, CheckRedirect: client.CheckRedirect}}
 }
 
 // do는 address(Envoy 주소로 시작)로 header를 붙여 요청한다. send와 같이 originHeader를 붙인다.
 func (b *browser) do(t *testing.T, method, address string, header http.Header, body string) reply {
 	t.Helper()
-	if !strings.HasPrefix(address, envoyURL+"/") {
-		t.Fatalf("Envoy 주소가 아님: %s", address)
-	}
+	require.True(t, strings.HasPrefix(address, envoyURL+"/"), "Envoy 주소가 아님: %s", address)
 	req, err := http.NewRequestWithContext(t.Context(), method, address, strings.NewReader(body))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	if header != nil {
 		req.Header = header.Clone()
 	}
@@ -63,9 +59,7 @@ func (b *browser) do(t *testing.T, method, address string, header http.Header, b
 		req.Header.Set(originHeader, envvar.OriginHeaderValue.Value())
 	}
 	resp, err := b.client.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer func() { _ = resp.Body.Close() }()
 	data, err := io.ReadAll(resp.Body)
 	return reply{resp.StatusCode, resp.Header.Get("Content-Type"), string(data), resp.Header, err}
@@ -108,18 +102,16 @@ func newBrowserFlow(t *testing.T, b *browser, kind, query string) browserFlow {
 			} `json:"nodes"`
 		} `json:"ui"`
 	}
-	if resp.status != 200 || json.Unmarshal([]byte(resp.body), &flow) != nil || flow.ID == "" {
-		t.Fatalf("%s 브라우저 플로우를 만들지 못함: %d %s", kind, resp.status, resp.body)
-	}
+	require.Equal(t, 200, resp.status, "%s 브라우저 플로우를 만들지 못함: %s", kind, resp.body)
+	require.NoError(t, json.Unmarshal([]byte(resp.body), &flow), "%s 브라우저 플로우를 만들지 못함: %s", kind, resp.body)
+	require.NotEmpty(t, flow.ID, "%s 브라우저 플로우를 만들지 못함: %s", kind, resp.body)
 	f := browserFlow{ID: flow.ID, Action: flow.UI.Action, raw: resp}
 	for _, n := range flow.UI.Nodes {
 		if n.Attributes.Name == "csrf_token" {
 			f.CSRF, _ = n.Attributes.Value.(string)
 		}
 	}
-	if f.CSRF == "" {
-		t.Fatalf("csrf_token이 없음: %s", resp.body)
-	}
+	require.NotEmpty(t, f.CSRF, "csrf_token이 없음: %s", resp.body)
 	return f
 }
 
@@ -131,9 +123,7 @@ func (f browserFlow) submitJSON(t *testing.T, b *browser, header http.Header, fi
 		body[k] = v
 	}
 	data, err := json.Marshal(body)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	h := http.Header{"Content-Type": {"application/json"}, "Accept": {"application/json"}}
 	for k, v := range header {
 		h[k] = v
@@ -150,10 +140,10 @@ func locationChange(t *testing.T, resp reply) string {
 		} `json:"error"`
 		RedirectBrowserTo string `json:"redirect_browser_to"`
 	}
-	if resp.status != 422 || json.Unmarshal([]byte(resp.body), &body) != nil || body.Error.ID != "browser_location_change_required" ||
-		body.RedirectBrowserTo == "" {
-		t.Fatalf("응답: %d %s", resp.status, resp.body)
-	}
+	require.Equal(t, 422, resp.status, "응답: %s", resp.body)
+	require.NoError(t, json.Unmarshal([]byte(resp.body), &body), "응답: %s", resp.body)
+	require.Equal(t, "browser_location_change_required", body.Error.ID, "응답: %s", resp.body)
+	require.NotEmpty(t, body.RedirectBrowserTo, "응답: %s", resp.body)
 	return body.RedirectBrowserTo
 }
 
@@ -161,9 +151,8 @@ func locationChange(t *testing.T, resp reply) string {
 func pkce(t *testing.T) (verifier, challenge string) {
 	t.Helper()
 	buf := make([]byte, 32)
-	if _, err := rand.Read(buf); err != nil {
-		t.Fatal(err)
-	}
+	_, err := rand.Read(buf)
+	require.NoError(t, err)
 	verifier = base64.RawURLEncoding.EncodeToString(buf)
 	sum := sha256.Sum256([]byte(verifier))
 	return verifier, base64.RawURLEncoding.EncodeToString(sum[:])
@@ -174,25 +163,19 @@ func newPublicClient(t *testing.T, body map[string]any) string {
 	t.Helper()
 	body["token_endpoint_auth_method"] = "none"
 	data, err := json.Marshal(body)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	req, err := http.NewRequestWithContext(t.Context(), "POST", hydraClients, strings.NewReader(string(data)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := client.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer func() { _ = resp.Body.Close() }()
 	var created struct {
 		ID string `json:"client_id"`
 	}
-	if resp.StatusCode != 201 || json.NewDecoder(resp.Body).Decode(&created) != nil || created.ID == "" {
-		t.Fatalf("클라이언트 생성 응답 %d", resp.StatusCode)
-	}
+	require.Equal(t, 201, resp.StatusCode, "클라이언트 생성 응답")
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&created), "클라이언트 생성 응답")
+	require.NotEmpty(t, created.ID, "클라이언트 생성 응답")
 	return created.ID
 }
 
@@ -229,9 +212,9 @@ func (a authorization) loginChallenge(t *testing.T, b *browser) (location, chall
 	t.Helper()
 	resp := b.do(t, "GET", a.url(), nil, "")
 	u, err := url.Parse(resp.header.Get("Location"))
-	if resp.status != 302 || err != nil || u.Query().Get("login_challenge") == "" {
-		t.Fatalf("인가 요청 응답 %d, Location %q", resp.status, resp.header.Get("Location"))
-	}
+	require.Equal(t, 302, resp.status, "인가 요청 응답, Location %q", resp.header.Get("Location"))
+	require.NoError(t, err, "인가 요청 응답의 Location %q", resp.header.Get("Location"))
+	require.NotEmpty(t, u.Query().Get("login_challenge"), "인가 요청 응답의 Location %q", resp.header.Get("Location"))
 	return resp.header.Get("Location"), u.Query().Get("login_challenge")
 }
 

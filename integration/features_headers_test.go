@@ -4,8 +4,10 @@ package integration
 
 import (
 	"net/http"
-	"slices"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestEnvoyWithFeaturesPolicyForwardHeaders(t *testing.T) {
@@ -21,13 +23,11 @@ func TestEnvoyWithFeaturesPolicyForwardHeaders(t *testing.T) {
 			"Cf-Ipcountry":     {"k"},
 		}, "")
 		got := env.kratos.take()
-		if resp.status != 200 || len(got) != 1 || !slices.Equal(got[0].header.Values("True-Client-Ip"), []string{"203.0.113.10"}) {
-			t.Fatalf("응답 %d, Kratos가 받은 요청: %+v", resp.status, got)
-		}
+		require.Equal(t, 200, resp.status, "Kratos가 받은 요청: %+v", got)
+		require.Len(t, got, 1)
+		require.Equal(t, []string{"203.0.113.10"}, got[0].header.Values("True-Client-Ip"), "Kratos가 받은 요청: %+v", got)
 		for _, name := range []string{"X-Forwarded-For", "X-Real-Ip", "Cf-Connecting-Ip", "Cf-Ipcity", "Cf-Ipcountry"} {
-			if v, ok := got[0].header[name]; ok {
-				t.Errorf("%s가 전달됨: %q", name, v)
-			}
+			assert.NotContains(t, got[0].header, name, "%s가 전달됨", name)
 		}
 	})
 }

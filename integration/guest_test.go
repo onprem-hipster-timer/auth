@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestEnvoyWithPolicyGuestLogin(t *testing.T) {
@@ -19,10 +21,12 @@ func TestEnvoyWithPolicyGuestLogin(t *testing.T) {
 		got := env.kratos.take()
 		tokens := env.turnstile.take()
 		t.Logf("응답 %d, siteverify가 받은 토큰 %q, Kratos가 받은 요청: %+v", resp.status, tokens, got)
-		if resp.status != 200 || len(tokens) != 1 || tokens[0] != "accept-1" || len(got) != 1 ||
-			got[0].uri != "/self-service/login?flow=a" || got[0].header.Values("X-Turnstile-Token") != nil {
-			t.Fatalf("응답 %d, siteverify %q, Kratos가 받은 요청: %+v", resp.status, tokens, got)
-		}
+		require.Equal(t, 200, resp.status, "siteverify %q, Kratos가 받은 요청: %+v", tokens, got)
+		require.Len(t, tokens, 1, "siteverify가 받은 토큰")
+		require.Equal(t, "accept-1", tokens[0])
+		require.Len(t, got, 1, "Kratos가 받은 요청")
+		require.Equal(t, "/self-service/login?flow=a", got[0].uri, "Kratos가 받은 요청: %+v", got)
+		require.Nil(t, got[0].header.Values("X-Turnstile-Token"), "Kratos가 받은 요청: %+v", got)
 	})
 	t.Run("X-Turnstile-Token 헤더를 두 줄로 보낸 게스트 handle 로그인은 첫 줄의 토큰으로 확인한다", func(t *testing.T) {
 		resp := send(t, "POST", "/identity/self-service/login?flow=a", http.Header{
@@ -31,9 +35,9 @@ func TestEnvoyWithPolicyGuestLogin(t *testing.T) {
 		env.kratos.take()
 		tokens := env.turnstile.take()
 		t.Logf("응답 %d, siteverify가 받은 토큰 %q", resp.status, tokens)
-		if resp.status != 200 || len(tokens) != 1 || tokens[0] != "accept-first" {
-			t.Fatalf("응답 %d, siteverify %q", resp.status, tokens)
-		}
+		require.Equal(t, 200, resp.status, "siteverify %q", tokens)
+		require.Len(t, tokens, 1, "siteverify가 받은 토큰")
+		require.Equal(t, "accept-first", tokens[0])
 	})
 	for _, c := range []struct {
 		name  string
@@ -48,9 +52,10 @@ func TestEnvoyWithPolicyGuestLogin(t *testing.T) {
 			got := env.kratos.take()
 			env.turnstile.take()
 			want := `{"error":{"id":"guest_verification_failed","code":403,"status":"Forbidden","reason":"확인을 통과하지 못했습니다. 다시 시도하세요."}}`
-			if resp.status != 403 || resp.body != want || resp.contentType != "application/json" || len(got) != 0 {
-				t.Fatalf("응답 %+v, Kratos가 받은 요청: %+v", resp, got)
-			}
+			require.Equal(t, 403, resp.status, "응답 %+v, Kratos가 받은 요청: %+v", resp, got)
+			require.Equal(t, want, resp.body)
+			require.Equal(t, "application/json", resp.contentType)
+			require.Empty(t, got, "Kratos가 받은 요청")
 		})
 	}
 }
@@ -63,9 +68,10 @@ func TestEnvoyWithPolicyGuestAddress(t *testing.T) {
 		resp := do(t, "POST", "/identity/self-service/recovery?flow=a", "application/x-www-form-urlencoded", "method=code&email=+X%40Guest.Invalid+")
 		got := env.kratos.take()
 		want := `{"error":{"id":"address_not_accepted","code":400,"status":"Bad Request","reason":"이 주소로는 인증·복구를 요청할 수 없습니다."}}`
-		if resp.status != 400 || resp.body != want || len(got) != 0 || env.mail.count() != 0 {
-			t.Fatalf("응답 %+v, Kratos가 받은 요청: %+v", resp, got)
-		}
+		require.Equal(t, 400, resp.status, "응답 %+v, Kratos가 받은 요청: %+v", resp, got)
+		require.Equal(t, want, resp.body)
+		require.Empty(t, got, "Kratos가 받은 요청")
+		require.Zero(t, env.mail.count(), "courier 호출 수")
 	})
 }
 
@@ -81,10 +87,12 @@ func TestEnvoyWithPolicyGuestSettings(t *testing.T) {
 		got := env.kratos.take()
 		tokens := env.turnstile.take()
 		t.Logf("응답 %d %s, %s 걸림, siteverify %q, Kratos가 받은 요청: %+v", resp.status, resp.body, took, tokens, got)
-		if resp.status != 200 || took < 19*time.Second || len(tokens) != 1 || len(got) != 2 || got[0].uri != "/sessions/whoami" ||
-			got[1].uri != "/self-service/settings?flow=a" {
-			t.Fatalf("응답 %d, %s 걸림, siteverify %q, Kratos가 받은 요청: %+v", resp.status, took, tokens, got)
-		}
+		require.Equal(t, 200, resp.status, "%s 걸림, siteverify %q, Kratos가 받은 요청: %+v", took, tokens, got)
+		require.GreaterOrEqual(t, took, 19*time.Second, "응답 %d, siteverify %q, Kratos가 받은 요청: %+v", resp.status, tokens, got)
+		require.Len(t, tokens, 1, "siteverify가 받은 토큰")
+		require.Len(t, got, 2, "Kratos가 받은 요청")
+		require.Equal(t, "/sessions/whoami", got[0].uri, "Kratos가 받은 요청: %+v", got)
+		require.Equal(t, "/self-service/settings?flow=a", got[1].uri, "Kratos가 받은 요청: %+v", got)
 		env.mail.count()
 	})
 }

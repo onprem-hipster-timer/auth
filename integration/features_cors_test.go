@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/onprem-hipster-timer/auth/internal/envvar"
 )
 
@@ -41,19 +43,17 @@ func withOrigin(origin string, header http.Header) http.Header {
 // assertCORS는 resp에 allowedOrigin과 자격 증명을 허용하는 CORS 응답 헤더가 있는지 검사한다.
 func assertCORS(t *testing.T, resp reply) {
 	t.Helper()
-	if resp.err != nil || resp.header.Get("Access-Control-Allow-Origin") != allowedOrigin ||
-		resp.header.Get("Access-Control-Expose-Headers") != "retry-after" || resp.header.Get("Access-Control-Allow-Credentials") != "true" {
-		t.Fatalf("응답 %d %v", resp.status, resp.header)
-	}
+	require.NoError(t, resp.err, "응답 %d %v", resp.status, resp.header)
+	require.Equal(t, allowedOrigin, resp.header.Get("Access-Control-Allow-Origin"), "응답 %d %v", resp.status, resp.header)
+	require.Equal(t, "retry-after", resp.header.Get("Access-Control-Expose-Headers"), "응답 %d %v", resp.status, resp.header)
+	require.Equal(t, "true", resp.header.Get("Access-Control-Allow-Credentials"), "응답 %d %v", resp.status, resp.header)
 }
 
 // assertNoCORS는 resp에 CORS 응답 헤더가 하나도 없는지 검사한다.
 func assertNoCORS(t *testing.T, resp reply) {
 	t.Helper()
 	for name := range resp.header {
-		if strings.HasPrefix(strings.ToLower(name), "access-control-") {
-			t.Fatalf("응답 %d에 %s 헤더가 있음: %v", resp.status, name, resp.header)
-		}
+		require.False(t, strings.HasPrefix(strings.ToLower(name), "access-control-"), "응답 %d에 %s 헤더가 있음: %v", resp.status, name, resp.header)
 	}
 }
 
@@ -65,22 +65,24 @@ func TestEnvoyWithFeaturesPolicyCORSPreflight(t *testing.T) {
 			before := env.processStreams.Load()
 			resp := preflight(t, path, allowedOrigin)
 			kratos, hydra := env.kratos.take(), env.hydra.take()
-			if resp.status != 200 || resp.header.Get("Access-Control-Allow-Origin") != allowedOrigin ||
-				resp.header.Get("Access-Control-Allow-Methods") != "GET, POST, DELETE" ||
-				resp.header.Get("Access-Control-Allow-Headers") != "content-type, accept, authorization, x-session-token, x-turnstile-token" ||
-				resp.header.Get("Access-Control-Allow-Credentials") != "true" ||
-				env.processStreams.Load() != before || len(kratos) != 0 || len(hydra) != 0 {
-				t.Fatalf("응답 %d %v, Kratos %d개, Hydra %d개", resp.status, resp.header, len(kratos), len(hydra))
-			}
+			require.Equal(t, 200, resp.status, "응답 %v, Kratos %d개, Hydra %d개", resp.header, len(kratos), len(hydra))
+			require.Equal(t, allowedOrigin, resp.header.Get("Access-Control-Allow-Origin"), "응답 %v", resp.header)
+			require.Equal(t, "GET, POST, DELETE", resp.header.Get("Access-Control-Allow-Methods"), "응답 %v", resp.header)
+			require.Equal(t, "content-type, accept, authorization, x-session-token, x-turnstile-token", resp.header.Get("Access-Control-Allow-Headers"), "응답 %v", resp.header)
+			require.Equal(t, "true", resp.header.Get("Access-Control-Allow-Credentials"), "응답 %v", resp.header)
+			require.Equal(t, before, env.processStreams.Load(), "policy 서비스가 받은 스트림 수")
+			require.Empty(t, kratos, "Kratos가 받은 요청")
+			require.Empty(t, hydra, "Hydra가 받은 요청")
 		})
 		t.Run("허용하지 않은 출처의 "+path+" 사전 요청은 policy 서비스를 호출하지 않고 Access-Control-Allow-Origin 없이 Envoy가 응답한다", func(t *testing.T) {
 			before := env.processStreams.Load()
 			resp := preflight(t, path, otherOrigin)
 			kratos, hydra := env.kratos.take(), env.hydra.take()
-			if resp.status != 200 || resp.header.Values("Access-Control-Allow-Origin") != nil ||
-				env.processStreams.Load() != before || len(kratos) != 0 || len(hydra) != 0 {
-				t.Fatalf("응답 %d %v, Kratos %d개, Hydra %d개", resp.status, resp.header, len(kratos), len(hydra))
-			}
+			require.Equal(t, 200, resp.status, "응답 %v, Kratos %d개, Hydra %d개", resp.header, len(kratos), len(hydra))
+			require.Nil(t, resp.header.Values("Access-Control-Allow-Origin"), "응답 %v", resp.header)
+			require.Equal(t, before, env.processStreams.Load(), "policy 서비스가 받은 스트림 수")
+			require.Empty(t, kratos, "Kratos가 받은 요청")
+			require.Empty(t, hydra, "Hydra가 받은 요청")
 		})
 	}
 
@@ -90,9 +92,7 @@ func TestEnvoyWithFeaturesPolicyCORSPreflight(t *testing.T) {
 		}
 		resp := send(t, "POST", "/identity/self-service/login/api", http.Header{}, "")
 		env.kratos.take()
-		if resp.status != 200 {
-			t.Fatalf("응답 %d %s", resp.status, resp.body)
-		}
+		require.Equal(t, 200, resp.status, "응답 %s", resp.body)
 	})
 }
 
@@ -114,9 +114,8 @@ func TestEnvoyWithFeaturesPolicyCORSResponses(t *testing.T) {
 
 	t.Run("policy 서비스가 400 invalid_request_body로 거부한 응답에도 CORS 헤더가 있다", func(t *testing.T) {
 		resp := send(t, "POST", "/identity/self-service/login?flow=a&x=1", withOrigin(allowedOrigin, http.Header{"Content-Type": {"application/json"}}), `{}`)
-		if resp.status != 400 || !strings.Contains(resp.body, "invalid_request_body") {
-			t.Fatalf("응답 %d %s", resp.status, resp.body)
-		}
+		require.Equal(t, 400, resp.status, "응답 %s", resp.body)
+		require.Contains(t, resp.body, "invalid_request_body")
 		assertCORS(t, resp)
 	})
 
@@ -128,9 +127,8 @@ func TestEnvoyWithFeaturesPolicyCORSResponses(t *testing.T) {
 			resp = send(t, "POST", "/identity/self-service/login?flow=a", header, body)
 		}
 		env.kratos.take()
-		if resp.status != 429 || resp.header.Get("Retry-After") == "" {
-			t.Fatalf("응답 %d %s", resp.status, resp.body)
-		}
+		require.Equal(t, 429, resp.status, "응답 %s", resp.body)
+		require.NotEmpty(t, resp.header.Get("Retry-After"), "응답 %v", resp.header)
 		assertCORS(t, resp)
 	})
 }
@@ -141,27 +139,25 @@ func TestEnvoyWithFeaturesPolicyCORSErrors(t *testing.T) {
 	t.Run("Envoy가 본문 크기 제한으로 응답한 413에도 CORS 헤더가 있다", func(t *testing.T) {
 		resp := send(t, "POST", "/identity/self-service/login?flow=a", withOrigin(allowedOrigin, http.Header{"Content-Type": {"application/json"}}),
 			passwordBody(2_000_000))
-		if got := env.kratos.take(); resp.status != 413 || len(got) != 0 {
-			t.Fatalf("응답 %d, Kratos %d개", resp.status, len(got))
-		}
+		got := env.kratos.take()
+		require.Equal(t, 413, resp.status, "Kratos %d개", len(got))
+		require.Empty(t, got, "Kratos가 받은 요청")
 		assertCORS(t, resp)
 	})
 
 	t.Run("Kratos가 응답하지 않아 Envoy가 응답한 504에도 CORS 헤더가 있다", func(t *testing.T) {
 		resp := send(t, "GET", "/identity/slow", withOrigin(allowedOrigin, nil), "")
 		env.kratos.take()
-		if resp.status != 504 {
-			t.Fatalf("응답 %d", resp.status)
-		}
+		require.Equal(t, 504, resp.status)
 		assertCORS(t, resp)
 	})
 
 	t.Run("policy 서비스가 멈춰 Envoy가 응답한 500에도 CORS 헤더가 있다", func(t *testing.T) {
 		env.policyServer.Stop()
 		resp := send(t, "GET", "/identity/self-service/login?flow=a", withOrigin(allowedOrigin, nil), "")
-		if got := env.kratos.take(); resp.status != 500 || len(got) != 0 {
-			t.Fatalf("응답 %d, Kratos %d개", resp.status, len(got))
-		}
+		got := env.kratos.take()
+		require.Equal(t, 500, resp.status, "Kratos %d개", len(got))
+		require.Empty(t, got, "Kratos가 받은 요청")
 		assertCORS(t, resp)
 	})
 }

@@ -19,6 +19,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/onprem-hipster-timer/auth/internal/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
@@ -89,9 +91,7 @@ func listen(t *testing.T, port int) net.Listener {
 	t.Helper()
 	var lc net.ListenConfig
 	lis, err := lc.Listen(t.Context(), "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	return lis
 }
 
@@ -148,9 +148,7 @@ func sendRaw(t *testing.T, method, path string, header http.Header, body string)
 func do(t *testing.T, method, path, contentType, body string) reply {
 	t.Helper()
 	r := doQuietly(t, method, path, contentType, body)
-	if r.err != nil {
-		t.Fatal(r.err)
-	}
+	require.NoError(t, r.err)
 	return r
 }
 
@@ -164,5 +162,5 @@ func waitForEnvoy(t *testing.T, path string) {
 		}
 		time.Sleep(200 * time.Millisecond)
 	}
-	t.Fatal("Envoy가 준비되지 않음")
+	require.Fail(t, "Envoy가 준비되지 않음")
 }

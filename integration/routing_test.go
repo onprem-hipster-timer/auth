@@ -4,9 +4,11 @@ package integration
 
 import (
 	"net/http"
-	"slices"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestEnvoyWithPolicyRoutes(t *testing.T) {
@@ -40,17 +42,17 @@ func TestEnvoyWithPolicyRoutes(t *testing.T) {
 			if r.toKratos {
 				reached, missed = atKratos, atHydra
 			}
-			if len(reached) != 1 || reached[0].uri != r.received || len(missed) != 0 {
-				t.Fatalf("Hydra가 받은 요청: %+v, Kratos가 받은 요청: %+v", atHydra, atKratos)
-			}
+			require.Len(t, reached, 1, "Hydra가 받은 요청: %+v, Kratos가 받은 요청: %+v", atHydra, atKratos)
+			require.Equal(t, r.received, reached[0].uri, "Hydra가 받은 요청: %+v, Kratos가 받은 요청: %+v", atHydra, atKratos)
+			require.Empty(t, missed, "Hydra가 받은 요청: %+v, Kratos가 받은 요청: %+v", atHydra, atKratos)
 		})
 	}
 
 	t.Run("Envoy가 정규화하면 접두사 아래가 되는 /a/../identity/self-service/login 제출은 policy가 검사해 400으로 거절한다", func(t *testing.T) {
 		resp := do(t, "POST", "/a/../identity/self-service/login?x=1", "application/x-www-form-urlencoded", "")
-		if got := env.kratos.take(); resp.status != 400 || len(got) != 0 {
-			t.Fatalf("응답 %+v, Kratos가 받은 요청: %+v", resp, got)
-		}
+		got := env.kratos.take()
+		require.Equal(t, 400, resp.status, "응답 %+v, Kratos가 받은 요청: %+v", resp, got)
+		require.Empty(t, got, "Kratos가 받은 요청")
 	})
 }
 
@@ -86,8 +88,11 @@ func TestEnvoyWithPolicyCheckedKratosRequests(t *testing.T) {
 			resp := do(t, r.method, r.path, "", "")
 			streams, got := env.processStreams.Load()-before, env.kratos.take()
 			reached := resp.status == 200 && len(got) == 1
-			if r.checked && streams != 1 || !r.checked && (streams != 0 || !reached) {
-				t.Fatalf("응답 %d %s, policy 서비스가 받은 스트림 %d개, Kratos가 받은 요청 %+v", resp.status, resp.body, streams, got)
+			if r.checked {
+				require.Equal(t, int64(1), streams, "policy 서비스가 받은 스트림 수, 응답 %d %s", resp.status, resp.body)
+			} else {
+				require.Zero(t, streams, "policy 서비스가 받은 스트림 수, 응답 %d %s", resp.status, resp.body)
+				require.True(t, reached, "응답 %d %s, Kratos가 받은 요청 %+v", resp.status, resp.body, got)
 			}
 		})
 	}
@@ -115,9 +120,10 @@ func TestEnvoyWithPolicyConsentRoutes(t *testing.T) {
 			if r.toConsent {
 				reached, missed = atConsent, atHydra
 			}
-			if len(reached) != 1 || reached[0].uri != strings.Replace(r.path, "/a/..", "", 1) || len(missed) != 0 || len(atKratos) != 0 {
-				t.Fatalf("Hydra가 받은 요청: %+v, 승인 서비스가 받은 요청: %+v", atHydra, atConsent)
-			}
+			require.Len(t, reached, 1, "Hydra가 받은 요청: %+v, 승인 서비스가 받은 요청: %+v", atHydra, atConsent)
+			require.Equal(t, strings.Replace(r.path, "/a/..", "", 1), reached[0].uri, "Hydra가 받은 요청: %+v, 승인 서비스가 받은 요청: %+v", atHydra, atConsent)
+			require.Empty(t, missed, "Hydra가 받은 요청: %+v, 승인 서비스가 받은 요청: %+v", atHydra, atConsent)
+			require.Empty(t, atKratos, "Kratos가 받은 요청")
 		})
 	}
 }
@@ -139,9 +145,11 @@ func TestEnvoyWithPolicyAdminPrefix(t *testing.T) {
 			before := env.processStreams.Load()
 			resp := do(t, r.method, r.path, "application/json", "{}")
 			kratos, hydra := env.kratos.take(), env.hydra.take()
-			if resp.status != 404 || resp.body != "" || env.processStreams.Load() != before || len(kratos) != 0 || len(hydra) != 0 {
-				t.Fatalf("응답 %+v, Kratos가 받은 요청: %+v, Hydra가 받은 요청: %+v", resp, kratos, hydra)
-			}
+			require.Equal(t, 404, resp.status, "응답 %+v, Kratos가 받은 요청: %+v, Hydra가 받은 요청: %+v", resp, kratos, hydra)
+			require.Empty(t, resp.body)
+			require.Equal(t, before, env.processStreams.Load(), "policy 서비스가 받은 스트림 수")
+			require.Empty(t, kratos, "Kratos가 받은 요청")
+			require.Empty(t, hydra, "Hydra가 받은 요청")
 		})
 	}
 }
@@ -171,21 +179,19 @@ func TestEnvoyWithPolicyHeaders(t *testing.T) {
 		}, "")
 		got := env.kratos.take()
 		t.Logf("응답 %d, Kratos가 받은 요청: %+v", resp.status, got)
-		if resp.status != 200 || len(got) != 1 || got[0].host != "127.0.0.1:4433" {
-			t.Fatalf("Kratos가 받은 요청이 다름: %+v", got)
-		}
+		require.Equal(t, 200, resp.status, "Kratos가 받은 요청: %+v", got)
+		require.Len(t, got, 1, "Kratos가 받은 요청")
+		require.Equal(t, "127.0.0.1:4433", got[0].host, "Kratos가 받은 요청: %+v", got)
 		for _, name := range []string{"X-Turnstile-Token", "X-Forwarded-For", "True-Client-Ip", "X-Real-Ip", "Cf-Connecting-Ip", "Cf-Ipcity", "Cf-Ipcountry"} {
-			if v, ok := got[0].header[name]; ok {
-				t.Errorf("%s가 전달됨: %q", name, v)
-			}
+			assert.NotContains(t, got[0].header, name, "%s가 전달됨", name)
 		}
 		for name, want := range map[string]string{
 			"X-Session-Token": "ory_st_abc", "Authorization": "Bearer ory_st_abc", "Accept": "application/json", "X-Forwarded-Host": "api.example.com",
 			"X-Forwarded-Proto": "https", "X-Client-Ip": "203.0.113.7", "X-Origin-Verify": "secret",
 			"User-Agent": "test", "X-Envoy-Original-Path": "/x", "Cookie": "ory_kratos_session=s1",
 		} {
-			if v := got[0].header.Values(name); len(v) != 1 || v[0] != want {
-				t.Errorf("%s: %q", name, v)
+			if v := got[0].header.Values(name); assert.Len(t, v, 1, name) {
+				assert.Equal(t, want, v[0], name)
 			}
 		}
 	})
@@ -194,18 +200,17 @@ func TestEnvoyWithPolicyHeaders(t *testing.T) {
 		send(t, "GET", "/identity/sessions/whoami", http.Header{}, "")
 		got := env.kratos.take()
 		t.Logf("Kratos가 받은 요청: %+v", got)
-		if len(got) != 1 || !slices.Equal(got[0].header.Values("X-Forwarded-Proto"), []string{"http"}) {
-			t.Fatalf("Kratos가 받은 요청이 다름: %+v", got)
-		}
+		require.Len(t, got, 1, "Kratos가 받은 요청")
+		require.Equal(t, []string{"http"}, got[0].header.Values("X-Forwarded-Proto"), "Kratos가 받은 요청: %+v", got)
 	})
 
 	t.Run("Hydra로 가는 요청은 헤더를 지우지 않고 넘긴다", func(t *testing.T) {
 		send(t, "POST", "/oauth2/token", http.Header{"Cookie": {"c=1"}, "Authorization": {"Basic YTpi"}}, "grant_type=x")
 		got := env.hydra.take()
 		t.Logf("Hydra가 받은 요청: %+v", got)
-		if len(got) != 1 || got[0].header.Get("Cookie") != "c=1" || got[0].header.Get("Authorization") != "Basic YTpi" {
-			t.Fatalf("Hydra가 받은 요청이 다름: %+v", got)
-		}
+		require.Len(t, got, 1, "Hydra가 받은 요청")
+		require.Equal(t, "c=1", got[0].header.Get("Cookie"), "Hydra가 받은 요청: %+v", got)
+		require.Equal(t, "Basic YTpi", got[0].header.Get("Authorization"), "Hydra가 받은 요청: %+v", got)
 	})
 }
 
@@ -231,9 +236,9 @@ func TestEnvoyWithPolicySettingsAuthorization(t *testing.T) {
 			got := env.kratos.take()
 			last := got[len(got)-1]
 			t.Logf("응답 %d, Kratos가 받은 요청: %+v", resp.status, got)
-			if resp.status != 200 || last.method != c.method || (last.header.Get("Authorization") == "") != c.removed {
-				t.Fatalf("응답 %d, Kratos가 받은 요청: %+v", resp.status, got)
-			}
+			require.Equal(t, 200, resp.status, "Kratos가 받은 요청: %+v", got)
+			require.Equal(t, c.method, last.method, "Kratos가 받은 요청: %+v", got)
+			require.Equal(t, c.removed, last.header.Get("Authorization") == "", "Authorization 제거 여부, Kratos가 받은 요청: %+v", got)
 		})
 	}
 }
@@ -244,16 +249,18 @@ func TestEnvoyWithPolicyResponses(t *testing.T) {
 	t.Run("Kratos 응답의 Set-Cookie는 모두 그대로 클라이언트에 간다", func(t *testing.T) {
 		resp := do(t, "GET", "/identity/cookie", "", "")
 		env.kratos.take()
-		if got := resp.header.Values("Set-Cookie"); resp.status != 200 || len(got) != 2 || got[0] != "a=1; Path=/; HttpOnly" || got[1] != "b=2; Path=/" {
-			t.Fatalf("응답이 다름: %d %v", resp.status, resp.header)
-		}
+		got := resp.header.Values("Set-Cookie")
+		require.Equal(t, 200, resp.status, "응답 %v", resp.header)
+		require.Len(t, got, 2, "응답 %v", resp.header)
+		require.Equal(t, "a=1; Path=/; HttpOnly", got[0], "응답 %v", resp.header)
+		require.Equal(t, "b=2; Path=/", got[1], "응답 %v", resp.header)
 	})
 
 	t.Run("Kratos의 303 응답은 따라가지 않고 Location과 함께 그대로 돌려준다", func(t *testing.T) {
 		resp := do(t, "GET", "/identity/redirect", "", "")
 		got := env.kratos.take()
-		if resp.status != 303 || resp.header.Get("Location") != "https://app.example.com/login?flow=f1" || len(got) != 1 {
-			t.Fatalf("응답 %d %v, Kratos가 받은 요청: %+v", resp.status, resp.header, got)
-		}
+		require.Equal(t, 303, resp.status, "응답 %v, Kratos가 받은 요청: %+v", resp.header, got)
+		require.Equal(t, "https://app.example.com/login?flow=f1", resp.header.Get("Location"))
+		require.Len(t, got, 1, "Kratos가 받은 요청")
 	})
 }

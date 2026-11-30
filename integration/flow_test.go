@@ -4,9 +4,10 @@ package integration
 
 import (
 	"net/http"
-	"strings"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestEnvoyWithPolicySettings(t *testing.T) {
@@ -18,13 +19,13 @@ func TestEnvoyWithPolicySettings(t *testing.T) {
 		}, `{"method":"password","password":"New-Pass-123"}`)
 		got := env.kratos.take()
 		t.Logf("응답 %d, Kratos가 받은 요청: %+v", resp.status, got)
-		if resp.status != 200 || len(got) != 2 || got[0].uri != "/sessions/whoami" || got[1].uri != "/self-service/settings?flow=a" ||
-			got[1].header.Get("Authorization") != "" || got[1].header.Get("X-Session-Token") != "recovery" {
-			t.Fatalf("응답 %d, Kratos가 받은 요청: %+v", resp.status, got)
-		}
-		if n := env.mail.count(); n != 1 {
-			t.Fatalf("courier 호출 %d번", n)
-		}
+		require.Equal(t, 200, resp.status, "Kratos가 받은 요청: %+v", got)
+		require.Len(t, got, 2, "Kratos가 받은 요청")
+		require.Equal(t, "/sessions/whoami", got[0].uri, "Kratos가 받은 요청: %+v", got)
+		require.Equal(t, "/self-service/settings?flow=a", got[1].uri, "Kratos가 받은 요청: %+v", got)
+		require.Empty(t, got[1].header.Get("Authorization"), "Kratos가 받은 요청: %+v", got)
+		require.Equal(t, "recovery", got[1].header.Get("X-Session-Token"), "Kratos가 받은 요청: %+v", got)
+		require.Equal(t, 1, env.mail.count(), "courier 호출 수")
 	})
 }
 
@@ -42,12 +43,14 @@ func TestEnvoyWithPolicyAccessRecord(t *testing.T) {
 			env.kratos.take()
 			got := env.access.take()
 			t.Logf("응답 %d, 본문 %d바이트, 기록 %q", resp.status, len(resp.body), got)
-			if resp.err != nil || resp.body != loginResponses[flow] {
-				t.Fatalf("응답 본문이 다름: %d, %d바이트", resp.status, len(resp.body))
-			}
-			if want == "" && len(got) != 0 ||
-				want != "" && (len(got) != 1 || !strings.Contains(got[0], `"identity_id":"`+want+`"`) || !strings.Contains(got[0], `"ip":"203.0.113.77"`)) {
-				t.Fatalf("기록: %q", got)
+			require.NoError(t, resp.err, "응답 본문이 다름: %d, %d바이트", resp.status, len(resp.body))
+			require.Equal(t, loginResponses[flow], resp.body, "응답 본문이 다름: %d, %d바이트", resp.status, len(resp.body))
+			if want == "" {
+				require.Empty(t, got, "기록")
+			} else {
+				require.Len(t, got, 1, "기록")
+				require.Contains(t, got[0], `"identity_id":"`+want+`"`, "기록: %q", got)
+				require.Contains(t, got[0], `"ip":"203.0.113.77"`, "기록: %q", got)
 			}
 		})
 	}
@@ -66,23 +69,23 @@ func TestEnvoyWithPolicyCourier(t *testing.T) {
 		select {
 		case <-env.mail.calls:
 		case <-time.After(5 * time.Second):
-			t.Fatal("courier를 부르지 않음")
+			require.Fail(t, "courier를 부르지 않음")
 		}
 		calledAt := time.Since(sent)
-		if got := env.kratos.take(); len(got) != 1 || got[0].uri != "/self-service/recovery?flow=a" {
-			t.Fatalf("courier를 부를 때 Kratos가 받은 요청: %+v", got)
-		}
+		got := env.kratos.take()
+		require.Len(t, got, 1, "courier를 부를 때 Kratos가 받은 요청")
+		require.Equal(t, "/self-service/recovery?flow=a", got[0].uri, "courier를 부를 때 Kratos가 받은 요청: %+v", got)
 		select {
 		case resp := <-done:
-			t.Fatalf("courier가 끝나기 전에 응답이 옴: %+v", resp)
+			require.Fail(t, "courier가 끝나기 전에 응답이 옴", "%+v", resp)
 		case <-time.After(10 * time.Second):
 		}
 		releasedAt := time.Since(sent)
 		release()
 		resp := <-done
 		t.Logf("courier 호출 %s, courier 끝 %s, 응답 도착 %s: %d %s", calledAt, releasedAt, time.Since(sent), resp.status, resp.body)
-		if resp.err != nil || resp.status != 200 || resp.body != `{"upstream":true}` {
-			t.Fatalf("응답이 다름: %+v", resp)
-		}
+		require.NoError(t, resp.err, "응답이 다름: %+v", resp)
+		require.Equal(t, 200, resp.status, "응답 %+v", resp)
+		require.Equal(t, `{"upstream":true}`, resp.body)
 	})
 }

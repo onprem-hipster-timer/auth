@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/onprem-hipster-timer/auth/internal/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
@@ -17,16 +19,14 @@ import (
 func featuresEnvValue(t *testing.T, name string) string {
 	t.Helper()
 	f, err := os.Open("features.env")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer func() { _ = f.Close() }()
 	for s := bufio.NewScanner(f); s.Scan(); {
 		if value, ok := strings.CutPrefix(s.Text(), name+"="); ok {
 			return value
 		}
 	}
-	t.Fatalf("features.env에 %s가 없음", name)
+	require.Failf(t, "features.env에 값이 없음", "features.env에 %s가 없음", name)
 	return ""
 }
 
@@ -35,30 +35,26 @@ func featuresEnvValue(t *testing.T, name string) string {
 // 재시작한 상태에서 실행된다.
 func TestEnvoyWithFeaturesReconfiguredOrigin(t *testing.T) {
 	value, previous := envvar.OriginHeaderValue.Value(), featuresEnvValue(t, envvar.OriginHeaderValue.Name)
-	if value == "" || value == previous {
-		t.Fatalf("%s를 features.env와 다른 값으로 설정해 실행해야 함", envvar.OriginHeaderValue.Name)
-	}
+	require.NotEmpty(t, value, "%s를 features.env와 다른 값으로 설정해 실행해야 함", envvar.OriginHeaderValue.Name)
+	require.NotEqual(t, previous, value, "%s를 features.env와 다른 값으로 설정해 실행해야 함", envvar.OriginHeaderValue.Name)
 	startKratosPolicy(t)
 
 	t.Run("바꾼 값의 헤더를 붙인 요청은 Kratos와 Hydra로 전달한다", func(t *testing.T) {
 		kratos := send(t, "GET", "/identity/health/ready", http.Header{}, "")
 		hydra := send(t, "GET", "/health/ready", http.Header{}, "")
-		if kratos.status != 200 || hydra.status != 200 {
-			t.Fatalf("Kratos 응답 %+v, Hydra 응답 %+v", kratos, hydra)
-		}
+		require.Equal(t, 200, kratos.status, "Kratos 응답 %+v", kratos)
+		require.Equal(t, 200, hydra.status, "Hydra 응답 %+v", hydra)
 	})
 
 	t.Run("바꾸기 전 값의 헤더를 붙인 요청은 403으로 응답한다", func(t *testing.T) {
 		header := http.Header{}
 		header.Set(originHeader, previous)
-		if resp := sendRaw(t, "GET", "/identity/health/ready", header, ""); resp.status != 403 {
-			t.Fatalf("응답 %+v", resp)
-		}
+		resp := sendRaw(t, "GET", "/identity/health/ready", header, "")
+		require.Equal(t, 403, resp.status, "응답 %+v", resp)
 	})
 
 	t.Run("/healthz는 200으로 응답한다", func(t *testing.T) {
-		if resp := sendRaw(t, "GET", layout.HealthPath, http.Header{}, ""); resp.status != 200 {
-			t.Fatalf("응답 %+v", resp)
-		}
+		resp := sendRaw(t, "GET", layout.HealthPath, http.Header{}, "")
+		require.Equal(t, 200, resp.status, "응답 %+v", resp)
 	})
 }

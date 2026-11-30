@@ -9,6 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
@@ -28,7 +31,7 @@ func waitForHealth(t *testing.T, status int, within time.Duration) time.Duration
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
-	t.Fatalf("%s 안에 %s가 %d로 답하지 않음", within, layout.HealthPath, status)
+	require.Failf(t, "상태가 바뀌지 않음", "%s 안에 %s가 %d로 답하지 않음", within, layout.HealthPath, status)
 	return 0
 }
 
@@ -41,26 +44,28 @@ func TestEnvoyWithPolicyHealth(t *testing.T) {
 	t.Run("모두 정상이면 /healthz는 200이고 policy 서비스, 승인 서비스, Kratos, Hydra로 전달하지 않는다", func(t *testing.T) {
 		before := env.processStreams.Load()
 		for _, method := range []string{"GET", "HEAD", "POST"} {
-			if resp := send(t, method, layout.HealthPath, http.Header{"X-Client-Ip": {"203.0.113.9"}}, ""); resp.err != nil || resp.status != 200 {
-				t.Fatalf("%s 응답: %+v", method, resp)
-			}
+			resp := send(t, method, layout.HealthPath, http.Header{"X-Client-Ip": {"203.0.113.9"}}, "")
+			require.NoError(t, resp.err, "%s 응답: %+v", method, resp)
+			require.Equal(t, 200, resp.status, "%s 응답: %+v", method, resp)
 		}
 		// Envoy의 상태 검사 요청이 한 번 이상 지나가도록 기다린다
 		time.Sleep(layout.HealthCheckInterval + time.Second)
 		streams, kratos, hydra := env.processStreams.Load()-before, env.kratos.take(), env.hydra.take()
-		if streams != 0 || len(kratos) != 0 || len(hydra) != 0 || len(env.consent.take()) != 0 {
-			t.Fatalf("policy 서비스가 받은 스트림 %d개, Kratos가 받은 요청 %+v, Hydra가 받은 요청 %+v", streams, kratos, hydra)
-		}
+		require.Zero(t, streams, "policy 서비스가 받은 스트림 수, Kratos가 받은 요청 %+v, Hydra가 받은 요청 %+v", kratos, hydra)
+		require.Empty(t, kratos, "Kratos가 받은 요청")
+		require.Empty(t, hydra, "Hydra가 받은 요청")
+		require.Empty(t, env.consent.take(), "승인 서비스가 받은 요청")
 	})
 
 	t.Run("쿼리 문자열이 붙은 /healthz는 policy 서비스를 거치지 않고 Hydra로 전달한다", func(t *testing.T) {
 		before := env.processStreams.Load()
 		resp := do(t, "GET", layout.HealthPath+"?x=1", "", "")
 		got := env.hydra.take()
-		if resp.status != 200 || resp.body != `{"upstream":true}` || len(got) != 1 || got[0].uri != layout.HealthPath+"?x=1" ||
-			env.processStreams.Load() != before {
-			t.Fatalf("응답 %d %s, Hydra가 받은 요청 %+v", resp.status, resp.body, got)
-		}
+		require.Equal(t, 200, resp.status, "응답 %s, Hydra가 받은 요청 %+v", resp.body, got)
+		require.Equal(t, `{"upstream":true}`, resp.body, "Hydra가 받은 요청 %+v", got)
+		require.Len(t, got, 1, "Hydra가 받은 요청")
+		require.Equal(t, layout.HealthPath+"?x=1", got[0].uri, "Hydra가 받은 요청 %+v", got)
+		require.Equal(t, before, env.processStreams.Load(), "policy 서비스가 받은 스트림 수")
 	})
 
 	// 다시 띄운 서버는 하위 테스트가 아니라 이 테스트가 끝날 때 닫는다
@@ -71,9 +76,9 @@ func TestEnvoyWithPolicyHealth(t *testing.T) {
 		resp := do(t, "GET", "/identity/self-service/login?flow=a", "", "")
 		got := env.kratos.take()
 		t.Logf("503까지 %s, Kratos로 가는 요청의 응답 %d %q", took, resp.status, resp.body)
-		if resp.status != 500 || resp.body != "" || len(got) != 0 {
-			t.Errorf("응답 %d, Kratos가 받은 요청 %+v", resp.status, got)
-		}
+		assert.Equal(t, 500, resp.status, "응답 %q, Kratos가 받은 요청 %+v", resp.body, got)
+		assert.Empty(t, resp.body)
+		assert.Empty(t, got, "Kratos가 받은 요청")
 		env.servePolicy(parent)
 		t.Logf("200까지 %s", waitForHealth(t, 200, healthUpWithin))
 	})
@@ -84,9 +89,8 @@ func TestEnvoyWithPolicyHealth(t *testing.T) {
 			took := waitForHealth(t, 503, healthDownWithin)
 			resp := do(t, "GET", c.path, "", "")
 			t.Logf("503까지 %s, 요청의 응답 %d %q", took, resp.status, resp.body)
-			if resp.status != c.status || resp.body != c.body {
-				t.Errorf("응답 %d %s", resp.status, resp.body)
-			}
+			assert.Equal(t, c.status, resp.status, "응답 %s", resp.body)
+			assert.Equal(t, c.body, resp.body)
 			c.recover()
 			t.Logf("200까지 %s", waitForHealth(t, 200, healthUpWithin))
 			env.kratos.take()
@@ -151,17 +155,11 @@ func TestEnvoyWithHydraHealth(t *testing.T) {
 	} {
 		t.Run(c.name+"는 공개 포트의 /healthz에 404로 답한다", func(t *testing.T) {
 			req, err := http.NewRequestWithContext(t.Context(), "GET", c.url, http.NoBody)
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			resp, err := client.Do(req)
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			_ = resp.Body.Close()
-			if resp.StatusCode != 404 {
-				t.Fatalf("응답 %d", resp.StatusCode)
-			}
+			require.Equal(t, 404, resp.StatusCode)
 		})
 	}
 
