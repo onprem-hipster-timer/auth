@@ -4,7 +4,7 @@ policy 서비스의 검사 규칙은 `internal/policy/check.go`의 `CheckSteps`�
 
 ## 단계 순서
 
-`CheckSteps`에 정의된 순서가 곧 검사 순서입니다. 하나의 요청이 두 단계에서 거부될 수 있다면 앞 단계의 응답이 반환됩니다. 요청 제한은 해당 단계를 통과한 요청만 집계합니다. 앞 단계의 결과를 사용하는 단계는 반드시 그 뒤에 배치해야 합니다. 현재 순서는 [검사 순서](../operate/limits.md#검사-순서) 표에서 확인할 수 있습니다.
+`CheckSteps`에 정의된 순서가 곧 검사 순서입니다. 하나의 요청이 두 단계에서 거부될 수 있다면 앞 단계의 응답이 반환됩니다. 요청 제한은 해당 단계를 통과한 요청만 집계합니다. 앞 단계의 결과를 사용하는 단계는 반드시 그 뒤에 배치해야 합니다. 현재 순서는 [검사 순서](../flow/checks.md) 표에서 확인할 수 있습니다.
 
 ## 테스트
 
@@ -21,7 +21,7 @@ policy 서비스의 검사 규칙은 `internal/policy/check.go`의 `CheckSteps`�
 | 환경 변수 추가 | `env.go`의 `EnvVars`(policy 서비스가 읽는 값) 또는 `ConfigEnvVars`(설정 생성 단계가 읽는 값), `deploy/compose.yaml`의 해당 서비스, `deploy/env.example`에 모두 추가합니다. `env.example`에는 변수 바로 위에 설명 주석을 한 줄 작성합니다 |
 | 기존 표에 없는 값 추가 | `cmd/docgen/main.go`의 `render`에 표를 추가하고, 해당 표를 보여 줄 문서 페이지에 포함시킵니다 |
 | 외부 호출 추가, 대기 시간 증가 | `internal/layout`의 `MessageTimeout`이 가장 오래 걸리는 응답보다 길어야 합니다 |
-| 운영자에게 영향을 주는 동작 | [적용 가이드](../operate/architecture.md)의 해당 설명을 수정합니다 |
+| 운영자에게 영향을 주는 동작 | [기능](../features/proxy.md)과 [참조](../reference/env.md) 문서의 해당 설명을 수정합니다 |
 
 !!! warning "생성 파일 커밋"
     `deploy/envoy.json`과 `docs/_generated/`는 위 명령으로 생성하는 파일입니다. 다시 생성해 함께 커밋하지 않으면 `go test`와 CI의 생성 결과 비교 단계가 실패합니다.

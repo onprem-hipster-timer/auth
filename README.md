@@ -79,7 +79,10 @@ auth/
 │   └── hydra/            # Hydra 설정
 ├── integration/          # 통합 테스트(실제 Envoy, Kratos, Hydra)
 ├── docs/                 # 문서
-│   ├── operate/          # 적용 가이드
+│   ├── start/            # 설치, 버전 갱신
+│   ├── flow/             # 요청 경로, 앱 로그인, 검사 순서
+│   ├── features/         # 기능별 설정과 동작
+│   ├── reference/        # 환경 변수, 포트, 응답, 로그, 설정 파일
 │   ├── contribute/       # 기여 가이드
 │   └── _generated/       # 표(생성 파일)
 ├── .github/              # CI, 의존성 자동 갱신
@@ -90,5 +93,6 @@ auth/
 
 ## 문서
 
-- [적용 가이드](docs/operate/running.md) (설치, 설정, 운영)
+- [설치](docs/start/install.md)
+- [참조](docs/reference/env.md) (환경 변수, 포트, 응답, 로그, 설정 파일)
 - [기여 가이드](docs/contribute/structure.md) (저장소 구조, 검사 실행, 규칙 추가)

@@ -6,21 +6,36 @@
    end="<!-- docs:end -->"
 %}
 
-## 적용 가이드
+## 시작
 
-서비스를 설치하고 운영하는 분을 위한 문서입니다.
+- [설치](start/install.md) (배포 파일 복사, 값 설정, 실행, 동작 확인, 설정 변경)
+- [버전 갱신](start/upgrades.md) (Envoy, Kratos, Hydra, policy 이미지)
 
-- [설치](operate/running.md) (배포 파일 복사, 값 설정, 실행, 동작 확인)
-- [구성과 요청 경로](operate/architecture.md) (컨테이너 구성, 상태 확인, 앞단 프록시, 경로 구분, 관리 API 접근)
-- [설정](operate/configuration.md) (설정 항목, Kratos와 Hydra 설정, 선택 기능)
-- [제한과 응답](operate/limits.md) (시간 및 본문 크기 제한, 검사 순서, 요청 제한, 오류 응답)
-- [로그와 외부 호출](operate/logs-and-outbound.md) (접근 기록, 오류 로그, policy 서비스의 외부 호출)
-- [policy 이미지](operate/build.md) (빌드, 실행 명령)
-- [버전 갱신](operate/upgrades.md) (Envoy, Kratos, Hydra, policy 이미지의 버전 갱신)
+## Flow
 
-## 기여 가이드
+- [요청 경로](flow/request.md) (컨테이너, 경로 구분, 요청 처리, 상태 확인)
+- [검사 순서](flow/checks.md) (policy 서비스의 검사 단계와 거부 응답)
 
-코드를 수정하는 분을 위한 문서입니다.
+## 기능
+
+- [앞단 프록시와 CORS](features/proxy.md)
+- [요청 제한](features/rate-limits.md)
+- [게스트](features/guest.md) (게스트 계정, 애플리케이션 훅, Turnstile)
+- [API 토큰](features/api-token.md) (클레임, 서명 키 교체)
+- [관리 API](features/admin-api.md)
+- [메일](features/mail.md) (SMTP, 메일 제출 훅)
+
+## 참조
+
+- [환경 변수](reference/env.md)
+- [포트와 시간 제한](reference/limits.md)
+- [외부 호출](reference/outbound.md)
+- [오류 응답](reference/responses.md)
+- [로그](reference/logs.md)
+- [Kratos와 Hydra 설정](reference/ory.md) (설정 파일, config가 추가하는 설정과 Jsonnet)
+- [컨테이너와 이미지](reference/containers.md)
+
+## 기여
 
 - [저장소 구조](contribute/structure.md) (디렉터리 구성)
 - [검사 실행](contribute/checks.md) (CI 검사, 통합 테스트, 문서 빌드)

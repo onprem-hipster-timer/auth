@@ -9,7 +9,7 @@
 - Kratos와 Hydra가 각각 사용할 데이터베이스
 - Kratos가 메일을 보낼 SMTP 서버
 - TLS를 처리할 앞단 프록시. Envoy는 평문 HTTP만 받습니다.
-- 게스트 기능이나 메일 제출 훅을 사용한다면 해당 주소로 나가는 네트워크 연결([외부 호출](logs-and-outbound.md#외부-호출))
+- 게스트 기능이나 메일 제출 훅을 사용한다면 해당 주소로 나가는 네트워크 연결([외부 호출](../reference/outbound.md))
 
 !!! warning "데이터베이스와 SMTP 서버 주소"
     모든 컨테이너는 Envoy 컨테이너의 네트워크 네임스페이스를 공유합니다. DSN이나 SMTP 주소에 `127.0.0.1`을 쓰면 호스트가 아니라 이 네임스페이스를 가리키므로, 컨테이너에서 접근할 수 있는 호스트 이름이나 주소를 지정해야 합니다.
@@ -26,7 +26,7 @@ cp "$DEPLOY/env.example" "$DEPLOY/.env"
 
 ## 2. 값 설정
 
-`$DEPLOY/.env`를 열어 값을 입력합니다. 필수 항목은 위쪽의 열 개이고, 나머지는 필요한 기능만 설정합니다. 각 항목의 설명은 [설정 항목](configuration.md#설정-항목)을 참고하세요.
+`$DEPLOY/.env`를 열어 값을 입력합니다. 필수 항목은 위쪽의 열 개이고, 나머지는 필요한 기능만 설정합니다. 각 항목의 설명은 [설정 항목](../reference/env.md#설정-항목)을 참고하세요.
 
 ??? note "deploy/env.example"
     ```bash
@@ -132,32 +132,3 @@ docker compose -f "$DEPLOY/compose.yaml" down
 ```
 
 `down` 뒤에는 생성된 설정 파일이 들어 있는 `config` 볼륨만 남습니다. 이 파일은 실행할 때마다 다시 생성되므로 이전 설정이 사용되지 않습니다. 볼륨까지 삭제하려면 `down -v`를 실행하세요.
-
-## 컨테이너 구성
-
-`deploy/compose.yaml`에 정의된 서비스입니다.
-
-??? note "config"
-    ```yaml
-    {% include "../../deploy/compose.yaml" start="# docs:config:start" end="# docs:config:end" %}
-    ```
-
-??? note "envoy"
-    ```yaml
-    {% include "../../deploy/compose.yaml" start="# docs:envoy:start" end="# docs:envoy:end" %}
-    ```
-
-??? note "policy"
-    ```yaml
-    {% include "../../deploy/compose.yaml" start="# docs:policy:start" end="# docs:policy:end" %}
-    ```
-
-??? note "kratos-migrate, kratos"
-    ```yaml
-    {% include "../../deploy/compose.yaml" start="# docs:kratos:start" end="# docs:kratos:end" %}
-    ```
-
-??? note "hydra-migrate, hydra"
-    ```yaml
-    {% include "../../deploy/compose.yaml" start="# docs:hydra:start" end="# docs:hydra:end" %}
-    ```

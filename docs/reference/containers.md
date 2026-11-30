@@ -1,4 +1,6 @@
-# policy 이미지
+# 컨테이너와 이미지
+
+## policy 이미지
 
 policy 서비스 이미지는 ko로 빌드합니다. 저장소 루트에서 실행합니다.
 
@@ -20,4 +22,33 @@ policy 서비스 이미지는 ko로 빌드합니다. 저장소 루트에서 실�
 
     ```bash
     docker run --rm --network none -e GUEST_ENABLED=true ko.local/policy:latest
+    ```
+
+## Compose 서비스
+
+`deploy/compose.yaml`에 정의된 서비스입니다.
+
+??? note "config"
+    ```yaml
+    {% include "../../deploy/compose.yaml" start="# docs:config:start" end="# docs:config:end" %}
+    ```
+
+??? note "envoy"
+    ```yaml
+    {% include "../../deploy/compose.yaml" start="# docs:envoy:start" end="# docs:envoy:end" %}
+    ```
+
+??? note "policy"
+    ```yaml
+    {% include "../../deploy/compose.yaml" start="# docs:policy:start" end="# docs:policy:end" %}
+    ```
+
+??? note "kratos-migrate, kratos"
+    ```yaml
+    {% include "../../deploy/compose.yaml" start="# docs:kratos:start" end="# docs:kratos:end" %}
+    ```
+
+??? note "hydra-migrate, hydra"
+    ```yaml
+    {% include "../../deploy/compose.yaml" start="# docs:hydra:start" end="# docs:hydra:end" %}
     ```

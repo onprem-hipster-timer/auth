@@ -20,7 +20,7 @@ Go 모듈, Compose 파일의 이미지, GitHub Actions는 Dependabot이 갱신�
 
 policy 서비스는 Kratos의 다음 동작에 의존합니다. 릴리스 노트에 이와 관련된 변경이 있다면 policy 서비스 코드도 함께 수정해야 합니다.
 
-- 셀프서비스 제출 경로([검사 순서](../operate/limits.md#검사-순서)의 경로 표)
+- 셀프서비스 제출 경로([검사 순서](../flow/checks.md)의 경로 표)
 - 요청 본문의 `method` 값(`password`, `profile`, `oidc`, `code`)과 식별자 필드(`identifier`, `password_identifier`, `traits.email`, `email`)
 - `/sessions/whoami` 응답의 `identity.id`, `identity.schema_id`, `authentication_methods[].method`(복구 코드로 생성된 세션은 `code_recovery`)
 - 로그인, 회원 가입 응답의 `session.identity.id` 또는 `identity.id`
