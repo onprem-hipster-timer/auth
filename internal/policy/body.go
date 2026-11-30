@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/onprem-hipster-timer/auth/internal/layout"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 // identifierRefused는 제출의 식별자가 ASCII 밖의 문자를 담은 문자열인지 답한다. 식별자가 없거나 둘 이상이거나 문자열이 아니면

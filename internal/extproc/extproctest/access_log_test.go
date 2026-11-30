@@ -15,8 +15,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
+	"github.com/onprem-hipster-timer/auth/internal/ory/whoami"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
-	"github.com/onprem-hipster-timer/auth/internal/whoami"
 )
 
 // syncBuffer는 스트림 처리와 테스트가 함께 읽고 쓰는 버퍼다.

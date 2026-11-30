@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/onprem-hipster-timer/auth/internal/layout"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 const multipartType = "multipart/form-data; boundary=b0"

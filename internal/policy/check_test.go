@@ -8,7 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/onprem-hipster-timer/auth/internal/layout"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 // captureLog는 f가 남긴 로그(날짜 없이)다.

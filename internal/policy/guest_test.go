@@ -12,8 +12,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/onprem-hipster-timer/auth/internal/layout"
-	"github.com/onprem-hipster-timer/auth/internal/turnstile"
+	"github.com/onprem-hipster-timer/auth/internal/adapter/turnstile"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 func TestGuestSchemaHandlePattern(t *testing.T) {

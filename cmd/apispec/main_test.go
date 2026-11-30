@@ -106,7 +106,7 @@ func TestStrip(t *testing.T) {
 }
 
 func TestCommittedSpecs(t *testing.T) {
-	for _, path := range []string{"../../internal/kratosapi/api.json", "../../internal/hydraapi/api.json"} {
+	for _, path := range []string{"../../internal/ory/kratosapi/api.json", "../../internal/consent/internal/hydraapi/api.json"} {
 		t.Run(path+"는 apispec이 만든 형태 그대로다", func(t *testing.T) {
 			committed, err := os.ReadFile(path)
 			require.NoError(t, err)

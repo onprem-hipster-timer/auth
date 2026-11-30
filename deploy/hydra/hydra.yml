@@ -1,6 +1,6 @@
 # Hydra 설정. issuer, 비밀 값, DSN은 deploy/compose.yaml이 환경 변수로 주입한다
 serve:
-  # Envoy가 /identity/ 이외의 요청을 전달하는 공개 API(internal/layout의 HydraHost·HydraPort)
+  # Envoy가 /identity/ 이외의 요청을 전달하는 공개 API(internal/config/layout의 HydraHost·HydraPort)
   public:
     host: 127.0.0.1
     port: 4444
@@ -24,7 +24,7 @@ oauth2:
     - email
     - email_verified
     - name
-  # 리프레시 토큰으로 토큰을 갱신할 때마다 승인 서비스(internal/layout의 ConsentHost·ConsentPort·RefreshHookPath)에 POST한다.
+  # 리프레시 토큰으로 토큰을 갱신할 때마다 승인 서비스(internal/config/layout의 ConsentHost·ConsentPort·RefreshHookPath)에 POST한다.
   # 승인 서비스는 subject의 identity가 있으면 현재 클레임으로 답하고, 없으면 갱신을 거부한다
   refresh_token_hook: http://127.0.0.1:9001/hooks/refresh-token
 

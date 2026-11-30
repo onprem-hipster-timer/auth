@@ -22,12 +22,12 @@ import (
 	"path/filepath"
 	"strconv"
 
+	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig"
+	"github.com/onprem-hipster-timer/auth/internal/config/kratosconfig"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 	"github.com/onprem-hipster-timer/auth/internal/consent"
-	"github.com/onprem-hipster-timer/auth/internal/envoyconfig"
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
-	"github.com/onprem-hipster-timer/auth/internal/kratosconfig"
-	"github.com/onprem-hipster-timer/auth/internal/layout"
-	"github.com/onprem-hipster-timer/auth/internal/whoami"
+	"github.com/onprem-hipster-timer/auth/internal/ory/whoami"
 )
 
 func main() {

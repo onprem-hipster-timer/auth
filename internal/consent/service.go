@@ -5,11 +5,11 @@ import (
 	"errors"
 	"net/url"
 
-	"github.com/onprem-hipster-timer/auth/internal/hydraapi"
-	"github.com/onprem-hipster-timer/auth/internal/kratosapi"
+	"github.com/onprem-hipster-timer/auth/internal/consent/internal/hydraapi"
+	"github.com/onprem-hipster-timer/auth/internal/ory/kratosapi"
 )
 
-// Requests는 Hydra 관리 API의 승인 요청을 읽고 수락하거나 거부한다(internal/hydra). 수락과 거부는 body를 JSON으로 보내고
+// Requests는 Hydra 관리 API의 승인 요청을 읽고 수락하거나 거부한다(internal/consent/internal/hydra). 수락과 거부는 body를 JSON으로 보내고
 // Hydra가 반환한 redirect_to(없으면 빈 값)를 반환한다.
 type Requests interface {
 	ConsentRequest(ctx context.Context, challenge string) (*hydraapi.OAuth2ConsentRequest, error)
@@ -17,13 +17,13 @@ type Requests interface {
 	RejectConsentRequest(ctx context.Context, challenge string, body any) (string, error)
 }
 
-// IdentityReader는 Kratos 관리 API에서 identity를 읽는다(internal/kratosadmin). Kratos에 없으면(404) found가 false이고
+// IdentityReader는 Kratos 관리 API에서 identity를 읽는다(internal/consent/internal/kratosadmin). Kratos에 없으면(404) found가 false이고
 // err는 nil이다.
 type IdentityReader interface {
 	Identity(ctx context.Context, id string) (identity *kratosapi.Identity, found bool, err error)
 }
 
-// SessionFinder는 X-Session-Token token과 Cookie 헤더 cookie로 찾은 세션의 identity id를 반환한다(internal/whoami). 세션이
+// SessionFinder는 X-Session-Token token과 Cookie 헤더 cookie로 찾은 세션의 identity id를 반환한다(internal/ory/whoami). 세션이
 // 없으면 빈 값이다.
 type SessionFinder interface {
 	IdentityID(ctx context.Context, token, cookie string) (string, error)

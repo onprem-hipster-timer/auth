@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 	"github.com/onprem-hipster-timer/auth/internal/consent"
-	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
 // consentReadHeaderTimeout은 승인 서비스가 요청 헤더를 다 받기까지 기다리는 시간이다.

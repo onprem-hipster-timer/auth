@@ -5,7 +5,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/onprem-hipster-timer/auth/internal/layout"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 // 쿼리 문자열에 flow만 받는 제출 경로.

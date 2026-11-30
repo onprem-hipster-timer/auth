@@ -4,10 +4,10 @@ import (
 	"context"
 	"log"
 
-	"github.com/onprem-hipster-timer/auth/internal/kratosapi"
+	"github.com/onprem-hipster-timer/auth/internal/ory/kratosapi"
 )
 
-// SessionFinder는 X-Session-Token token과 Cookie 헤더 cookie로 세션을 찾는다(internal/whoami). Session은 Kratos whoami가 답한
+// SessionFinder는 X-Session-Token token과 Cookie 헤더 cookie로 세션을 찾는다(internal/ory/whoami). Session은 Kratos whoami가 답한
 // 세션이고, 세션이 없으면 nil이다. Kratos에 닿지 않거나 시간 안에 답하지 않으면 err다.
 type SessionFinder interface {
 	Session(ctx context.Context, token, cookie string) (*kratosapi.Session, error)

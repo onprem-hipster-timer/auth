@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/consent"
-	"github.com/onprem-hipster-timer/auth/internal/kratosapi"
+	"github.com/onprem-hipster-timer/auth/internal/ory/kratosapi"
 )
 
 // identity는 JSON 표현의 Kratos identity를 읽은 값이다.

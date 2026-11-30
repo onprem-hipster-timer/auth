@@ -17,8 +17,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/onprem-hipster-timer/auth/internal/envvar"
-	"github.com/onprem-hipster-timer/auth/internal/layout"
+	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 // secureJar는 http 주소에도 Secure 쿠키를 저장하고 보내는 쿠키 저장소다. Kratos는 Secure 쿠키를 설정하고, 테스트의 Envoy

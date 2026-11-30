@@ -20,11 +20,11 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 
+	"github.com/onprem-hipster-timer/auth/internal/adapter/mailhook"
+	"github.com/onprem-hipster-timer/auth/internal/adapter/ratelimit"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
-	"github.com/onprem-hipster-timer/auth/internal/layout"
-	"github.com/onprem-hipster-timer/auth/internal/mailhook"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
-	"github.com/onprem-hipster-timer/auth/internal/ratelimit"
 )
 
 // hydraClients는 Hydra 관리 API의 OAuth 2.0 클라이언트 주소다.

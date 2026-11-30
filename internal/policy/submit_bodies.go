@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/onprem-hipster-timer/auth/internal/kratosapi"
-	"github.com/onprem-hipster-timer/auth/internal/layout"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
+	"github.com/onprem-hipster-timer/auth/internal/ory/kratosapi"
 )
 
 // Kratos 셀프서비스 제출의 method 값.
@@ -25,7 +25,7 @@ const (
 	methodWebAuthn        = "webauthn"
 )
 
-// submitBodyTypes는 제출 경로마다 method 값과 그 method의 제출 본문 타입(internal/kratosapi)이다. Kratos 명세의
+// submitBodyTypes는 제출 경로마다 method 값과 그 method의 제출 본문 타입(internal/ory/kratosapi)이다. Kratos 명세의
 // update<플로우>FlowBody가 method로 고르는 스키마와 같다(submit_bodies_test.go가 api.json과 비교한다).
 var submitBodyTypes = map[string]map[string]reflect.Type{
 	layout.LoginSubmitPath: {

@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/onprem-hipster-timer/auth/internal/layout"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 // 대상이 멈춘 뒤 HealthPath가 503이 되기까지, 다시 뜬 뒤 200이 되기까지 걸리는 가장 긴 시간(검사 간격의 차이에 1초 여유를 더한다).

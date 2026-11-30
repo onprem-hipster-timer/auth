@@ -15,8 +15,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 	"github.com/onprem-hipster-timer/auth/internal/consent"
-	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
 // consentService는 테스트가 layout.ConsentPort에 띄우는 승인 서비스다. use로 CONSENT_UI_URL 값을 바꾼다.

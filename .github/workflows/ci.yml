@@ -48,8 +48,8 @@ jobs:
       - name: docs/_generated는 docgen이 만든 것과 같다
         run: go run ./cmd/docgen docs/_generated && test -z "$(git status --porcelain -- docs/_generated | tee /dev/stderr)"
 
-      - name: internal/kratosapi, internal/hydraapi의 타입은 oapi-codegen이 만든 것과 같다
-        run: go generate ./internal/kratosapi ./internal/hydraapi && test -z "$(git status --porcelain -- internal/kratosapi internal/hydraapi | tee /dev/stderr)"
+      - name: internal/ory/kratosapi, internal/consent/internal/hydraapi의 타입은 oapi-codegen이 만든 것과 같다
+        run: go generate ./internal/ory/kratosapi ./internal/consent/internal/hydraapi && test -z "$(git status --porcelain -- internal/ory/kratosapi internal/consent/internal/hydraapi | tee /dev/stderr)"
 
       - name: actionlint
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12

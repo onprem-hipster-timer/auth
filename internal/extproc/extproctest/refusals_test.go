@@ -11,8 +11,8 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
+	"github.com/onprem-hipster-timer/auth/internal/ory/whoami"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
-	"github.com/onprem-hipster-timer/auth/internal/whoami"
 )
 
 // refusal은 apierror 목록의 오류 entry를 받는 요청 하나와 그 응답이다.

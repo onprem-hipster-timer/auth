@@ -13,9 +13,9 @@ import (
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 	"github.com/stretchr/testify/require"
 
+	"github.com/onprem-hipster-timer/auth/internal/adapter/ratelimit"
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
-	"github.com/onprem-hipster-timer/auth/internal/ratelimit"
 )
 
 // clock은 테스트가 옮기는 시계다.

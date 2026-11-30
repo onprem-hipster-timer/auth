@@ -1,7 +1,7 @@
 package policy
 
 import (
-	"github.com/onprem-hipster-timer/auth/internal/layout"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 // 소셜 로그인(method=oidc) 제출을 받는 경로. 처음 쓰는 소셜 계정이면 로그인 제출도 가입으로 이어진다.

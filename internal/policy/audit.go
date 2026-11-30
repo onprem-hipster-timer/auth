@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/onprem-hipster-timer/auth/internal/layout"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 // 성공하면 접근 기록을 남기는 제출 경로와 그 이벤트.

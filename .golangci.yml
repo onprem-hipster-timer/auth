@@ -62,15 +62,13 @@ linters:
               desc: Envoy 메시지는 internal/extproc가 다룬다
             - pkg: github.com/onprem-hipster-timer/auth/internal/extproc
               desc: internal/extproc가 규칙을 쓴다
-            - pkg: github.com/onprem-hipster-timer/auth/internal/ratelimit
+            - pkg: github.com/onprem-hipster-timer/auth/internal/adapter/ratelimit
               desc: 제출은 policy.Counter로 센다
-            - pkg: github.com/onprem-hipster-timer/auth/internal/turnstile
+            - pkg: github.com/onprem-hipster-timer/auth/internal/adapter/turnstile
               desc: 토큰은 policy.TokenVerifier로 확인한다
-            - pkg: github.com/onprem-hipster-timer/auth/internal/mailhook
+            - pkg: github.com/onprem-hipster-timer/auth/internal/adapter/mailhook
               desc: 메일 제출 훅은 internal/extproc가 부른다
-            - pkg: github.com/onprem-hipster-timer/auth/internal/accesslog
-              desc: 접근 기록은 internal/extproc가 쓴다
-            - pkg: github.com/onprem-hipster-timer/auth/internal/outbound
+            - pkg: github.com/onprem-hipster-timer/auth/internal/adapter/outbound
               desc: 외부 호출은 규칙이 둔 인터페이스를 채우는 패키지가 한다
         # 승인 서비스의 판정은 HTTP 요청과 도구를 모른다. 판정이 묻는 것은 internal/consent가 둔 인터페이스로 받는다.
         consent-service:
@@ -79,13 +77,13 @@ linters:
             - "**/internal/consent/claims.go"
             - "**/internal/consent/dto.go"
           deny:
-            - pkg: github.com/onprem-hipster-timer/auth/internal/hydra$
+            - pkg: github.com/onprem-hipster-timer/auth/internal/consent/internal/hydra$
               desc: 승인 요청은 consent.Requests로 읽고 수락·거부한다
-            - pkg: github.com/onprem-hipster-timer/auth/internal/kratosadmin
+            - pkg: github.com/onprem-hipster-timer/auth/internal/consent/internal/kratosadmin
               desc: identity는 consent.IdentityReader로 읽는다
-            - pkg: github.com/onprem-hipster-timer/auth/internal/whoami
+            - pkg: github.com/onprem-hipster-timer/auth/internal/ory/whoami
               desc: 세션은 consent.SessionFinder로 찾는다
-            - pkg: github.com/onprem-hipster-timer/auth/internal/outbound
+            - pkg: github.com/onprem-hipster-timer/auth/internal/adapter/outbound
               desc: 외부 호출은 판정이 둔 인터페이스를 채우는 패키지가 한다
 
     testifylint:
@@ -99,14 +97,14 @@ linters:
     forbidigo:
       forbid:
         - pattern: ^os\.(Getenv|LookupEnv|Environ)$
-          msg: 환경 변수는 internal/envvar의 Var로 읽는다
+          msg: 환경 변수는 internal/config/envvar의 Var로 읽는다
     # docs:forbidigo:end
 
   exclusions:
     rules:
       # docs:forbidigo-exclusion:start
       # 환경 변수를 읽는 한 곳.
-      - path: ^internal/envvar/envvar\.go$
+      - path: ^internal/config/envvar/envvar\.go$
         linters:
           - forbidigo
       # docs:forbidigo-exclusion:end
@@ -137,7 +135,7 @@ linters:
           - gosec
         text: "G115"
       # 오류 문구는 서비스 이름(Turnstile)으로 시작한다.
-      - path: ^internal/turnstile/turnstile\.go$
+      - path: ^internal/adapter/turnstile/turnstile\.go$
         linters:
           - staticcheck
         text: "ST1005"
@@ -152,7 +150,7 @@ linters:
           - gosec
         text: "G705"
       # 요청 주소는 layout의 Kratos, Hydra 주소와 운영자가 설정한 Turnstile, 메일 제출 훅 주소다.
-      - path: ^internal/outbound/outbound\.go$
+      - path: ^internal/adapter/outbound/outbound\.go$
         linters:
           - gosec
         text: "G704"

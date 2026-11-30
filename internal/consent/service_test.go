@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/consent"
-	"github.com/onprem-hipster-timer/auth/internal/hydraapi"
-	"github.com/onprem-hipster-timer/auth/internal/kratosapi"
+	"github.com/onprem-hipster-timer/auth/internal/consent/internal/hydraapi"
+	"github.com/onprem-hipster-timer/auth/internal/ory/kratosapi"
 )
 
 // fakeRequests는 승인 요청 하나(request)를 가진 Hydra 자리다. 수락·거부한 순서를 actions에 남긴다.

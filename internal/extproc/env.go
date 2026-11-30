@@ -3,11 +3,11 @@ package extproc
 import (
 	"fmt"
 
-	"github.com/onprem-hipster-timer/auth/internal/envvar"
-	"github.com/onprem-hipster-timer/auth/internal/mailhook"
+	"github.com/onprem-hipster-timer/auth/internal/adapter/mailhook"
+	"github.com/onprem-hipster-timer/auth/internal/adapter/ratelimit"
+	"github.com/onprem-hipster-timer/auth/internal/adapter/turnstile"
+	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
-	"github.com/onprem-hipster-timer/auth/internal/ratelimit"
-	"github.com/onprem-hipster-timer/auth/internal/turnstile"
 )
 
 // ServerFromEnv는 policy 서비스 환경 변수(envvar.Policy)로 만든 Server다. Rules.Sessions는 설정하지 않는다. 값을 사용할 수 없으면 이유를

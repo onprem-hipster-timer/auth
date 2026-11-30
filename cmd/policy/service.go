@@ -8,7 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/onprem-hipster-timer/auth/internal/envvar"
+	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 )
 
 // serviceLengths는 Kratos와 Hydra가 설정 스키마로 길이를 검사하는 비밀 값과 허용 길이(문자 수)다. 길이가 맞지 않으면

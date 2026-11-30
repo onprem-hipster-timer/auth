@@ -7,8 +7,8 @@ import (
 	"net/http"
 
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
-	"github.com/onprem-hipster-timer/auth/internal/envvar"
-	"github.com/onprem-hipster-timer/auth/internal/layout"
+	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 // Response는 Kratos로 넘기지 않고 바로 답하는 응답의 상태와 JSON 본문이다. 값은 internal/apierror의 목록에서 만든다.

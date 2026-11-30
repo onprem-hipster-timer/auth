@@ -36,13 +36,13 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/onprem-hipster-timer/auth/internal/adapter/outbound"
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
-	"github.com/onprem-hipster-timer/auth/internal/envvar"
-	"github.com/onprem-hipster-timer/auth/internal/hydra"
-	"github.com/onprem-hipster-timer/auth/internal/kratosadmin"
-	"github.com/onprem-hipster-timer/auth/internal/layout"
-	"github.com/onprem-hipster-timer/auth/internal/outbound"
-	"github.com/onprem-hipster-timer/auth/internal/whoami"
+	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
+	"github.com/onprem-hipster-timer/auth/internal/consent/internal/hydra"
+	"github.com/onprem-hipster-timer/auth/internal/consent/internal/kratosadmin"
+	"github.com/onprem-hipster-timer/auth/internal/ory/whoami"
 )
 
 // Hydra, Kratos 호출의 시간 상한.
@@ -75,7 +75,7 @@ type Upstreams struct {
 	HydraAdmin, KratosAdmin, KratosPublic string
 }
 
-// LocalUpstreams는 같은 네트워크 네임스페이스의 Hydra 관리 API, Kratos 관리 API, Kratos 공개 API(internal/layout)다.
+// LocalUpstreams는 같은 네트워크 네임스페이스의 Hydra 관리 API, Kratos 관리 API, Kratos 공개 API(internal/config/layout)다.
 func LocalUpstreams() Upstreams {
 	address := func(host string, port int) string { return "http://" + net.JoinHostPort(host, strconv.Itoa(port)) }
 	return Upstreams{
@@ -85,8 +85,8 @@ func LocalUpstreams() Upstreams {
 	}
 }
 
-// New는 uiURL(CONSENT_UI_URL)과 upstreams의 Hydra 관리 API(internal/hydra), Kratos 관리 API(internal/kratosadmin),
-// Kratos 공개 API(internal/whoami)로 처리하는 Service다.
+// New는 uiURL(CONSENT_UI_URL)과 upstreams의 Hydra 관리 API(internal/consent/internal/hydra),
+// Kratos 관리 API(internal/consent/internal/kratosadmin), Kratos 공개 API(internal/ory/whoami)로 처리하는 Service다.
 func New(uiURL string, upstreams Upstreams) *Service {
 	client := outbound.NewClient(ConnectTimeout, RequestTimeout)
 	return &Service{

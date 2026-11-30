@@ -3,7 +3,7 @@ package consent
 import (
 	"strings"
 
-	"github.com/onprem-hipster-timer/auth/internal/kratosapi"
+	"github.com/onprem-hipster-timer/auth/internal/ory/kratosapi"
 )
 
 // ClaimNames는 승인 요청 수락이 액세스 토큰과 ID 토큰에 넣는 클레임 이름이다. deploy/hydra/hydra.yml의

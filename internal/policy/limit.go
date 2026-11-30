@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
-	"github.com/onprem-hipster-timer/auth/internal/envvar"
-	"github.com/onprem-hipster-timer/auth/internal/layout"
+	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 // Limits는 요청 제한의 허용 횟수와 집계 기간이다. 제출은 키마다 지난 Window 안에 허용 횟수만큼 받는다. 키는 셋이다
@@ -65,7 +65,7 @@ var submitMethods = map[string]bool{
 	http.MethodDelete: true,
 }
 
-// Counter는 요청 한도가 제출을 세는 곳이다(internal/ratelimit). Record는 key로 제출 하나를 세어, 지난 window 안에 받은 제출이
+// Counter는 요청 한도가 제출을 세는 곳이다(internal/adapter/ratelimit). Record는 key로 제출 하나를 세어, 지난 window 안에 받은 제출이
 // limit번보다 적으면 받고(allowed가 true), 아니면 거절한다. retryAfter는 다시 받을 때까지 남은 초다.
 type Counter interface {
 	Record(ctx context.Context, key string, limit int, window time.Duration) (allowed bool, retryAfter int, err error)

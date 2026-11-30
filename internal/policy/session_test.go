@@ -11,9 +11,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/onprem-hipster-timer/auth/internal/kratosapi"
-	"github.com/onprem-hipster-timer/auth/internal/layout"
-	"github.com/onprem-hipster-timer/auth/internal/whoami"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
+	"github.com/onprem-hipster-timer/auth/internal/ory/kratosapi"
+	"github.com/onprem-hipster-timer/auth/internal/ory/whoami"
 )
 
 func TestSameHandle(t *testing.T) {

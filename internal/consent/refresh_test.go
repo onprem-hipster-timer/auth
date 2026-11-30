@@ -14,8 +14,8 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 	"github.com/onprem-hipster-timer/auth/internal/consent"
-	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
 // fakeKratos는 Kratos 관리 API의 identity 조회 자리의 서버다. identities에 없는 id에는 404로 답한다.

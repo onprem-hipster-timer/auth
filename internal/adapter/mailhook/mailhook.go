@@ -1,0 +1,69 @@
+// Package mailhook은 메일 제출 훅이다. 운영자가 정한 URL로 POST를 보낸다. 언제 보낼지는 정하지 않는다(internal/policy).
+package mailhook
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/onprem-hipster-timer/auth/internal/adapter/outbound"
+)
+
+// Timeout은 메일 제출 훅 요청 하나를 기다리는 시간의 상한이다.
+const Timeout = 10 * time.Second
+
+// Hook은 메일 제출이 성공했을 때 운영자가 정한 URL로 본문 {}인 POST를 한 번 보낸다.
+// URL이 비어 있으면 보내지 않는다. 리다이렉트는 따라가지 않고, 2xx가 아닌 응답과 상한을 넘긴 요청은 실패다.
+type Hook struct {
+	URL                     string
+	headerName, headerValue string
+	timeout                 time.Duration
+	client                  *http.Client
+}
+
+// New는 url로 보내는 Hook이다. header가 비어 있지 않으면 "이름: 값" 꼴이고 요청마다 그 헤더를 붙인다.
+// 이름이 없거나 콜론이 없으면 오류다.
+func New(url, header string) (*Hook, error) {
+	h := &Hook{
+		URL:     url,
+		timeout: Timeout,
+		client:  &http.Client{CheckRedirect: outbound.NoRedirect},
+	}
+	if header != "" {
+		name, value, ok := strings.Cut(header, ":")
+		if name = strings.TrimSpace(name); !ok || name == "" {
+			return nil, errors.New("헤더는 \"이름: 값\" 꼴이어야 함")
+		}
+		h.headerName, h.headerValue = name, strings.TrimSpace(value)
+	}
+	return h, nil
+}
+
+// Start는 URL로 POST를 보내고 응답을 기다린다.
+func (h *Hook) Start(ctx context.Context) error {
+	if h.URL == "" {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, h.timeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, h.URL, strings.NewReader("{}"))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if h.headerName != "" {
+		req.Header.Set(h.headerName, h.headerValue)
+	}
+	resp, err := h.client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode/100 != 2 {
+		return fmt.Errorf("POST %s: %s", h.URL, resp.Status)
+	}
+	return nil
+}

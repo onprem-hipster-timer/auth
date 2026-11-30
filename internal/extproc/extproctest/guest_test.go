@@ -13,10 +13,10 @@ import (
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 	"github.com/stretchr/testify/require"
 
+	"github.com/onprem-hipster-timer/auth/internal/adapter/turnstile"
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
+	"github.com/onprem-hipster-timer/auth/internal/ory/whoami"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
-	"github.com/onprem-hipster-timer/auth/internal/turnstile"
-	"github.com/onprem-hipster-timer/auth/internal/whoami"
 )
 
 func assertAddressNotAccepted(t *testing.T, resp *extprocv3.ProcessingResponse) {

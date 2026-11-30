@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/onprem-hipster-timer/auth/internal/layout"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 // Guest는 게스트 규칙의 설정이다. Rules.Guest가 nil이면 게스트 규칙이 꺼져 있다(GUEST_ENABLED=false).
@@ -16,7 +16,7 @@ type Guest struct {
 	Turnstile TokenVerifier
 }
 
-// TokenVerifier는 게스트 제출의 Turnstile 토큰을 확인한다(internal/turnstile). Verify는 토큰이 통과하면 true, 통과하지 못했거나
+// TokenVerifier는 게스트 제출의 Turnstile 토큰을 확인한다(internal/adapter/turnstile). Verify는 토큰이 통과하면 true, 통과하지 못했거나
 // 이미 받은 토큰이면 false이고, 확인할 수 없으면 err다.
 type TokenVerifier interface {
 	Verify(ctx context.Context, token string) (bool, error)

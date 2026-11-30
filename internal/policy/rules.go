@@ -14,7 +14,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/onprem-hipster-timer/auth/internal/layout"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 // Rules는 규칙이 묻는 곳과 설정이다.

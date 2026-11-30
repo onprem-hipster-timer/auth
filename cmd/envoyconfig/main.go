@@ -9,7 +9,7 @@ import (
 	"log"
 	"os"
 
-	"github.com/onprem-hipster-timer/auth/internal/envoyconfig"
+	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig"
 )
 
 func main() {

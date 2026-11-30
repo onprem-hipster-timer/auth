@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/onprem-hipster-timer/auth/internal/layout"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 // 제출 경로마다 Kratos 명세에서 method로 제출 본문을 고르는 oneOf 스키마.
@@ -39,7 +39,7 @@ type apiSchema struct {
 }
 
 func TestSubmitBodyTypesMatchSpec(t *testing.T) {
-	data, err := os.ReadFile("../kratosapi/api.json")
+	data, err := os.ReadFile("../ory/kratosapi/api.json")
 	require.NoError(t, err)
 	var spec struct {
 		Components struct {

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/onprem-hipster-timer/auth/internal/layout"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 const (
@@ -29,7 +29,7 @@ const (
 )
 
 // submission은 셀프서비스 제출 본문을 한 번 읽은 값이다. 검사 단계는 이 값만 읽고, Kratos에 넘기는 본문은 이 값으로 다시
-// 만든다(encode). 필드는 method의 제출 본문 타입(submitBodies, internal/kratosapi)이 정의한 것이다.
+// 만든다(encode). 필드는 method의 제출 본문 타입(submitBodies, internal/ory/kratosapi)이 정의한 것이다.
 type submission struct {
 	form bool
 	// method는 제출 본문 타입을 고른 method다. 설정 제출에서 method가 없거나 문자열이 아니거나 명세에 없는 값이면 빈 값이고,

@@ -9,7 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/onprem-hipster-timer/auth/internal/envvar"
+	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 )
 
 // 허용한 출처(features.env의 CORS_ALLOWED_ORIGINS 첫 항목)와 허용하지 않은 출처.

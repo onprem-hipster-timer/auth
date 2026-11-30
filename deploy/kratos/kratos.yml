@@ -2,7 +2,7 @@
 version: v26.2.0
 
 serve:
-  # Envoy와 policy 서비스가 호출하는 공개 API(internal/layout의 KratosHost·KratosPort)
+  # Envoy와 policy 서비스가 호출하는 공개 API(internal/config/layout의 KratosHost·KratosPort)
   public:
     host: 127.0.0.1
     port: 4433
@@ -86,7 +86,7 @@ identity:
     - id: guest
       url: file:///etc/config/kratos/guest.schema.json
 
-# Hydra 관리 API(internal/layout의 HydraAdminHost·HydraAdminPort). 브라우저 로그인 플로우가 login_challenge로 시작되면 로그인 성공 뒤
+# Hydra 관리 API(internal/config/layout의 HydraAdminHost·HydraAdminPort). 브라우저 로그인 플로우가 login_challenge로 시작되면 로그인 성공 뒤
 # Hydra의 로그인 요청을 수락하고 브라우저를 Hydra로 보낸다
 oauth2_provider:
   url: http://127.0.0.1:4445

@@ -14,7 +14,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/onprem-hipster-timer/auth/internal/layout"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 // adminAccess는 관리 경로 하나다. base는 요청할 주소, header는 요청마다 붙이는 헤더다.
