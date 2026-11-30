@@ -1,4 +1,4 @@
-package layouttest
+package layout_test
 
 import (
 	"regexp"

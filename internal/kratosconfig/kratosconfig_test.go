@@ -1,4 +1,4 @@
-package kratosconfigtest
+package kratosconfig_test
 
 import (
 	"encoding/base64"
@@ -95,7 +95,7 @@ func TestRender(t *testing.T) {
 	if err := json.Unmarshal(out, &config); err != nil {
 		t.Fatal(err)
 	}
-	kratosYML, err := os.ReadFile("../../../deploy/kratos/kratos.yml")
+	kratosYML, err := os.ReadFile("../../deploy/kratos/kratos.yml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestRender(t *testing.T) {
 const kratosImageVolumes = `["/home/ory:uid=10000,gid=101", "/var/lib/sqlite:uid=10000,gid=101"]`
 
 func TestComposeKratosVolumes(t *testing.T) {
-	compose, err := os.ReadFile("../../../deploy/compose.yaml")
+	compose, err := os.ReadFile("../../deploy/compose.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +156,7 @@ func TestComposeKratosVolumes(t *testing.T) {
 
 func TestKratosOAuth2Provider(t *testing.T) {
 	t.Run("deploy/kratos/kratos.yml의 oauth2_provider.url은 Hydra 관리 API 주소다", func(t *testing.T) {
-		kratosYML, err := os.ReadFile("../../../deploy/kratos/kratos.yml")
+		kratosYML, err := os.ReadFile("../../deploy/kratos/kratos.yml")
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -1,4 +1,4 @@
-package envvartest
+package envvar_test
 
 import (
 	"strconv"
