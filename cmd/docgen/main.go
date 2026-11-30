@@ -80,6 +80,7 @@ func render(root fs.FS) (map[string][]byte, error) {
 		return nil, err
 	}
 	out["kratos-extra.md"] = []byte(header + extra)
+	out["checks-flow.md"] = []byte(header + checksFlow(policy.CheckSteps))
 	return out, nil
 }
 
@@ -379,6 +380,62 @@ func checks() [][]string {
 		rows = append(rows, []string{strconv.Itoa(i + 1), step.Name, step.Requests, strings.Join(refusals, ", "), setting})
 	}
 	return rows
+}
+
+// checksFlowRow는 순서도의 한 줄에 놓는 단계 수다.
+const checksFlowRow = 4
+
+// checksFlow는 steps의 순서를 Mermaid 순서도로 그린 코드 블록이다. 단계를 checksFlowRow개씩 왼쪽에서 오른쪽으로 잇고, 그 줄을
+// 위에서 아래로 쌓는다. 줄마다 테두리와 제목이 보이지 않는 subgraph로 두고 subgraph끼리 이어야 Mermaid가 줄 안의 방향을 따른다.
+// 단계마다 이름, 거부 응답(한 줄에 하나), 관련 환경 변수를 적는다.
+func checksFlow(steps []policy.CheckStep) string {
+	lines := []string{"flowchart TB", `start(["Kratos로 가는 요청"])`}
+	var stepIDs, rowIDs []string
+	for i, step := range steps {
+		n := strconv.Itoa(i + 1)
+		if i%checksFlowRow == 0 {
+			if i > 0 {
+				lines = append(lines, "end")
+			}
+			rowIDs = append(rowIDs, "row"+strconv.Itoa(len(rowIDs)+1))
+			lines = append(lines, "subgraph "+rowIDs[len(rowIDs)-1]+` [" "]`, "    direction LR")
+		}
+		var refusals []string
+		for _, r := range step.Responses {
+			refusals = append(refusals, strings.ReplaceAll(status(r), "`", ""))
+		}
+		text := "<b>" + n + ". " + step.Name + "</b><br/>거부 시 " + strings.Join(refusals, "<br/>")
+		if step.Setting != nil {
+			text += "<br/>" + step.Setting.Name
+		}
+		lines = append(lines, "    s"+n+`["`+label(text)+`"]`)
+		if i%checksFlowRow != 0 {
+			lines = append(lines, "    "+stepIDs[i-1]+" --> s"+n)
+		}
+		stepIDs = append(stepIDs, "s"+n)
+	}
+	if len(steps) > 0 {
+		lines = append(lines, "end")
+	}
+	lines = append(lines, `done(["Kratos로 전달"])`)
+	ids := append(append([]string{"start"}, rowIDs...), "done")
+	for i := 1; i < len(ids); i++ {
+		lines = append(lines, ids[i-1]+" --> "+ids[i])
+	}
+	lines = append(lines,
+		"classDef step fill:transparent,stroke:#00ADD8,stroke-width:2px",
+		"classDef edge fill:transparent,stroke:#607D8B,stroke-width:2px",
+		"classDef row fill:transparent,stroke:transparent",
+		"class "+strings.Join(stepIDs, ",")+" step",
+		"class start,done edge",
+		"class "+strings.Join(rowIDs, ",")+" row",
+	)
+	return "```mermaid\n" + lines[0] + "\n    " + strings.Join(lines[1:], "\n    ") + "\n```\n"
+}
+
+// label은 Mermaid의 따옴표 안 글자로 쓸 수 있게 큰따옴표를 바꾼 s다.
+func label(s string) string {
+	return strings.ReplaceAll(s, `"`, "#quot;")
 }
 
 func responses() [][]string {
