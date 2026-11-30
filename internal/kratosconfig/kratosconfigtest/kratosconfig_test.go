@@ -1,4 +1,4 @@
-package kratosconfig
+package kratosconfigtest
 
 import (
 	"encoding/base64"
@@ -11,6 +11,8 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
+
+	"github.com/onprem-hipster-timer/auth/internal/kratosconfig"
 )
 
 func setEnv(t *testing.T, values map[string]string) {
@@ -28,13 +30,13 @@ var hookEnv = map[string]string{
 func TestFromEnv(t *testing.T) {
 	t.Run("훅 변수가 모두 비어 있으면 빈 Hooks를 반환한다", func(t *testing.T) {
 		setEnv(t, map[string]string{"KRATOS_GUEST_SCHEMA_ID": "guest"})
-		if h, err := FromEnv(); err != nil || h != (Hooks{}) {
+		if h, err := kratosconfig.FromEnv(); err != nil || h != (kratosconfig.Hooks{}) {
 			t.Fatalf("%+v %v", h, err)
 		}
 	})
 	t.Run("주소 끝의 슬래시를 제거하고 값을 읽는다", func(t *testing.T) {
 		setEnv(t, hookEnv)
-		h, err := FromEnv()
+		h, err := kratosconfig.FromEnv()
 		if err != nil || h.URL != "http://app:8000/internal/kratos/hooks" || h.Authorization != "Bearer hook-secret-1" || h.SchemaID != "guest" {
 			t.Fatalf("%+v %v", h, err)
 		}
@@ -54,7 +56,7 @@ func TestFromEnv(t *testing.T) {
 			}
 			values[c.key] = c.value
 			setEnv(t, values)
-			_, err := FromEnv()
+			_, err := kratosconfig.FromEnv()
 			if err == nil || !strings.Contains(err.Error(), c.mention) || strings.Contains(err.Error(), "hook-secret") {
 				t.Fatalf("오류 %v", err)
 			}
@@ -80,12 +82,12 @@ func hookList(t *testing.T, config map[string]any, key string) []map[string]any 
 
 func TestRender(t *testing.T) {
 	t.Run("훅이 없으면 빈 객체다", func(t *testing.T) {
-		if out, err := Render(Hooks{}); err != nil || string(out) != "{}\n" {
+		if out, err := kratosconfig.Render(kratosconfig.Hooks{}); err != nil || string(out) != "{}\n" {
 			t.Fatalf("%q %v", out, err)
 		}
 	})
 
-	out, err := Render(Hooks{URL: "http://app/hooks", Authorization: "Bearer hook-secret-1", SchemaID: "guest-schema"})
+	out, err := kratosconfig.Render(kratosconfig.Hooks{URL: "http://app/hooks", Authorization: "Bearer hook-secret-1", SchemaID: "guest-schema"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,11 +95,11 @@ func TestRender(t *testing.T) {
 	if err := json.Unmarshal(out, &config); err != nil {
 		t.Fatal(err)
 	}
-	kratosYML, err := os.ReadFile("../../deploy/kratos/kratos.yml")
+	kratosYML, err := os.ReadFile("../../../deploy/kratos/kratos.yml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for key, path := range HookPaths {
+	for key, path := range kratosconfig.HookPaths {
 		t.Run(key+"의 첫 훅은 "+path+"로 Authorization 헤더를 붙여 호출하는 web hook이고, 나머지 훅은 kratos.yml에 있는 훅이다", func(t *testing.T) {
 			list := hookList(t, config, key)
 			if len(list) == 0 || list[0]["hook"] != "web_hook" {
@@ -133,7 +135,7 @@ func TestRender(t *testing.T) {
 const kratosImageVolumes = `["/home/ory:uid=10000,gid=101", "/var/lib/sqlite:uid=10000,gid=101"]`
 
 func TestComposeKratosVolumes(t *testing.T) {
-	compose, err := os.ReadFile("../../deploy/compose.yaml")
+	compose, err := os.ReadFile("../../../deploy/compose.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,7 +156,7 @@ func TestComposeKratosVolumes(t *testing.T) {
 
 func TestKratosOAuth2Provider(t *testing.T) {
 	t.Run("deploy/kratos/kratos.yml의 oauth2_provider.url은 Hydra 관리 API 주소다", func(t *testing.T) {
-		kratosYML, err := os.ReadFile("../../deploy/kratos/kratos.yml")
+		kratosYML, err := os.ReadFile("../../../deploy/kratos/kratos.yml")
 		if err != nil {
 			t.Fatal(err)
 		}
