@@ -2,6 +2,7 @@
 
 | 호출 | 호출 시점 | 제한 시간 | 실패 시 처리 |
 | --- | --- | --- | --- |
-| `GET http://127.0.0.1:4433/sessions/whoami`(X-Session-Token) | 설정 변경의 GET 이외 요청 | 연결 3초, 응답 15초 | 요청을 전달하지 않음 |
+| `GET http://127.0.0.1:4433/sessions/whoami`(X-Session-Token, Cookie) | 설정 변경의 GET 이외 요청 | 연결 3초, 응답 15초 | 요청을 전달하지 않음 |
+| `GET http://127.0.0.1:4433/sessions/whoami`(Kratos 응답의 Set-Cookie로 만든 Cookie) | 로그인, 회원 가입 POST 요청에 Kratos가 Set-Cookie와 함께 422(`browser_location_change_required`)로 응답했을 때 | 연결 3초, 응답 15초 | 로그를 남기고 접근 기록 없이 응답을 그대로 전달 |
 | `POST <TURNSTILE_VERIFY_URL>`(secret, response 폼) | 게스트 요청 | 연결 3초, 응답 5초 | 요청을 전달하지 않음 |
 | `POST <MAIL_SUBMIT_HOOK_URL>`(본문 `{}`, `MAIL_SUBMIT_HOOK_HEADER` 헤더 포함) | 메일 발송이 필요한 POST 요청에 Kratos가 200 또는 303으로 응답했을 때(`MAIL_SUBMIT_HOOK_URL` 설정 시) | 10초 | 로그를 남기고 응답은 그대로 전달 |

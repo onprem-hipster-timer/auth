@@ -20,10 +20,11 @@ const (
 	passwordChange           = `{"method":"password","password":"New-Pass-123"}`
 )
 
-// whoami는 토큰마다 정한 상태와 본문으로 /sessions/whoami에 답하는 Kratos 자리의 서버다.
+// whoami는 토큰마다 정한 상태와 본문으로 /sessions/whoami에 답하는 Kratos 자리의 서버다. X-Session-Token이 없으면 Cookie
+// 헤더 값으로 세션을 찾는다.
 type whoami struct {
 	mu       sync.Mutex
-	sessions map[string]string // 토큰 → 200 본문
+	sessions map[string]string // 토큰이나 Cookie 헤더 값 → 200 본문
 	status   int               // 0이 아니면 이 상태로 답한다
 	delay    time.Duration
 	requests []*http.Request
@@ -32,7 +33,11 @@ type whoami struct {
 func (k *whoami) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	k.mu.Lock()
 	k.requests = append(k.requests, r)
-	session, ok := k.sessions[r.Header.Get("X-Session-Token")]
+	key := r.Header.Get("X-Session-Token")
+	if key == "" {
+		key = r.Header.Get("Cookie")
+	}
+	session, ok := k.sessions[key]
 	status, delay := k.status, k.delay
 	k.mu.Unlock()
 	time.Sleep(delay)
@@ -163,6 +168,38 @@ func TestProcessSettingsToken(t *testing.T) {
 		stream := newSettingsServer(t, kratos, nil)()
 		exchange(t, stream, requestHeaders("POST", settingsPath, jsonType, false))
 		assertForbidden(t, exchange(t, stream, requestBody(passwordChange)))
+		if n := len(kratos.calls()); n != 0 {
+			t.Fatalf("whoami %d번", n)
+		}
+	})
+}
+
+func TestProcessSettingsCookie(t *testing.T) {
+	const cookie = "csrf_token_a=c; ory_kratos_session=s"
+	t.Run("Cookie만 있는 메일 복구 세션의 비밀번호 변경은 Cookie 그대로 whoami를 물은 뒤 넘긴다", func(t *testing.T) {
+		kratos := &whoami{sessions: map[string]string{cookie: recoverySession}}
+		assertPassed(t, submitWith(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, passwordChange, "cookie", cookie))
+		calls := kratos.calls()
+		if len(calls) != 1 || calls[0].Header.Get("Cookie") != cookie || calls[0].Header.Values("X-Session-Token") != nil {
+			t.Fatalf("whoami 요청: %+v", calls)
+		}
+	})
+	t.Run("Cookie만 있는 비밀번호 로그인 세션의 비밀번호 변경은 403 settings_require_email_recovery로 답한다", func(t *testing.T) {
+		kratos := &whoami{sessions: map[string]string{cookie: passwordSession}}
+		assertForbidden(t, submitWith(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, passwordChange, "cookie", cookie))
+	})
+	t.Run("X-Session-Token과 Cookie가 함께 오면 둘 다 whoami에 보내고 X-Session-Token의 세션으로 판단한다", func(t *testing.T) {
+		kratos := &whoami{sessions: map[string]string{"st": recoverySession, cookie: passwordSession}}
+		assertPassed(t, submitWith(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, passwordChange,
+			"x-session-token", "st", "cookie", cookie))
+		calls := kratos.calls()
+		if len(calls) != 1 || calls[0].Header.Get("Cookie") != cookie || calls[0].Header.Get("X-Session-Token") != "st" {
+			t.Fatalf("whoami 요청: %+v", calls)
+		}
+	})
+	t.Run("Cookie가 빈 값이고 X-Session-Token도 없으면 whoami를 묻지 않고 403으로 답한다", func(t *testing.T) {
+		kratos := &whoami{sessions: map[string]string{"": recoverySession}}
+		assertForbidden(t, submitWith(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, passwordChange, "cookie", ""))
 		if n := len(kratos.calls()); n != 0 {
 			t.Fatalf("whoami %d번", n)
 		}

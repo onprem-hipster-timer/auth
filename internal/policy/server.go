@@ -1,13 +1,14 @@
 // Package policy는 Envoy가 ext_proc로 묻는 Kratos 공개 API 요청 검사다. layout.IdentityPrefix 밖의 요청(Hydra로 간다)은
 // 보지 않고 넘긴다. 규칙은 접두사를 뗀 Kratos 쪽 경로로 본다(Envoy는 policy 서비스에 물은 뒤에 접두사를 뗀다).
 //
-//   - 요청 헤더: ForwardHeaders에 없는 ClientAddressHeaders는 제거하고 전달한다. Cookie와 설정 변경의 Authorization은 Envoy가
-//     제거한다(cmd/envoyconfig)
+//   - 요청 헤더: ForwardHeaders에 없는 ClientAddressHeaders는 제거하고 전달한다. X-Turnstile-Token과 설정 변경의 Authorization은
+//     Envoy가 제거한다(cmd/envoyconfig)
 //   - 제출 검사(check): CheckSteps의 순서로 보고 처음 걸린 단계의 응답으로 답한다. 소셜 로그인 제출은 traits.email을 뺀 본문으로 넘긴다
 //   - 메일 제출: 메일을 큐에 넣는 POST에 Kratos가 200이나 303으로 답하면 응답을 내보내기 전에 Courier.Start를 부른다.
 //     실패는 로그로만 남기고 응답은 그대로 내보낸다
 //   - 접근 기록: 로그인·가입 POST에 Kratos가 200으로 답하면 응답 본문의 identity id와 클라이언트 IP로 JSON 한 줄을 남긴다.
-//     응답은 바꾸지 않는다(recordAccess)
+//     422 browser_location_change_required(브라우저 로그인 뒤 Hydra로 이동)로 답하면 응답이 설정한 쿠키로 whoami를 물어
+//     세션의 identity id로 남긴다. 응답은 바꾸지 않는다(recordAccess)
 //   - 토큰 변환: 쿼리 문자열에 tokenize_as가 있는 whoami 요청에 Kratos가 5xx로 응답하면 상태 코드는 유지하고 본문을
 //     conversionFailedJSON으로 바꾼다. 응답 본문은 받지 않는다(tokenizeFailed)
 //
@@ -72,12 +73,14 @@ type request struct {
 	method, path, contentType string
 	submitPath                string // 쿼리 문자열을 뗀 경로의 검사 경로(submitPath)
 	clientIP                  string
-	identityID                string // 설정 제출 세션의 identity id (없으면 빈 값)
-	sessionToken              string // X-Session-Token
-	turnstileToken            string // X-Turnstile-Token
-	guest                     bool   // 게스트 handle 로그인이나 게스트 세션의 설정 제출(Turnstile을 확인한다)
-	accessEvent               string // Kratos가 200으로 답하면 남길 접근 기록의 이벤트 (없으면 빈 값)
-	status                    string // Kratos 응답 상태
+	identityID                string   // 설정 제출 세션의 identity id (없으면 빈 값)
+	sessionToken              string   // X-Session-Token
+	cookie                    string   // Cookie
+	setCookies                []string // 접근 기록을 남길 요청의 Kratos 응답 Set-Cookie 값
+	turnstileToken            string   // X-Turnstile-Token
+	guest                     bool     // 게스트 handle 로그인이나 게스트 세션의 설정 제출(Turnstile을 확인한다)
+	accessEvent               string   // Kratos가 200으로 답하면 남길 접근 기록의 이벤트 (없으면 빈 값)
+	status                    string   // Kratos 응답 상태
 	startsCourier             bool
 	tokenize                  bool // 쿼리 문자열에 tokenize_as가 있는 whoami 요청
 }
@@ -129,7 +132,7 @@ func (s *Server) respond(
 	case *extprocv3.ProcessingRequest_ResponseHeaders:
 		return s.onResponseHeaders(ctx, r, m.ResponseHeaders.GetHeaders()), nil
 	case *extprocv3.ProcessingRequest_ResponseBody:
-		return s.onResponseBody(r, m.ResponseBody), nil
+		return s.onResponseBody(ctx, r, m.ResponseBody), nil
 	default:
 		return nil, fmt.Errorf("처리하지 않는 메시지: %T", m)
 	}
@@ -153,6 +156,7 @@ func (s *Server) onRequestHeadersMessage(
 		submitPath:     submitPath(pathOnly),
 		clientIP:       clientIP(headers, attributes, s.ClientIPHeader),
 		sessionToken:   header(headers, "x-session-token"),
+		cookie:         header(headers, "cookie"),
 		turnstileToken: header(headers, turnstileTokenHeader),
 		startsCourier:  method == http.MethodPost && mailFlowSubmitPaths[pathOnly],
 		tokenize:       tokenizeRequest(path),
@@ -169,6 +173,9 @@ func (s *Server) onResponseHeaders(
 	ctx context.Context, r *request, headers *corev3.HeaderMap,
 ) *extprocv3.ProcessingResponse {
 	r.status = header(headers, ":status")
+	if r.accessEvent != "" {
+		r.setCookies = headerAll(headers, "set-cookie")
+	}
 	if r.startsCourier && courierStatus(r.status) {
 		if err := s.Courier.Start(ctx); err != nil {
 			log.Printf("메일 제출 훅 요청 실패: %v", err)
@@ -182,10 +189,12 @@ func (s *Server) onResponseHeaders(
 	return continueResponseHeaders()
 }
 
-// onResponseBody는 Kratos가 200으로 답한 로그인·가입 응답 본문을 다 받으면 접근 기록을 남긴다.
-func (s *Server) onResponseBody(r *request, body *extprocv3.HttpBody) *extprocv3.ProcessingResponse {
-	if r.accessEvent != "" && r.status == "200" && body.GetEndOfStream() {
-		s.recordAccess(r, body.GetBody())
+// onResponseBody는 로그인·가입 응답 본문을 다 받으면 접근 기록을 남긴다(recordAccess).
+func (s *Server) onResponseBody(
+	ctx context.Context, r *request, body *extprocv3.HttpBody,
+) *extprocv3.ProcessingResponse {
+	if r.accessEvent != "" && body.GetEndOfStream() {
+		s.recordAccess(ctx, r, body.GetBody())
 	}
 	return continueResponseBody()
 }
@@ -222,9 +231,26 @@ func (s *Server) onRequestBody(ctx context.Context, r *request, body []byte) *ex
 	return continueRequestBody(&extprocv3.CommonResponse{})
 }
 
-// recordAccess는 Kratos가 200으로 답한 로그인·가입 응답 본문의 identity id로 접근 기록을 남긴다. 응답은 바꾸지 않는다.
-func (s *Server) recordAccess(r *request, body []byte) {
-	identityID := responseIdentityID(body)
+// recordAccess는 로그인·가입 응답의 identity id로 접근 기록을 남긴다. 응답은 바꾸지 않는다.
+//
+//   - 200: 응답 본문의 identity id(responseIdentityID)
+//   - 422 browser_location_change_required이고 응답에 Set-Cookie가 있으면: 그 쿠키로 whoami가 찾은 세션의 identity id.
+//     Kratos에 닿지 않으면 로그만 남긴다
+//
+// 그 밖의 응답이나 identity id가 없는 응답은 남기지 않는다.
+func (s *Server) recordAccess(ctx context.Context, r *request, body []byte) {
+	var identityID string
+	switch {
+	case r.status == "200":
+		identityID = responseIdentityID(body)
+	case r.status == "422" && browserLocationChange(body) && len(r.setCookies) > 0:
+		session, err := s.Sessions.session(ctx, "", cookieHeader(r.setCookies))
+		if err != nil {
+			log.Printf("Kratos 공개 API에 닿지 않음: %v", err)
+			return
+		}
+		identityID = sessionIdentityID(session)
+	}
 	if identityID == "" {
 		return
 	}
@@ -244,15 +270,25 @@ func courierStatus(status string) bool {
 
 // header는 이름이 같은 첫 헤더 값이다. Envoy는 값을 raw_value에 담는다.
 func header(headers *corev3.HeaderMap, name string) string {
+	if values := headerAll(headers, name); len(values) > 0 {
+		return values[0]
+	}
+	return ""
+}
+
+// headerAll은 이름이 같은 헤더의 값 전부다.
+func headerAll(headers *corev3.HeaderMap, name string) []string {
+	var values []string
 	for _, h := range headers.GetHeaders() {
 		if h.GetKey() == name {
 			if raw := h.GetRawValue(); raw != nil {
-				return string(raw)
+				values = append(values, string(raw))
+			} else {
+				values = append(values, h.GetValue())
 			}
-			return h.GetValue()
 		}
 	}
-	return ""
+	return values
 }
 
 const unreadableBodyJSON = `{"error":{"id":"invalid_request_body","code":400,"status":"Bad Request",` +

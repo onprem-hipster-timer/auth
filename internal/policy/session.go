@@ -19,7 +19,7 @@ const (
 	emailRecoveryMethod = "code_recovery"
 )
 
-// SessionLookup은 Kratos 공개 API의 /sessions/whoami로 세션 토큰의 세션을 찾는다.
+// SessionLookup은 Kratos 공개 API의 /sessions/whoami로 세션 토큰이나 쿠키의 세션을 찾는다.
 // 연결은 3초, 응답은 15초까지 기다린다. 리다이렉트는 따라가지 않는다.
 type SessionLookup struct {
 	url    string
@@ -34,14 +34,20 @@ func NewSessionLookup(publicURL string) *SessionLookup {
 	}
 }
 
-// session은 token의 세션이다. Kratos가 200이 아니거나 JSON이 아닌 본문으로 답하면 nil이다.
+// session은 X-Session-Token token과 Cookie 헤더 cookie(빈 값이면 보내지 않는다)로 찾은 세션이다. Kratos는 두 헤더가 함께
+// 있으면 X-Session-Token의 세션을 찾는다. Kratos가 200이 아니거나 JSON이 아닌 본문으로 답하면 nil이다.
 // Kratos에 닿지 않거나 시간 안에 답하지 않으면 err다.
-func (l *SessionLookup) session(ctx context.Context, token string) (any, error) {
+func (l *SessionLookup) session(ctx context.Context, token, cookie string) (any, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, l.url, nil)
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("X-Session-Token", token)
+	if token != "" {
+		req.Header.Set("X-Session-Token", token)
+	}
+	if cookie != "" {
+		req.Header.Set("Cookie", cookie)
+	}
 	req.Header.Set("Accept", "application/json")
 	status, body, err := fetch(l.client, req)
 	if err != nil {
@@ -60,7 +66,7 @@ func (l *SessionLookup) session(ctx context.Context, token string) (any, error) 
 //
 //   - 본문의 method(키는 대소문자까지 같게)가 password 하나가 아니고, Guest가 켜져 있을 때 profile 하나도 아니면
 //     403 settings_require_email_recovery
-//   - X-Session-Token이 없거나 비면 Kratos에 묻지 않고 403
+//   - X-Session-Token과 Cookie가 모두 없거나 비면 Kratos에 묻지 않고 403. 있으면 두 헤더를 그대로 whoami에 보낸다
 //   - profile: whoami 세션의 identity.schema_id가 Guest.SchemaID이고 identity.id와 traits.handle이 있으며, 본문의
 //     traits.handle이 세션의 handle과 같으면(sameHandle) 전달한다(인증 방법은 보지 않는다). handle이 다르면
 //     403 guest_handle_immutable, 그 밖에는 403 settings_require_email_recovery
@@ -72,10 +78,10 @@ func (s *Server) settingsRefusal(
 ) (refusal *extprocv3.ProcessingResponse, identityID string, guest bool) {
 	method := submittedMethod(r.contentType, body)
 	guestProfile := method == "profile" && s.Guest != nil
-	if method != "password" && !guestProfile || r.sessionToken == "" {
+	if method != "password" && !guestProfile || r.sessionToken == "" && r.cookie == "" {
 		return errorResponse(settingsForbidden), "", false
 	}
-	session, err := s.Sessions.session(ctx, r.sessionToken)
+	session, err := s.Sessions.session(ctx, r.sessionToken, r.cookie)
 	if err != nil {
 		log.Printf("Kratos 공개 API에 닿지 않음: %v", err)
 		return errorResponse(sessionUnavailable), "", false

@@ -304,10 +304,14 @@ func health() [][]string {
 
 func outbound() [][]string {
 	kratos := "http://" + net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort))
+	whoami := code("GET " + kratos + "/sessions/whoami")
+	whoamiLimit := "연결 " + seconds(policy.WhoamiConnectTimeout) + ", 응답 " + seconds(policy.WhoamiTimeout)
 	return [][]string{
 		{"호출", "호출 시점", "제한 시간", "실패 시 처리"},
-		{code("GET "+kratos+"/sessions/whoami") + "(X-Session-Token)", "설정 변경의 GET 이외 요청",
-			"연결 " + seconds(policy.WhoamiConnectTimeout) + ", 응답 " + seconds(policy.WhoamiTimeout), "요청을 전달하지 않음"},
+		{whoami + "(X-Session-Token, Cookie)", "설정 변경의 GET 이외 요청", whoamiLimit, "요청을 전달하지 않음"},
+		{whoami + "(Kratos 응답의 Set-Cookie로 만든 Cookie)",
+			"로그인, 회원 가입 POST 요청에 Kratos가 Set-Cookie와 함께 422(" + code("browser_location_change_required") + ")로 응답했을 때",
+			whoamiLimit, "로그를 남기고 접근 기록 없이 응답을 그대로 전달"},
 		{code("POST <"+policy.TurnstileVerifyURLEnv.Name+">") + "(secret, response 폼)", "게스트 요청",
 			"연결 " + seconds(policy.TurnstileConnectTimeout) + ", 응답 " + seconds(policy.TurnstileTimeout), "요청을 전달하지 않음"},
 		{code("POST <"+policy.MailSubmitHookURLEnv.Name+">") +

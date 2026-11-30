@@ -69,12 +69,8 @@
                               "timeout": "15s"
                             },
                             "requestHeadersToRemove": [
-                              "cookie",
                               "x-turnstile-token",
                               "authorization"
-                            ],
-                            "responseHeadersToRemove": [
-                              "set-cookie"
                             ]
                           },
                           {
@@ -88,11 +84,7 @@
                               "timeout": "15s"
                             },
                             "requestHeadersToRemove": [
-                              "cookie",
                               "x-turnstile-token"
-                            ],
-                            "responseHeadersToRemove": [
-                              "set-cookie"
                             ]
                           },
                           {

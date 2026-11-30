@@ -3,10 +3,13 @@ package kratosconfig
 import (
 	"encoding/base64"
 	"encoding/json"
+	"net"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
@@ -147,4 +150,17 @@ func TestComposeKratosVolumes(t *testing.T) {
 	if services != 2 {
 		t.Fatalf("Kratos 이미지 서비스 %d개", services)
 	}
+}
+
+func TestKratosOAuth2Provider(t *testing.T) {
+	t.Run("deploy/kratos/kratos.yml의 oauth2_provider.url은 Hydra 관리 API 주소다", func(t *testing.T) {
+		kratosYML, err := os.ReadFile("../../deploy/kratos/kratos.yml")
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "\noauth2_provider:\n  url: http://" + net.JoinHostPort(layout.HydraAdminHost, strconv.Itoa(layout.HydraAdminPort)) + "\n"
+		if !strings.Contains(string(kratosYML), want) {
+			t.Fatalf("kratos.yml에 다음 설정이 없음:%s", want)
+		}
+	})
 }

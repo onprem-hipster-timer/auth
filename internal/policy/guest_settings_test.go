@@ -44,6 +44,15 @@ func TestProcessGuestSettingsTurnstile(t *testing.T) {
 			t.Fatalf("whoami %d번, siteverify %d번", len(kratos.calls()), len(sv.calls()))
 		}
 	})
+	t.Run("Cookie의 게스트 세션도 profile 제출을 토큰 없이 보내면 403 guest_verification_failed로 답하고, 토큰이 통과하면 넘긴다", func(t *testing.T) {
+		kratos, sv := &whoami{sessions: map[string]string{"ory_kratos_session=g": guestSession}}, &siteverify{}
+		stream := newGuestSettingsStreams(t, kratos, sv, nil, "guest")
+		assertGuestVerificationFailed(t, submitWith(t, stream(), "POST", settingsPath, jsonType, guestRename, "cookie", "ory_kratos_session=g"))
+		assertForwarded(t, submitWith(t, stream(), "POST", settingsPath, jsonType, guestRename, "cookie", "ory_kratos_session=g", "x-turnstile-token", "t"))
+		if len(kratos.calls()) != 2 || len(sv.calls()) != 1 {
+			t.Fatalf("whoami %d번, siteverify %d번", len(kratos.calls()), len(sv.calls()))
+		}
+	})
 	t.Run("게스트 세션의 폼 profile 제출도 토큰 없이 보내면 403 guest_verification_failed로 답한다", func(t *testing.T) {
 		kratos := &whoami{sessions: map[string]string{"st": guestSession}}
 		assertGuestVerificationFailed(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, &siteverify{}, nil, "guest"), formType, "method=profile&traits.handle=h&traits.name=%EC%B2%A0%EC%88%98"))

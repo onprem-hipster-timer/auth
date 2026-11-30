@@ -207,6 +207,8 @@ services:
       URLS_SELF_ISSUER: ${AUTH_PUBLIC_URL:?AUTH_PUBLIC_URL이 필요함}/
       # 없으면 discovery와 JWKS 요청이 500으로 실패한다
       SECRETS_SYSTEM: ${HYDRA_SECRETS_SYSTEM:?HYDRA_SECRETS_SYSTEM이 필요함}
+      # 인가 요청에서 브라우저를 보낼 로그인 화면 주소. Kratos의 로그인 화면과 같으며, 화면은 login_challenge로 Kratos 브라우저 로그인 플로우를 시작한다
+      URLS_LOGIN: ${KRATOS_LOGIN_UI_URL:-${AUTH_PUBLIC_URL}/}
     volumes:
       - ./hydra:/etc/config/hydra:ro
     command: ["serve", "all", "-c", "/etc/config/hydra/hydra.yml", "--sqa-opt-out"]

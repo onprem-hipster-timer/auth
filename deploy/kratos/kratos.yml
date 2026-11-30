@@ -86,6 +86,11 @@ identity:
     - id: guest
       url: file:///etc/config/kratos/guest.schema.json
 
+# Hydra 관리 API(internal/layout의 HydraAdminHost·HydraAdminPort). 브라우저 로그인 플로우가 login_challenge로 시작되면 로그인 성공 뒤
+# Hydra의 로그인 요청을 수락하고 브라우저를 Hydra로 보낸다
+oauth2_provider:
+  url: http://127.0.0.1:4445
+
 feature_flags:
   # API 플로우 계정 복구 응답의 continue_with에 세션 토큰과 설정 플로우를 포함한다. 비활성화하면 복구 코드 제출이 422로 실패한다
   use_continue_with_transitions: true

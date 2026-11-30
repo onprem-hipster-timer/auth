@@ -38,11 +38,11 @@ func withOrigin(origin string, header http.Header) http.Header {
 	return header
 }
 
-// assertCORS는 resp에 allowedOrigin을 허용하는 CORS 응답 헤더가 있는지 검사한다.
+// assertCORS는 resp에 allowedOrigin과 자격 증명을 허용하는 CORS 응답 헤더가 있는지 검사한다.
 func assertCORS(t *testing.T, resp reply) {
 	t.Helper()
 	if resp.err != nil || resp.header.Get("Access-Control-Allow-Origin") != allowedOrigin ||
-		resp.header.Get("Access-Control-Expose-Headers") != "retry-after" || resp.header.Get("Access-Control-Allow-Credentials") != "" {
+		resp.header.Get("Access-Control-Expose-Headers") != "retry-after" || resp.header.Get("Access-Control-Allow-Credentials") != "true" {
 		t.Fatalf("응답 %d %v", resp.status, resp.header)
 	}
 }
@@ -61,14 +61,14 @@ func TestEnvoyWithFeaturesPolicyCORSPreflight(t *testing.T) {
 	env := startPolicy(t)
 
 	for _, path := range []string{"/identity/self-service/login?flow=a", "/oauth2/token"} {
-		t.Run("허용한 출처의 "+path+" 사전 요청은 policy 서비스를 호출하지 않고 Envoy가 허용 메서드와 헤더로 응답한다", func(t *testing.T) {
+		t.Run("허용한 출처의 "+path+" 사전 요청은 policy 서비스를 호출하지 않고 Envoy가 허용 메서드, 헤더, 자격 증명으로 응답한다", func(t *testing.T) {
 			before := env.processStreams.Load()
 			resp := preflight(t, path, allowedOrigin)
 			kratos, hydra := env.kratos.take(), env.hydra.take()
 			if resp.status != 200 || resp.header.Get("Access-Control-Allow-Origin") != allowedOrigin ||
 				resp.header.Get("Access-Control-Allow-Methods") != "GET, POST, DELETE" ||
 				resp.header.Get("Access-Control-Allow-Headers") != "content-type, accept, authorization, x-session-token, x-turnstile-token" ||
-				resp.header.Get("Access-Control-Allow-Credentials") != "" ||
+				resp.header.Get("Access-Control-Allow-Credentials") != "true" ||
 				env.processStreams.Load() != before || len(kratos) != 0 || len(hydra) != 0 {
 				t.Fatalf("응답 %d %v, Kratos %d개, Hydra %d개", resp.status, resp.header, len(kratos), len(hydra))
 			}

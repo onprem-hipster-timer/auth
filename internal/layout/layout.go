@@ -32,7 +32,8 @@ const (
 	KratosAdminHost = "127.0.0.1"
 	KratosAdminPort = 4434
 
-	// HydraAdminHost와 HydraAdminPort는 Hydra 관리 API의 주소다. Kratos가 API 토큰의 서명 키를 이곳에서 읽는다.
+	// HydraAdminHost와 HydraAdminPort는 Hydra 관리 API의 주소다. Kratos가 브라우저 로그인 뒤 Hydra의 로그인 요청을 이곳에서
+	// 수락하고, API 토큰의 서명 키를 이곳에서 읽는다.
 	HydraAdminHost = "127.0.0.1"
 	HydraAdminPort = 4445
 )
@@ -93,16 +94,16 @@ const (
 )
 
 // Envoy가 Kratos로 가는 요청에서 제거하는 헤더. SettingsSubmitRemovedHeaders는 설정 변경의 GET 이외 요청에서 추가로
-// 제거한다(설정 변경은 policy 서비스가 검사한 X-Session-Token의 세션으로만 처리된다). X-Turnstile-Token은 policy 서비스가
-// 확인한 뒤 Envoy가 제거한다.
+// 제거한다(설정 변경은 policy 서비스가 검사한 X-Session-Token이나 Cookie의 세션으로만 처리된다). X-Turnstile-Token은 policy
+// 서비스가 확인한 뒤 Envoy가 제거한다.
 var (
-	KratosRemovedHeaders         = []string{"cookie", "x-turnstile-token"}
+	KratosRemovedHeaders         = []string{"x-turnstile-token"}
 	SettingsSubmitRemovedHeaders = []string{"authorization"}
 )
 
 // MessageTimeout은 Envoy가 policy 서비스의 한 메시지 답을 기다리는 시간이다. policy 서비스가 한 메시지에 답하기까지 걸리는 가장 긴 시간보다 길게 둔다:
 // 게스트 세션의 설정 제출은 whoami(연결 3초 + 응답 15초) 다음에 Turnstile 확인(연결 3초 + 응답 5초)을 한다.
-// 응답 단계의 메일 제출 훅 요청은 최대 10초다.
+// 응답 단계의 메일 제출 훅 요청은 최대 10초, 접근 기록을 위한 whoami는 최대 18초다.
 const MessageTimeout = 27 * time.Second
 
 // Envoy가 Kratos에 연결하는 시간과 응답을 기다리는 시간.

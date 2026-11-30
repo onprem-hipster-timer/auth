@@ -8,7 +8,7 @@
 // 추가하지 않는다.
 //
 // Kratos로 가는 요청은 Host를 Kratos 주소로 바꾸고 layout.KratosRemovedHeaders를 제거하며, 설정 변경의 GET 이외 요청은
-// layout.SettingsSubmitRemovedHeaders도 제거한다. Kratos 응답의 Set-Cookie는 제거한다. 연결은 3초, 응답은 15초까지 기다린다.
+// layout.SettingsSubmitRemovedHeaders도 제거한다. 연결은 3초, 응답은 15초까지 기다린다.
 // 리다이렉트는 따라가지 않고 그대로 반환한다. Kratos로 가는 요청은 본문을 1 MiB까지 모두 받은 뒤에 policy 서비스를 호출하고,
 // 초과하면 413으로 응답한다.
 //
@@ -204,7 +204,6 @@ func kratosRoute() *routev3.Route {
 	}
 	action.Timeout = durationpb.New(layout.KratosResponseTimeout)
 	r.RequestHeadersToRemove = slices.Clone(layout.KratosRemovedHeaders)
-	r.ResponseHeadersToRemove = []string{"set-cookie"}
 	return r
 }
 

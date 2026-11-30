@@ -19,7 +19,7 @@ var (
 )
 
 // corsPolicy는 origins의 출처만 허용하는 CORS 설정이다. 허용한 출처의 사전 요청(preflight)은 Envoy가 직접 응답하고, 허용하지 않은
-// 출처의 사전 요청도 전달하지 않는다. 자격 증명(쿠키)은 허용하지 않는다.
+// 출처의 사전 요청도 전달하지 않는다. 허용한 출처의 자격 증명(쿠키)을 포함한 요청을 허용한다.
 func corsPolicy(origins []string) *corsv3.CorsPolicy {
 	var match []*matcherv3.StringMatcher
 	for _, o := range origins {
@@ -30,6 +30,7 @@ func corsPolicy(origins []string) *corsv3.CorsPolicy {
 		AllowMethods:                 strings.Join(CORSAllowMethods, ", "),
 		AllowHeaders:                 strings.Join(CORSAllowHeaders, ", "),
 		ExposeHeaders:                strings.Join(CORSExposeHeaders, ", "),
+		AllowCredentials:             wrapperspb.Bool(true),
 		ForwardNotMatchingPreflights: wrapperspb.Bool(false),
 	}
 }

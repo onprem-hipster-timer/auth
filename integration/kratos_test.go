@@ -351,29 +351,19 @@ func TestEnvoyWithKratosPasswordLogin(t *testing.T) {
 		verifyEmail(t, email, verification)
 	})
 
-	t.Run("Cookie가 붙은 API 플로우 로그인 제출을 Kratos에 바로 보내면 Kratos가 400으로 답한다", func(t *testing.T) {
-		flow := newFlow(t, "login")
-		req, err := http.NewRequestWithContext(t.Context(), "POST", "http://127.0.0.1:"+strconv.Itoa(layout.KratosPort)+"/self-service/login?flow="+flow,
-			strings.NewReader(`{"method":"password","identifier":"`+email+`","password":"`+password+`"}`))
-		if err != nil {
-			t.Fatal(err)
-		}
-		req.Header = http.Header{"Content-Type": {"application/json"}, "Accept": {"application/json"}, "Cookie": {"a=1"}}
-		resp, err := client.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		_ = resp.Body.Close()
-		if resp.StatusCode != 400 {
-			t.Fatalf("Kratos 응답 %d", resp.StatusCode)
+	t.Run("Cookie가 붙은 API 플로우 로그인 제출은 Envoy가 Cookie를 전달해 Kratos가 400으로 답한다", func(t *testing.T) {
+		resp := submit(t, "/identity/self-service/login?flow="+newFlow(t, "login"), http.Header{"Cookie": {"a=1"}},
+			`{"method":"password","identifier":"`+email+`","password":"`+password+`"}`)
+		if resp.status != 400 || sessionToken(resp.body) != "" {
+			t.Fatalf("로그인 응답: %d %s", resp.status, resp.body)
 		}
 	})
 
 	var token string
-	t.Run("Cookie가 붙은 API 플로우 비밀번호 로그인을 Envoy로 제출하면 세션 토큰을 받고, whoami의 identity id로 접근 기록 한 줄이 남는다", func(t *testing.T) {
+	t.Run("API 플로우 비밀번호 로그인을 Envoy로 제출하면 세션 토큰을 받고, whoami의 identity id로 접근 기록 한 줄이 남는다", func(t *testing.T) {
 		access.take()
 		flow := newFlow(t, "login")
-		resp := submit(t, "/identity/self-service/login?flow="+flow, http.Header{"Cookie": {"a=1"}, "X-Client-Ip": {"203.0.113.5"}},
+		resp := submit(t, "/identity/self-service/login?flow="+flow, http.Header{"X-Client-Ip": {"203.0.113.5"}},
 			`{"method":"password","identifier":"`+email+`","password":"`+password+`"}`)
 		token = sessionToken(resp.body)
 		if resp.status != 200 || token == "" {
