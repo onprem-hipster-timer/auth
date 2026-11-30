@@ -1,11 +1,16 @@
 // Command apispec는 OpenAPI 명세에서 타입 생성에 쓰는 부분만 남긴 명세를 쓴다. 고정한 버전의 Kratos, Hydra 명세를
 // internal/kratosapi, internal/hydraapi의 api.json으로 만들 때 쓴다.
 //
-//	go run ./cmd/apispec -sha256 <원본 SHA-256> -schemas <스키마,...> <원본 명세> <출력 파일>
+//	go run ./cmd/apispec -sha256 <원본 SHA-256> -schemas <스키마,...> [-schemas <스키마,...>] <원본 명세> <출력 파일>
 //
-// 남기는 것은 openapi, info의 title·version, -schemas로 고른 components.schemas의 스키마와 그 스키마가 $ref로 참조하는 스키마다.
+// 남기는 것은 openapi, info의 title·version, -schemas(여러 번 줄 수 있다)로 고른 components.schemas의 스키마와 그 스키마가 $ref로 참조하는 스키마다.
 // 스키마 객체의 description과 title은 뺀다. 스키마 객체가 아닌 자리(properties의 속성 이름, example, default, enum의 값)는
 // 그대로 둔다. 출력은 키를 정렬하고 두 칸으로 들여 쓴 JSON이다.
+//
+// -submit으로 고른 oneOf 스키마(제출 본문)가 고르는 스키마는 생성할 타입에 맞춰 바꾼다.
+//
+//   - required를 뺀다. 모든 필드가 포인터로 생성되어 받지 않은 필드와 빈 값을 구분한다. 필수 여부는 Kratos가 확인한다
+//   - 하위 속성을 정하지 않은 객체 속성(type: object)은 x-go-type으로 jsontext.Value에 둔다. 받은 내용을 그대로 넘긴다
 package main
 
 import (
@@ -24,9 +29,18 @@ import (
 
 func main() {
 	digest := flag.String("sha256", "", "원본 명세의 SHA-256(16진수). 다르면 쓰지 않는다")
-	schemas := flag.String("schemas", "", "남길 스키마 이름(쉼표로 구분)")
+	var schemas []string
+	flag.Func("schemas", "남길 스키마 이름(쉼표로 구분, 여러 번 줄 수 있다)", func(v string) error {
+		schemas = append(schemas, strings.Split(v, ",")...)
+		return nil
+	})
+	var submits []string
+	flag.Func("submit", "제출 본문 oneOf 스키마 이름(쉼표로 구분, 여러 번 줄 수 있다)", func(v string) error {
+		submits = append(submits, strings.Split(v, ",")...)
+		return nil
+	})
 	flag.Parse()
-	if flag.NArg() != 2 || *schemas == "" {
+	if flag.NArg() != 2 || len(schemas) == 0 {
 		log.Fatal("사용법: apispec -sha256 <원본 SHA-256> -schemas <스키마,...> <원본 명세> <출력 파일>")
 	}
 	in, err := os.ReadFile(flag.Arg(0))
@@ -36,7 +50,7 @@ func main() {
 	if sum := sha256.Sum256(in); *digest != "" && hex.EncodeToString(sum[:]) != *digest {
 		log.Fatalf("원본 명세의 SHA-256이 %s임", hex.EncodeToString(sum[:]))
 	}
-	out, err := strip(in, strings.Split(*schemas, ","))
+	out, err := strip(in, schemas, submits)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -45,8 +59,9 @@ func main() {
 	}
 }
 
-// strip은 명세 spec에서 roots 스키마와 그 참조만 남기고 스키마 객체의 description·title을 뺀 명세다.
-func strip(spec []byte, roots []string) ([]byte, error) {
+// strip은 명세 spec에서 roots 스키마와 그 참조만 남기고 스키마 객체의 description·title을 뺀 명세다. submits의 oneOf가
+// 고르는 스키마는 submitSchema로 바꾼다.
+func strip(spec []byte, roots, submits []string) ([]byte, error) {
 	dec := json.NewDecoder(bytes.NewReader(spec))
 	dec.UseNumber()
 	var doc map[string]any
@@ -70,6 +85,15 @@ func strip(spec []byte, roots []string) ([]byte, error) {
 		stripSchema(schema)
 		kept[name] = schema
 		queue = append(queue, refs(schema)...)
+	}
+	for _, name := range submits {
+		union, ok := kept[name].(map[string]any)
+		if !ok {
+			return nil, fmt.Errorf("-schemas로 고르지 않은 제출 본문 %s", name)
+		}
+		for _, ref := range refs(union["oneOf"]) {
+			submitSchema(kept[ref].(map[string]any))
+		}
 	}
 	info, _ := doc["info"].(map[string]any)
 	if info == nil {
@@ -136,4 +160,18 @@ func refs(value any) []string {
 		}
 	}
 	return found
+}
+
+// submitSchema는 제출 본문 스키마 schema에서 required를 빼고, 하위 속성을 정하지 않은 객체 속성을 jsontext.Value로 생성하게 한다.
+func submitSchema(schema map[string]any) {
+	delete(schema, "required")
+	properties, _ := schema["properties"].(map[string]any)
+	for _, property := range properties {
+		p, ok := property.(map[string]any)
+		_, hasProperties := p["properties"]
+		if ok && p["type"] == "object" && !hasProperties {
+			p["x-go-type"] = "jsontext.Value"
+			p["x-go-type-import"] = map[string]any{"path": "encoding/json/jsontext"}
+		}
+	}
 }

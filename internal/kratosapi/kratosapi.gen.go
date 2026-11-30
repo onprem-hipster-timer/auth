@@ -5,6 +5,8 @@ package kratosapi
 
 import (
 	"time"
+
+	"encoding/json/jsontext"
 )
 
 // Defines values for AuthenticatorAssuranceLevel.
@@ -139,6 +141,96 @@ func (e SessionAuthenticationMethodMethod) Valid() bool {
 	}
 }
 
+// Defines values for UpdateRecoveryFlowWithCodeMethodMethod.
+const (
+	UpdateRecoveryFlowWithCodeMethodMethodCode UpdateRecoveryFlowWithCodeMethodMethod = "code"
+	UpdateRecoveryFlowWithCodeMethodMethodLink UpdateRecoveryFlowWithCodeMethodMethod = "link"
+)
+
+// Valid indicates whether the value is a known member of the UpdateRecoveryFlowWithCodeMethodMethod enum.
+func (e UpdateRecoveryFlowWithCodeMethodMethod) Valid() bool {
+	switch e {
+	case UpdateRecoveryFlowWithCodeMethodMethodCode:
+		return true
+	case UpdateRecoveryFlowWithCodeMethodMethodLink:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateRecoveryFlowWithLinkMethodMethod.
+const (
+	UpdateRecoveryFlowWithLinkMethodMethodCode UpdateRecoveryFlowWithLinkMethodMethod = "code"
+	UpdateRecoveryFlowWithLinkMethodMethodLink UpdateRecoveryFlowWithLinkMethodMethod = "link"
+)
+
+// Valid indicates whether the value is a known member of the UpdateRecoveryFlowWithLinkMethodMethod enum.
+func (e UpdateRecoveryFlowWithLinkMethodMethod) Valid() bool {
+	switch e {
+	case UpdateRecoveryFlowWithLinkMethodMethodCode:
+		return true
+	case UpdateRecoveryFlowWithLinkMethodMethodLink:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateRegistrationFlowWithProfileMethodScreen.
+const (
+	CredentialSelection UpdateRegistrationFlowWithProfileMethodScreen = "credential-selection"
+	Previous            UpdateRegistrationFlowWithProfileMethodScreen = "previous"
+)
+
+// Valid indicates whether the value is a known member of the UpdateRegistrationFlowWithProfileMethodScreen enum.
+func (e UpdateRegistrationFlowWithProfileMethodScreen) Valid() bool {
+	switch e {
+	case CredentialSelection:
+		return true
+	case Previous:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateVerificationFlowWithCodeMethodMethod.
+const (
+	UpdateVerificationFlowWithCodeMethodMethodCode UpdateVerificationFlowWithCodeMethodMethod = "code"
+	UpdateVerificationFlowWithCodeMethodMethodLink UpdateVerificationFlowWithCodeMethodMethod = "link"
+)
+
+// Valid indicates whether the value is a known member of the UpdateVerificationFlowWithCodeMethodMethod enum.
+func (e UpdateVerificationFlowWithCodeMethodMethod) Valid() bool {
+	switch e {
+	case UpdateVerificationFlowWithCodeMethodMethodCode:
+		return true
+	case UpdateVerificationFlowWithCodeMethodMethodLink:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateVerificationFlowWithLinkMethodMethod.
+const (
+	UpdateVerificationFlowWithLinkMethodMethodCode UpdateVerificationFlowWithLinkMethodMethod = "code"
+	UpdateVerificationFlowWithLinkMethodMethodLink UpdateVerificationFlowWithLinkMethodMethod = "link"
+)
+
+// Valid indicates whether the value is a known member of the UpdateVerificationFlowWithLinkMethodMethod enum.
+func (e UpdateVerificationFlowWithLinkMethodMethod) Valid() bool {
+	switch e {
+	case UpdateVerificationFlowWithLinkMethodMethodCode:
+		return true
+	case UpdateVerificationFlowWithLinkMethodMethodLink:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for VerifiableIdentityAddressVia.
 const (
 	Email VerifiableIdentityAddressVia = "email"
@@ -258,6 +350,283 @@ type SessionDevice struct {
 	Location  *string `json:"location,omitempty"`
 	UserAgent *string `json:"user_agent,omitempty"`
 }
+
+// UpdateLoginFlowWithCodeMethod defines model for updateLoginFlowWithCodeMethod.
+type UpdateLoginFlowWithCodeMethod struct {
+	Address          *string         `json:"address,omitempty"`
+	Code             *string         `json:"code,omitempty"`
+	CsrfToken        *string         `json:"csrf_token,omitempty"`
+	Identifier       *string         `json:"identifier,omitempty"`
+	Method           *string         `json:"method,omitempty"`
+	Resend           *string         `json:"resend,omitempty"`
+	TransientPayload *jsontext.Value `json:"transient_payload,omitempty"`
+}
+
+// UpdateLoginFlowWithIdentifierFirstMethod defines model for updateLoginFlowWithIdentifierFirstMethod.
+type UpdateLoginFlowWithIdentifierFirstMethod struct {
+	CsrfToken        *string         `json:"csrf_token,omitempty"`
+	Identifier       *string         `json:"identifier,omitempty"`
+	Method           *string         `json:"method,omitempty"`
+	TransientPayload *jsontext.Value `json:"transient_payload,omitempty"`
+}
+
+// UpdateLoginFlowWithLookupSecretMethod defines model for updateLoginFlowWithLookupSecretMethod.
+type UpdateLoginFlowWithLookupSecretMethod struct {
+	CsrfToken    *string `json:"csrf_token,omitempty"`
+	LookupSecret *string `json:"lookup_secret,omitempty"`
+	Method       *string `json:"method,omitempty"`
+}
+
+// UpdateLoginFlowWithOidcMethod defines model for updateLoginFlowWithOidcMethod.
+type UpdateLoginFlowWithOidcMethod struct {
+	CsrfToken          *string         `json:"csrf_token,omitempty"`
+	IdToken            *string         `json:"id_token,omitempty"`
+	IdTokenNonce       *string         `json:"id_token_nonce,omitempty"`
+	Method             *string         `json:"method,omitempty"`
+	Provider           *string         `json:"provider,omitempty"`
+	Traits             *jsontext.Value `json:"traits,omitempty"`
+	TransientPayload   *jsontext.Value `json:"transient_payload,omitempty"`
+	UpstreamParameters *jsontext.Value `json:"upstream_parameters,omitempty"`
+}
+
+// UpdateLoginFlowWithPasskeyMethod defines model for updateLoginFlowWithPasskeyMethod.
+type UpdateLoginFlowWithPasskeyMethod struct {
+	CsrfToken    *string `json:"csrf_token,omitempty"`
+	Method       *string `json:"method,omitempty"`
+	PasskeyLogin *string `json:"passkey_login,omitempty"`
+}
+
+// UpdateLoginFlowWithPasswordMethod defines model for updateLoginFlowWithPasswordMethod.
+type UpdateLoginFlowWithPasswordMethod struct {
+	CsrfToken          *string         `json:"csrf_token,omitempty"`
+	Identifier         *string         `json:"identifier,omitempty"`
+	Method             *string         `json:"method,omitempty"`
+	Password           *string         `json:"password,omitempty"`
+	PasswordIdentifier *string         `json:"password_identifier,omitempty"`
+	TransientPayload   *jsontext.Value `json:"transient_payload,omitempty"`
+}
+
+// UpdateLoginFlowWithSamlMethod defines model for updateLoginFlowWithSamlMethod.
+type UpdateLoginFlowWithSamlMethod struct {
+	CsrfToken        *string         `json:"csrf_token,omitempty"`
+	Method           *string         `json:"method,omitempty"`
+	Provider         *string         `json:"provider,omitempty"`
+	TransientPayload *jsontext.Value `json:"transient_payload,omitempty"`
+}
+
+// UpdateLoginFlowWithTotpMethod defines model for updateLoginFlowWithTotpMethod.
+type UpdateLoginFlowWithTotpMethod struct {
+	CsrfToken        *string         `json:"csrf_token,omitempty"`
+	Method           *string         `json:"method,omitempty"`
+	TotpCode         *string         `json:"totp_code,omitempty"`
+	TransientPayload *jsontext.Value `json:"transient_payload,omitempty"`
+}
+
+// UpdateLoginFlowWithWebAuthnMethod defines model for updateLoginFlowWithWebAuthnMethod.
+type UpdateLoginFlowWithWebAuthnMethod struct {
+	CsrfToken        *string         `json:"csrf_token,omitempty"`
+	Identifier       *string         `json:"identifier,omitempty"`
+	Method           *string         `json:"method,omitempty"`
+	TransientPayload *jsontext.Value `json:"transient_payload,omitempty"`
+	WebauthnLogin    *string         `json:"webauthn_login,omitempty"`
+}
+
+// UpdateRecoveryFlowWithCodeMethod defines model for updateRecoveryFlowWithCodeMethod.
+type UpdateRecoveryFlowWithCodeMethod struct {
+	Code                   *string                                 `json:"code,omitempty"`
+	CsrfToken              *string                                 `json:"csrf_token,omitempty"`
+	Email                  *string                                 `json:"email,omitempty"`
+	Method                 *UpdateRecoveryFlowWithCodeMethodMethod `json:"method,omitempty"`
+	RecoveryAddress        *string                                 `json:"recovery_address,omitempty"`
+	RecoveryConfirmAddress *string                                 `json:"recovery_confirm_address,omitempty"`
+	RecoverySelectAddress  *string                                 `json:"recovery_select_address,omitempty"`
+	Screen                 *string                                 `json:"screen,omitempty"`
+	TransientPayload       *jsontext.Value                         `json:"transient_payload,omitempty"`
+}
+
+// UpdateRecoveryFlowWithCodeMethodMethod defines model for UpdateRecoveryFlowWithCodeMethod.Method.
+type UpdateRecoveryFlowWithCodeMethodMethod string
+
+// UpdateRecoveryFlowWithLinkMethod defines model for updateRecoveryFlowWithLinkMethod.
+type UpdateRecoveryFlowWithLinkMethod struct {
+	CsrfToken        *string                                 `json:"csrf_token,omitempty"`
+	Email            *string                                 `json:"email,omitempty"`
+	Method           *UpdateRecoveryFlowWithLinkMethodMethod `json:"method,omitempty"`
+	TransientPayload *jsontext.Value                         `json:"transient_payload,omitempty"`
+}
+
+// UpdateRecoveryFlowWithLinkMethodMethod defines model for UpdateRecoveryFlowWithLinkMethod.Method.
+type UpdateRecoveryFlowWithLinkMethodMethod string
+
+// UpdateRegistrationFlowWithCodeMethod defines model for updateRegistrationFlowWithCodeMethod.
+type UpdateRegistrationFlowWithCodeMethod struct {
+	Code             *string         `json:"code,omitempty"`
+	CsrfToken        *string         `json:"csrf_token,omitempty"`
+	Method           *string         `json:"method,omitempty"`
+	Resend           *string         `json:"resend,omitempty"`
+	Traits           *jsontext.Value `json:"traits,omitempty"`
+	TransientPayload *jsontext.Value `json:"transient_payload,omitempty"`
+}
+
+// UpdateRegistrationFlowWithOidcMethod defines model for updateRegistrationFlowWithOidcMethod.
+type UpdateRegistrationFlowWithOidcMethod struct {
+	CsrfToken          *string         `json:"csrf_token,omitempty"`
+	IdToken            *string         `json:"id_token,omitempty"`
+	IdTokenNonce       *string         `json:"id_token_nonce,omitempty"`
+	Method             *string         `json:"method,omitempty"`
+	Provider           *string         `json:"provider,omitempty"`
+	Traits             *jsontext.Value `json:"traits,omitempty"`
+	TransientPayload   *jsontext.Value `json:"transient_payload,omitempty"`
+	UpstreamParameters *jsontext.Value `json:"upstream_parameters,omitempty"`
+}
+
+// UpdateRegistrationFlowWithPasskeyMethod defines model for updateRegistrationFlowWithPasskeyMethod.
+type UpdateRegistrationFlowWithPasskeyMethod struct {
+	CsrfToken        *string         `json:"csrf_token,omitempty"`
+	Method           *string         `json:"method,omitempty"`
+	PasskeyRegister  *string         `json:"passkey_register,omitempty"`
+	Traits           *jsontext.Value `json:"traits,omitempty"`
+	TransientPayload *jsontext.Value `json:"transient_payload,omitempty"`
+}
+
+// UpdateRegistrationFlowWithPasswordMethod defines model for updateRegistrationFlowWithPasswordMethod.
+type UpdateRegistrationFlowWithPasswordMethod struct {
+	CsrfToken        *string         `json:"csrf_token,omitempty"`
+	Method           *string         `json:"method,omitempty"`
+	Password         *string         `json:"password,omitempty"`
+	Traits           *jsontext.Value `json:"traits,omitempty"`
+	TransientPayload *jsontext.Value `json:"transient_payload,omitempty"`
+}
+
+// UpdateRegistrationFlowWithProfileMethod defines model for updateRegistrationFlowWithProfileMethod.
+type UpdateRegistrationFlowWithProfileMethod struct {
+	CsrfToken        *string                                        `json:"csrf_token,omitempty"`
+	Method           *string                                        `json:"method,omitempty"`
+	Screen           *UpdateRegistrationFlowWithProfileMethodScreen `json:"screen,omitempty"`
+	Traits           *jsontext.Value                                `json:"traits,omitempty"`
+	TransientPayload *jsontext.Value                                `json:"transient_payload,omitempty"`
+}
+
+// UpdateRegistrationFlowWithProfileMethodScreen defines model for UpdateRegistrationFlowWithProfileMethod.Screen.
+type UpdateRegistrationFlowWithProfileMethodScreen string
+
+// UpdateRegistrationFlowWithSamlMethod defines model for updateRegistrationFlowWithSamlMethod.
+type UpdateRegistrationFlowWithSamlMethod struct {
+	CsrfToken        *string         `json:"csrf_token,omitempty"`
+	Method           *string         `json:"method,omitempty"`
+	Provider         *string         `json:"provider,omitempty"`
+	Traits           *jsontext.Value `json:"traits,omitempty"`
+	TransientPayload *jsontext.Value `json:"transient_payload,omitempty"`
+}
+
+// UpdateRegistrationFlowWithWebAuthnMethod defines model for updateRegistrationFlowWithWebAuthnMethod.
+type UpdateRegistrationFlowWithWebAuthnMethod struct {
+	CsrfToken                   *string         `json:"csrf_token,omitempty"`
+	Method                      *string         `json:"method,omitempty"`
+	Traits                      *jsontext.Value `json:"traits,omitempty"`
+	TransientPayload            *jsontext.Value `json:"transient_payload,omitempty"`
+	WebauthnRegister            *string         `json:"webauthn_register,omitempty"`
+	WebauthnRegisterDisplayname *string         `json:"webauthn_register_displayname,omitempty"`
+}
+
+// UpdateSettingsFlowWithLookupMethod defines model for updateSettingsFlowWithLookupMethod.
+type UpdateSettingsFlowWithLookupMethod struct {
+	CsrfToken              *string         `json:"csrf_token,omitempty"`
+	LookupSecretConfirm    *bool           `json:"lookup_secret_confirm,omitempty"`
+	LookupSecretDisable    *bool           `json:"lookup_secret_disable,omitempty"`
+	LookupSecretRegenerate *bool           `json:"lookup_secret_regenerate,omitempty"`
+	LookupSecretReveal     *bool           `json:"lookup_secret_reveal,omitempty"`
+	Method                 *string         `json:"method,omitempty"`
+	TransientPayload       *jsontext.Value `json:"transient_payload,omitempty"`
+}
+
+// UpdateSettingsFlowWithOidcMethod defines model for updateSettingsFlowWithOidcMethod.
+type UpdateSettingsFlowWithOidcMethod struct {
+	Flow               *string         `json:"flow,omitempty"`
+	Link               *string         `json:"link,omitempty"`
+	Method             *string         `json:"method,omitempty"`
+	Traits             *jsontext.Value `json:"traits,omitempty"`
+	TransientPayload   *jsontext.Value `json:"transient_payload,omitempty"`
+	Unlink             *string         `json:"unlink,omitempty"`
+	UpstreamParameters *jsontext.Value `json:"upstream_parameters,omitempty"`
+}
+
+// UpdateSettingsFlowWithPasskeyMethod defines model for updateSettingsFlowWithPasskeyMethod.
+type UpdateSettingsFlowWithPasskeyMethod struct {
+	CsrfToken               *string `json:"csrf_token,omitempty"`
+	Method                  *string `json:"method,omitempty"`
+	PasskeyRemove           *string `json:"passkey_remove,omitempty"`
+	PasskeySettingsRegister *string `json:"passkey_settings_register,omitempty"`
+}
+
+// UpdateSettingsFlowWithPasswordMethod defines model for updateSettingsFlowWithPasswordMethod.
+type UpdateSettingsFlowWithPasswordMethod struct {
+	CsrfToken        *string         `json:"csrf_token,omitempty"`
+	Method           *string         `json:"method,omitempty"`
+	Password         *string         `json:"password,omitempty"`
+	TransientPayload *jsontext.Value `json:"transient_payload,omitempty"`
+}
+
+// UpdateSettingsFlowWithProfileMethod defines model for updateSettingsFlowWithProfileMethod.
+type UpdateSettingsFlowWithProfileMethod struct {
+	CsrfToken        *string         `json:"csrf_token,omitempty"`
+	Method           *string         `json:"method,omitempty"`
+	Traits           *jsontext.Value `json:"traits,omitempty"`
+	TransientPayload *jsontext.Value `json:"transient_payload,omitempty"`
+}
+
+// UpdateSettingsFlowWithSamlMethod defines model for updateSettingsFlowWithSamlMethod.
+type UpdateSettingsFlowWithSamlMethod struct {
+	CsrfToken        *string         `json:"csrf_token,omitempty"`
+	Flow             *string         `json:"flow,omitempty"`
+	Link             *string         `json:"link,omitempty"`
+	Method           *string         `json:"method,omitempty"`
+	Traits           *jsontext.Value `json:"traits,omitempty"`
+	TransientPayload *jsontext.Value `json:"transient_payload,omitempty"`
+	Unlink           *string         `json:"unlink,omitempty"`
+}
+
+// UpdateSettingsFlowWithTotpMethod defines model for updateSettingsFlowWithTotpMethod.
+type UpdateSettingsFlowWithTotpMethod struct {
+	CsrfToken        *string         `json:"csrf_token,omitempty"`
+	Method           *string         `json:"method,omitempty"`
+	TotpCode         *string         `json:"totp_code,omitempty"`
+	TotpUnlink       *bool           `json:"totp_unlink,omitempty"`
+	TransientPayload *jsontext.Value `json:"transient_payload,omitempty"`
+}
+
+// UpdateSettingsFlowWithWebAuthnMethod defines model for updateSettingsFlowWithWebAuthnMethod.
+type UpdateSettingsFlowWithWebAuthnMethod struct {
+	CsrfToken                   *string         `json:"csrf_token,omitempty"`
+	Method                      *string         `json:"method,omitempty"`
+	TransientPayload            *jsontext.Value `json:"transient_payload,omitempty"`
+	WebauthnRegister            *string         `json:"webauthn_register,omitempty"`
+	WebauthnRegisterDisplayname *string         `json:"webauthn_register_displayname,omitempty"`
+	WebauthnRemove              *string         `json:"webauthn_remove,omitempty"`
+}
+
+// UpdateVerificationFlowWithCodeMethod defines model for updateVerificationFlowWithCodeMethod.
+type UpdateVerificationFlowWithCodeMethod struct {
+	Code             *string                                     `json:"code,omitempty"`
+	CsrfToken        *string                                     `json:"csrf_token,omitempty"`
+	Email            *string                                     `json:"email,omitempty"`
+	Method           *UpdateVerificationFlowWithCodeMethodMethod `json:"method,omitempty"`
+	TransientPayload *jsontext.Value                             `json:"transient_payload,omitempty"`
+}
+
+// UpdateVerificationFlowWithCodeMethodMethod defines model for UpdateVerificationFlowWithCodeMethod.Method.
+type UpdateVerificationFlowWithCodeMethodMethod string
+
+// UpdateVerificationFlowWithLinkMethod defines model for updateVerificationFlowWithLinkMethod.
+type UpdateVerificationFlowWithLinkMethod struct {
+	CsrfToken        *string                                     `json:"csrf_token,omitempty"`
+	Email            *string                                     `json:"email,omitempty"`
+	Method           *UpdateVerificationFlowWithLinkMethodMethod `json:"method,omitempty"`
+	TransientPayload *jsontext.Value                             `json:"transient_payload,omitempty"`
+}
+
+// UpdateVerificationFlowWithLinkMethodMethod defines model for UpdateVerificationFlowWithLinkMethod.Method.
+type UpdateVerificationFlowWithLinkMethodMethod string
 
 // VerifiableIdentityAddress defines model for verifiableIdentityAddress.
 type VerifiableIdentityAddress struct {

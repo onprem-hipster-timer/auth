@@ -6,6 +6,13 @@ output: kratosapi.gen.go
 output-options:
   # api.json에는 경로가 없으므로 경로에서 참조하지 않는 스키마도 생성한다
   skip-prune: true
+  # 제출 본문의 oneOf 스키마는 생성하지 않는다. method마다 고르는 스키마는 생성한다
+  exclude-schemas:
+    - updateLoginFlowBody
+    - updateRegistrationFlowBody
+    - updateSettingsFlowBody
+    - updateVerificationFlowBody
+    - updateRecoveryFlowBody
   # format: uuid는 표준 라이브러리 밖의 타입 대신 string으로 둔다
   type-mapping:
     string:

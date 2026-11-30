@@ -90,16 +90,16 @@ const sampleStripped = `{
 
 func TestStrip(t *testing.T) {
 	t.Run("고른 스키마와 참조만 남기고 스키마의 description과 title을 뺀다", func(t *testing.T) {
-		out, err := strip([]byte(sampleSpec), []string{"root"})
+		out, err := strip([]byte(sampleSpec), []string{"root"}, nil)
 		require.NoError(t, err)
 		assert.Equal(t, sampleStripped, string(out))
 	})
 	t.Run("없는 스키마를 고르면 오류다", func(t *testing.T) {
-		_, err := strip([]byte(sampleSpec), []string{"missing"})
+		_, err := strip([]byte(sampleSpec), []string{"missing"}, nil)
 		assert.Error(t, err)
 	})
 	t.Run("만든 명세를 다시 넣으면 같은 명세가 나온다", func(t *testing.T) {
-		out, err := strip([]byte(sampleStripped), []string{"root"})
+		out, err := strip([]byte(sampleStripped), []string{"root"}, nil)
 		require.NoError(t, err)
 		assert.Equal(t, sampleStripped, string(out))
 	})
@@ -121,9 +121,54 @@ func TestCommittedSpecs(t *testing.T) {
 				names = append(names, name)
 			}
 			slices.Sort(names)
-			out, err := strip(committed, names)
+			out, err := strip(committed, names, nil)
 			require.NoError(t, err)
 			assert.Equal(t, string(committed), string(out), "go run ./cmd/apispec로 다시 만든다(generate.go)")
 		})
 	}
+}
+
+const sampleSubmitSpec = `{
+  "openapi": "3.0.3",
+  "info": {"title": "API", "version": "v1"},
+  "components": {"schemas": {
+    "body": {"oneOf": [{"$ref": "#/components/schemas/withPassword"}], "discriminator": {"propertyName": "method"}},
+    "withPassword": {
+      "type": "object", "required": ["method", "password"],
+      "properties": {
+        "method": {"type": "string"},
+        "traits": {"type": "object"},
+        "nested": {"type": "object", "properties": {"a": {"type": "string"}}}
+      }
+    },
+    "other": {"type": "object", "required": ["x"], "properties": {"x": {"type": "object"}}}
+  }}
+}`
+
+func TestStripSubmit(t *testing.T) {
+	out, err := strip([]byte(sampleSubmitSpec), []string{"body", "other"}, []string{"body"})
+	require.NoError(t, err)
+	var doc struct {
+		Components struct {
+			Schemas map[string]map[string]any `json:"schemas"`
+		} `json:"components"`
+	}
+	require.NoError(t, json.Unmarshal(out, &doc))
+	schemas := doc.Components.Schemas
+	t.Run("제출 본문 oneOf가 고르는 스키마는 required를 빼고 하위 속성이 없는 객체 속성만 jsontext.Value로 생성하게 한다", func(t *testing.T) {
+		password := schemas["withPassword"]
+		assert.NotContains(t, password, "required")
+		props := password["properties"].(map[string]any)
+		assert.Equal(t, "jsontext.Value", props["traits"].(map[string]any)["x-go-type"])
+		assert.Equal(t, map[string]any{"path": "encoding/json/jsontext"}, props["traits"].(map[string]any)["x-go-type-import"])
+		assert.NotContains(t, props["nested"], "x-go-type")
+		assert.NotContains(t, props["method"], "x-go-type")
+	})
+	t.Run("제출 본문이 고르지 않는 스키마는 바꾸지 않는다", func(t *testing.T) {
+		assert.Equal(t, []any{"x"}, schemas["other"]["required"])
+	})
+	t.Run("-schemas로 고르지 않은 제출 본문은 오류다", func(t *testing.T) {
+		_, err := strip([]byte(sampleSubmitSpec), []string{"other"}, []string{"body"})
+		assert.Error(t, err)
+	})
 }
