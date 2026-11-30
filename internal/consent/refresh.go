@@ -9,6 +9,8 @@ import (
 	"mime"
 	"net/http"
 	"time"
+
+	"github.com/onprem-hipster-timer/auth/internal/apierror"
 )
 
 // RefreshTimeout은 리프레시 토큰 훅 요청 하나를 처리하며 Kratos를 호출하는 시간의 상한이다. Hydra는 훅이 5xx로 답하거나 연결할
@@ -24,20 +26,20 @@ func (h *handler) refresh(w http.ResponseWriter, r *http.Request) {
 	media, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBodyBytes))
 	if media != "application/json" || err != nil || json.Unmarshal(data, &body) != nil || body.Subject == "" {
-		writeJSON(w, http.StatusBadRequest, invalidBodyJSON)
+		writeRefusal(w, apierror.InvalidRequestBody.Response())
 		return
 	}
 	claims, err := h.service.Refresh(ctx, body.Subject)
 	switch {
 	case errors.Is(err, ErrIdentityNotFound):
-		writeJSON(w, http.StatusForbidden, identityNotFoundJSON)
+		writeRefusal(w, apierror.IdentityNotFound.Response())
 		return
 	case errors.Is(err, ErrIdentityInactive):
-		writeJSON(w, http.StatusForbidden, identityInactiveJSON)
+		writeRefusal(w, apierror.IdentityInactive.Response())
 		return
 	case err != nil:
 		log.Printf("토큰 갱신의 identity를 읽을 수 없음: %v", err)
-		writeJSON(w, http.StatusBadGateway, unavailableJSON)
+		writeRefusal(w, apierror.Unavailable.Response())
 		return
 	}
 	var out refreshResponse

@@ -36,6 +36,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/onprem-hipster-timer/auth/internal/apierror"
 	"github.com/onprem-hipster-timer/auth/internal/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/hydra"
 	"github.com/onprem-hipster-timer/auth/internal/kratosadmin"
@@ -141,7 +142,7 @@ func (h *handler) decide(w http.ResponseWriter, r *http.Request) {
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBodyBytes))
 	if media != "application/json" || err != nil || json.Unmarshal(data, &body) != nil ||
 		body.Challenge == "" || body.Accept == nil {
-		writeJSON(w, http.StatusBadRequest, invalidBodyJSON)
+		writeRefusal(w, apierror.InvalidRequestBody.Response())
 		return
 	}
 	redirect, err := h.service.Decide(ctx, session(r), body.Challenge, *body.Accept)
@@ -184,39 +185,29 @@ func session(r *http.Request) Session {
 	return Session{Token: r.Header.Get("X-Session-Token"), Cookie: r.Header.Get("Cookie")}
 }
 
-// 응답 본문.
-const (
-	invalidBodyJSON = `{"error":{"id":"invalid_request_body","code":400,"status":"Bad Request",` +
-		`"reason":"요청 본문을 읽을 수 없습니다."}}`
-	forbiddenJSON = `{"error":{"id":"consent_forbidden","code":403,"status":"Forbidden",` +
-		`"reason":"이 세션으로는 승인 요청을 처리할 수 없습니다."}}`
-	invalidChallengeJSON = `{"error":{"id":"invalid_consent_challenge","code":%d,"status":"%s",` +
-		`"reason":"승인 요청을 찾을 수 없습니다."}}`
-	unavailableJSON      = `{"detail":"Authentication service unavailable"}`
-	identityNotFoundJSON = `{"error":{"id":"identity_not_found","code":403,"status":"Forbidden",` +
-		`"reason":"토큰의 subject인 identity가 없습니다."}}`
-	identityInactiveJSON = `{"error":{"id":"identity_inactive","code":403,"status":"Forbidden",` +
-		`"reason":"토큰의 subject인 identity가 비활성 상태입니다."}}`
-)
-
 // writeError는 err에 맞는 JSON 오류로 응답한다. ErrForbidden은 403, errUpstream이 아닌 4xx hydra.StatusError는 그 상태의
 // invalid_consent_challenge, 그 밖에는 502다.
 func writeError(w http.ResponseWriter, err error) {
 	var status hydra.StatusError
 	switch {
 	case errors.Is(err, ErrForbidden):
-		writeJSON(w, http.StatusForbidden, forbiddenJSON)
+		writeRefusal(w, apierror.ConsentForbidden.Response())
 	case !errors.Is(err, errUpstream) && errors.As(err, &status) && status < http.StatusInternalServerError:
 		writeInvalidChallenge(w, int(status))
 	default:
 		log.Printf("승인 요청을 처리할 수 없음: %v", err)
-		writeJSON(w, http.StatusBadGateway, unavailableJSON)
+		writeRefusal(w, apierror.Unavailable.Response())
 	}
 }
 
 // writeInvalidChallenge는 status의 invalid_consent_challenge로 응답한다.
 func writeInvalidChallenge(w http.ResponseWriter, status int) {
-	writeJSON(w, status, fmt.Sprintf(invalidChallengeJSON, status, http.StatusText(status)))
+	writeRefusal(w, apierror.InvalidConsentChallenge(status).Response())
+}
+
+// writeRefusal은 resp의 상태와 본문으로 응답한다.
+func writeRefusal(w http.ResponseWriter, resp apierror.Response) {
+	writeJSON(w, resp.Status, resp.Body)
 }
 
 func writeJSON(w http.ResponseWriter, status int, body string) {
