@@ -115,3 +115,20 @@ func assertFieldsMatch(t *testing.T, typ reflect.Type, schema apiSchema) {
 	slices.Sort(want)
 	assert.Equal(t, want, fields)
 }
+
+func TestSubmitMethods(t *testing.T) {
+	t.Run("method와 필드를 이름 순으로, 필드의 JSON 형식과 함께 돌려준다", func(t *testing.T) {
+		got := SubmitMethods(layout.SettingsSubmitPath)
+		var methods []string
+		for _, m := range got {
+			methods = append(methods, m.Method)
+		}
+		require.Equal(t, []string{"lookup_secret", "oidc", "passkey", "password", "profile", "saml", "totp", "webauthn"}, methods)
+		require.Equal(t, []SubmitField{
+			{"csrf_token", "문자열"}, {"method", "문자열"}, {"totp_code", "문자열"}, {"totp_unlink", "불리언"}, {"transient_payload", "객체"},
+		}, got[6].Fields)
+	})
+	t.Run("제출 경로가 아니면 빈 목록이다", func(t *testing.T) {
+		require.Empty(t, SubmitMethods("/self-service/login/api"))
+	})
+}

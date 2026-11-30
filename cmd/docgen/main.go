@@ -87,6 +87,7 @@ func render(root fs.FS) (map[string][]byte, error) {
 	}
 	out["kratos-extra.md"] = []byte(header + extra)
 	out["checks-flow.md"] = []byte(header + checksFlow(policy.CheckSteps))
+	out["submit-fields.md"] = []byte(header + submitFields())
 	return out, nil
 }
 
@@ -195,6 +196,43 @@ func submitPaths() [][]string {
 		{"계정 복구", code(layout.RecoverySubmitPath)},
 		{"설정 변경", code(layout.SettingsSubmitPath)},
 	}
+}
+
+// submitFlows는 제출 경로와 문서의 플로우 이름, submit-fields.md의 구역 표시 이름이다.
+var submitFlows = []struct{ path, name, marker string }{
+	{layout.LoginSubmitPath, "로그인", "login"},
+	{layout.RegistrationSubmitPath, "회원 가입", "registration"},
+	{layout.SettingsSubmitPath, "설정 변경", "settings"},
+	{layout.VerificationSubmitPath, "이메일 인증", "verification"},
+	{layout.RecoverySubmitPath, "계정 복구", "recovery"},
+}
+
+// submitFields는 플로우마다 method와 그 method가 받는 최상위 필드(policy.SubmitMethods)의 표다. 표마다
+// <!-- submit-fields:<구역>:start -->와 end 표시로 감싸 따로 포함할 수 있다. 문자열이 아닌 필드는 형식을 붙인다.
+func submitFields() string {
+	var b strings.Builder
+	for i, flow := range submitFlows {
+		if i > 0 {
+			b.WriteString("\n")
+		}
+		rows := [][]string{{"method", "필드"}}
+		for _, m := range policy.SubmitMethods(flow.path) {
+			fields := make([]string, 0, len(m.Fields))
+			for _, f := range m.Fields {
+				field := code(f.Name)
+				if f.Kind != "문자열" {
+					field += "(" + f.Kind + ")"
+				}
+				fields = append(fields, field)
+			}
+			rows = append(rows, []string{code(m.Method), strings.Join(fields, ", ")})
+		}
+		b.WriteString("<!-- " + flow.name + " " + flow.path + " -->\n")
+		b.WriteString("<!-- submit-fields:" + flow.marker + ":start -->\n\n")
+		b.WriteString(table(rows))
+		b.WriteString("\n<!-- submit-fields:" + flow.marker + ":end -->\n")
+	}
+	return b.String()
 }
 
 func env() [][]string {

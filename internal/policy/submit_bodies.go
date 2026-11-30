@@ -3,6 +3,7 @@ package policy
 import (
 	"encoding/json/jsontext"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/onprem-hipster-timer/auth/internal/kratosapi"
@@ -110,4 +111,30 @@ func (b *submitBody) field(name string) (canonical string, ok bool) {
 		}
 	}
 	return "", false
+}
+
+// SubmitMethod는 제출 경로가 받는 method 하나와 그 method가 정의한 최상위 필드다.
+type SubmitMethod struct {
+	Method string
+	Fields []SubmitField
+}
+
+// SubmitField는 최상위 필드 하나다. Kind는 JSON 값의 형식(문자열, 불리언, 객체)이다.
+type SubmitField struct {
+	Name, Kind string
+}
+
+// SubmitMethods는 제출 경로 submitPath(layout의 *SubmitPath)가 받는 method와 필드다. method와 필드는 이름 순이다.
+func SubmitMethods(submitPath string) []SubmitMethod {
+	var out []SubmitMethod
+	for method, body := range submitBodies[submitPath] {
+		m := SubmitMethod{Method: method}
+		for name := range body.fields {
+			m.Fields = append(m.Fields, SubmitField{Name: name, Kind: body.want(name)})
+		}
+		slices.SortFunc(m.Fields, func(a, b SubmitField) int { return strings.Compare(a.Name, b.Name) })
+		out = append(out, m)
+	}
+	slices.SortFunc(out, func(a, b SubmitMethod) int { return strings.Compare(a.Method, b.Method) })
+	return out
 }
