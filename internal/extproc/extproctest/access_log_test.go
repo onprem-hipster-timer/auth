@@ -12,6 +12,7 @@ import (
 
 	extprocconfigv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
+	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
@@ -40,9 +41,7 @@ func (b *syncBuffer) lines(t *testing.T) []map[string]any {
 			continue
 		}
 		var m map[string]any
-		if err := json.Unmarshal([]byte(line), &m); err != nil {
-			t.Fatalf("기록을 읽을 수 없음: %v: %s", err, line)
-		}
+		require.NoError(t, json.Unmarshal([]byte(line), &m), "기록을 읽을 수 없음: %s", line)
 		lines = append(lines, m)
 	}
 	return lines
@@ -65,9 +64,7 @@ func answer(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, meth
 	t.Helper()
 	resp := exchange(t, stream, fromIP(method, path, formType, "203.0.113.9", true))
 	mode := resp.GetModeOverride()
-	if resp.GetRequestHeaders() == nil {
-		t.Fatalf("넘기지 않음: %v", resp)
-	}
+	require.NotNil(t, resp.GetRequestHeaders(), "넘기지 않음: %v", resp)
 	if mode.GetResponseHeaderMode() != extprocconfigv3.ProcessingMode_SEND {
 		return nil
 	}
@@ -83,18 +80,13 @@ func recordKeys(t *testing.T, raw string) []string {
 	t.Helper()
 	var keys []string
 	dec := jsontext.NewDecoder(strings.NewReader(raw))
-	if _, err := dec.ReadToken(); err != nil {
-		t.Fatal(err)
-	}
+	_, err := dec.ReadToken()
+	require.NoError(t, err)
 	for dec.PeekKind() != '}' {
 		key, err := dec.ReadToken()
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		keys = append(keys, key.String())
-		if err := dec.SkipValue(); err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, dec.SkipValue())
 	}
 	return keys
 }
@@ -111,21 +103,19 @@ func TestProcessAccessRecordLogged(t *testing.T) {
 			out := &syncBuffer{}
 			stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, AccessLog: out, ClientIPHeader: testClientIPHeader})()
 			resp := answer(t, stream, "POST", l.path, "200", l.body)
-			if resp.GetResponseBody() == nil || resp.GetResponseBody().GetResponse() != nil {
-				t.Fatalf("응답을 바꿈: %v", resp)
-			}
+			require.NotNil(t, resp.GetResponseBody(), "응답을 바꿈: %v", resp)
+			require.Nil(t, resp.GetResponseBody().GetResponse(), "응답을 바꿈: %v", resp)
 			lines := out.lines(t)
-			if len(lines) != 1 || lines[0]["audit"] != "account_access" || lines[0]["event"] != l.event ||
-				lines[0]["identity_id"] != l.identityID || lines[0]["ip"] != "203.0.113.9" || lines[0]["at"] == nil {
-				t.Fatalf("기록: %v", lines)
-			}
+			require.Len(t, lines, 1, "기록 %v", lines)
+			require.Equal(t, "account_access", lines[0]["audit"])
+			require.Equal(t, l.event, lines[0]["event"])
+			require.Equal(t, l.identityID, lines[0]["identity_id"])
+			require.Equal(t, "203.0.113.9", lines[0]["ip"])
+			require.NotNil(t, lines[0]["at"], "기록 %v", lines)
 			raw := out.buf.String()
-			if strings.Contains(raw, "example.com") || strings.Contains(raw, "ory_st_secret") {
-				t.Fatalf("기록에 다른 값이 있음: %s", raw)
-			}
-			if keys := recordKeys(t, raw); strings.Join(keys, ",") != "audit,event,identity_id,ip,at" {
-				t.Fatalf("키 순서: %v", keys)
-			}
+			require.NotContains(t, raw, "example.com")
+			require.NotContains(t, raw, "ory_st_secret")
+			require.Equal(t, "audit,event,identity_id,ip,at", strings.Join(recordKeys(t, raw), ","), "키 순서")
 		})
 	}
 }
@@ -146,12 +136,11 @@ func TestProcessAccessRecordNotLogged(t *testing.T) {
 		t.Run(n.name+" 응답은 기록을 남기지 않고 본문을 바꾸지 않는다", func(t *testing.T) {
 			out := &syncBuffer{}
 			stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, AccessLog: out, ClientIPHeader: testClientIPHeader})()
-			if resp := answer(t, stream, n.method, n.path, n.status, n.body); resp != nil && (resp.GetResponseBody() == nil || resp.GetResponseBody().GetResponse() != nil) {
-				t.Fatalf("응답을 바꿈: %v", resp)
+			if resp := answer(t, stream, n.method, n.path, n.status, n.body); resp != nil {
+				require.NotNil(t, resp.GetResponseBody(), "응답을 바꿈: %v", resp)
+				require.Nil(t, resp.GetResponseBody().GetResponse(), "응답을 바꿈: %v", resp)
 			}
-			if lines := out.lines(t); len(lines) != 0 {
-				t.Fatalf("기록: %v", lines)
-			}
+			require.Empty(t, out.lines(t))
 		})
 	}
 	t.Run("버퍼 한도를 넘어 일부만 온 200 로그인 응답 본문은 기록을 남기지 않고 바꾸지 않는다", func(t *testing.T) {
@@ -160,9 +149,9 @@ func TestProcessAccessRecordNotLogged(t *testing.T) {
 		exchange(t, stream, fromIP("POST", "/identity/self-service/login?flow=a", formType, "203.0.113.9", true))
 		exchange(t, stream, responseHeaders("200"))
 		resp := exchange(t, stream, responseBody(loginResponse, false))
-		if resp.GetResponseBody() == nil || resp.GetResponseBody().GetResponse() != nil || len(out.lines(t)) != 0 {
-			t.Fatalf("응답 %v, 기록 %v", resp, out.lines(t))
-		}
+		require.NotNil(t, resp.GetResponseBody(), "응답 %v", resp)
+		require.Nil(t, resp.GetResponseBody().GetResponse(), "응답 %v", resp)
+		require.Empty(t, out.lines(t))
 	})
 }
 
@@ -177,10 +166,9 @@ func TestProcessAccessRecordMode(t *testing.T) {
 	} {
 		t.Run(c.name+" 응답 헤더를 받고 응답 본문을 버퍼 한도까지 모아 받는다", func(t *testing.T) {
 			mode := exchange(t, open(t, &fakeCourier{}), requestHeaders("POST", c.path, c.contentType, c.endOfStream)).GetModeOverride()
-			if mode.GetRequestBodyMode() != c.requestBody || mode.GetResponseHeaderMode() != extprocconfigv3.ProcessingMode_SEND ||
-				mode.GetResponseBodyMode() != extprocconfigv3.ProcessingMode_BUFFERED_PARTIAL {
-				t.Fatalf("처리 모드: %v", mode)
-			}
+			require.Equal(t, c.requestBody, mode.GetRequestBodyMode(), "처리 모드 %v", mode)
+			require.Equal(t, extprocconfigv3.ProcessingMode_SEND, mode.GetResponseHeaderMode(), "처리 모드 %v", mode)
+			require.Equal(t, extprocconfigv3.ProcessingMode_BUFFERED_PARTIAL, mode.GetResponseBodyMode(), "처리 모드 %v", mode)
 		})
 	}
 }
@@ -222,17 +210,17 @@ func TestProcessAccessRecordHandOff(t *testing.T) {
 	t.Run("로그인에 Kratos가 Set-Cookie와 함께 422 browser_location_change_required로 답하면 그 쿠키로 whoami를 물어 세션의 identity로 기록을 한 줄 남긴다", func(t *testing.T) {
 		kratos, out := &fakeWhoami{sessions: map[string]string{cookie: passwordSession}}, &syncBuffer{}
 		resp := answerWithCookies(t, newHandOffServer(t, kratos, out), "422", handOffSetCookies, handOffBody)
-		if resp.GetResponseBody() == nil || resp.GetResponseBody().GetResponse() != nil {
-			t.Fatalf("응답을 바꿈: %v", resp)
-		}
+		require.NotNil(t, resp.GetResponseBody(), "응답을 바꿈: %v", resp)
+		require.Nil(t, resp.GetResponseBody().GetResponse(), "응답을 바꿈: %v", resp)
 		calls := kratos.calls()
-		if len(calls) != 1 || calls[0].Header.Get("Cookie") != cookie || calls[0].Header.Values("X-Session-Token") != nil {
-			t.Fatalf("whoami 요청: %+v", calls)
-		}
+		require.Len(t, calls, 1, "whoami 요청 %+v", calls)
+		require.Equal(t, cookie, calls[0].Header.Get("Cookie"))
+		require.Nil(t, calls[0].Header.Values("X-Session-Token"))
 		lines := out.lines(t)
-		if len(lines) != 1 || lines[0]["event"] != "login" || lines[0]["identity_id"] != "identity-1" || lines[0]["ip"] != "203.0.113.9" {
-			t.Fatalf("기록: %v", lines)
-		}
+		require.Len(t, lines, 1, "기록 %v", lines)
+		require.Equal(t, "login", lines[0]["event"])
+		require.Equal(t, "identity-1", lines[0]["identity_id"])
+		require.Equal(t, "203.0.113.9", lines[0]["ip"])
 	})
 	notLogged := []struct {
 		name, status string
@@ -247,17 +235,16 @@ func TestProcessAccessRecordHandOff(t *testing.T) {
 		t.Run(n.name+" 응답은 whoami를 묻지 않고 기록을 남기지 않는다", func(t *testing.T) {
 			kratos, out := &fakeWhoami{sessions: map[string]string{cookie: passwordSession}}, &syncBuffer{}
 			answerWithCookies(t, newHandOffServer(t, kratos, out), n.status, n.setCookies, n.body)
-			if len(kratos.calls()) != 0 || len(out.lines(t)) != 0 {
-				t.Fatalf("whoami %d번, 기록 %v", len(kratos.calls()), out.lines(t))
-			}
+			require.Empty(t, kratos.calls(), "whoami 요청")
+			require.Empty(t, out.lines(t))
 		})
 	}
 	t.Run("whoami가 세션을 찾지 못하면 기록을 남기지 않고 응답을 바꾸지 않는다", func(t *testing.T) {
 		out := &syncBuffer{}
 		resp := answerWithCookies(t, newHandOffServer(t, &fakeWhoami{}, out), "422", handOffSetCookies, handOffBody)
-		if resp.GetResponseBody() == nil || resp.GetResponseBody().GetResponse() != nil || len(out.lines(t)) != 0 {
-			t.Fatalf("응답 %v, 기록 %v", resp, out.lines(t))
-		}
+		require.NotNil(t, resp.GetResponseBody(), "응답 %v", resp)
+		require.Nil(t, resp.GetResponseBody().GetResponse(), "응답 %v", resp)
+		require.Empty(t, out.lines(t))
 	})
 	t.Run("Kratos에 닿지 않으면 기록을 남기지 않고 응답을 바꾸지 않는다", func(t *testing.T) {
 		httpServer := httptest.NewServer(http.NotFoundHandler())
@@ -265,8 +252,8 @@ func TestProcessAccessRecordHandOff(t *testing.T) {
 		out := &syncBuffer{}
 		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, AccessLog: out, Rules: policy.Rules{Sessions: whoami.New(httpServer.URL)}})()
 		resp := answerWithCookies(t, stream, "422", handOffSetCookies, handOffBody)
-		if resp.GetResponseBody() == nil || resp.GetResponseBody().GetResponse() != nil || len(out.lines(t)) != 0 {
-			t.Fatalf("응답 %v, 기록 %v", resp, out.lines(t))
-		}
+		require.NotNil(t, resp.GetResponseBody(), "응답 %v", resp)
+		require.Nil(t, resp.GetResponseBody().GetResponse(), "응답 %v", resp)
+		require.Empty(t, out.lines(t))
 	})
 }

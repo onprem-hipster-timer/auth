@@ -4,6 +4,8 @@ import (
 	"os"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/onprem-hipster-timer/auth/internal/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
@@ -14,9 +16,7 @@ func clearServerEnv(t *testing.T) {
 	t.Helper()
 	for _, v := range envvar.Policy {
 		t.Setenv(v.Name, "")
-		if err := os.Unsetenv(v.Name); err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, os.Unsetenv(v.Name))
 	}
 }
 
@@ -49,9 +49,9 @@ func TestServerFromEnvError(t *testing.T) {
 			for k, v := range c.env {
 				t.Setenv(k, v)
 			}
-			if s, err := extproc.ServerFromEnv(); err == nil || err.Error() != c.want {
-				t.Fatalf("설정 %+v, 오류 %v", s, err)
-			}
+			s, err := extproc.ServerFromEnv()
+			require.Error(t, err, "설정 %+v", s)
+			require.Equal(t, c.want, err.Error())
 		})
 	}
 }
@@ -60,27 +60,27 @@ func TestServerFromEnv(t *testing.T) {
 	t.Run("변수가 없으면 요청 제한은 DefaultLimits로 켜고 게스트 규칙은 끈다", func(t *testing.T) {
 		clearServerEnv(t)
 		s, err := extproc.ServerFromEnv()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if s.Rules.Counter == nil || s.Rules.Limits != policy.DefaultLimits || s.Rules.Guest != nil || s.Courier == nil {
-			t.Fatalf("설정 %+v", s)
-		}
+		require.NoError(t, err)
+		require.NotNil(t, s.Rules.Counter, "설정 %+v", s)
+		require.Equal(t, policy.DefaultLimits, s.Rules.Limits)
+		require.Nil(t, s.Rules.Guest, "설정 %+v", s)
+		require.NotNil(t, s.Courier, "설정 %+v", s)
 	})
 	t.Run("RATE_LIMIT_ENABLED=false면 요청 제한 횟수를 읽지 않는다", func(t *testing.T) {
 		clearServerEnv(t)
 		t.Setenv(envvar.RateLimitEnabled.Name, "false")
 		t.Setenv(envvar.RateLimitPerIP.Name, "abc")
-		if s, err := extproc.ServerFromEnv(); err != nil || s.Rules.Counter != nil {
-			t.Fatalf("설정 %+v, 오류 %v", s, err)
-		}
+		s, err := extproc.ServerFromEnv()
+		require.NoError(t, err)
+		require.Nil(t, s.Rules.Counter, "설정 %+v", s)
 	})
 	t.Run("GUEST_ENABLED=true와 TURNSTILE_SECRET_KEY를 설정하면 게스트 규칙을 켠다", func(t *testing.T) {
 		clearServerEnv(t)
 		t.Setenv(envvar.GuestEnabled.Name, "true")
 		t.Setenv(envvar.TurnstileSecretKey.Name, "key")
-		if s, err := extproc.ServerFromEnv(); err != nil || s.Rules.Guest == nil || s.Rules.Guest.SchemaID != "guest" {
-			t.Fatalf("설정 %+v, 오류 %v", s, err)
-		}
+		s, err := extproc.ServerFromEnv()
+		require.NoError(t, err)
+		require.NotNil(t, s.Rules.Guest, "설정 %+v", s)
+		require.Equal(t, "guest", s.Rules.Guest.SchemaID)
 	})
 }

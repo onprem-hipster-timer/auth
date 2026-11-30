@@ -13,6 +13,7 @@ import (
 	corev3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	extprocconfigv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
+	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/test/bufconn"
@@ -65,9 +66,7 @@ func streams(t *testing.T, server *extproc.Server) func() extprocv3.ExternalProc
 	return func() extprocv3.ExternalProcessor_ProcessClient {
 		t.Helper()
 		stream, err := extprocv3.NewExternalProcessorClient(conn).Process(t.Context())
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		return stream
 	}
 }
@@ -82,9 +81,7 @@ func dial(t *testing.T, server *extproc.Server) *grpc.ClientConn {
 	conn, err := grpc.NewClient("passthrough:///bufnet",
 		grpc.WithContextDialer(func(context.Context, string) (net.Conn, error) { return lis.Dial() }),
 		grpc.WithTransportCredentials(insecure.NewCredentials()))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	t.Cleanup(func() { _ = conn.Close() })
 	return conn
 }
@@ -120,13 +117,9 @@ func responseHeaders(status string) *extprocv3.ProcessingRequest {
 
 func exchange(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, req *extprocv3.ProcessingRequest) *extprocv3.ProcessingResponse {
 	t.Helper()
-	if err := stream.Send(req); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, stream.Send(req))
 	resp, err := stream.Recv()
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	return resp
 }
 
@@ -134,13 +127,12 @@ func exchange(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, re
 func assertResponse(t *testing.T, resp *extprocv3.ProcessingResponse, want policy.Response) {
 	t.Helper()
 	immediate := resp.GetImmediateResponse()
-	if int(immediate.GetStatus().GetCode()) != want.Status || string(immediate.GetBody()) != want.Body {
-		t.Fatalf("%d %s로 응답하지 않음: %v", want.Status, want.Body, resp)
-	}
+	require.Equal(t, want.Status, int(immediate.GetStatus().GetCode()), "응답 %v", resp)
+	require.Equal(t, want.Body, string(immediate.GetBody()), "응답 %v", resp)
 	set := immediate.GetHeaders().GetSetHeaders()
-	if len(set) != 1 || set[0].GetHeader().GetKey() != "content-type" || string(set[0].GetHeader().GetRawValue()) != "application/json" {
-		t.Fatalf("헤더가 다름: %v", set)
-	}
+	require.Len(t, set, 1, "헤더 %v", set)
+	require.Equal(t, "content-type", set[0].GetHeader().GetKey())
+	require.Equal(t, "application/json", string(set[0].GetHeader().GetRawValue()))
 }
 
 func assertUnreadableBody(t *testing.T, resp *extprocv3.ProcessingResponse) {
@@ -159,9 +151,7 @@ func assertInvalidIdentifier(t *testing.T, resp *extprocv3.ProcessingResponse) {
 func submitBody(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, method, path, contentType, body string) *extprocv3.ProcessingResponse {
 	t.Helper()
 	resp := exchange(t, stream, requestHeaders(method, path, contentType, false))
-	if resp.GetModeOverride().GetRequestBodyMode() != extprocconfigv3.ProcessingMode_BUFFERED {
-		t.Fatalf("본문을 모아 받지 않음: %v", resp)
-	}
+	require.Equal(t, extprocconfigv3.ProcessingMode_BUFFERED, resp.GetModeOverride().GetRequestBodyMode(), "본문을 모아 받지 않음: %v", resp)
 	return exchange(t, stream, requestBody(body))
 }
 
@@ -211,9 +201,7 @@ func jsonString(s string) string {
 
 func assertForwarded(t *testing.T, resp *extprocv3.ProcessingResponse) {
 	t.Helper()
-	if resp.GetRequestBody() == nil {
-		t.Fatalf("넘기지 않음: %v", resp)
-	}
+	require.NotNil(t, resp.GetRequestBody(), "넘기지 않음: %v", resp)
 }
 
 // submitWith는 extra 헤더(이름, 값 쌍)를 붙여 203.0.113.1에서 제출 하나를 보내고 그 답을 돌려준다.

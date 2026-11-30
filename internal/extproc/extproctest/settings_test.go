@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
+	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
@@ -62,16 +63,13 @@ func assertRefusedBeforeWhoami(t *testing.T, sessions map[string]string, token, 
 	t.Helper()
 	kratos := &fakeWhoami{sessions: sessions}
 	assertForbidden(t, settingsSubmit(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, token, body))
-	if n := len(kratos.calls()); n != 0 {
-		t.Fatalf("whoami %d번", n)
-	}
+	require.Empty(t, kratos.calls(), "whoami 요청")
 }
 
 func assertPassed(t *testing.T, resp *extprocv3.ProcessingResponse) {
 	t.Helper()
-	if resp.GetRequestBody() == nil || resp.GetRequestBody().GetResponse().GetBodyMutation() != nil {
-		t.Fatalf("넘기지 않음: %v", resp)
-	}
+	require.NotNil(t, resp.GetRequestBody(), "넘기지 않음: %v", resp)
+	require.Nil(t, resp.GetRequestBody().GetResponse().GetBodyMutation(), "넘기지 않음: %v", resp)
 }
 
 const settingsPath = "/identity/self-service/settings?flow=a"
@@ -81,10 +79,12 @@ func TestProcessSettingsMethod(t *testing.T) {
 		kratos := &fakeWhoami{sessions: map[string]string{"st": recoverySession}}
 		assertPassed(t, settingsSubmit(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, "st", passwordChange))
 		calls := kratos.calls()
-		if len(calls) != 1 || calls[0].Method != "GET" || calls[0].URL.Path != "/sessions/whoami" ||
-			calls[0].Header.Get("X-Session-Token") != "st" || calls[0].Header.Get("Accept") != "application/json" || calls[0].Header.Get("Authorization") != "" {
-			t.Fatalf("whoami 요청: %+v", calls)
-		}
+		require.Len(t, calls, 1, "whoami 요청 %+v", calls)
+		require.Equal(t, "GET", calls[0].Method)
+		require.Equal(t, "/sessions/whoami", calls[0].URL.Path)
+		require.Equal(t, "st", calls[0].Header.Get("X-Session-Token"))
+		require.Equal(t, "application/json", calls[0].Header.Get("Accept"))
+		require.Empty(t, calls[0].Header.Get("Authorization"))
 	})
 	t.Run("메일 복구 세션의 폼 비밀번호 변경은 넘긴다", func(t *testing.T) {
 		kratos := &fakeWhoami{sessions: map[string]string{"st": recoverySession}}
@@ -125,9 +125,7 @@ func TestProcessSettingsToken(t *testing.T) {
 		stream := newSettingsServer(t, kratos, nil)()
 		exchange(t, stream, requestHeaders("POST", settingsPath, jsonType, false))
 		assertForbidden(t, exchange(t, stream, requestBody(passwordChange)))
-		if n := len(kratos.calls()); n != 0 {
-			t.Fatalf("whoami %d번", n)
-		}
+		require.Empty(t, kratos.calls(), "whoami 요청")
 	})
 }
 
@@ -137,9 +135,9 @@ func TestProcessSettingsCookie(t *testing.T) {
 		kratos := &fakeWhoami{sessions: map[string]string{cookie: recoverySession}}
 		assertPassed(t, submitWith(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, passwordChange, "cookie", cookie))
 		calls := kratos.calls()
-		if len(calls) != 1 || calls[0].Header.Get("Cookie") != cookie || calls[0].Header.Values("X-Session-Token") != nil {
-			t.Fatalf("whoami 요청: %+v", calls)
-		}
+		require.Len(t, calls, 1, "whoami 요청 %+v", calls)
+		require.Equal(t, cookie, calls[0].Header.Get("Cookie"))
+		require.Nil(t, calls[0].Header.Values("X-Session-Token"))
 	})
 	t.Run("Cookie만 있는 비밀번호 로그인 세션의 비밀번호 변경은 403 settings_require_email_recovery로 답한다", func(t *testing.T) {
 		kratos := &fakeWhoami{sessions: map[string]string{cookie: passwordSession}}
@@ -150,16 +148,14 @@ func TestProcessSettingsCookie(t *testing.T) {
 		assertPassed(t, submitWith(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, passwordChange,
 			"x-session-token", "st", "cookie", cookie))
 		calls := kratos.calls()
-		if len(calls) != 1 || calls[0].Header.Get("Cookie") != cookie || calls[0].Header.Get("X-Session-Token") != "st" {
-			t.Fatalf("whoami 요청: %+v", calls)
-		}
+		require.Len(t, calls, 1, "whoami 요청 %+v", calls)
+		require.Equal(t, cookie, calls[0].Header.Get("Cookie"))
+		require.Equal(t, "st", calls[0].Header.Get("X-Session-Token"))
 	})
 	t.Run("Cookie가 빈 값이고 X-Session-Token도 없으면 whoami를 묻지 않고 403으로 답한다", func(t *testing.T) {
 		kratos := &fakeWhoami{sessions: map[string]string{"": recoverySession}}
 		assertForbidden(t, submitWith(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, passwordChange, "cookie", ""))
-		if n := len(kratos.calls()); n != 0 {
-			t.Fatalf("whoami %d번", n)
-		}
+		require.Empty(t, kratos.calls(), "whoami 요청")
 	})
 }
 
@@ -182,9 +178,7 @@ func TestProcessSettingsWhoami(t *testing.T) {
 		t.Run("whoami가 "+u.name+"으로 답하면 403으로 답한다", func(t *testing.T) {
 			kratos := &fakeWhoami{sessions: map[string]string{"st": u.body}, status: u.status}
 			assertForbidden(t, settingsSubmit(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, "st", passwordChange))
-			if n := len(kratos.calls()); n != 1 {
-				t.Fatalf("whoami %d번", n)
-			}
+			require.Len(t, kratos.calls(), 1, "whoami 요청")
 		})
 	}
 	t.Run("Kratos에 닿지 않으면 502로 답한다", func(t *testing.T) {
@@ -192,9 +186,8 @@ func TestProcessSettingsWhoami(t *testing.T) {
 		httpServer.Close()
 		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: policy.Rules{Sessions: whoami.New(httpServer.URL)}})()
 		resp := settingsSubmit(t, stream, "POST", settingsPath, jsonType, "st", passwordChange)
-		if resp.GetImmediateResponse().GetStatus().GetCode() != 502 || string(resp.GetImmediateResponse().GetBody()) != `{"detail":"Authentication service unavailable"}` {
-			t.Fatalf("응답: %v", resp)
-		}
+		require.Equal(t, 502, int(resp.GetImmediateResponse().GetStatus().GetCode()), "응답 %v", resp)
+		require.Equal(t, `{"detail":"Authentication service unavailable"}`, string(resp.GetImmediateResponse().GetBody()))
 	})
 }
 
@@ -209,13 +202,10 @@ func TestProcessSettingsRequests(t *testing.T) {
 		kratos := &fakeWhoami{}
 		stream := newSettingsServer(t, kratos, nil)
 		for _, path := range []string{"/identity/self-service/settings/api", "/identity/self-service/settings?flow=a"} {
-			if resp := exchange(t, stream(), requestHeaders("GET", path, "", true)); resp.GetRequestHeaders() == nil {
-				t.Fatalf("%s 거절함: %v", path, resp)
-			}
+			resp := exchange(t, stream(), requestHeaders("GET", path, "", true))
+			require.NotNil(t, resp.GetRequestHeaders(), "%s 거절함: %v", path, resp)
 		}
-		if n := len(kratos.calls()); n != 0 {
-			t.Fatalf("whoami %d번", n)
-		}
+		require.Empty(t, kratos.calls(), "whoami 요청")
 	})
 	t.Run("넘긴 설정 제출에 Kratos가 200으로 답하면 courier를 부른다", func(t *testing.T) {
 		kratos := &fakeWhoami{sessions: map[string]string{"st": recoverySession}}
@@ -225,9 +215,7 @@ func TestProcessSettingsRequests(t *testing.T) {
 		stream := streams(t, &extproc.Server{Courier: courier, Rules: policy.Rules{Sessions: whoami.New(httpServer.URL)}})()
 		assertPassed(t, settingsSubmit(t, stream, "POST", settingsPath, jsonType, "st", passwordChange))
 		exchange(t, stream, responseHeaders("200"))
-		if courier.count() != 1 {
-			t.Fatalf("courier 호출 %d번", courier.count())
-		}
+		require.Equal(t, 1, courier.count(), "courier 호출 횟수")
 	})
 }
 
@@ -236,17 +224,13 @@ func TestProcessSettingsRuleOrder(t *testing.T) {
 		for _, body := range []string{`{not json`, `{"method":"password","method":"profile"}`, `{"method":"password","Method":"profile"}`} {
 			kratos := &fakeWhoami{sessions: map[string]string{"st": recoverySession}}
 			assertUnreadableBody(t, settingsSubmit(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, "st", body))
-			if n := len(kratos.calls()); n != 0 {
-				t.Fatalf("%s: whoami %d번", body, n)
-			}
+			require.Empty(t, kratos.calls(), "%s: whoami 요청", body)
 		}
 	})
 	t.Run("쿼리 문자열에 flow 밖의 키가 있는 설정 제출은 whoami를 묻지 않고 400 invalid_request_body로 답한다", func(t *testing.T) {
 		kratos := &fakeWhoami{sessions: map[string]string{"st": recoverySession}}
 		assertUnreadableBody(t, settingsSubmit(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath+"&method=password", jsonType, "st", passwordChange))
-		if n := len(kratos.calls()); n != 0 {
-			t.Fatalf("whoami %d번", n)
-		}
+		require.Empty(t, kratos.calls(), "whoami 요청")
 	})
 	t.Run("IP 한도에 닿은 IP의 설정 제출도 IP로 세지 않아 넘긴다", func(t *testing.T) {
 		l, _ := newTestLimiter()
@@ -269,14 +253,12 @@ func TestProcessSettingsLimit(t *testing.T) {
 	t.Run("같은 identity의 설정 제출은 10번까지 넘기고 11번째는 한도 10의 429로 답하며 다른 identity는 넘긴다", func(t *testing.T) {
 		stream, _ := newSettingsLimitStreams(t, map[string]string{"a": recoverySession, "b": `{"identity":{"id":"identity-2"},"authentication_methods":[{"method":"code_recovery"}]}`})
 		for i := range 10 {
-			if resp := settingsSubmit(t, stream(), "POST", settingsPath, jsonType, "a", passwordChange); resp.GetRequestBody() == nil {
-				t.Fatalf("%d번째를 거절함: %v", i+1, resp)
-			}
+			resp := settingsSubmit(t, stream(), "POST", settingsPath, jsonType, "a", passwordChange)
+			require.NotNil(t, resp.GetRequestBody(), "%d번째를 거절함: %v", i+1, resp)
 		}
 		resp := settingsSubmit(t, stream(), "POST", settingsPath, jsonType, "a", passwordChange)
-		if resp.GetImmediateResponse().GetStatus().GetCode() != 429 || rateLimitLimit(resp) != "10" {
-			t.Fatalf("11번째: %v", resp)
-		}
+		require.Equal(t, 429, int(resp.GetImmediateResponse().GetStatus().GetCode()), "11번째: %v", resp)
+		require.Equal(t, "10", rateLimitLimit(resp), "11번째: %v", resp)
 		assertPassed(t, settingsSubmit(t, stream(), "POST", settingsPath, jsonType, "b", passwordChange))
 	})
 	t.Run("토큰이 달라도 같은 identity면 함께 센다", func(t *testing.T) {
@@ -288,18 +270,16 @@ func TestProcessSettingsLimit(t *testing.T) {
 		for i := range 10 {
 			assertPassed(t, settingsSubmit(t, stream(), "POST", settingsPath, jsonType, "t"+strconv.Itoa(i), passwordChange))
 		}
-		if resp := settingsSubmit(t, stream(), "POST", settingsPath, jsonType, "t10", passwordChange); resp.GetImmediateResponse().GetStatus().GetCode() != 429 {
-			t.Fatalf("11번째: %v", resp)
-		}
+		resp := settingsSubmit(t, stream(), "POST", settingsPath, jsonType, "t10", passwordChange)
+		require.Equal(t, 429, int(resp.GetImmediateResponse().GetStatus().GetCode()), "11번째: %v", resp)
 	})
 	t.Run("identity id가 없는 세션의 설정 제출은 클라이언트 IP로 10번까지 센다", func(t *testing.T) {
 		stream, _ := newSettingsLimitStreams(t, map[string]string{"st": `{"authentication_methods":[{"method":"code_recovery"}]}`})
 		for range 10 {
 			assertPassed(t, settingsSubmit(t, stream(), "POST", settingsPath, jsonType, "st", passwordChange))
 		}
-		if resp := settingsSubmit(t, stream(), "POST", settingsPath, jsonType, "st", passwordChange); resp.GetImmediateResponse().GetStatus().GetCode() != 429 {
-			t.Fatalf("11번째: %v", resp)
-		}
+		resp := settingsSubmit(t, stream(), "POST", settingsPath, jsonType, "st", passwordChange)
+		require.Equal(t, 429, int(resp.GetImmediateResponse().GetStatus().GetCode()), "11번째: %v", resp)
 	})
 }
 

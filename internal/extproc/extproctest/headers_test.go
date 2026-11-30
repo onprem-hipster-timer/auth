@@ -5,6 +5,7 @@ import (
 
 	extprocconfigv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
+	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
 )
@@ -28,18 +29,17 @@ func sentHeaders(path string) *extprocv3.ProcessingRequest {
 func TestProcessHeaders(t *testing.T) {
 	t.Run("Kratos로 가는 요청의 헤더는 클라이언트 주소 헤더까지 바꾸지 않고 넘긴다", func(t *testing.T) {
 		resp := exchange(t, open(t, &fakeCourier{}), sentHeaders("/identity/sessions/whoami"))
-		if resp.GetRequestHeaders() == nil || resp.GetRequestHeaders().GetResponse() != nil {
-			t.Fatalf("요청 헤더를 바꿈: %v", resp)
-		}
+		require.NotNil(t, resp.GetRequestHeaders(), "요청 헤더를 바꿈: %v", resp)
+		require.Nil(t, resp.GetRequestHeaders().GetResponse(), "요청 헤더를 바꿈: %v", resp)
 	})
 }
 
 func TestProcessHeadersPrefix(t *testing.T) {
 	t.Run("Hydra로 가는 요청은 헤더를 지우지 않고 넘긴다", func(t *testing.T) {
 		resp := exchange(t, open(t, &fakeCourier{}), sentHeaders("/oauth2/token"))
-		if resp.GetRequestHeaders() == nil || resp.GetRequestHeaders().GetResponse() != nil || resp.GetModeOverride() != nil {
-			t.Fatalf("Hydra 요청을 바꿈: %v", resp)
-		}
+		require.NotNil(t, resp.GetRequestHeaders(), "Hydra 요청을 바꿈: %v", resp)
+		require.Nil(t, resp.GetRequestHeaders().GetResponse(), "Hydra 요청을 바꿈: %v", resp)
+		require.Nil(t, resp.GetModeOverride(), "Hydra 요청을 바꿈: %v", resp)
 	})
 	hydraPaths := []string{
 		"/self-service/login?x=1",
@@ -53,16 +53,14 @@ func TestProcessHeadersPrefix(t *testing.T) {
 	for _, path := range hydraPaths {
 		t.Run("접두사 밖의 "+path+" POST는 깨진 본문이어도 본문을 받지 않고 헤더를 그대로 두고 넘긴다", func(t *testing.T) {
 			resp := exchange(t, open(t, &fakeCourier{}), requestHeaders("POST", path, jsonType, false))
-			if resp.GetRequestHeaders() == nil || resp.GetRequestHeaders().GetResponse() != nil || resp.GetModeOverride() != nil {
-				t.Fatalf("Hydra 요청을 바꿈: %v", resp)
-			}
+			require.NotNil(t, resp.GetRequestHeaders(), "Hydra 요청을 바꿈: %v", resp)
+			require.Nil(t, resp.GetRequestHeaders().GetResponse(), "Hydra 요청을 바꿈: %v", resp)
+			require.Nil(t, resp.GetModeOverride(), "Hydra 요청을 바꿈: %v", resp)
 		})
 	}
 	t.Run("접두사 아래의 /identity/identity/self-service/login은 Kratos 쪽 /identity/self-service/login이라 검사하지 않고 넘긴다", func(t *testing.T) {
 		resp := exchange(t, open(t, &fakeCourier{}), requestHeaders("POST", "/identity/identity/self-service/login?x=1", jsonType, true))
-		if resp.GetRequestHeaders() == nil {
-			t.Fatalf("넘기지 않음: %v", resp)
-		}
+		require.NotNil(t, resp.GetRequestHeaders(), "넘기지 않음: %v", resp)
 	})
 	t.Run("접두사 아래의 로그인 제출은 쿼리 문자열 규칙으로 거절한다", func(t *testing.T) {
 		assertUnreadableBody(t, exchange(t, open(t, &fakeCourier{}), requestHeaders("POST", "/identity/self-service/login?x=1", formType, true)))
@@ -73,9 +71,8 @@ func TestProcessHeadersPrefix(t *testing.T) {
 				":method", "POST", ":path", "/identity/self-service/registration?flow=a", "content-type", jsonType, "x-forwarded-for", "203.0.113.1",
 			)},
 		}})
-		if resp.GetModeOverride().GetRequestBodyMode() != extprocconfigv3.ProcessingMode_BUFFERED || resp.GetRequestHeaders().GetResponse() != nil {
-			t.Fatalf("응답이 다름: %v", resp)
-		}
+		require.Equal(t, extprocconfigv3.ProcessingMode_BUFFERED, resp.GetModeOverride().GetRequestBodyMode(), "응답 %v", resp)
+		require.Nil(t, resp.GetRequestHeaders().GetResponse(), "응답 %v", resp)
 	})
 }
 
@@ -87,16 +84,15 @@ func TestParseClientIPHeader(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(`"`+c.value+`"은 `+`"`+c.want+`"`+"이다", func(t *testing.T) {
-			if got, err := extproc.ParseClientIPHeader(c.value); err != nil || got != c.want {
-				t.Fatalf("%q, %v", got, err)
-			}
+			got, err := extproc.ParseClientIPHeader(c.value)
+			require.NoError(t, err)
+			require.Equal(t, c.want, got)
 		})
 	}
 	for _, value := range []string{":authority", "x client ip", "x-a,x-b"} {
 		t.Run(value+"은 오류다", func(t *testing.T) {
-			if _, err := extproc.ParseClientIPHeader(value); err == nil {
-				t.Fatal("오류가 아님")
-			}
+			_, err := extproc.ParseClientIPHeader(value)
+			require.Error(t, err)
 		})
 	}
 }

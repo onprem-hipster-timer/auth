@@ -6,6 +6,7 @@ import (
 
 	extprocconfigv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
+	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
 )
@@ -18,30 +19,24 @@ func TestProcessQuery(t *testing.T) {
 	t.Run("본문 있는 로그인 제출의 쿼리 문자열에 flow 밖의 키가 있으면 본문을 받은 뒤 400 invalid_request_body로 답한다", func(t *testing.T) {
 		stream := open(t, &fakeCourier{})
 		resp := exchange(t, stream, requestHeaders("POST", "/identity/self-service/login?flow=a&identifier=b", jsonType, false))
-		if resp.GetModeOverride().GetRequestBodyMode() != extprocconfigv3.ProcessingMode_BUFFERED {
-			t.Fatalf("본문을 모아 받지 않음: %v", resp)
-		}
+		require.Equal(t, extprocconfigv3.ProcessingMode_BUFFERED, resp.GetModeOverride().GetRequestBodyMode(), "본문을 모아 받지 않음: %v", resp)
 		assertUnreadableBody(t, exchange(t, stream, requestBody(`{"method":"password"}`)))
 	})
 	t.Run("로그인 GET에 flow만 있으면 본문도 응답도 보지 않고 넘긴다", func(t *testing.T) {
 		stream := open(t, &fakeCourier{})
 		resp := exchange(t, stream, requestHeaders("GET", "/identity/self-service/login?flow=a", "", true))
-		if resp.GetRequestHeaders() == nil {
-			t.Fatalf("넘기지 않음: %v", resp)
-		}
+		require.NotNil(t, resp.GetRequestHeaders(), "넘기지 않음: %v", resp)
 		mode := resp.GetModeOverride()
-		if mode.GetRequestBodyMode() != extprocconfigv3.ProcessingMode_NONE || mode.GetResponseHeaderMode() != extprocconfigv3.ProcessingMode_DEFAULT {
-			t.Fatalf("처리 모드가 바뀜: %v", mode)
-		}
+		require.Equal(t, extprocconfigv3.ProcessingMode_NONE, mode.GetRequestBodyMode(), "처리 모드 %v", mode)
+		require.Equal(t, extprocconfigv3.ProcessingMode_DEFAULT, mode.GetResponseHeaderMode(), "처리 모드 %v", mode)
 	})
 }
 
 // assertHeadersOnly는 resp가 요청 헤더 단계에서 본문을 받지 않고 계속 진행하는지 검사한다.
 func assertHeadersOnly(t *testing.T, resp *extprocv3.ProcessingResponse) {
 	t.Helper()
-	if resp.GetRequestHeaders() == nil || resp.GetModeOverride().GetRequestBodyMode() != extprocconfigv3.ProcessingMode_NONE {
-		t.Fatalf("응답이 다름: %v", resp)
-	}
+	require.NotNil(t, resp.GetRequestHeaders(), "응답 %v", resp)
+	require.Equal(t, extprocconfigv3.ProcessingMode_NONE, resp.GetModeOverride().GetRequestBodyMode(), "응답 %v", resp)
 }
 
 func TestProcessBodyRules(t *testing.T) {
@@ -56,9 +51,8 @@ func TestProcessBodyRules(t *testing.T) {
 		if !strings.Contains(path, "settings") { // 설정 제출은 세션도 본다(TestProcessSettings)
 			t.Run("POST "+path+"에 읽을 수 있는 본문을 보내면 본문을 바꾸지 않고 넘긴다", func(t *testing.T) {
 				resp := submitBody(t, open(t, &fakeCourier{}), "POST", path, jsonType, `{"method":"password","traits":{"email":"a@example.com"}}`)
-				if resp.GetRequestBody() == nil || resp.GetRequestBody().GetResponse().GetBodyMutation() != nil {
-					t.Fatalf("응답이 다름: %v", resp)
-				}
+				require.NotNil(t, resp.GetRequestBody(), "응답 %v", resp)
+				require.Nil(t, resp.GetRequestBody().GetResponse().GetBodyMutation(), "응답 %v", resp)
 			})
 		}
 		t.Run("GET "+path+"는 본문을 받지 않고 넘긴다", func(t *testing.T) {
@@ -87,9 +81,7 @@ func TestProcessBodyRules(t *testing.T) {
 	})
 	t.Run("인증 GET의 code에 ASCII 밖의 문자가 있어도 넘긴다", func(t *testing.T) {
 		resp := exchange(t, open(t, &fakeCourier{}), requestHeaders("GET", "/identity/self-service/verification?flow=a&code=%C3%A9", "", true))
-		if resp.GetRequestHeaders() == nil {
-			t.Fatalf("거절함: %v", resp)
-		}
+		require.NotNil(t, resp.GetRequestHeaders(), "거절함: %v", resp)
 	})
 }
 
