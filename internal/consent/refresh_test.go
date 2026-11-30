@@ -1,4 +1,4 @@
-package consenttest
+package consent_test
 
 import (
 	"io"
@@ -229,7 +229,7 @@ func TestRefreshInvalidRequest(t *testing.T) {
 
 func TestRefreshHookPath(t *testing.T) {
 	t.Run("deploy/hydra/hydra.yml은 승인 서비스의 RefreshHookPath를 리프레시 토큰 훅으로 호출한다", func(t *testing.T) {
-		hydraYML, err := os.ReadFile("../../../deploy/hydra/hydra.yml")
+		hydraYML, err := os.ReadFile("../../deploy/hydra/hydra.yml")
 		if err != nil {
 			t.Fatal(err)
 		}

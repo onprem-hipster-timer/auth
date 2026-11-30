@@ -1,4 +1,4 @@
-package consenttest
+package consent_test
 
 import (
 	"encoding/json/v2"
@@ -371,4 +371,24 @@ func TestHealth(t *testing.T) {
 			t.Fatalf("응답 %+v", resp)
 		}
 	})
+}
+
+func TestUIURLFromEnv(t *testing.T) {
+	for _, value := range []string{"", "https://app.example.com/consent?lang=ko", "http://127.0.0.1:3000/consent"} {
+		t.Run("CONSENT_UI_URL="+value+"이면 그 값을 반환한다", func(t *testing.T) {
+			t.Setenv("CONSENT_UI_URL", value)
+			if got, err := consent.UIURLFromEnv(); err != nil || got != value {
+				t.Fatalf("%q %v", got, err)
+			}
+		})
+	}
+	for _, value := range []string{"/consent", "ftp://app.example.com/consent", "https://", "app.example.com/consent"} {
+		t.Run("CONSENT_UI_URL="+value+"이면 이름과 값을 담은 오류를 반환한다", func(t *testing.T) {
+			t.Setenv("CONSENT_UI_URL", value)
+			_, err := consent.UIURLFromEnv()
+			if err == nil || err.Error() != `CONSENT_UI_URL가 http, https 주소가 아님: "`+value+`"` {
+				t.Fatalf("오류 %v", err)
+			}
+		})
+	}
 }
