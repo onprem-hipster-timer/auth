@@ -73,9 +73,12 @@ auth/
 │   ├── turnstile/        # Turnstile 토큰 확인
 │   ├── mailhook/         # 메일 제출 훅 호출
 │   ├── accesslog/        # 접근 기록 쓰기
+│   ├── whoami/           # Kratos 세션 조회
+│   ├── outbound/         # 외부 호출용 HTTP 클라이언트
 │   ├── consent/          # 승인 요청 처리, 토큰 클레임
 │   ├── envoyconfig/      # Envoy 설정 생성
 │   ├── kratosconfig/     # Kratos 추가 설정 생성
+│   ├── envvar/           # 환경 변수 이름, 기본값, 설명
 │   └── layout/           # 주소, 포트, 경로, Envoy 제한 값
 ├── deploy/               # 배포 파일
 │   ├── compose.yaml      # 컨테이너 구성
