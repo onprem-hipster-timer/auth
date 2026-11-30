@@ -13,11 +13,11 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
-	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
@@ -40,22 +40,19 @@ func newCredentialsClient(t *testing.T) (id, secret string) {
 func newHydraClient(t *testing.T, body string) (id, secret string) {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), "POST", hydraClients, strings.NewReader(body))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := client.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer func() { _ = resp.Body.Close() }()
 	var created struct {
 		ID     string `json:"client_id"`
 		Secret string `json:"client_secret"`
 	}
-	if resp.StatusCode != 201 || json.NewDecoder(resp.Body).Decode(&created) != nil || created.ID == "" || created.Secret == "" {
-		t.Fatalf("클라이언트 생성 응답 %d", resp.StatusCode)
-	}
+	require.Equal(t, 201, resp.StatusCode, "클라이언트 생성 응답")
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&created), "클라이언트 생성 응답")
+	require.NotEmpty(t, created.ID, "클라이언트 생성 응답")
+	require.NotEmpty(t, created.Secret, "클라이언트 생성 응답")
 	return created.ID, created.Secret
 }
 
@@ -116,12 +113,11 @@ func TestEnvoyWithHydra(t *testing.T) {
 	}
 	t.Run("/.well-known/openid-configuration은 Envoy 루트 주소를 issuer로, 그 아래 주소를 jwks_uri로 돌려준다", func(t *testing.T) {
 		resp := send(t, "GET", "/.well-known/openid-configuration", http.Header{}, "")
-		if resp.err != nil || resp.status != 200 || json.Unmarshal([]byte(resp.body), &config) != nil {
-			t.Fatalf("응답: %+v", resp)
-		}
-		if config.Issuer != envoyURL+"/" || config.JWKSURI != envoyURL+"/.well-known/jwks.json" {
-			t.Fatalf("issuer %q, jwks_uri %q", config.Issuer, config.JWKSURI)
-		}
+		require.NoError(t, resp.err, "응답: %+v", resp)
+		require.Equal(t, 200, resp.status, "응답: %+v", resp)
+		require.NoError(t, json.Unmarshal([]byte(resp.body), &config), "응답: %+v", resp)
+		require.Equal(t, envoyURL+"/", config.Issuer, "issuer")
+		require.Equal(t, envoyURL+"/.well-known/jwks.json", config.JWKSURI, "jwks_uri")
 	})
 
 	t.Run("jwks_uri의 경로를 Envoy로 요청하면 서명 키를 하나 이상 돌려준다", func(t *testing.T) {
@@ -131,9 +127,11 @@ func TestEnvoyWithHydra(t *testing.T) {
 				Kid string `json:"kid"`
 			} `json:"keys"`
 		}
-		if resp.err != nil || resp.status != 200 || json.Unmarshal([]byte(resp.body), &jwks) != nil || len(jwks.Keys) == 0 || jwks.Keys[0].Kid == "" {
-			t.Fatalf("응답: %+v", resp)
-		}
+		require.NoError(t, resp.err, "응답: %+v", resp)
+		require.Equal(t, 200, resp.status, "응답: %+v", resp)
+		require.NoError(t, json.Unmarshal([]byte(resp.body), &jwks), "응답: %+v", resp)
+		require.NotEmpty(t, jwks.Keys, "응답: %+v", resp)
+		require.NotEmpty(t, jwks.Keys[0].Kid, "응답: %+v", resp)
 	})
 
 	// 두 서버의 /health/ready는 같은 본문이라, 없는 경로에 답하는 404 본문으로 어느 서버인지 가린다
@@ -148,20 +146,20 @@ func TestEnvoyWithHydra(t *testing.T) {
 		t.Run(s.prefix+"/health/ready는 "+s.name+"가 200으로 답하고, 같은 접두사의 없는 경로에는 "+s.name+"의 404 본문이 온다", func(t *testing.T) {
 			ready := send(t, "GET", s.prefix+"/health/ready", http.Header{}, "")
 			missing := send(t, "GET", s.prefix+"/no-such-path", http.Header{}, "")
-			if ready.err != nil || ready.status != 200 || ready.body != `{"status":"ok"}`+"\n" {
-				t.Fatalf("health 응답: %+v", ready)
-			}
-			if missing.err != nil || missing.status != 404 || !strings.Contains(missing.body, s.notFound) {
-				t.Fatalf("없는 경로 응답: %d %s", missing.status, missing.body)
-			}
+			require.NoError(t, ready.err, "health 응답: %+v", ready)
+			require.Equal(t, 200, ready.status, "health 응답: %+v", ready)
+			require.Equal(t, `{"status":"ok"}`+"\n", ready.body, "health 응답")
+			require.NoError(t, missing.err, "없는 경로 응답: %d %s", missing.status, missing.body)
+			require.Equal(t, 404, missing.status, "없는 경로 응답: %s", missing.body)
+			require.Contains(t, missing.body, s.notFound, "없는 경로 응답")
 		})
 	}
 
 	t.Run("/identity/.well-known/openid-configuration은 Kratos에 가서 404다", func(t *testing.T) {
 		resp := send(t, "GET", "/identity/.well-known/openid-configuration", http.Header{}, "")
-		if resp.err != nil || resp.status != 404 || !strings.Contains(resp.body, "404 page not found") {
-			t.Fatalf("응답: %d %s", resp.status, resp.body)
-		}
+		require.NoError(t, resp.err, "응답: %d %s", resp.status, resp.body)
+		require.Equal(t, 404, resp.status, resp.body)
+		require.Contains(t, resp.body, "404 page not found")
 	})
 }
 
@@ -176,20 +174,17 @@ func TestEnvoyWithHydraAccessToken(t *testing.T) {
 		var token struct {
 			AccessToken string `json:"access_token"`
 		}
-		if resp.err != nil || resp.status != 200 || json.Unmarshal([]byte(resp.body), &token) != nil {
-			t.Fatalf("토큰 응답: %+v", resp)
-		}
+		require.NoError(t, resp.err, "토큰 응답: %+v", resp)
+		require.Equal(t, 200, resp.status, "토큰 응답: %+v", resp)
+		require.NoError(t, json.Unmarshal([]byte(resp.body), &token), "토큰 응답: %+v", resp)
 		issuer, keys := discovery(t)
 		var claims struct {
 			Iss      string `json:"iss"`
 			ClientID string `json:"client_id"`
 		}
-		if err := verifyRS256(token.AccessToken, keys, &claims); err != nil {
-			t.Fatal(err)
-		}
-		if claims.Iss != issuer || claims.ClientID != id {
-			t.Fatalf("iss %q(issuer %q), client_id %q(클라이언트 %q)", claims.Iss, issuer, claims.ClientID, id)
-		}
+		require.NoError(t, verifyRS256(token.AccessToken, keys, &claims))
+		require.Equal(t, issuer, claims.Iss, "iss, client_id %q(클라이언트 %q)", claims.ClientID, id)
+		require.Equal(t, id, claims.ClientID, "client_id")
 	})
 }
 
@@ -202,21 +197,17 @@ func hydraAccept(t *testing.T, kind, challenge, body string) string {
 	address := "http://127.0.0.1:" + strconv.Itoa(layout.HydraAdminPort) + "/admin/oauth2/auth/requests/" + kind + "/accept?" +
 		url.Values{kind + "_challenge": {challenge}}.Encode()
 	req, err := http.NewRequestWithContext(t.Context(), "PUT", address, strings.NewReader(body))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := client.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer func() { _ = resp.Body.Close() }()
 	var accepted struct {
 		RedirectTo string `json:"redirect_to"`
 	}
-	if resp.StatusCode != 200 || json.NewDecoder(resp.Body).Decode(&accepted) != nil || accepted.RedirectTo == "" {
-		t.Fatalf("%s 수락 응답 %d", kind, resp.StatusCode)
-	}
+	require.Equal(t, 200, resp.StatusCode, "%s 수락 응답", kind)
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&accepted), "%s 수락 응답", kind)
+	require.NotEmpty(t, accepted.RedirectTo, "%s 수락 응답", kind)
 	return accepted.RedirectTo
 }
 
@@ -224,22 +215,16 @@ func hydraAccept(t *testing.T, kind, challenge, body string) string {
 // address는 Envoy의 주소로 시작해야 한다.
 func redirectQuery(t *testing.T, browser *http.Client, address, name string) string {
 	t.Helper()
-	if !strings.HasPrefix(address, envoyURL+"/") {
-		t.Fatalf("Envoy 주소가 아님: %s", address)
-	}
+	require.True(t, strings.HasPrefix(address, envoyURL+"/"), "Envoy 주소가 아님: %s", address)
 	req, err := http.NewRequestWithContext(t.Context(), "GET", address, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	resp, err := browser.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	_ = resp.Body.Close()
 	location, err := url.Parse(resp.Header.Get("Location"))
-	if resp.StatusCode/100 != 3 || err != nil || location.Query().Get(name) == "" {
-		t.Fatalf("%s 응답 %d, Location %q", address, resp.StatusCode, resp.Header.Get("Location"))
-	}
+	require.Equal(t, 3, resp.StatusCode/100, "%s 응답 %d, Location %q", address, resp.StatusCode, resp.Header.Get("Location"))
+	require.NoError(t, err, "%s Location %q", address, resp.Header.Get("Location"))
+	require.NotEmpty(t, location.Query().Get(name), "%s Location %q", address, resp.Header.Get("Location"))
 	return location.Query().Get(name)
 }
 
@@ -250,18 +235,14 @@ func authorizationCodeToken(t *testing.T, subject string, accessToken map[string
 	id, secret := newHydraClient(t, `{"grant_types":["authorization_code"],"response_types":["code"],`+
 		`"redirect_uris":["`+hydraCallback+`"],"token_endpoint_auth_method":"client_secret_post"}`)
 	jar, err := cookiejar.New(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	browser := &http.Client{Jar: jar, CheckRedirect: client.CheckRedirect}
 	auth := envoyURL + "/oauth2/auth?" +
 		url.Values{"client_id": {id}, "response_type": {"code"}, "redirect_uri": {hydraCallback}, "state": {"state-12345678"}}.Encode()
 	login := redirectQuery(t, browser, auth, "login_challenge")
 	consent := redirectQuery(t, browser, hydraAccept(t, "login", login, `{"subject":"`+subject+`"}`), "consent_challenge")
 	session, err := json.Marshal(map[string]any{"session": map[string]any{"access_token": accessToken}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	code := redirectQuery(t, browser, hydraAccept(t, "consent", consent, string(session)), "code")
 	form := url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {hydraCallback},
 		"client_id": {id}, "client_secret": {secret}}.Encode()
@@ -269,9 +250,9 @@ func authorizationCodeToken(t *testing.T, subject string, accessToken map[string
 	var token struct {
 		AccessToken string `json:"access_token"`
 	}
-	if resp.err != nil || resp.status != 200 || json.Unmarshal([]byte(resp.body), &token) != nil {
-		t.Fatalf("토큰 응답: %+v", resp)
-	}
+	require.NoError(t, resp.err, "토큰 응답: %+v", resp)
+	require.Equal(t, 200, resp.status, "토큰 응답: %+v", resp)
+	require.NoError(t, json.Unmarshal([]byte(resp.body), &token), "토큰 응답: %+v", resp)
 	return token.AccessToken
 }
 
@@ -286,9 +267,9 @@ func credentialsToken(t *testing.T, id, secret, audience string) string {
 	var token struct {
 		AccessToken string `json:"access_token"`
 	}
-	if resp.err != nil || resp.status != 200 || json.Unmarshal([]byte(resp.body), &token) != nil {
-		t.Fatalf("토큰 응답: %+v", resp)
-	}
+	require.NoError(t, resp.err, "토큰 응답: %+v", resp)
+	require.Equal(t, 200, resp.status, "토큰 응답: %+v", resp)
+	require.NoError(t, json.Unmarshal([]byte(resp.body), &token), "토큰 응답: %+v", resp)
 	return token.AccessToken
 }
 
@@ -300,20 +281,12 @@ func TestEnvoyWithHydraAccessTokenClaims(t *testing.T) {
 	t.Run("승인 요청 수락의 session.access_token 중 허용한 이름은 액세스 토큰의 최상위 클레임이 되고 나머지는 되지 않는다", func(t *testing.T) {
 		given := map[string]any{"schema_id": "member", "email": "member@example.com", "email_verified": true, "name": "회원", "plan": "basic"}
 		var claims map[string]any
-		if err := verifyRS256(authorizationCodeToken(t, "identity-1", given), keys, &claims); err != nil {
-			t.Fatal(err)
-		}
-		if claims["sub"] != "identity-1" {
-			t.Fatalf("sub %v", claims["sub"])
-		}
+		require.NoError(t, verifyRS256(authorizationCodeToken(t, "identity-1", given), keys, &claims))
+		require.Equal(t, "identity-1", claims["sub"], "sub")
 		for _, name := range []string{"schema_id", "email", "email_verified", "name"} {
-			if claims[name] != given[name] {
-				t.Fatalf("%s %v", name, claims[name])
-			}
+			require.Equal(t, given[name], claims[name], name)
 		}
-		if _, ok := claims["plan"]; ok {
-			t.Fatalf("plan이 최상위에 있음: %v", claims)
-		}
+		require.NotContains(t, claims, "plan", "plan이 최상위에 있음")
 	})
 
 	t.Run("audience를 허용한 클라이언트가 그 audience로 요청하면 aud에 담기고, audience 없이 요청하면 aud는 빈 배열이다", func(t *testing.T) {
@@ -323,12 +296,10 @@ func TestEnvoyWithHydraAccessTokenClaims(t *testing.T) {
 		}
 		errWith := verifyRS256(credentialsToken(t, id, secret, "app-api"), keys, &with)
 		errWithout := verifyRS256(credentialsToken(t, id, secret, ""), keys, &without)
-		if err := errors.Join(errWith, errWithout); err != nil {
-			t.Fatal(err)
-		}
-		if !slices.Contains(with.Aud, "app-api") || without.Aud == nil || len(without.Aud) != 0 {
-			t.Fatalf("audience 요청 aud %q, audience 없는 요청 aud %q", with.Aud, without.Aud)
-		}
+		require.NoError(t, errors.Join(errWith, errWithout))
+		require.Contains(t, with.Aud, "app-api", "audience 요청 aud, audience 없는 요청 aud %q", without.Aud)
+		require.NotNil(t, without.Aud, "audience 없는 요청 aud")
+		require.Empty(t, without.Aud, "audience 없는 요청 aud")
 	})
 }
 
@@ -340,16 +311,18 @@ func discovery(t *testing.T) (issuer string, keys []map[string]any) {
 		Issuer  string `json:"issuer"`
 		JWKSURI string `json:"jwks_uri"`
 	}
-	if resp.err != nil || resp.status != 200 || json.Unmarshal([]byte(resp.body), &config) != nil || !strings.HasPrefix(config.JWKSURI, envoyURL+"/") {
-		t.Fatalf("discovery 응답: %+v", resp)
-	}
+	require.NoError(t, resp.err, "discovery 응답: %+v", resp)
+	require.Equal(t, 200, resp.status, "discovery 응답: %+v", resp)
+	require.NoError(t, json.Unmarshal([]byte(resp.body), &config), "discovery 응답: %+v", resp)
+	require.True(t, strings.HasPrefix(config.JWKSURI, envoyURL+"/"), "discovery 응답: %+v", resp)
 	jwks := send(t, "GET", strings.TrimPrefix(config.JWKSURI, envoyURL), http.Header{}, "")
 	var set struct {
 		Keys []map[string]any `json:"keys"`
 	}
-	if jwks.err != nil || jwks.status != 200 || json.Unmarshal([]byte(jwks.body), &set) != nil || len(set.Keys) == 0 {
-		t.Fatalf("JWKS 응답: %+v", jwks)
-	}
+	require.NoError(t, jwks.err, "JWKS 응답: %+v", jwks)
+	require.Equal(t, 200, jwks.status, "JWKS 응답: %+v", jwks)
+	require.NoError(t, json.Unmarshal([]byte(jwks.body), &set), "JWKS 응답: %+v", jwks)
+	require.NotEmpty(t, set.Keys, "JWKS 응답: %+v", jwks)
 	return config.Issuer, set.Keys
 }
 

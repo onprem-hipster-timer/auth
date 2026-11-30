@@ -6,15 +6,16 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestEnvoyWithKratosAdminDisabled(t *testing.T) {
 	startKratosPolicy(t)
 
 	t.Run("관리 리스너를 켜지 않으면 관리 리스너 포트는 연결을 받지 않는다", func(t *testing.T) {
-		if resp := (adminAccess{name: "관리 리스너", base: adminURL, header: http.Header{}}).do(t, "GET", "/identity/admin/identities", ""); resp.err == nil {
-			t.Fatalf("응답 %d", resp.status)
-		}
+		resp := (adminAccess{name: "관리 리스너", base: adminURL, header: http.Header{}}).do(t, "GET", "/identity/admin/identities", "")
+		require.Error(t, resp.err, "응답 %d", resp.status)
 	})
 
 	id := newGuestIdentity(t, uniqueHandle("disabled"), "관리")
@@ -31,18 +32,19 @@ func TestEnvoyWithKratosAdminDisabled(t *testing.T) {
 			resp := send(t, r.method, strings.ReplaceAll(r.path, "{id}", id), http.Header{"Content-Type": {"application/json"}, "Authorization": {"Bearer x"}}, r.body)
 			var found []any
 			getJSON(t, kratosAdmin+"/admin/identities?credentials_identifier="+handle, &found)
-			if resp.err != nil || resp.status != 404 || resp.body != "" || resp.header.Get("Location") != "" ||
-				len(found) != 0 || identityStatus(t, id) != 200 {
-				t.Fatalf("응답 %+v, 생성된 identity %d개", resp, len(found))
-			}
+			require.NoError(t, resp.err, "응답 %+v", resp)
+			require.Equal(t, 404, resp.status, "응답 %+v", resp)
+			require.Empty(t, resp.body)
+			require.Empty(t, resp.header.Get("Location"))
+			require.Empty(t, found, "생성된 identity")
+			require.Equal(t, 200, identityStatus(t, id))
 		})
 	}
 
 	t.Run("공개 리스너의 //admin/clients는 Hydra 공개 API가 정리한 경로(상대 주소)로 리다이렉트한다", func(t *testing.T) {
 		resp := send(t, "GET", "//admin/clients", http.Header{}, "")
-		if resp.status != 307 || resp.header.Get("Location") != "/admin/clients" {
-			t.Fatalf("응답 %d %v", resp.status, resp.header)
-		}
+		require.Equal(t, 307, resp.status, "응답 헤더 %v", resp.header)
+		require.Equal(t, "/admin/clients", resp.header.Get("Location"))
 	})
 
 	for _, r := range []struct{ method, path string }{
@@ -52,9 +54,8 @@ func TestEnvoyWithKratosAdminDisabled(t *testing.T) {
 	} {
 		t.Run("공개 리스너의 "+r.method+" "+r.path+"는 Hydra 공개 API가 404로 응답한다", func(t *testing.T) {
 			resp := send(t, r.method, r.path, http.Header{}, "")
-			if resp.status != 404 || !strings.Contains(resp.body, "404 - Route not found") {
-				t.Fatalf("응답 %d %s", resp.status, resp.body)
-			}
+			require.Equal(t, 404, resp.status, resp.body)
+			require.Contains(t, resp.body, "404 - Route not found")
 		})
 	}
 }

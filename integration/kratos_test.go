@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/mailhook"
@@ -27,9 +29,10 @@ func newSettingsFlow(t *testing.T, token string) string {
 	t.Helper()
 	resp := send(t, "GET", "/identity/self-service/settings/api", http.Header{"Accept": {"application/json"}, "X-Session-Token": {token}}, "")
 	var flow struct{ ID string }
-	if resp.err != nil || resp.status != 200 || json.Unmarshal([]byte(resp.body), &flow) != nil || flow.ID == "" {
-		t.Fatalf("설정 플로우를 만들지 못함: %+v", resp)
-	}
+	require.NoError(t, resp.err, "설정 플로우를 만들지 못함: %+v", resp)
+	require.Equal(t, 200, resp.status, "설정 플로우를 만들지 못함: %+v", resp)
+	require.NoError(t, json.Unmarshal([]byte(resp.body), &flow), "설정 플로우를 만들지 못함: %+v", resp)
+	require.NotEmpty(t, flow.ID, "설정 플로우를 만들지 못함: %+v", resp)
 	return flow.ID
 }
 
@@ -40,17 +43,11 @@ const mailSink = "http://127.0.0.1:8025"
 func getJSON(t *testing.T, url string, out any) {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), "GET", url, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	resp, err := client.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer func() { _ = resp.Body.Close() }()
-	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
-		t.Fatalf("%s: %v", url, err)
-	}
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(out), url)
 }
 
 // 수신 서버가 받은 메일의 제목에 들어 있는 말. 이메일 인증 코드 메일과 계정 복구 코드 메일을 구분한다.
@@ -95,16 +92,13 @@ func mailCode(t *testing.T, email, subject, text string, before []string) string
 				codes = append(codes, regexp.MustCompile(`\b[0-9]{6}\b`).FindString(message.Text))
 			}
 		}
-		switch {
-		case len(codes) > 1:
-			t.Fatalf("%s로 보낸 %q 메일 중 본문에 %q가 들어 있는 새 메일 %d개", email, subject, text, len(codes))
-		case len(codes) == 1 && codes[0] == "":
-			t.Fatalf("%s로 보낸 %q 메일에 6자리 코드가 없음", email, subject)
-		case len(codes) == 1:
+		require.LessOrEqual(t, len(codes), 1, "%s로 보낸 %q 메일 중 본문에 %q가 들어 있는 새 메일 수", email, subject, text)
+		if len(codes) == 1 {
+			require.NotEmpty(t, codes[0], "%s로 보낸 %q 메일에 6자리 코드가 없음", email, subject)
 			return codes[0]
 		}
 	}
-	t.Fatalf("%s로 보낸 %q 메일 중 본문에 %q가 들어 있는 새 메일이 수신 서버에 없음", email, subject, text)
+	require.Failf(t, "새 메일이 수신 서버에 없음", "%s로 보낸 %q 메일 중 본문에 %q가 들어 있는 메일", email, subject, text)
 	return ""
 }
 
@@ -141,19 +135,16 @@ func newGuestIdentity(t *testing.T, handle, name string) string {
 		"verifiable_addresses": []any{map[string]any{"value": handle, "via": "email", "verified": true, "status": "completed"}},
 	})
 	req, err := http.NewRequestWithContext(t.Context(), "POST", kratosAdmin+"/admin/identities", strings.NewReader(string(body)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := client.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer func() { _ = resp.Body.Close() }()
 	var identity struct{ ID string }
-	if err := json.NewDecoder(resp.Body).Decode(&identity); err != nil || resp.StatusCode != 201 || identity.ID == "" {
-		t.Fatalf("게스트 identity를 만들지 못함: %d %v", resp.StatusCode, err)
-	}
+	err = json.NewDecoder(resp.Body).Decode(&identity)
+	require.NoError(t, err, "게스트 identity를 만들지 못함: %d", resp.StatusCode)
+	require.Equal(t, 201, resp.StatusCode, "게스트 identity를 만들지 못함")
+	require.NotEmpty(t, identity.ID, "게스트 identity를 만들지 못함")
 	return identity.ID
 }
 
@@ -166,9 +157,7 @@ func addressStatus(t *testing.T, identityID string) string {
 		} `json:"verifiable_addresses"`
 	}
 	getJSON(t, kratosAdmin+"/admin/identities/"+identityID, &identity)
-	if len(identity.VerifiableAddresses) == 0 {
-		t.Fatal("인증 주소가 없음")
-	}
+	require.NotEmpty(t, identity.VerifiableAddresses, "인증 주소가 없음")
 	return identity.VerifiableAddresses[0].Status
 }
 
@@ -176,18 +165,12 @@ func addressStatus(t *testing.T, identityID string) string {
 func sessionCount(t *testing.T, identityID string) int {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), "GET", kratosAdmin+"/admin/identities/"+identityID+"/sessions", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	resp, err := client.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer func() { _ = resp.Body.Close() }()
 	var sessions []any
-	if err := json.NewDecoder(resp.Body).Decode(&sessions); err != nil {
-		t.Fatalf("세션 목록: %d %v", resp.StatusCode, err)
-	}
+	require.NoError(t, json.NewDecoder(resp.Body).Decode(&sessions), "세션 목록: %d", resp.StatusCode)
 	return len(sessions)
 }
 
@@ -241,10 +224,11 @@ func verificationRequired(t *testing.T, resp reply) string {
 			} `json:"details"`
 		} `json:"error"`
 	}
-	if resp.status != 403 || sessionToken(resp.body) != "" || json.Unmarshal([]byte(resp.body), &refusal) != nil ||
-		refusal.Error.ID != "session_verified_address_required" || len(refusal.Error.Details.ContinueWith) != 1 {
-		t.Fatalf("로그인 응답: %d %s", resp.status, resp.body)
-	}
+	require.Equal(t, 403, resp.status, "로그인 응답: %s", resp.body)
+	require.Empty(t, sessionToken(resp.body), "로그인 응답: %s", resp.body)
+	require.NoError(t, json.Unmarshal([]byte(resp.body), &refusal), "로그인 응답: %s", resp.body)
+	require.Equal(t, "session_verified_address_required", refusal.Error.ID, "로그인 응답: %s", resp.body)
+	require.Len(t, refusal.Error.Details.ContinueWith, 1, "로그인 응답: %s", resp.body)
 	return refusal.Error.Details.ContinueWith[0].Flow.ID
 }
 
@@ -262,10 +246,12 @@ func register(t *testing.T, email, pw string) string {
 			} `json:"flow"`
 		} `json:"continue_with"`
 	}
-	if resp.status != 200 || sessionToken(resp.body) != "" || json.Unmarshal([]byte(resp.body), &result) != nil ||
-		len(result.ContinueWith) != 1 || result.ContinueWith[0].Action != "show_verification_ui" || result.ContinueWith[0].Flow.ID == "" {
-		t.Fatalf("가입 응답: %d %s", resp.status, resp.body)
-	}
+	require.Equal(t, 200, resp.status, "가입 응답: %s", resp.body)
+	require.Empty(t, sessionToken(resp.body), "가입 응답: %s", resp.body)
+	require.NoError(t, json.Unmarshal([]byte(resp.body), &result), "가입 응답: %s", resp.body)
+	require.Len(t, result.ContinueWith, 1, "가입 응답: %s", resp.body)
+	require.Equal(t, "show_verification_ui", result.ContinueWith[0].Action, "가입 응답: %s", resp.body)
+	require.NotEmpty(t, result.ContinueWith[0].Flow.ID, "가입 응답: %s", resp.body)
 	return result.ContinueWith[0].Flow.ID
 }
 
@@ -275,9 +261,8 @@ func verifyEmail(t *testing.T, email, flow string) {
 	t.Helper()
 	code := mailCode(t, email, verificationMail, "flow="+flow, nil)
 	resp := submit(t, "/identity/self-service/verification?flow="+flow, nil, `{"method":"code","code":"`+code+`"}`)
-	if resp.status != 200 || !strings.Contains(resp.body, `"state":"passed_challenge"`) {
-		t.Fatalf("인증 코드 제출 응답: %d %s", resp.status, resp.body)
-	}
+	require.Equal(t, 200, resp.status, "인증 코드 제출 응답: %s", resp.body)
+	require.Contains(t, resp.body, `"state":"passed_challenge"`, "인증 코드 제출 응답")
 }
 
 // loginToken은 Envoy로 email과 password의 API 플로우 비밀번호 로그인을 제출해 받은 세션 토큰을 반환한다.
@@ -286,9 +271,8 @@ func loginToken(t *testing.T, email string) string {
 	resp := submit(t, "/identity/self-service/login?flow="+newFlow(t, "login"), nil,
 		`{"method":"password","identifier":"`+email+`","password":"`+password+`"}`)
 	token := sessionToken(resp.body)
-	if resp.status != 200 || token == "" {
-		t.Fatalf("로그인 응답: %d %s", resp.status, resp.body)
-	}
+	require.Equal(t, 200, resp.status, "로그인 응답: %s", resp.body)
+	require.NotEmpty(t, token, "로그인 응답: %s", resp.body)
 	return token
 }
 
@@ -300,9 +284,7 @@ func recoverySession(t *testing.T, email string) (recoveryToken, settingsFlow st
 	// 복구 메일에는 플로우 id가 없으므로 요청 전에 받은 복구 메일을 제외하고 새 메일 하나를 읽는다
 	before := mailIDs(t, email, recoveryMail)
 	sent := submit(t, "/identity/self-service/recovery?flow="+flow, nil, `{"method":"code","email":"`+email+`"}`)
-	if sent.status != 200 {
-		t.Fatalf("복구 코드 요청 응답: %d %s", sent.status, sent.body)
-	}
+	require.Equal(t, 200, sent.status, "복구 코드 요청 응답: %s", sent.body)
 	code := mailCode(t, email, recoveryMail, "", before)
 	recovered := submit(t, "/identity/self-service/recovery?flow="+flow, nil, `{"method":"code","code":"`+code+`"}`)
 	var result struct {
@@ -314,9 +296,7 @@ func recoverySession(t *testing.T, email string) (recoveryToken, settingsFlow st
 			} `json:"flow"`
 		} `json:"continue_with"`
 	}
-	if err := json.Unmarshal([]byte(recovered.body), &result); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, json.Unmarshal([]byte(recovered.body), &result))
 	for _, c := range result.ContinueWith {
 		switch c.Action {
 		case "set_ory_session_token":
@@ -326,9 +306,8 @@ func recoverySession(t *testing.T, email string) (recoveryToken, settingsFlow st
 		}
 	}
 	t.Logf("복구 코드 제출 응답 %d, 설정 플로우 %q", recovered.status, settingsFlow)
-	if recoveryToken == "" || settingsFlow == "" {
-		t.Fatalf("복구 코드 제출 응답: %d %s", recovered.status, recovered.body)
-	}
+	require.NotEmpty(t, recoveryToken, "복구 코드 제출 응답: %d %s", recovered.status, recovered.body)
+	require.NotEmpty(t, settingsFlow, "복구 코드 제출 응답: %d %s", recovered.status, recovered.body)
 	return recoveryToken, settingsFlow
 }
 
@@ -354,9 +333,8 @@ func TestEnvoyWithKratosPasswordLogin(t *testing.T) {
 	t.Run("Cookie가 붙은 API 플로우 로그인 제출은 Envoy가 Cookie를 전달해 Kratos가 400으로 답한다", func(t *testing.T) {
 		resp := submit(t, "/identity/self-service/login?flow="+newFlow(t, "login"), http.Header{"Cookie": {"a=1"}},
 			`{"method":"password","identifier":"`+email+`","password":"`+password+`"}`)
-		if resp.status != 400 || sessionToken(resp.body) != "" {
-			t.Fatalf("로그인 응답: %d %s", resp.status, resp.body)
-		}
+		require.Equal(t, 400, resp.status, "로그인 응답: %s", resp.body)
+		require.Empty(t, sessionToken(resp.body), "로그인 응답: %s", resp.body)
 	})
 
 	var token string
@@ -366,22 +344,21 @@ func TestEnvoyWithKratosPasswordLogin(t *testing.T) {
 		resp := submit(t, "/identity/self-service/login?flow="+flow, http.Header{"X-Client-Ip": {"203.0.113.5"}},
 			`{"method":"password","identifier":"`+email+`","password":"`+password+`"}`)
 		token = sessionToken(resp.body)
-		if resp.status != 200 || token == "" {
-			t.Fatalf("로그인 응답: %d %s", resp.status, resp.body)
-		}
+		require.Equal(t, 200, resp.status, "로그인 응답: %s", resp.body)
+		require.NotEmpty(t, token, "로그인 응답: %s", resp.body)
 		whoami := send(t, "GET", "/identity/sessions/whoami", http.Header{"X-Session-Token": {token}}, "")
 		var session struct {
 			Identity struct{ ID string }
 		}
-		if whoami.err != nil || whoami.status != 200 || !strings.Contains(whoami.body, email) ||
-			json.Unmarshal([]byte(whoami.body), &session) != nil || session.Identity.ID == "" {
-			t.Fatalf("whoami 응답: %+v", whoami)
-		}
+		require.NoError(t, whoami.err, "whoami 응답: %+v", whoami)
+		require.Equal(t, 200, whoami.status, "whoami 응답: %+v", whoami)
+		require.Contains(t, whoami.body, email, "whoami")
+		require.NoError(t, json.Unmarshal([]byte(whoami.body), &session), "whoami 응답: %+v", whoami)
+		require.NotEmpty(t, session.Identity.ID, "whoami 응답: %+v", whoami)
 		got := access.take()
 		t.Logf("접근 기록: %q", got)
-		if len(got) != 1 || !strings.Contains(got[0], `"event":"login","identity_id":"`+session.Identity.ID+`","ip":"203.0.113.5"`) {
-			t.Fatalf("접근 기록: %q", got)
-		}
+		require.Len(t, got, 1, "접근 기록")
+		require.Contains(t, got[0], `"event":"login","identity_id":"`+session.Identity.ID+`","ip":"203.0.113.5"`, "접근 기록")
 	})
 }
 
@@ -395,9 +372,8 @@ func TestEnvoyWithKratosPasswordChange(t *testing.T) {
 		resp := submit(t, "/identity/self-service/settings?flow="+flow, http.Header{"X-Session-Token": {token}},
 			`{"method":"password","password":"`+newPassword+`"}`)
 		want := `{"error":{"id":"settings_require_email_recovery","code":403,"status":"Forbidden","reason":"비밀번호는 메일로 받은 코드로 본인 확인을 마친 뒤에만 바꿀 수 있습니다."}}`
-		if resp.status != 403 || resp.body != want {
-			t.Fatalf("설정 응답: %d %s", resp.status, resp.body)
-		}
+		require.Equal(t, 403, resp.status, "설정 응답: %s", resp.body)
+		require.Equal(t, want, resp.body, "설정 응답")
 	})
 
 	t.Run("Kratos courier가 SMTP로 보낸 복구 코드로 만든 세션은 비밀번호를 바꾸고, 바꾼 비밀번호로 로그인한다", func(t *testing.T) {
@@ -405,14 +381,12 @@ func TestEnvoyWithKratosPasswordChange(t *testing.T) {
 		changed := submit(t, "/identity/self-service/settings?flow="+settingsFlow,
 			http.Header{"X-Session-Token": {recoveryToken}, "Authorization": {"Bearer " + token}},
 			`{"method":"password","password":"`+newPassword+`"}`)
-		if changed.status != 200 || !strings.Contains(changed.body, `"state":"success"`) {
-			t.Fatalf("설정 응답: %d %s", changed.status, changed.body)
-		}
+		require.Equal(t, 200, changed.status, "설정 응답: %s", changed.body)
+		require.Contains(t, changed.body, `"state":"success"`, "설정 응답")
 		login := submit(t, "/identity/self-service/login?flow="+newFlow(t, "login"), nil,
 			`{"method":"password","identifier":"`+email+`","password":"`+newPassword+`"}`)
-		if login.status != 200 || sessionToken(login.body) == "" {
-			t.Fatalf("바꾼 비밀번호 로그인 응답: %d %s", login.status, login.body)
-		}
+		require.Equal(t, 200, login.status, "바꾼 비밀번호 로그인 응답: %s", login.body)
+		require.NotEmpty(t, sessionToken(login.body), "바꾼 비밀번호 로그인 응답: %s", login.body)
 	})
 
 	t.Run("로그인 플로우의 ui.action은 접두사가 붙은 Envoy 주소이고, 그 주소로 제출하면 세션 토큰을 받는다", func(t *testing.T) {
@@ -421,18 +395,13 @@ func TestEnvoyWithKratosPasswordChange(t *testing.T) {
 			ID string
 			UI struct{ Action string }
 		}
-		if resp.err != nil || json.Unmarshal([]byte(resp.body), &flow) != nil {
-			t.Fatalf("플로우: %+v", resp)
-		}
-		want := envoyURL + "/identity/self-service/login?flow=" + flow.ID
-		if flow.UI.Action != want {
-			t.Fatalf("ui.action %q", flow.UI.Action)
-		}
+		require.NoError(t, resp.err, "플로우: %+v", resp)
+		require.NoError(t, json.Unmarshal([]byte(resp.body), &flow), "플로우: %+v", resp)
+		require.Equal(t, envoyURL+"/identity/self-service/login?flow="+flow.ID, flow.UI.Action, "ui.action")
 		login := submit(t, strings.TrimPrefix(flow.UI.Action, envoyURL), nil,
 			`{"method":"password","identifier":"`+email+`","password":"`+newPassword+`"}`)
-		if login.status != 200 || sessionToken(login.body) == "" {
-			t.Fatalf("로그인 응답: %d %s", login.status, login.body)
-		}
+		require.Equal(t, 200, login.status, "로그인 응답: %s", login.body)
+		require.NotEmpty(t, sessionToken(login.body), "로그인 응답: %s", login.body)
 	})
 }
 
@@ -444,18 +413,16 @@ func TestEnvoyWithKratosRefusals(t *testing.T) {
 		resp := submit(t, "/identity/self-service/login?flow="+flow, nil,
 			`{"method":"password","identifier":"mémber@example.com","password":"`+password+`"}`)
 		want := `{"error":{"id":"invalid_identifier","code":400,"status":"Bad Request","reason":"로그인 식별자와 이메일에는 ASCII 문자만 쓸 수 있습니다."}}`
-		if resp.status != 400 || resp.body != want {
-			t.Fatalf("응답: %d %s", resp.status, resp.body)
-		}
+		require.Equal(t, 400, resp.status, resp.body)
+		require.Equal(t, want, resp.body)
 	})
 
 	t.Run("traits를 문자열로 보낸 가입 제출은 Kratos에 닿지 않고 400 invalid_request_body로 답한다", func(t *testing.T) {
 		flow := newFlow(t, "registration")
 		resp := submit(t, "/identity/self-service/registration?flow="+flow, nil,
 			`{"method":"password","traits":"{\"email\":\"other@example.com\"}","password":"`+password+`"}`)
-		if resp.status != 400 || resp.body != unreadableBodyJSON {
-			t.Fatalf("응답: %d %s", resp.status, resp.body)
-		}
+		require.Equal(t, 400, resp.status, resp.body)
+		require.Equal(t, unreadableBodyJSON, resp.body)
 	})
 }
 
@@ -466,9 +433,10 @@ func newFlow(t *testing.T, kind string) string {
 	t.Helper()
 	resp := send(t, "GET", "/identity/self-service/"+kind+"/api", http.Header{"Accept": {"application/json"}}, "")
 	var flow struct{ ID string }
-	if resp.err != nil || resp.status != 200 || json.Unmarshal([]byte(resp.body), &flow) != nil || flow.ID == "" {
-		t.Fatalf("%s 플로우를 만들지 못함: %+v", kind, resp)
-	}
+	require.NoError(t, resp.err, "%s 플로우를 만들지 못함: %+v", kind, resp)
+	require.Equal(t, 200, resp.status, "%s 플로우를 만들지 못함: %+v", kind, resp)
+	require.NoError(t, json.Unmarshal([]byte(resp.body), &flow), "%s 플로우를 만들지 못함: %+v", kind, resp)
+	require.NotEmpty(t, flow.ID, "%s 플로우를 만들지 못함: %+v", kind, resp)
 	return flow.ID
 }
 
@@ -481,9 +449,7 @@ func submit(t *testing.T, path string, header http.Header, body string) reply {
 	header.Set("Content-Type", "application/json")
 	header.Set("Accept", "application/json")
 	resp := send(t, "POST", path, header, body)
-	if resp.err != nil {
-		t.Fatal(resp.err)
-	}
+	require.NoError(t, resp.err)
 	return resp
 }
 
@@ -516,12 +482,12 @@ func TestEnvoyWithKratosClientAddress(t *testing.T) {
 				UserAgent string `json:"user_agent"`
 			} `json:"devices"`
 		}
-		if resp.status != 200 || json.Unmarshal([]byte(whoami.body), &session) != nil || len(session.Devices) != 1 {
-			t.Fatalf("로그인 응답 %d, whoami: %s", resp.status, whoami.body)
-		}
+		require.Equal(t, 200, resp.status, "로그인 응답: %s, whoami: %s", resp.body, whoami.body)
+		require.NoError(t, json.Unmarshal([]byte(whoami.body), &session), "whoami: %s", whoami.body)
+		require.Len(t, session.Devices, 1, "whoami: %s", whoami.body)
 		d := session.Devices[0]
-		if !strings.HasPrefix(d.IPAddress, "127.0.0.1:") || d.Location != "" || d.UserAgent != "client-address-test" {
-			t.Fatalf("기기 정보: %+v", d)
-		}
+		require.True(t, strings.HasPrefix(d.IPAddress, "127.0.0.1:"), "기기 정보: %+v", d)
+		require.Empty(t, d.Location, "기기 정보: %+v", d)
+		require.Equal(t, "client-address-test", d.UserAgent, "기기 정보: %+v", d)
 	})
 }

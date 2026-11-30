@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestEnvoyWithKratosPathSpellings(t *testing.T) {
@@ -42,9 +44,8 @@ func TestEnvoyWithKratosPathSpellings(t *testing.T) {
 			t.Logf("%s → %d Location=%q %s", s.path, resp.status, resp.header.Get("Location"), resp.body)
 			refused := resp.status == 400 && resp.body == unreadableBodyJSON
 			processed := sessionToken(resp.body) != "" || strings.Contains(resp.body, flow)
-			if refused != s.checked || processed {
-				t.Fatalf("policy 거절 %v, Kratos 처리 %v: %d %s", refused, processed, resp.status, resp.body)
-			}
+			require.Equal(t, s.checked, refused, "policy 거절, Kratos 처리 %v: %d %s", processed, resp.status, resp.body)
+			require.False(t, processed, "Kratos 처리: %d %s", resp.status, resp.body)
 		})
 	}
 }

@@ -7,12 +7,13 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/consent"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
@@ -56,19 +57,16 @@ func newNamedMember(t *testing.T, name string) (email, id string) {
 		"verifiable_addresses": []any{map[string]any{"value": email, "via": "email", "verified": true, "status": "completed"}},
 	})
 	req, err := http.NewRequestWithContext(t.Context(), "POST", kratosAdmin+"/admin/identities", strings.NewReader(string(body)))
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := client.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	defer func() { _ = resp.Body.Close() }()
 	var identity struct{ ID string }
-	if err := json.NewDecoder(resp.Body).Decode(&identity); err != nil || resp.StatusCode != 201 || identity.ID == "" {
-		t.Fatalf("회원 identity를 만들지 못함: %d %v", resp.StatusCode, err)
-	}
+	err = json.NewDecoder(resp.Body).Decode(&identity)
+	require.NoError(t, err, "회원 identity를 만들지 못함: %d", resp.StatusCode)
+	require.Equal(t, 201, resp.StatusCode, "회원 identity를 만들지 못함")
+	require.NotEmpty(t, identity.ID, "회원 identity를 만들지 못함")
 	return email, identity.ID
 }
 
@@ -78,9 +76,8 @@ func (a authorization) consentLocation(t *testing.T, b *browser, identifier stri
 	_, challenge := a.loginChallenge(t, b)
 	resp := b.do(t, "GET", locationChange(t, browserLogin(t, b, challenge, identifier, header)), nil, "")
 	location := resp.header.Get("Location")
-	if resp.status != 302 || !strings.HasPrefix(location, envoyURL+layout.ConsentPath+"?consent_challenge=") {
-		t.Fatalf("응답 %d, Location %q", resp.status, location)
-	}
+	require.Equal(t, 302, resp.status, "Location %q", location)
+	require.True(t, strings.HasPrefix(location, envoyURL+layout.ConsentPath+"?consent_challenge="), "Location %q", location)
 	return location
 }
 
@@ -88,9 +85,8 @@ func (a authorization) consentLocation(t *testing.T, b *browser, identifier stri
 func redirected(t *testing.T, b *browser, address string) string {
 	t.Helper()
 	resp := b.do(t, "GET", address, nil, "")
-	if resp.status/100 != 3 || resp.header.Get("Location") == "" {
-		t.Fatalf("%s 응답 %d %s", address, resp.status, resp.body)
-	}
+	require.Equal(t, 3, resp.status/100, "%s 응답 %d %s", address, resp.status, resp.body)
+	require.NotEmpty(t, resp.header.Get("Location"), "%s 응답 %d %s", address, resp.status, resp.body)
 	return resp.header.Get("Location")
 }
 
@@ -99,9 +95,8 @@ func callback(t *testing.T, b *browser, address string) url.Values {
 	t.Helper()
 	location := redirected(t, b, address)
 	u, err := url.Parse(location)
-	if err != nil || !strings.HasPrefix(location, hydraCallback+"?") {
-		t.Fatalf("Location %q", location)
-	}
+	require.NoError(t, err, "Location %q", location)
+	require.True(t, strings.HasPrefix(location, hydraCallback+"?"), "Location %q", location)
 	return u.Query()
 }
 
@@ -120,9 +115,10 @@ func (a authorization) exchange(t *testing.T, code string) tokens {
 		"client_id": {a.clientID}, "code_verifier": {a.verifier}}.Encode()
 	resp := send(t, "POST", "/oauth2/token", http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}, form)
 	var out tokens
-	if resp.err != nil || resp.status != 200 || json.Unmarshal([]byte(resp.body), &out) != nil || out.AccessToken == "" {
-		t.Fatalf("토큰 응답: %+v", resp)
-	}
+	require.NoError(t, resp.err, "토큰 응답: %+v", resp)
+	require.Equal(t, 200, resp.status, "토큰 응답: %+v", resp)
+	require.NoError(t, json.Unmarshal([]byte(resp.body), &out), "토큰 응답: %+v", resp)
+	require.NotEmpty(t, out.AccessToken, "토큰 응답: %+v", resp)
 	return out
 }
 
@@ -130,16 +126,12 @@ func (a authorization) exchange(t *testing.T, code string) tokens {
 func assertClaims(t *testing.T, token string, keys []map[string]any, sub string, want map[string]any) map[string]any {
 	t.Helper()
 	var claims map[string]any
-	if err := verifyRS256(token, keys, &claims); err != nil {
-		t.Fatal(err)
-	}
-	if claims["sub"] != sub {
-		t.Fatalf("sub %v", claims["sub"])
-	}
+	require.NoError(t, verifyRS256(token, keys, &claims))
+	require.Equal(t, sub, claims["sub"], "sub")
 	for _, name := range consent.ClaimNames {
-		if got, ok := claims[name]; got != want[name] || ok != (want[name] != nil) {
-			t.Fatalf("%s %v(있음 %v), 클레임 %v", name, got, ok, claims)
-		}
+		got, ok := claims[name]
+		require.Equal(t, want[name], got, "%s, 클레임 %v", name, claims)
+		require.Equal(t, want[name] != nil, ok, "%s가 있음, 클레임 %v", name, claims)
 	}
 	return claims
 }
@@ -158,9 +150,9 @@ func TestEnvoyWithHydraConsentSkip(t *testing.T) {
 		access := assertClaims(t, got.AccessToken, keys, memberID, want)
 		assertClaims(t, got.IDToken, keys, memberID, want)
 		aud, _ := access["aud"].([]any)
-		if !slices.Contains(aud, any("app-api")) || got.RefreshToken == "" || !strings.Contains(got.Scope, "offline_access") {
-			t.Fatalf("aud %v, 리프레시 토큰 %q, scope %q", access["aud"], got.RefreshToken, got.Scope)
-		}
+		require.Contains(t, aud, "app-api", "aud %v, 리프레시 토큰 %q, scope %q", access["aud"], got.RefreshToken, got.Scope)
+		require.NotEmpty(t, got.RefreshToken, "리프레시 토큰")
+		require.Contains(t, got.Scope, "offline_access", "scope")
 	})
 
 	handle := strconv.FormatInt(time.Now().UnixNano(), 36) + "@guest.invalid"
@@ -189,9 +181,8 @@ func consentAPI(t *testing.T, b *browser, method, path, body string) reply {
 func challengeOf(t *testing.T, address string) string {
 	t.Helper()
 	u, err := url.Parse(address)
-	if err != nil || u.Query().Get("consent_challenge") == "" {
-		t.Fatalf("주소 %q", address)
-	}
+	require.NoError(t, err, "주소 %q", address)
+	require.NotEmpty(t, u.Query().Get("consent_challenge"), "주소 %q", address)
 	return u.Query().Get("consent_challenge")
 }
 
@@ -205,26 +196,25 @@ func TestEnvoyWithHydraConsentScreen(t *testing.T) {
 	email, _ := newNamedMember(t, "회원")
 	otherEmail, _ := newNamedMember(t, "다른 회원")
 	b, other := newBrowser(t), newBrowser(t)
-	if resp := browserLogin(t, other, "", otherEmail, nil); resp.status != 200 {
-		t.Fatalf("다른 회원 로그인 응답: %d %s", resp.status, resp.body)
-	}
+	login := browserLogin(t, other, "", otherEmail, nil)
+	require.Equal(t, 200, login.status, "다른 회원 로그인 응답: %s", login.body)
 
 	var challenge string
 	t.Run("승인이 필요한 클라이언트의 승인 주소는 CONSENT_UI_URL에 consent_challenge를 붙인 주소로 이동한다", func(t *testing.T) {
 		location := redirected(t, b, a.consentLocation(t, b, email, nil))
 		challenge = challengeOf(t, location)
-		if location != screen+"?consent_challenge="+url.QueryEscape(challenge) {
-			t.Fatalf("Location %q", location)
-		}
+		require.Equal(t, screen+"?consent_challenge="+url.QueryEscape(challenge), location, "Location")
 	})
 
 	request := layout.ConsentPath + "/request?" + url.Values{"consent_challenge": {challenge}}.Encode()
 	t.Run("승인 요청 조회는 로그인한 회원의 세션에는 클라이언트와 요청한 scope, audience를 반환하고 다른 회원의 세션이나 세션 없는 요청에는 403이다", func(t *testing.T) {
 		mine, others, none := consentAPI(t, b, "GET", request, ""), consentAPI(t, other, "GET", request, ""), consentAPI(t, nil, "GET", request, "")
 		want := `{"client_id":"` + a.clientID + `","client_name":"","requested_access_token_audience":["app-api"],"requested_scope":["openid","offline_access"]}`
-		if mine.status != 200 || mine.body != want || others.status != 403 || none.status != 403 || !strings.Contains(others.body, `"consent_forbidden"`) {
-			t.Fatalf("본인 %d %s, 다른 회원 %d %s, 세션 없음 %d %s", mine.status, mine.body, others.status, others.body, none.status, none.body)
-		}
+		require.Equal(t, 200, mine.status, "본인 %s, 다른 회원 %d %s, 세션 없음 %d %s", mine.body, others.status, others.body, none.status, none.body)
+		require.Equal(t, want, mine.body, "본인")
+		require.Equal(t, 403, others.status, "다른 회원: %s", others.body)
+		require.Equal(t, 403, none.status, "세션 없음: %s", none.body)
+		require.Contains(t, others.body, `"consent_forbidden"`, "다른 회원")
 	})
 
 	t.Run("다른 회원의 세션이나 세션 없이 보낸 수락은 403이고, 로그인한 회원이 거부하면 클라이언트는 access_denied를 받는다", func(t *testing.T) {
@@ -234,12 +224,13 @@ func TestEnvoyWithHydraConsentScreen(t *testing.T) {
 		var out struct {
 			RedirectTo string `json:"redirect_to"`
 		}
-		if others.status != 403 || none.status != 403 || refused.status != 200 || json.Unmarshal([]byte(refused.body), &out) != nil {
-			t.Fatalf("다른 회원 %d, 세션 없음 %d, 거부 %d %s", others.status, none.status, refused.status, refused.body)
-		}
-		if got := callback(t, b, out.RedirectTo); got.Get("error") != "access_denied" || got.Get("code") != "" {
-			t.Fatalf("클라이언트가 받은 쿼리 %v", got)
-		}
+		require.Equal(t, 403, others.status, "다른 회원 %s, 세션 없음 %d, 거부 %d %s", others.body, none.status, refused.status, refused.body)
+		require.Equal(t, 403, none.status, "세션 없음: %s", none.body)
+		require.Equal(t, 200, refused.status, "거부: %s", refused.body)
+		require.NoError(t, json.Unmarshal([]byte(refused.body), &out), "거부: %s", refused.body)
+		got := callback(t, b, out.RedirectTo)
+		require.Equal(t, "access_denied", got.Get("error"), "클라이언트가 받은 쿼리 %v", got)
+		require.Empty(t, got.Get("code"), "클라이언트가 받은 쿼리 %v", got)
 	})
 
 	t.Run("Hydra가 알 수 없는 consent_challenge의 조회와 수락은 Hydra의 상태로 invalid_consent_challenge를 반환한다", func(t *testing.T) {
@@ -248,9 +239,8 @@ func TestEnvoyWithHydraConsentScreen(t *testing.T) {
 		page := send(t, "GET", layout.ConsentPath+"?consent_challenge=unknown", http.Header{}, "")
 		t.Logf("조회 %d %s, 수락 %d %s, 승인 주소 %d %s", get.status, get.body, post.status, post.body, page.status, page.body)
 		for _, resp := range []reply{get, post, page} {
-			if resp.status/100 != 4 || !strings.Contains(resp.body, `"invalid_consent_challenge"`) {
-				t.Fatalf("응답 %d %s", resp.status, resp.body)
-			}
+			require.Equal(t, 4, resp.status/100, "응답 %d %s", resp.status, resp.body)
+			require.Contains(t, resp.body, `"invalid_consent_challenge"`)
 		}
 	})
 }
@@ -270,9 +260,8 @@ func TestEnvoyWithHydraConsentScreenDecision(t *testing.T) {
 		var out struct {
 			RedirectTo string `json:"redirect_to"`
 		}
-		if accepted.status != 200 || json.Unmarshal([]byte(accepted.body), &out) != nil {
-			t.Fatalf("수락 응답 %d %s", accepted.status, accepted.body)
-		}
+		require.Equal(t, 200, accepted.status, "수락 응답: %s", accepted.body)
+		require.NoError(t, json.Unmarshal([]byte(accepted.body), &out), "수락 응답: %s", accepted.body)
 		a.exchange(t, callback(t, b, out.RedirectTo).Get("code"))
 	})
 
@@ -280,9 +269,8 @@ func TestEnvoyWithHydraConsentScreenDecision(t *testing.T) {
 		consentServer.use("")
 		b := newBrowser(t)
 		got := callback(t, b, redirected(t, b, a.consentLocation(t, b, email, nil)))
-		if got.Get("error") != "access_denied" || got.Get("code") != "" {
-			t.Fatalf("클라이언트가 받은 쿼리 %v", got)
-		}
+		require.Equal(t, "access_denied", got.Get("error"), "클라이언트가 받은 쿼리 %v", got)
+		require.Empty(t, got.Get("code"), "클라이언트가 받은 쿼리 %v", got)
 	})
 }
 
@@ -290,9 +278,7 @@ func TestEnvoyWithHydraConsentScreenDecision(t *testing.T) {
 func setState(t *testing.T, id, state string) {
 	t.Helper()
 	patch := `[{"op":"replace","path":"/state","value":"` + state + `"}]`
-	if status := kratosAdminDo(t, "PATCH", "/admin/identities/"+id, patch); status != 200 {
-		t.Fatalf("state %s 변경 응답 %d", state, status)
-	}
+	require.Equal(t, 200, kratosAdminDo(t, "PATCH", "/admin/identities/"+id, patch), "state %s 변경 응답", state)
 }
 
 func TestEnvoyWithHydraConsentAccount(t *testing.T) {
@@ -305,21 +291,19 @@ func TestEnvoyWithHydraConsentAccount(t *testing.T) {
 		b := newBrowser(t)
 		location := a.consentLocation(t, b, email, nil)
 		setState(t, id, "inactive")
-		if got := callback(t, b, redirected(t, b, location)); got.Get("error") != "access_denied" || got.Get("code") != "" {
-			t.Fatalf("클라이언트가 받은 쿼리 %v", got)
-		}
+		got := callback(t, b, redirected(t, b, location))
+		require.Equal(t, "access_denied", got.Get("error"), "클라이언트가 받은 쿼리 %v", got)
+		require.Empty(t, got.Get("code"), "클라이언트가 받은 쿼리 %v", got)
 	})
 
 	t.Run("로그인 뒤 승인 주소로 가기 전에 identity를 삭제하면 skip_consent 클라이언트는 코드 없이 access_denied를 받는다", func(t *testing.T) {
 		email, id := newNamedMember(t, "회원")
 		b := newBrowser(t)
 		location := a.consentLocation(t, b, email, nil)
-		if status := kratosAdminDo(t, "DELETE", "/admin/identities/"+id, ""); status != 204 {
-			t.Fatalf("삭제 응답 %d", status)
-		}
-		if got := callback(t, b, redirected(t, b, location)); got.Get("error") != "access_denied" || got.Get("code") != "" {
-			t.Fatalf("클라이언트가 받은 쿼리 %v", got)
-		}
+		require.Equal(t, 204, kratosAdminDo(t, "DELETE", "/admin/identities/"+id, ""), "삭제 응답")
+		got := callback(t, b, redirected(t, b, location))
+		require.Equal(t, "access_denied", got.Get("error"), "클라이언트가 받은 쿼리 %v", got)
+		require.Empty(t, got.Get("code"), "클라이언트가 받은 쿼리 %v", got)
 	})
 
 	t.Run("승인 화면에서 수락하기 전에 identity를 비활성으로 바꾸면 Kratos가 그 세션을 인정하지 않아 수락은 403 consent_forbidden이다", func(t *testing.T) {
@@ -331,9 +315,8 @@ func TestEnvoyWithHydraConsentAccount(t *testing.T) {
 		c := challengeOf(t, redirected(t, b, screen.consentLocation(t, b, email, nil)))
 		setState(t, id, "inactive")
 		accepted := consentAPI(t, b, "POST", layout.ConsentPath, `{"consent_challenge":"`+c+`","accept":true}`)
-		if accepted.status != 403 || !strings.Contains(accepted.body, `"consent_forbidden"`) {
-			t.Fatalf("수락 응답 %d %s", accepted.status, accepted.body)
-		}
+		require.Equal(t, 403, accepted.status, "수락 응답: %s", accepted.body)
+		require.Contains(t, accepted.body, `"consent_forbidden"`, "수락 응답")
 	})
 }
 
@@ -341,19 +324,15 @@ func TestEnvoyWithHydraConsentAccount(t *testing.T) {
 func testEnvDuration(t *testing.T, name string) time.Duration {
 	t.Helper()
 	data, err := os.ReadFile("test.env")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	for line := range strings.Lines(string(data)) {
 		if value, ok := strings.CutPrefix(strings.TrimSpace(line), name+"="); ok {
 			d, err := time.ParseDuration(value)
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			return d
 		}
 	}
-	t.Fatalf("test.env에 %s가 없음", name)
+	require.Failf(t, "test.env에 값이 없음", "%s", name)
 	return 0
 }
 
@@ -364,9 +343,7 @@ func lifetime(t *testing.T, token string, keys []map[string]any) time.Duration {
 		Exp int64 `json:"exp"`
 		Iat int64 `json:"iat"`
 	}
-	if err := verifyRS256(token, keys, &claims); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, verifyRS256(token, keys, &claims))
 	return time.Duration(claims.Exp-claims.Iat) * time.Second
 }
 
@@ -380,8 +357,8 @@ func TestEnvoyWithHydraTokenLifetime(t *testing.T) {
 		want := testEnvDuration(t, "ACCESS_TOKEN_TTL")
 		b := newBrowser(t)
 		got := a.exchange(t, callback(t, b, redirected(t, b, a.consentLocation(t, b, email, nil))).Get("code"))
-		if access, id := lifetime(t, got.AccessToken, keys), lifetime(t, got.IDToken, keys); access != want || id != want {
-			t.Fatalf("액세스 토큰 %v, ID 토큰 %v, ACCESS_TOKEN_TTL %v", access, id, want)
-		}
+		access, id := lifetime(t, got.AccessToken, keys), lifetime(t, got.IDToken, keys)
+		require.Equal(t, want, access, "액세스 토큰(ID 토큰 %v)과 ACCESS_TOKEN_TTL", id)
+		require.Equal(t, want, id, "ID 토큰(액세스 토큰 %v)과 ACCESS_TOKEN_TTL", access)
 	})
 }
