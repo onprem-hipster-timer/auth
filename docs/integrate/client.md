@@ -68,7 +68,7 @@ curl -s "$AUTH/oauth2/token" \
 ```
 
 ```json
-{"access_token": "<JWT>", "id_token": "<JWT>", "refresh_token": "<값>", "expires_in": 3599, "scope": "openid offline_access", "token_type": "bearer"}
+{"access_token": "<JWT>", "id_token": "<JWT>", "refresh_token": "<값>", "expires_in": 599, "scope": "openid offline_access", "token_type": "bearer"}
 ```
 
 액세스 토큰과 리프레시 토큰은 플랫폼의 보안 저장소에 보관합니다.
@@ -88,7 +88,13 @@ curl -s "$AUTH/oauth2/token" \
   -d refresh_token="$REFRESH_TOKEN"
 ```
 
-응답은 토큰 요청과 같은 형식이며 리프레시 토큰도 새로 발급됩니다. 보관한 값을 새 리프레시 토큰으로 교체합니다. 갱신에 실패하면(400 `invalid_grant`) 보관한 토큰을 삭제하고 1번부터 다시 시작합니다.
+응답은 토큰 요청과 같은 형식이며 리프레시 토큰도 새로 발급됩니다. 보관한 값을 새 리프레시 토큰으로 교체합니다. 갱신이 실패했을 때의 처리는 다음과 같습니다.
+
+| 응답 | 의미 | 처리 |
+| --- | --- | --- |
+| 400 `invalid_grant` | 리프레시 토큰이 만료되었거나 이미 사용됨 | 보관한 토큰을 삭제하고 1번부터 다시 시작합니다 |
+| 403 `access_denied` | 계정이 삭제되었거나 비활성화됨 | 보관한 토큰을 삭제하고 로그인 전 상태로 돌아갑니다 |
+| 500 `server_error` | 계정을 확인할 수 없음(일시적) | 보관한 리프레시 토큰으로 잠시 뒤 다시 시도합니다 |
 
 !!! warning "리프레시 토큰의 일회 사용"
     리프레시 토큰은 한 번만 사용할 수 있습니다. 이미 사용한 리프레시 토큰을 다시 제출하면 400(`invalid_grant`)으로 거부되고, 그 토큰에서 갱신된 새 리프레시 토큰도 함께 무효가 됩니다. 앱은 갱신 요청을 동시에 여러 개 보내지 않아야 합니다.

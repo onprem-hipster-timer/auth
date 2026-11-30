@@ -76,7 +76,7 @@
 | `email`, `email_verified`, `name` | 계정 정보. `email`과 `name`은 계정에 값이 있을 때만 포함됩니다. 게스트 토큰에는 `email`이 없고 `email_verified`는 `false`입니다 |
 | `exp`, `iat`, `nbf`, `jti` | 만료 시각, 발급 시각, 토큰 id |
 
-계정 클레임은 [동의 서비스](consent.md)가 동의를 수락할 때 Kratos의 계정 정보로 정합니다. 발급된 토큰의 값은 계정 정보가 바뀌어도 만료될 때까지 그대로입니다.
+계정 클레임은 [동의 서비스](consent.md)가 동의를 수락할 때와 토큰을 갱신할 때 Kratos의 계정 정보로 정합니다. 발급된 토큰의 값은 계정 정보가 바뀌어도 만료될 때까지 그대로이고, 다음 갱신에서 반영됩니다.
 
 ## 토큰 검증
 
@@ -86,12 +86,24 @@
 
 | 대상 | 유효 시간 | 변경 방법 |
 | --- | --- | --- |
-| 액세스 토큰, ID 토큰 | 1시간(Hydra 기본값) | `deploy/hydra/hydra.yml`의 `ttl.access_token`, `ttl.id_token` |
-| 리프레시 토큰 | 720시간(Hydra 기본값) | `ttl.refresh_token` |
-| 인가 코드 | 10분(Hydra 기본값) | `ttl.auth_code` |
+| 액세스 토큰, ID 토큰 | 10분 | `ACCESS_TOKEN_TTL` |
+| 리프레시 토큰 | 720시간. 갱신할 때마다 새로 계산됩니다 | `REFRESH_TOKEN_TTL` |
+| 인가 코드 | 10분(Hydra 기본값) | `deploy/hydra/hydra.yml`의 `ttl.auth_code` |
 | Kratos 세션(로그인 화면의 쿠키) | 720시간 | `deploy/kratos/kratos.yml`의 `session.lifespan` |
 
 액세스 토큰은 JWT이므로 만료 전에 취소할 수 없습니다.
+
+## 갱신 시 계정 확인
+
+리프레시 토큰으로 갱신할 때마다 Hydra가 동의 서비스를 호출하고, 동의 서비스는 Kratos에서 계정을 조회합니다.
+
+| 계정 상태 | 갱신 결과 |
+| --- | --- |
+| 유효한 계정 | 새 액세스 토큰과 ID 토큰에 조회 시점의 계정 클레임이 들어갑니다 |
+| 삭제되었거나 비활성화된 계정(`state`가 `active`가 아님) | 403(`access_denied`). 토큰이 발급되지 않습니다 |
+| Kratos에 연결할 수 없거나 2초 안에 응답이 없음 | Hydra가 세 번까지 다시 호출한 뒤 500(`server_error`). 리프레시 토큰은 사용되지 않은 상태로 남아 다시 제출할 수 있습니다 |
+
+삭제된 계정의 액세스 토큰은 `ACCESS_TOKEN_TTL`이 지날 때까지 서명 검증을 통과합니다.
 
 ## 로그아웃
 
