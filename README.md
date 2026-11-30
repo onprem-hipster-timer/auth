@@ -59,57 +59,21 @@ flowchart TB
 
 ## 프로젝트 구조
 
-<!-- structure:start -->
-```text
-auth/
-├── cmd/
-│   ├── policy/           # policy 서비스 실행 파일(ext_proc gRPC 서버, 승인 서비스, 설정 생성 명령)
-│   ├── envoyconfig/      # 기본 Envoy 설정 파일 생성
-│   ├── docgen/           # 문서에 들어가는 표 생성
-│   └── apispec/          # Kratos, Hydra OpenAPI 명세를 타입 생성에 쓰는 형태로 변환
-├── internal/
-│   ├── policy/           # 요청 검사 규칙, 요청 제한 기준, 메일 제출·접근 기록 대상
-│   │   └── internal/submission/  # 제출 본문 읽기와 다시 만들기
-│   ├── consent/          # 승인 요청 처리, 토큰 클레임
-│   │   └── internal/     # hydra(승인 요청 조회, 수락, 거부), kratosadmin(identity 조회)
-│   ├── extproc/          # ext_proc gRPC 서버(동작별 테스트는 extproctest/)
-│   ├── apierror/         # 거절 응답의 형식과 목록
-│   ├── ory/              # Kratos, Hydra와 주고받는 값
-│   │   ├── kratosapi/    # Kratos API 타입(OpenAPI 명세에서 생성)
-│   │   ├── hydraapi/     # Hydra API 타입(OpenAPI 명세에서 생성)
-│   │   └── whoami/       # Kratos 세션 조회
-│   ├── adapter/          # 외부 호출과 기록
-│   │   ├── ratelimit/    # 요청 제한 집계 저장소
-│   │   ├── turnstile/    # Turnstile 토큰 확인
-│   │   ├── mailhook/     # 메일 제출 훅 호출
-│   │   ├── accesslog/    # 접근 기록 쓰기
-│   │   └── outbound/     # 외부 호출용 HTTP 클라이언트
-│   ├── config/           # 설정 값과 설정 파일 생성
-│   │   ├── envvar/       # 환경 변수 이름, 기본값, 설명
-│   │   ├── layout/       # 주소, 포트, 경로, Envoy 제한 값
-│   │   ├── envoyconfig/  # Envoy 설정 생성
-│   │   └── kratosconfig/ # Kratos 추가 설정 생성
-│   └── structcheck/      # 소스 구조 규칙 검사
-├── deploy/               # 배포 파일
-│   ├── compose.yaml      # 컨테이너 구성
-│   ├── env.example       # 설정 항목
-│   ├── envoy.json        # 기본 Envoy 설정(생성 파일)
-│   ├── kratos/           # Kratos 설정, identity schema
-│   └── hydra/            # Hydra 설정
-├── integration/          # 통합 테스트(실제 Envoy, Kratos, Hydra)
-├── docs/                 # 문서
-│   ├── start/            # 설치, 버전 갱신
-│   ├── flow/             # 요청 경로, 로그인, 검사 순서
-│   ├── integrate/        # 클라이언트 앱, 로그인 화면, 애플리케이션 서버 연동
-│   ├── features/         # 기능별 설정과 동작
-│   ├── reference/        # 환경 변수, 포트, 응답, 로그, 설정 파일
-│   ├── contribute/       # 기여 가이드
-│   └── _generated/       # 표(생성 파일)
-├── .github/              # CI, 의존성 자동 갱신
-├── .golangci.yml         # 린터 설정
-└── mkdocs.yml            # 문서 사이트 설정
-```
-<!-- structure:end -->
+| 디렉터리 | 내용 |
+| --- | --- |
+| `cmd/` | 실행 파일(`policy`)과 생성 명령(`envoyconfig`, `docgen`, `apispec`) |
+| `internal/policy/` | 요청 검사 규칙 |
+| `internal/consent/` | 승인 서비스 |
+| `internal/extproc/` | Envoy와 주고받는 ext_proc gRPC 서버 |
+| `internal/ory/` | Kratos, Hydra API 타입과 세션 조회 |
+| `internal/adapter/` | 요청 제한 저장소, Turnstile, 메일 제출 훅, 접근 기록, HTTP 클라이언트 |
+| `internal/config/` | 환경 변수, 주소와 제한 값, Envoy·Kratos 설정 생성 |
+| `internal/apierror/` | 거절 응답의 형식과 목록 |
+| `deploy/` | 배포 파일(Compose, Kratos와 Hydra 설정, 생성된 Envoy 설정) |
+| `integration/` | 실제 Envoy, Kratos, Hydra로 확인하는 통합 테스트 |
+| `docs/` | 문서 |
+
+패키지별 내용은 [저장소 구조](docs/contribute/structure.md)에 있습니다.
 
 ## 문서
 
