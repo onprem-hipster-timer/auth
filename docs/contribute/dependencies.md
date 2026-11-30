@@ -28,10 +28,10 @@ policy 서비스는 Kratos의 다음 동작에 의존합니다. 릴리스 노트
 - `login_challenge`로 시작한 브라우저 플로우 로그인의 422 응답(`browser_location_change_required`, `redirect_browser_to`)과 그 응답의 세션 쿠키
 - `oauth2_provider.url` 설정(Kratos가 Hydra의 로그인 요청을 수락하는 주소)
 
-동의 서비스는 Hydra와 Kratos의 다음 동작에 의존합니다.
+승인 서비스는 Hydra와 Kratos의 다음 동작에 의존합니다.
 
-- Hydra 관리 API의 동의 요청 조회, 수락, 거부(`/admin/oauth2/auth/requests/consent`)와 응답의 `subject`, `skip`, `client.skip_consent`, `requested_scope`, `requested_access_token_audience`, `redirect_to`
-- 동의 수락의 `session.access_token`, `session.id_token`과 Hydra의 `oauth2.allowed_top_level_claims`
+- Hydra 관리 API의 승인 요청 조회, 수락, 거부(`/admin/oauth2/auth/requests/consent`)와 응답의 `subject`, `skip`, `client.skip_consent`, `requested_scope`, `requested_access_token_audience`, `redirect_to`
+- 승인 요청 수락의 `session.access_token`, `session.id_token`과 Hydra의 `oauth2.allowed_top_level_claims`
 - Kratos 관리 API의 계정 조회 응답(`schema_id`, `traits`, `verifiable_addresses`)
 
 ## 수동 갱신 항목

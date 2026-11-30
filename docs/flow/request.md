@@ -6,9 +6,9 @@ auth는 프로세스 다섯 개로 구성됩니다. 다섯 프로세스는 네�
 
 | 컨테이너 | 이미지 | 역할 |
 | --- | --- | --- |
-| Envoy | 공식 이미지 `envoyproxy/envoy` | 모든 요청을 받아 policy 서비스의 검사를 거친 뒤 Kratos, Hydra, 동의 서비스로 전달합니다 |
+| Envoy | 공식 이미지 `envoyproxy/envoy` | 모든 요청을 받아 policy 서비스의 검사를 거친 뒤 Kratos, Hydra, 승인 서비스로 전달합니다 |
 | policy 서비스 | 이 저장소의 `cmd/policy`를 ko로 빌드한 이미지 | Envoy의 ext_proc 호출을 받아 Kratos로 가는 요청을 검사합니다 |
-| 동의 서비스 | policy 서비스와 같은 이미지(`consent` 명령) | Hydra의 동의 요청을 처리합니다([동의](../features/consent.md)) |
+| 승인 서비스 | policy 서비스와 같은 이미지(`consent` 명령) | Hydra의 승인 요청을 처리합니다([클라이언트 승인](../features/consent.md)) |
 | Kratos | `oryd/kratos` | 회원 가입, 로그인, 이메일 인증, 계정 복구, 설정 변경, 세션을 처리합니다 |
 | Hydra | `oryd/hydra` | OAuth 2.0과 OpenID Connect를 처리합니다 |
 
@@ -20,7 +20,7 @@ flowchart TB
     subgraph instance["네트워크 네임스페이스"]
         envoy["<b>Envoy</b><br/>요청 수신과 전달"]
         policy["<b>policy 서비스</b><br/>요청 검사"]
-        consent["<b>동의 서비스</b><br/>동의 처리"]
+        consent["<b>승인 서비스</b><br/>승인 처리"]
         kratos["<b>Kratos</b><br/>공개 API"]
         hydra["<b>Hydra</b><br/>공개 API"]
         admin["<b>Hydra</b><br/>관리 API"]
@@ -37,7 +37,7 @@ flowchart TB
     envoy <-->|"ext_proc gRPC"| policy
     policy -->|"whoami"| kratos
     kratos -->|"로그인 수락"| admin
-    consent -->|"동의 수락, 거부"| admin
+    consent -->|"승인 요청 수락, 거부"| admin
     policy -.-> turnstile
     policy -.-> hook
 
@@ -57,7 +57,7 @@ flowchart TB
 
 ## 경로 구분
 
-Envoy는 경로를 정규화한 다음 `/identity/`로 시작하는지 확인합니다. 대소문자를 구분합니다. `/identity/`로 시작하면 접두사를 제거한 경로를 Kratos로 전달합니다. `/consent`와 `/consent/`로 시작하는 경로는 동의 서비스로, 그 밖의 경로는 Hydra로 경로를 그대로 전달합니다.
+Envoy는 경로를 정규화한 다음 `/identity/`로 시작하는지 확인합니다. 대소문자를 구분합니다. `/identity/`로 시작하면 접두사를 제거한 경로를 Kratos로 전달합니다. `/consent`와 `/consent/`로 시작하는 경로는 승인 서비스로, 그 밖의 경로는 Hydra로 경로를 그대로 전달합니다.
 
 {% include-markdown "../_generated/paths.md" %}
 
@@ -68,7 +68,7 @@ Envoy는 경로를 정규화한 다음 `/identity/`로 시작하는지 확인합
 
 ## 요청 처리 흐름
 
-Envoy는 모든 요청을 전달하기 전에 policy 서비스를 호출합니다. policy 서비스는 Hydra와 동의 서비스로 가는 요청은 검사하지 않고 통과시킵니다. Kratos 셀프서비스 플로우의 제출 요청은 다음과 같이 처리됩니다.
+Envoy는 모든 요청을 전달하기 전에 policy 서비스를 호출합니다. policy 서비스는 Hydra와 승인 서비스로 가는 요청은 검사하지 않고 통과시킵니다. Kratos 셀프서비스 플로우의 제출 요청은 다음과 같이 처리됩니다.
 
 ```mermaid
 sequenceDiagram
@@ -120,7 +120,7 @@ Hydra로 가는 요청은 헤더를 제거하지 않으며, 본문을 버퍼링�
 
 ## 상태 확인
 
-`/healthz`는 Envoy가 직접 응답합니다. Envoy, policy 서비스, 동의 서비스, Kratos, Hydra가 모두 정상이면 200, 하나라도 비정상이면 503입니다. policy 서비스의 검사와 요청 제한, 앞단 프록시 확인은 적용되지 않습니다.
+`/healthz`는 Envoy가 직접 응답합니다. Envoy, policy 서비스, 승인 서비스, Kratos, Hydra가 모두 정상이면 200, 하나라도 비정상이면 503입니다. policy 서비스의 검사와 요청 제한, 앞단 프록시 확인은 적용되지 않습니다.
 
 Envoy는 네 서비스의 상태를 다음과 같이 주기적으로 확인합니다.
 

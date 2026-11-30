@@ -15,7 +15,7 @@ policy 서비스 이미지는 ko로 빌드합니다. 저장소 루트에서 실�
 | 명령 | 용도 |
 | --- | --- |
 | (기본) | policy 서비스. Envoy의 ext_proc 호출을 받습니다 |
-| `consent` | 동의 서비스. Hydra의 동의 요청을 처리합니다 |
+| `consent` | 승인 서비스. Hydra의 승인 요청을 처리합니다 |
 | `config` | 환경 변수로 Envoy 설정과 Kratos 추가 설정을 생성하고 종료합니다 |
 
 !!! tip "설정 값 검증"

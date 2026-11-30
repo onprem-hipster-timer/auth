@@ -8,7 +8,7 @@
 
 === "직접 만든 앱"
 
-    클라이언트 비밀 값이 없는 공개 클라이언트로 등록하고 PKCE를 사용합니다. `--skip-consent`를 지정하면 [동의 서비스](consent.md)가 동의 화면 없이 수락합니다.
+    클라이언트 비밀 값이 없는 공개 클라이언트로 등록하고 PKCE를 사용합니다. `--skip-consent`를 지정하면 [승인 서비스](consent.md)가 승인 화면 없이 수락합니다.
 
     ```bash
     docker compose -f "$DEPLOY/compose.yaml" exec hydra hydra create client -e http://127.0.0.1:4445 \
@@ -23,7 +23,7 @@
 
 === "외부 클라이언트"
 
-    사용자의 동의가 필요한 클라이언트입니다. 출력의 `client_secret`은 다시 조회할 수 없습니다.
+    사용자의 승인이 필요한 클라이언트입니다. 출력의 `client_secret`은 다시 조회할 수 없습니다.
 
     ```bash
     docker compose -f "$DEPLOY/compose.yaml" exec hydra hydra create client -e http://127.0.0.1:4445 \
@@ -40,7 +40,7 @@
 | `--redirect-uri` | 인가 코드를 받을 주소. 네이티브 앱은 앱 전용 scheme의 주소를 지정합니다 |
 | `--scope` | 클라이언트가 요청할 수 있는 scope. 리프레시 토큰을 받으려면 `offline_access`가 필요합니다 |
 | `--audience` | 클라이언트가 요청할 수 있는 `audience`. 애플리케이션 서버가 검증하는 값을 지정합니다 |
-| `--skip-consent` | 동의 화면 없이 수락할 클라이언트에 지정합니다 |
+| `--skip-consent` | 승인 화면 없이 수락할 클라이언트에 지정합니다 |
 
 ## 인가 요청과 토큰 요청
 
@@ -76,7 +76,7 @@
 | `email`, `email_verified`, `name` | 계정 정보. `email`과 `name`은 계정에 값이 있을 때만 포함됩니다. 게스트 토큰에는 `email`이 없고 `email_verified`는 `false`입니다 |
 | `exp`, `iat`, `nbf`, `jti` | 만료 시각, 발급 시각, 토큰 id |
 
-계정 클레임은 [동의 서비스](consent.md)가 동의를 수락할 때와 토큰을 갱신할 때 Kratos의 계정 정보로 정합니다. 발급된 토큰의 값은 계정 정보가 바뀌어도 만료될 때까지 그대로이고, 다음 갱신에서 반영됩니다.
+계정 클레임은 [승인 서비스](consent.md)가 승인 요청을 수락할 때와 토큰을 갱신할 때 Kratos의 계정 정보로 정합니다. 발급된 토큰의 값은 계정 정보가 바뀌어도 만료될 때까지 그대로이고, 다음 갱신에서 반영됩니다.
 
 ## 토큰 검증
 
@@ -95,7 +95,7 @@
 
 ## 갱신 시 계정 확인
 
-리프레시 토큰으로 갱신할 때마다 Hydra가 동의 서비스를 호출하고, 동의 서비스는 Kratos에서 계정을 조회합니다.
+리프레시 토큰으로 갱신할 때마다 Hydra가 승인 서비스를 호출하고, 승인 서비스는 Kratos에서 계정을 조회합니다.
 
 | 계정 상태 | 갱신 결과 |
 | --- | --- |

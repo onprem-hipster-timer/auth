@@ -14,7 +14,7 @@ flowchart TB
     subgraph compose["Docker Compose"]
         envoy["<b>Envoy</b><br/>요청 수신과 전달"]
         policy["<b>policy 서비스 · Go</b><br/>요청 검사 · 요청 제한<br/>접근 기록"]
-        consent["<b>동의 서비스 · Go</b><br/>동의 처리 · 토큰 클레임"]
+        consent["<b>승인 서비스 · Go</b><br/>승인 처리 · 토큰 클레임"]
         hydra["<b>Ory Hydra</b><br/>OAuth 2.0 · OpenID Connect"]
         kratos["<b>Ory Kratos</b><br/>회원 가입 · 로그인<br/>세션 · 메일 발송"]
     end
@@ -63,12 +63,12 @@ flowchart TB
 ```text
 auth/
 ├── cmd/
-│   ├── policy/           # policy 서비스 실행 파일(ext_proc gRPC 서버, 동의 서비스, 설정 생성 명령)
+│   ├── policy/           # policy 서비스 실행 파일(ext_proc gRPC 서버, 승인 서비스, 설정 생성 명령)
 │   ├── envoyconfig/      # 기본 Envoy 설정 파일 생성
 │   └── docgen/           # 문서에 들어가는 표 생성
 ├── internal/
 │   ├── policy/           # 요청 검사, 요청 제한, 접근 기록(공개 API 테스트는 policytest/)
-│   ├── consent/          # 동의 요청 처리, 토큰 클레임
+│   ├── consent/          # 승인 요청 처리, 토큰 클레임
 │   ├── envoyconfig/      # Envoy 설정 생성
 │   ├── kratosconfig/     # Kratos 추가 설정 생성
 │   ├── repocheck/        # 테스트 파일 배치 검사
