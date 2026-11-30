@@ -2,26 +2,70 @@
 
 ## 한눈에 보기
 
-실행 파일(`cmd/`)이 `internal/`의 패키지를 조립합니다. 화살표는 import 방향입니다.
+실행 파일이 두 서비스를 조립하고, 두 서비스는 아래의 패키지를 함께 씁니다. 화살표는 import 방향입니다.
 
 ```mermaid
 flowchart TD
-    cmd["cmd/policy<br/>실행 파일"] --> extproc["extproc<br/>Envoy와 주고받는 gRPC"]
-    cmd --> consent["consent<br/>승인 서비스"]
-    extproc --> policy["policy<br/>요청 검사 규칙"]
-    policy --> submission["submission<br/>제출 본문 읽기"]
-    consent --> hc["hydra, kratosadmin<br/>관리 API 호출"]
-    extproc --> adapter["adapter/<br/>외부 호출과 기록"]
-    consent --> adapter
-    policy --> apierror["apierror<br/>거절 응답 목록"]
-    consent --> apierror
-    policy --> ory["ory/<br/>Kratos, Hydra와 주고받는 값"]
-    consent --> ory
-    extproc --> config["config/<br/>설정 값"]
-    policy --> config
-    consent --> config
-    ory --> adapter
+    cmd(["cmd/policy<br/>실행 파일"])
+
+    subgraph check["요청 검사"]
+        direction TB
+        extproc["extproc<br/>Envoy와 주고받는 gRPC"]
+        policy["policy<br/>검사 규칙"]
+        submission["submission<br/>제출 본문 읽기"]
+        extproc --> policy --> submission
+    end
+
+    subgraph approve["클라이언트 승인"]
+        direction TB
+        consent["consent<br/>승인 서비스"]
+        admin["hydra, kratosadmin<br/>관리 API 호출"]
+        consent --> admin
+    end
+
+    subgraph shared["함께 쓰는 패키지"]
+        direction LR
+        apierror["apierror<br/>거절 응답 목록"]
+        ory["ory/<br/>Kratos, Hydra 타입과 세션 조회"]
+        adapter["adapter/<br/>외부 호출과 기록"]
+        config["config/<br/>설정 값"]
+    end
+
+    cmd --> check
+    cmd --> approve
+    check --> shared
+    approve --> shared
+
+    classDef entry fill:#00695c,stroke:#004d40,color:#ffffff
+    classDef service fill:#e0f2f1,stroke:#00897b,color:#004d40
+    classDef inner fill:#ffffff,stroke:#00897b,stroke-dasharray:4 3,color:#004d40
+    classDef common fill:#eceff1,stroke:#78909c,color:#263238
+    class cmd entry
+    class extproc,policy,consent service
+    class submission,admin inner
+    class apierror,ory,adapter,config common
+    style check fill:#f4fbfa,stroke:#b2dfdb,color:#004d40
+    style approve fill:#f4fbfa,stroke:#b2dfdb,color:#004d40
+    style shared fill:#fafafa,stroke:#cfd8dc,color:#37474f
 ```
+
+| 표시 | 뜻 |
+| --- | --- |
+| 진한 상자 | 실행 파일 |
+| 채운 상자 | 서비스가 하는 일을 맡은 패키지 |
+| 점선 상자 | 한 패키지만 쓰는 패키지(그 패키지의 `internal/` 아래) |
+| 회색 상자 | 여러 패키지가 함께 쓰는 패키지 |
+
+함께 쓰는 패키지를 누가 쓰는지는 다음과 같습니다.
+
+| 쓰는 쪽 | `apierror` | `ory/` | `adapter/` | `config/` |
+| --- | :---: | :---: | :---: | :---: |
+| `extproc` | | | ● | ● |
+| `policy` | ● | ● | | ● |
+| `consent` | ● | ● | ● | ● |
+| `cmd/policy` | | ● | | ● |
+
+`ory/whoami`는 `adapter/outbound`의 HTTP 클라이언트를 사용합니다.
 
 ## 최상위 디렉터리
 
