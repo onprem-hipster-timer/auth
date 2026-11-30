@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/onprem-hipster-timer/auth/internal/consent"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
@@ -113,12 +115,11 @@ func TestRefresh(t *testing.T) {
 			server := httptest.NewServer(kratos)
 			t.Cleanup(server.Close)
 			resp := request(t, "POST", newRefreshService(t, server.URL), hydraHeader, hookBody("identity-1"))
-			if resp.status != 200 || resp.body != sessionJSON(c.claims) {
-				t.Fatalf("응답 %+v", resp)
-			}
-			if got := kratos.taken(); len(got) != 1 || got[0] != "GET /admin/identities/identity-1" {
-				t.Fatalf("Kratos가 받은 요청 %v", got)
-			}
+			require.Equal(t, 200, resp.status, "응답 %+v", resp)
+			require.Equal(t, sessionJSON(c.claims), resp.body)
+			got := kratos.taken()
+			require.Len(t, got, 1, "Kratos가 받은 요청")
+			require.Equal(t, "GET /admin/identities/identity-1", got[0])
 		})
 	}
 	t.Run("subject는 경로의 한 단계로 이스케이프해 조회한다", func(t *testing.T) {
@@ -126,9 +127,9 @@ func TestRefresh(t *testing.T) {
 		server := httptest.NewServer(kratos)
 		t.Cleanup(server.Close)
 		request(t, "POST", newRefreshService(t, server.URL), hydraHeader, hookBody("a/b?c"))
-		if got := kratos.taken(); len(got) != 1 || got[0] != "GET /admin/identities/a%2Fb%3Fc" {
-			t.Fatalf("Kratos가 받은 요청 %v", got)
-		}
+		got := kratos.taken()
+		require.Len(t, got, 1, "Kratos가 받은 요청")
+		require.Equal(t, "GET /admin/identities/a%2Fb%3Fc", got[0])
 	})
 }
 
@@ -137,9 +138,8 @@ func TestRefreshRejected(t *testing.T) {
 		server := httptest.NewServer(&fakeKratos{})
 		t.Cleanup(server.Close)
 		resp := request(t, "POST", newRefreshService(t, server.URL), hydraHeader, hookBody("identity-1"))
-		if resp.status != 403 || !strings.Contains(resp.body, `"id":"identity_not_found"`) {
-			t.Fatalf("응답 %+v", resp)
-		}
+		require.Equal(t, 403, resp.status, "응답 %+v", resp)
+		require.Contains(t, resp.body, `"id":"identity_not_found"`)
 	})
 }
 
@@ -152,9 +152,8 @@ func TestRefreshInactive(t *testing.T) {
 			server := httptest.NewServer(&fakeKratos{identities: map[string]string{"identity-1": body}})
 			t.Cleanup(server.Close)
 			resp := request(t, "POST", newRefreshService(t, server.URL), hydraHeader, hookBody("identity-1"))
-			if resp.status != 403 || !strings.Contains(resp.body, `"id":"identity_inactive"`) {
-				t.Fatalf("응답 %+v", resp)
-			}
+			require.Equal(t, 403, resp.status, "응답 %+v", resp)
+			require.Contains(t, resp.body, `"id":"identity_inactive"`)
 		})
 	}
 }
@@ -165,9 +164,8 @@ func TestRefreshUnavailable(t *testing.T) {
 			server := httptest.NewServer(&fakeKratos{status: status})
 			t.Cleanup(server.Close)
 			resp := request(t, "POST", newRefreshService(t, server.URL), hydraHeader, hookBody("identity-1"))
-			if resp.status != 502 || resp.body != unavailableJSON {
-				t.Fatalf("응답 %+v", resp)
-			}
+			require.Equal(t, 502, resp.status, "응답 %+v", resp)
+			require.Equal(t, unavailableJSON, resp.body)
 		})
 	}
 	t.Run("Kratos가 JSON이 아닌 본문으로 답하면 502로 응답한다", func(t *testing.T) {
@@ -176,17 +174,14 @@ func TestRefreshUnavailable(t *testing.T) {
 		}))
 		t.Cleanup(server.Close)
 		resp := request(t, "POST", newRefreshService(t, server.URL), hydraHeader, hookBody("identity-1"))
-		if resp.status != 502 {
-			t.Fatalf("응답 %+v", resp)
-		}
+		require.Equal(t, 502, resp.status, "응답 %+v", resp)
 	})
 	t.Run("Kratos에 연결할 수 없으면 502로 응답한다", func(t *testing.T) {
 		server := httptest.NewServer(&fakeKratos{})
 		server.Close()
 		resp := request(t, "POST", newRefreshService(t, server.URL), hydraHeader, hookBody("identity-1"))
-		if resp.status != 502 || resp.body != unavailableJSON {
-			t.Fatalf("응답 %+v", resp)
-		}
+		require.Equal(t, 502, resp.status, "응답 %+v", resp)
+		require.Equal(t, unavailableJSON, resp.body)
 	})
 	t.Run("Kratos가 RefreshTimeout 안에 답하지 않으면 그 시간에 502로 응답한다", func(t *testing.T) {
 		server := httptest.NewServer(&fakeKratos{delay: consent.RefreshTimeout + 2*time.Second,
@@ -194,10 +189,10 @@ func TestRefreshUnavailable(t *testing.T) {
 		t.Cleanup(server.Close)
 		start := time.Now()
 		resp := request(t, "POST", newRefreshService(t, server.URL), hydraHeader, hookBody("identity-1"))
-		if elapsed := time.Since(start); resp.status != 502 || elapsed < consent.RefreshTimeout ||
-			elapsed > consent.RefreshTimeout+time.Second {
-			t.Fatalf("응답 %+v, 걸린 시간 %v", resp, elapsed)
-		}
+		elapsed := time.Since(start)
+		require.Equal(t, 502, resp.status, "응답 %+v", resp)
+		require.GreaterOrEqual(t, elapsed, consent.RefreshTimeout, "걸린 시간")
+		require.LessOrEqual(t, elapsed, consent.RefreshTimeout+time.Second, "걸린 시간")
 	})
 }
 
@@ -220,9 +215,8 @@ func TestRefreshInvalidRequest(t *testing.T) {
 			server := httptest.NewServer(kratos)
 			t.Cleanup(server.Close)
 			resp := request(t, c.method, newRefreshService(t, server.URL), http.Header{"Content-Type": {c.contentType}}, c.body)
-			if resp.status != c.status || len(kratos.taken()) != 0 {
-				t.Fatalf("응답 %+v", resp)
-			}
+			require.Equal(t, c.status, resp.status, "응답 %+v", resp)
+			require.Empty(t, kratos.taken())
 		})
 	}
 }
@@ -230,13 +224,9 @@ func TestRefreshInvalidRequest(t *testing.T) {
 func TestRefreshHookPath(t *testing.T) {
 	t.Run("deploy/hydra/hydra.yml은 승인 서비스의 RefreshHookPath를 리프레시 토큰 훅으로 호출한다", func(t *testing.T) {
 		hydraYML, err := os.ReadFile("../../deploy/hydra/hydra.yml")
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		address := net.JoinHostPort(layout.ConsentHost, strconv.Itoa(layout.ConsentPort))
 		want := "\n  refresh_token_hook: http://" + address + layout.RefreshHookPath + "\n"
-		if !strings.Contains(string(hydraYML), want) {
-			t.Fatalf("hydra.yml에 %q 줄이 없음", want)
-		}
+		require.Contains(t, string(hydraYML), want)
 	})
 }

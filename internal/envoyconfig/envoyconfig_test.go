@@ -1,12 +1,13 @@
 package envoyconfig_test
 
 import (
-	"bytes"
 	"encoding/json"
 	"flag"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/envoyconfig"
 )
@@ -14,16 +15,10 @@ import (
 func TestRenderMatchesDeploy(t *testing.T) {
 	t.Run("생성한 설정이 저장소의 deploy/envoy.json과 같다", func(t *testing.T) {
 		want, err := os.ReadFile("../../deploy/envoy.json")
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		got, err := envoyconfig.Render(envoyconfig.Settings{})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !bytes.Equal(got, want) {
-			t.Fatal("deploy/envoy.json이 생성 결과와 다르다. go run ./cmd/envoyconfig deploy/envoy.json으로 다시 만든다")
-		}
+		require.NoError(t, err)
+		require.Equal(t, want, got, "deploy/envoy.json이 생성 결과와 다르다. go run ./cmd/envoyconfig deploy/envoy.json으로 다시 만든다")
 	})
 }
 
@@ -64,17 +59,11 @@ func TestVariants(t *testing.T) {
 	for name, s := range variants {
 		t.Run(name+" 조합의 설정은 JSON 객체로 생성된다", func(t *testing.T) {
 			out, err := envoyconfig.Render(s)
-			if err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, err)
 			var parsed map[string]any
-			if err := json.Unmarshal(out, &parsed); err != nil {
-				t.Fatal(err)
-			}
+			require.NoError(t, json.Unmarshal(out, &parsed))
 			if *variantsDir != "" {
-				if err := os.WriteFile(filepath.Join(*variantsDir, name+".json"), out, 0o644); err != nil {
-					t.Fatal(err)
-				}
+				require.NoError(t, os.WriteFile(filepath.Join(*variantsDir, name+".json"), out, 0o644))
 			}
 		})
 	}

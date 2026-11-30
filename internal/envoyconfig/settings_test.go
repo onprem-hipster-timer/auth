@@ -1,8 +1,9 @@
 package envoyconfig_test
 
 import (
-	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/envvar"
 
@@ -20,15 +21,17 @@ func setEnv(t *testing.T, values map[string]string) {
 func TestFromEnvOrigin(t *testing.T) {
 	t.Run("두 변수가 모두 없으면 빈 Settings를 반환한다", func(t *testing.T) {
 		setEnv(t, nil)
-		if s, err := envoyconfig.FromEnv(); err != nil || s.OriginHeader != "" || s.OriginValue != "" {
-			t.Fatalf("%+v %v", s, err)
-		}
+		s, err := envoyconfig.FromEnv()
+		require.NoError(t, err)
+		require.Empty(t, s.OriginHeader)
+		require.Empty(t, s.OriginValue)
 	})
 	t.Run("헤더 이름은 소문자로 바꾸고 값은 그대로 사용한다", func(t *testing.T) {
 		setEnv(t, map[string]string{"ORIGIN_HEADER_NAME": " X-Origin-Verify ", "ORIGIN_HEADER_VALUE": "AbC123"})
-		if s, err := envoyconfig.FromEnv(); err != nil || s.OriginHeader != "x-origin-verify" || s.OriginValue != "AbC123" {
-			t.Fatalf("%+v %v", s, err)
-		}
+		s, err := envoyconfig.FromEnv()
+		require.NoError(t, err)
+		require.Equal(t, "x-origin-verify", s.OriginHeader)
+		require.Equal(t, "AbC123", s.OriginValue)
 	})
 	for _, c := range []struct{ name, header, value, mention string }{
 		{"이름만 설정하면", "x-origin-verify", "", "함께"},
@@ -41,10 +44,10 @@ func TestFromEnvOrigin(t *testing.T) {
 		t.Run(c.name+" 값이 들어 있지 않은 오류를 반환한다", func(t *testing.T) {
 			setEnv(t, map[string]string{"ORIGIN_HEADER_NAME": c.header, "ORIGIN_HEADER_VALUE": c.value})
 			_, err := envoyconfig.FromEnv()
-			if err == nil || !strings.Contains(err.Error(), c.mention) || strings.Contains(err.Error(), "secret") ||
-				strings.Contains(err.Error(), "\n") {
-				t.Fatalf("오류 %v", err)
-			}
+			require.Error(t, err)
+			require.Contains(t, err.Error(), c.mention)
+			require.NotContains(t, err.Error(), "secret")
+			require.NotContains(t, err.Error(), "\n")
 		})
 	}
 }
@@ -53,15 +56,16 @@ func TestFromEnvCORS(t *testing.T) {
 	t.Run("쉼표로 구분한 출처를 앞뒤 공백을 제거해 순서대로 읽는다", func(t *testing.T) {
 		setEnv(t, map[string]string{"CORS_ALLOWED_ORIGINS": " https://app.example.com , http://localhost:3100"})
 		s, err := envoyconfig.FromEnv()
-		if err != nil || len(s.CORSOrigins) != 2 || s.CORSOrigins[0] != "https://app.example.com" || s.CORSOrigins[1] != "http://localhost:3100" {
-			t.Fatalf("%+v %v", s, err)
-		}
+		require.NoError(t, err)
+		require.Len(t, s.CORSOrigins, 2)
+		require.Equal(t, "https://app.example.com", s.CORSOrigins[0])
+		require.Equal(t, "http://localhost:3100", s.CORSOrigins[1])
 	})
 	t.Run("설정하지 않으면 출처가 없다", func(t *testing.T) {
 		setEnv(t, nil)
-		if s, err := envoyconfig.FromEnv(); err != nil || s.CORSOrigins != nil {
-			t.Fatalf("%+v %v", s, err)
-		}
+		s, err := envoyconfig.FromEnv()
+		require.NoError(t, err)
+		require.Nil(t, s.CORSOrigins)
 	})
 	for _, item := range []string{
 		"https://app.example.com/", "https://app.example.com/path", "https://app.example.com?x=1", "app.example.com",
@@ -69,9 +73,9 @@ func TestFromEnvCORS(t *testing.T) {
 	} {
 		t.Run(item+"는 출처 형식이 아니므로 변수 이름이 담긴 오류를 반환한다", func(t *testing.T) {
 			setEnv(t, map[string]string{"CORS_ALLOWED_ORIGINS": item})
-			if _, err := envoyconfig.FromEnv(); err == nil || !strings.Contains(err.Error(), "CORS_ALLOWED_ORIGINS") {
-				t.Fatalf("오류 %v", err)
-			}
+			_, err := envoyconfig.FromEnv()
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "CORS_ALLOWED_ORIGINS")
 		})
 	}
 }
@@ -80,16 +84,16 @@ func TestFromEnvForwardHeaders(t *testing.T) {
 	t.Run("쉼표로 구분한 클라이언트 주소 헤더 이름을 소문자로 읽는다", func(t *testing.T) {
 		setEnv(t, map[string]string{"KRATOS_FORWARD_HEADERS": " True-Client-IP , x-real-ip"})
 		s, err := envoyconfig.FromEnv()
-		if err != nil || len(s.ForwardHeaders) != 2 || !s.ForwardHeaders["true-client-ip"] || !s.ForwardHeaders["x-real-ip"] {
-			t.Fatalf("%+v %v", s, err)
-		}
+		require.NoError(t, err)
+		require.Len(t, s.ForwardHeaders, 2)
+		require.True(t, s.ForwardHeaders["true-client-ip"])
+		require.True(t, s.ForwardHeaders["x-real-ip"])
 	})
 	t.Run("목록에 없는 이름이 있으면 이유를 담은 오류를 반환한다", func(t *testing.T) {
 		setEnv(t, map[string]string{"KRATOS_FORWARD_HEADERS": "x-forwarded-for,x-other"})
 		_, err := envoyconfig.FromEnv()
-		if err == nil || err.Error() != `KRATOS_FORWARD_HEADERS를 읽을 수 없음: 클라이언트 주소 헤더가 아님: "x-other"` {
-			t.Fatalf("오류 %v", err)
-		}
+		require.Error(t, err)
+		require.Equal(t, `KRATOS_FORWARD_HEADERS를 읽을 수 없음: 클라이언트 주소 헤더가 아님: "x-other"`, err.Error())
 	})
 }
 
@@ -100,17 +104,21 @@ func TestFromEnvAdmin(t *testing.T) {
 	}
 	t.Run("AUTH_ADMIN_LISTEN을 설정하면 관리 리스너를 켠다", func(t *testing.T) {
 		setEnv(t, map[string]string{"AUTH_ADMIN_LISTEN": "10.0.0.5:8081"})
-		if s, err := envoyconfig.FromEnv(); err != nil || !s.AdminListener || s.AdminJWT != nil {
-			t.Fatalf("%+v %v", s, err)
-		}
+		s, err := envoyconfig.FromEnv()
+		require.NoError(t, err)
+		require.True(t, s.AdminListener)
+		require.Nil(t, s.AdminJWT)
 	})
 	t.Run("토큰 변수를 모두 설정하면 sub 목록을 앞뒤 공백을 제거해 읽는다", func(t *testing.T) {
 		setEnv(t, jwt)
 		s, err := envoyconfig.FromEnv()
-		if err != nil || s.AdminListener || s.AdminJWT == nil || s.AdminJWT.Issuer != "https://issuer.example.com" ||
-			s.AdminJWT.Audience != "auth-admin" || len(s.AdminJWT.Subjects) != 2 || s.AdminJWT.Subjects[1] != "batch" {
-			t.Fatalf("%+v %v", s.AdminJWT, err)
-		}
+		require.NoError(t, err)
+		require.False(t, s.AdminListener)
+		require.NotNil(t, s.AdminJWT)
+		require.Equal(t, "https://issuer.example.com", s.AdminJWT.Issuer)
+		require.Equal(t, "auth-admin", s.AdminJWT.Audience)
+		require.Len(t, s.AdminJWT.Subjects, 2)
+		require.Equal(t, "batch", s.AdminJWT.Subjects[1])
 	})
 	for name := range jwt {
 		t.Run(name+"만 비우면 오류를 반환한다", func(t *testing.T) {
@@ -121,9 +129,9 @@ func TestFromEnvAdmin(t *testing.T) {
 				}
 			}
 			setEnv(t, partial)
-			if _, err := envoyconfig.FromEnv(); err == nil || !strings.Contains(err.Error(), "모두") {
-				t.Fatalf("오류 %v", err)
-			}
+			_, err := envoyconfig.FromEnv()
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "모두")
 		})
 	}
 	for _, c := range []struct{ name, key, value string }{
@@ -139,9 +147,9 @@ func TestFromEnvAdmin(t *testing.T) {
 			}
 			values[c.key] = c.value
 			setEnv(t, values)
-			if _, err := envoyconfig.FromEnv(); err == nil || !strings.Contains(err.Error(), c.key) {
-				t.Fatalf("오류 %v", err)
-			}
+			_, err := envoyconfig.FromEnv()
+			require.Error(t, err)
+			require.Contains(t, err.Error(), c.key)
 		})
 	}
 }

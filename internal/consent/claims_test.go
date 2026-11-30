@@ -2,11 +2,10 @@ package consent_test
 
 import (
 	"encoding/json/v2"
-	"maps"
 	"os"
-	"slices"
-	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/consent"
 )
@@ -15,9 +14,7 @@ import (
 func identity(t *testing.T, raw string) consent.Identity {
 	t.Helper()
 	var i consent.Identity
-	if err := json.Unmarshal([]byte(raw), &i); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, json.Unmarshal([]byte(raw), &i))
 	return i
 }
 
@@ -58,36 +55,26 @@ func TestClaims(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := consent.Claims(identity(t, c.identity)); !maps.Equal(got, c.want) {
-				t.Fatalf("클레임 %v", got)
-			}
+			require.Equal(t, c.want, consent.Claims(identity(t, c.identity)))
 		})
 	}
 	t.Run("클레임 이름은 ClaimNames 안에 있다", func(t *testing.T) {
 		got := consent.Claims(identity(t, `{"schema_id":"default","traits":{"email":"a@example.com","name":"a"}}`))
 		for name := range got {
-			if !slices.Contains(consent.ClaimNames, name) {
-				t.Fatalf("%s가 ClaimNames에 없음", name)
-			}
+			require.Contains(t, consent.ClaimNames, name)
 		}
-		if len(got) != len(consent.ClaimNames) {
-			t.Fatalf("클레임 %v", got)
-		}
+		require.Len(t, got, len(consent.ClaimNames))
 	})
 }
 
 func TestHydraAllowedTopLevelClaims(t *testing.T) {
 	t.Run("deploy/hydra/hydra.yml은 ClaimNames를 순서대로 액세스 토큰의 최상위 클레임으로 허용한다", func(t *testing.T) {
 		hydraYML, err := os.ReadFile("../../deploy/hydra/hydra.yml")
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		want := "oauth2:\n  allowed_top_level_claims:\n"
 		for _, name := range consent.ClaimNames {
 			want += "    - " + name + "\n"
 		}
-		if !strings.Contains(string(hydraYML), want) {
-			t.Fatalf("hydra.yml에 다음 목록이 없음:\n%s", want)
-		}
+		require.Contains(t, string(hydraYML), want)
 	})
 }
