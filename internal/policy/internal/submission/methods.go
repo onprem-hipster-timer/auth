@@ -26,7 +26,7 @@ const (
 )
 
 // submitBodyTypes는 제출 경로마다 method 값과 그 method의 제출 본문 타입(internal/ory/kratosapi)이다. Kratos 명세의
-// update<플로우>FlowBody가 method로 고르는 스키마와 같다(submit_bodies_test.go가 api.json과 비교한다).
+// update<플로우>FlowBody가 method로 고르는 스키마와 같다(methods_internal_test.go가 api.json과 비교한다).
 var submitBodyTypes = map[string]map[string]reflect.Type{
 	layout.LoginSubmitPath: {
 		methodCode:            reflect.TypeFor[kratosapi.UpdateLoginFlowWithCodeMethod](),

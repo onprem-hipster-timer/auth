@@ -14,21 +14,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// assertCookie는 resp의 Set-Cookie 중 이름이 prefix로 시작하는 쿠키가 Path=/, HttpOnly, Secure, SameSite=Lax인지 검사한다.
-func assertCookie(t *testing.T, resp reply, prefix string) {
-	t.Helper()
-	for _, c := range resp.header.Values("Set-Cookie") {
-		if !strings.HasPrefix(c, prefix) {
-			continue
-		}
-		for _, attr := range []string{"; Path=/;", "; HttpOnly", "; Secure", "; SameSite=Lax"} {
-			require.Contains(t, c, attr, "%s 쿠키", prefix)
-		}
-		return
-	}
-	require.Failf(t, "쿠키가 없음", "%s 쿠키, Set-Cookie %q", prefix, resp.header.Values("Set-Cookie"))
-}
-
 // browserIdentityID는 b의 쿠키로 Envoy를 거쳐 whoami를 요청한 세션의 identity id다.
 func browserIdentityID(t *testing.T, b *browser) string {
 	t.Helper()

@@ -66,20 +66,6 @@ func assertRefreshRefused(t *testing.T, resp reply, status int, code string) {
 	}
 }
 
-// kratosAdminDo는 Kratos 관리 API에 method path 요청을 body(비어 있지 않으면 JSON)와 함께 보내고 상태를 반환한다.
-func kratosAdminDo(t *testing.T, method, path, body string) int {
-	t.Helper()
-	req, err := http.NewRequestWithContext(t.Context(), method, kratosAdmin+path, strings.NewReader(body))
-	require.NoError(t, err)
-	if body != "" {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	resp, err := client.Do(req)
-	require.NoError(t, err)
-	_ = resp.Body.Close()
-	return resp.StatusCode
-}
-
 func TestEnvoyWithHydraRefresh(t *testing.T) {
 	startKratosPolicy(t)
 	waitForEnvoy(t, "/health/ready")

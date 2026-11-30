@@ -6,135 +6,14 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
-	"os"
 	"strconv"
-	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
-	"github.com/onprem-hipster-timer/auth/internal/consent"
 )
-
-// consentService는 테스트가 layout.ConsentPort에 띄우는 승인 서비스다. use로 CONSENT_UI_URL 값을 바꾼다.
-type consentService struct{ handler atomic.Pointer[http.Handler] }
-
-func (c *consentService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	(*c.handler.Load()).ServeHTTP(w, r)
-}
-
-// use는 이후 요청을 CONSENT_UI_URL이 uiURL인 승인 서비스로 처리한다.
-func (c *consentService) use(uiURL string) {
-	c.useUpstreams(uiURL, consent.LocalUpstreams())
-}
-
-// useUpstreams는 이후 요청을 CONSENT_UI_URL이 uiURL이고 upstreams를 호출하는 승인 서비스로 처리한다.
-func (c *consentService) useUpstreams(uiURL string, upstreams consent.Upstreams) {
-	h := consent.New(uiURL, upstreams).Handler()
-	c.handler.Store(&h)
-}
-
-var consentServer = &consentService{}
-
-// startConsent는 CONSENT_UI_URL 없는 승인 서비스를 띄운다. 테스트가 끝나면 닫는다.
-func startConsent(t *testing.T) {
-	t.Helper()
-	consentServer.use("")
-	serve(t, layout.ConsentPort, consentServer)
-}
-
-// newNamedMember는 Kratos 관리 API로 이름이 name이고 인증한 주소의 회원 identity를 만들고 그 이메일과 id를 반환한다.
-func newNamedMember(t *testing.T, name string) (email, id string) {
-	t.Helper()
-	email = memberEmail()
-	body, _ := json.Marshal(map[string]any{
-		"schema_id":            "default",
-		"traits":               map[string]any{"email": email, "name": name},
-		"credentials":          map[string]any{"password": map[string]any{"config": map[string]any{"password": password}}},
-		"verifiable_addresses": []any{map[string]any{"value": email, "via": "email", "verified": true, "status": "completed"}},
-	})
-	req, err := http.NewRequestWithContext(t.Context(), "POST", kratosAdmin+"/admin/identities", strings.NewReader(string(body)))
-	require.NoError(t, err)
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := client.Do(req)
-	require.NoError(t, err)
-	defer func() { _ = resp.Body.Close() }()
-	var identity struct{ ID string }
-	err = json.NewDecoder(resp.Body).Decode(&identity)
-	require.NoError(t, err, "회원 identity를 만들지 못함: %d", resp.StatusCode)
-	require.Equal(t, 201, resp.StatusCode, "회원 identity를 만들지 못함")
-	require.NotEmpty(t, identity.ID, "회원 identity를 만들지 못함")
-	return email, identity.ID
-}
-
-// consentLocation은 b로 a의 인가 요청을 보내 identifier로 브라우저 로그인한 뒤 Hydra가 이동시키는 승인 주소다.
-func (a authorization) consentLocation(t *testing.T, b *browser, identifier string, header http.Header) string {
-	t.Helper()
-	_, challenge := a.loginChallenge(t, b)
-	resp := b.do(t, "GET", locationChange(t, browserLogin(t, b, challenge, identifier, header)), nil, "")
-	location := resp.header.Get("Location")
-	require.Equal(t, 302, resp.status, "Location %q", location)
-	require.True(t, strings.HasPrefix(location, envoyURL+layout.ConsentPath+"?consent_challenge="), "Location %q", location)
-	return location
-}
-
-// redirected는 b로 address에 GET 요청한 3xx 응답의 Location이다.
-func redirected(t *testing.T, b *browser, address string) string {
-	t.Helper()
-	resp := b.do(t, "GET", address, nil, "")
-	require.Equal(t, 3, resp.status/100, "%s 응답 %d %s", address, resp.status, resp.body)
-	require.NotEmpty(t, resp.header.Get("Location"), "%s 응답 %d %s", address, resp.status, resp.body)
-	return resp.header.Get("Location")
-}
-
-// callback은 b로 Hydra 주소 address에 GET 요청해 클라이언트의 redirect_uri로 이동하는 Location의 쿼리 문자열이다.
-func callback(t *testing.T, b *browser, address string) url.Values {
-	t.Helper()
-	location := redirected(t, b, address)
-	u, err := url.Parse(location)
-	require.NoError(t, err, "Location %q", location)
-	require.True(t, strings.HasPrefix(location, hydraCallback+"?"), "Location %q", location)
-	return u.Query()
-}
-
-// tokens는 토큰 엔드포인트의 응답이다.
-type tokens struct {
-	AccessToken  string `json:"access_token"`
-	IDToken      string `json:"id_token"`
-	RefreshToken string `json:"refresh_token"`
-	Scope        string `json:"scope"`
-}
-
-// exchange는 a의 code를 code_verifier와 함께 토큰으로 바꾼다.
-func (a authorization) exchange(t *testing.T, code string) tokens {
-	t.Helper()
-	form := url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {hydraCallback},
-		"client_id": {a.clientID}, "code_verifier": {a.verifier}}.Encode()
-	resp := send(t, "POST", "/oauth2/token", http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}, form)
-	var out tokens
-	require.NoError(t, resp.err, "토큰 응답: %+v", resp)
-	require.Equal(t, 200, resp.status, "토큰 응답: %+v", resp)
-	require.NoError(t, json.Unmarshal([]byte(resp.body), &out), "토큰 응답: %+v", resp)
-	require.NotEmpty(t, out.AccessToken, "토큰 응답: %+v", resp)
-	return out
-}
-
-// assertClaims는 JWT token을 keys로 검증한 클레임이 sub, want와 같은지, want에 없는 ClaimNames가 없는지 검사하고 클레임을 반환한다.
-func assertClaims(t *testing.T, token string, keys []map[string]any, sub string, want map[string]any) map[string]any {
-	t.Helper()
-	var claims map[string]any
-	require.NoError(t, verifyRS256(token, keys, &claims))
-	require.Equal(t, sub, claims["sub"], "sub")
-	for _, name := range consent.ClaimNames {
-		got, ok := claims[name]
-		require.Equal(t, want[name], got, "%s, 클레임 %v", name, claims)
-		require.Equal(t, want[name] != nil, ok, "%s가 있음, 클레임 %v", name, claims)
-	}
-	return claims
-}
 
 func TestEnvoyWithHydraConsentSkip(t *testing.T) {
 	startKratosPolicy(t)
@@ -317,49 +196,5 @@ func TestEnvoyWithHydraConsentAccount(t *testing.T) {
 		accepted := consentAPI(t, b, "POST", layout.ConsentPath, `{"consent_challenge":"`+c+`","accept":true}`)
 		require.Equal(t, 403, accepted.status, "수락 응답: %s", accepted.body)
 		require.Contains(t, accepted.body, `"consent_forbidden"`, "수락 응답")
-	})
-}
-
-// testEnvDuration은 test.env에 적힌 name의 기간이다.
-func testEnvDuration(t *testing.T, name string) time.Duration {
-	t.Helper()
-	data, err := os.ReadFile("test.env")
-	require.NoError(t, err)
-	for line := range strings.Lines(string(data)) {
-		if value, ok := strings.CutPrefix(strings.TrimSpace(line), name+"="); ok {
-			d, err := time.ParseDuration(value)
-			require.NoError(t, err)
-			return d
-		}
-	}
-	require.Failf(t, "test.env에 값이 없음", "%s", name)
-	return 0
-}
-
-// lifetime은 JWT token을 keys로 검증한 클레임의 exp - iat다.
-func lifetime(t *testing.T, token string, keys []map[string]any) time.Duration {
-	t.Helper()
-	var claims struct {
-		Exp int64 `json:"exp"`
-		Iat int64 `json:"iat"`
-	}
-	require.NoError(t, verifyRS256(token, keys, &claims))
-	return time.Duration(claims.Exp-claims.Iat) * time.Second
-}
-
-func TestEnvoyWithHydraTokenLifetime(t *testing.T) {
-	startKratosPolicy(t)
-	waitForEnvoy(t, "/health/ready")
-	_, keys := discovery(t)
-	a := newAuthorization(t, true)
-	email, _ := newNamedMember(t, "회원")
-	t.Run("로그인으로 받은 ID 토큰의 exp - iat는 ACCESS_TOKEN_TTL이고 액세스 토큰은 그보다 1초까지 길다", func(t *testing.T) {
-		want := testEnvDuration(t, "ACCESS_TOKEN_TTL")
-		b := newBrowser(t)
-		got := a.exchange(t, callback(t, b, redirected(t, b, a.consentLocation(t, b, email, nil))).Get("code"))
-		access, id := lifetime(t, got.AccessToken, keys), lifetime(t, got.IDToken, keys)
-		// Hydra는 액세스 토큰의 iat와 exp를 따로 계산해, 그 사이에 초가 바뀌면 exp - iat가 1초 길다
-		require.Contains(t, []time.Duration{want, want + time.Second}, access, "액세스 토큰(ID 토큰 %v)과 ACCESS_TOKEN_TTL", id)
-		require.Equal(t, want, id, "ID 토큰(액세스 토큰 %v)과 ACCESS_TOKEN_TTL", access)
 	})
 }

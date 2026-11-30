@@ -4,10 +4,8 @@ package integration
 
 import (
 	"context"
-	"io"
 	"net/http"
 	"strconv"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -23,91 +21,6 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/ory/whoami"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
-
-// 로그인 제출의 flow 값마다 기록용 Kratos가 돌려주는 본문 (rejected는 400으로 답한다).
-var loginResponses = map[string]string{
-	"identity": `{"session_token":"t","session":{"identity":{"id":"identity-1"}}}`,
-	"big":      `{"session":{"identity":{"id":"identity-big"}},"padding":"` + strings.Repeat("p", 300_000) + `"}`,
-	"huge":     `{"session":{"identity":{"id":"identity-huge"}},"padding":"` + strings.Repeat("p", 3_000_000) + `"}`,
-	"text":     "not json",
-	"rejected": `{"session":{"identity":{"id":"identity-rejected"}}}`,
-}
-
-// received는 기록용 서버가 받은 요청이다.
-type received struct {
-	method, uri, contentLength, transferEncoding, body string
-	host                                               string
-	header                                             http.Header
-}
-
-// upstream은 기록용 Kratos·Hydra·승인 서비스다. Envoy의 상태 검사 요청(User-Agent: Envoy/HC)은 기록하지 않고, unhealthy를 켜면
-// layout.UpstreamHealthPath에 503으로 응답한다.
-type upstream struct {
-	mu        sync.Mutex
-	requests  []received
-	unhealthy atomic.Bool
-}
-
-func (u *upstream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path == layout.UpstreamHealthPath && u.unhealthy.Load() {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		return
-	}
-	if r.UserAgent() == "Envoy/HC" {
-		return
-	}
-	body, _ := io.ReadAll(r.Body)
-	u.mu.Lock()
-	u.requests = append(u.requests, received{
-		r.Method, r.RequestURI, r.Header.Get("Content-Length"), strings.Join(r.TransferEncoding, ","), string(body),
-		r.Host, r.Header,
-	})
-	u.mu.Unlock()
-	switch r.URL.Path {
-	case "/cookie":
-		w.Header().Add("Set-Cookie", "a=1; Path=/; HttpOnly")
-		w.Header().Add("Set-Cookie", "b=2; Path=/")
-	case "/redirect":
-		w.Header().Set("Location", "https://app.example.com/login?flow=f1")
-		w.WriteHeader(http.StatusSeeOther)
-		return
-	case "/slow":
-		time.Sleep(16 * time.Second)
-	case "/self-service/login":
-		if body, ok := loginResponses[r.URL.Query().Get("flow")]; ok {
-			if r.URL.Query().Get("flow") == "rejected" {
-				w.WriteHeader(http.StatusBadRequest)
-			}
-			_, _ = w.Write([]byte(body))
-			return
-		}
-	case "/sessions/whoami":
-		switch r.Header.Get("X-Session-Token") {
-		case "recovery":
-			_, _ = w.Write([]byte(`{"identity":{"id":"identity-1"},"authentication_methods":[{"method":"code_recovery"}]}`))
-			return
-		case "slow":
-			time.Sleep(16 * time.Second)
-		case "guest-slow":
-			time.Sleep(14500 * time.Millisecond)
-			fallthrough
-		case "guest":
-			_, _ = w.Write([]byte(`{"identity":{"id":"guest-1","schema_id":"guest","traits":{"handle":"g1@guest.invalid","name":"민수"}},"authentication_methods":[{"method":"password"}]}`))
-			return
-		}
-	}
-	w.Header().Set("Content-Type", "application/json")
-	_, _ = w.Write([]byte(`{"upstream":true}`))
-}
-
-// take는 지금까지 받은 요청을 돌려주고 비운다.
-func (u *upstream) take() []received {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	got := u.requests
-	u.requests = nil
-	return got
-}
 
 // delayHeadersAnswer는 요청에 X-Test-Policy-Delay(time.ParseDuration으로 읽는 값)가 있으면 policy 서비스가 그 요청 헤더에
 // 답하는 것을 그만큼 늦춘다.
@@ -181,16 +94,6 @@ func (c *courier) count() int {
 			return n
 		}
 	}
-}
-
-// serve는 127.0.0.1:port에서 handler로 답하는 HTTP 서버를 띄우고 반환한다. 테스트가 끝나면 닫는다.
-func serve(t *testing.T, port int, handler http.Handler) *http.Server {
-	t.Helper()
-	server := &http.Server{Handler: handler}
-	lis := listen(t, port)
-	go func() { _ = server.Serve(lis) }()
-	t.Cleanup(func() { _ = server.Close() })
-	return server
 }
 
 // policyEnv는 TestEnvoyWithPolicy로 시작하는 테스트가 띄우는 기록용 Kratos·Hydra·승인 서비스·siteverify·courier·접근 기록과
