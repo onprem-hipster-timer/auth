@@ -4,7 +4,7 @@ policy 서비스의 검사 규칙은 `internal/policy/check.go`의 `CheckSteps`�
 
 ## 거절 응답
 
-policy 서비스와 승인 서비스가 반환하는 오류 응답은 모두 `internal/apierror/catalog.go`의 목록에서 만듭니다. 새 거절 응답은 이 목록에 id, 상태, 문구를 추가하고, `catalog_test.go`에 기대하는 본문을 그대로 적습니다. 본문의 JSON은 형식(`Error`, `Detail`, `RetryDetail`)이 생성하므로 상태 코드를 본문에 따로 적지 않습니다. 검사 단계가 반환하는 응답은 `CheckSteps`의 `Responses`에도 추가해야 [응답](../reference/responses.md) 표에 나타납니다.
+policy 서비스와 승인 서비스가 반환하는 오류 응답은 모두 `internal/apierror/catalog.go`의 목록에서 만듭니다. 새 거절 응답은 이 목록에 id, 상태, 문구를 추가하고, `catalog_test.go`에 기대하는 본문을 그대로 적습니다. 응답하는 서비스의 목록(`apierror.Policy` 또는 `apierror.Consent`)에도 이름을 추가하고, 그 응답이 나오는 요청을 `internal/extproc/extproctest/refusals_test.go`의 `TestProcessRefusals`나 `internal/consent/handler_test.go`의 `TestRefusals`에 추가합니다. 목록에만 있고 요청이 없는 응답은 테스트가 실패합니다. 본문의 JSON은 형식(`Error`, `Detail`, `RetryDetail`)이 생성하므로 상태 코드를 본문에 따로 적지 않습니다. 검사 단계가 반환하는 응답은 `CheckSteps`의 `Responses`에도 추가해야 [응답](../reference/responses.md) 표에 나타납니다.
 
 ## 단계 순서
 

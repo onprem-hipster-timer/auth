@@ -4,16 +4,24 @@ policy 서비스는 [셀프서비스 제출 경로](../flow/checks.md)로 오는
 
 ## 거부 조건
 
-아래 조건에 해당하면 400 `invalid_request_body`로 응답합니다.
+아래 조건에 해당하면 400으로 응답합니다. 응답 본문의 `error.id`로 조건을 구분할 수 있습니다([오류 응답](responses.md)).
 
-| 조건 | 예 |
-| --- | --- |
-| `method`가 없거나, 문자열이 아니거나, 그 경로에 정의된 값이 아님 | `{"identifier":"a@example.com"}`, 본문 없는 POST |
-| `method`가 정의하지 않은 필드가 있음 | 로그인의 `{"method":"password","traits":{}}` |
-| JSON 값의 형식이 정의와 다름 | `"identifier":123`, `"transient_payload":[1]` |
-| JSON 값이 `null` | `"email":null` |
-| 같은 필드가 두 번 있거나 대소문자만 다른 키가 함께 있음 | `{"method":"password","Method":"oidc"}`, 폼의 `method=a&method=b` |
-| JSON 객체나 폼으로 해석할 수 없음 | UTF-8이 아닌 본문, 객체가 아닌 JSON |
+| 조건 | `error.id` | 예 |
+| --- | --- | --- |
+| `method`가 없거나, 문자열이 아니거나, 그 경로에 정의된 값이 아님 | `invalid_method` | `{"identifier":"a@example.com"}`, 본문 없는 POST |
+| `method`가 정의하지 않은 필드가 있음 | `undefined_field` | 로그인의 `{"method":"password","traits":{}}` |
+| JSON 값의 형식이 정의와 다르거나 `null`임 | `invalid_field_type` | `"identifier":123`, `"transient_payload":[1]`, `"email":null` |
+| 같은 필드가 두 번 있거나 대소문자만 다른 키가 함께 있음 | `invalid_request_body` | `{"method":"password","Method":"oidc"}`, 폼의 `method=a&method=b` |
+| JSON 객체나 폼으로 해석할 수 없음 | `invalid_request_body` | UTF-8이 아닌 본문, 객체가 아닌 JSON |
+
+`undefined_field`와 `invalid_field_type`의 `reason`에는 필드 이름이 들어 있습니다. `invalid_field_type`은 받는 형식도 함께 알려 줍니다.
+
+```json
+{"error":{"id":"undefined_field","code":400,"status":"Bad Request","reason":"method가 받지 않는 필드입니다: traits"}}
+{"error":{"id":"invalid_field_type","code":400,"status":"Bad Request","reason":"필드의 값 형식이 맞지 않습니다: password(문자열)"}}
+```
+
+필드 이름은 64바이트까지만 들어가며, 필드의 값은 응답에 들어가지 않습니다.
 
 설정 변경은 `method`가 없거나 정의된 값이 아니면 400 대신 403 `settings_require_email_recovery`로 응답합니다([검사 순서](../flow/checks.md)의 설정 변경 세션 단계).
 
@@ -29,7 +37,7 @@ policy 서비스는 [셀프서비스 제출 경로](../flow/checks.md)로 오는
 
 폼(`application/x-www-form-urlencoded`)의 값은 모두 문자로 전달됩니다. 불리언 필드도 보낸 문자 그대로 전달되며 Kratos가 해석합니다.
 
-객체 필드는 점으로 이은 키로 보냅니다(`traits.email=a@example.com`). 객체 필드를 점 없이 보내거나, 객체가 아닌 필드에 점을 붙이면 거부합니다.
+객체 필드는 점으로 이은 키로 보냅니다(`traits.email=a@example.com`). 객체 필드를 점 없이 보내면 `invalid_field_type`으로, 객체가 아닌 필드에 점을 붙이면 `undefined_field`로 거부합니다.
 
 ## 전달되는 본문
 
@@ -72,4 +80,4 @@ policy 서비스는 `password`와 게스트 세션의 `profile`만 전달합니�
 
 ## method 활성화 후 확인
 
-Kratos 설정에서 `method`를 새로 활성화해도 policy 서비스 설정은 바꾸지 않습니다. 활성화한 뒤 그 `method`의 요청이 400 `invalid_request_body`로 거부되면 policy 서비스의 [로그](logs.md#그-외의-로그)에서 거부된 필드 이름을 확인하세요. 화면이 보내는 필드가 위 표에 없는 경우입니다.
+Kratos 설정에서 `method`를 새로 활성화해도 policy 서비스 설정은 바꾸지 않습니다. 활성화한 뒤 그 `method`의 요청이 400 `undefined_field`로 거부되면 화면이 보내는 필드가 위 표에 없는 경우입니다. 거부된 필드 이름은 응답의 `reason`과 policy 서비스의 [로그](logs.md#제출-본문-거부)에서 확인할 수 있습니다.

@@ -44,7 +44,7 @@ if (response.status === 422 && body.error?.id === "browser_location_change_requi
 | 429 | 요청 제한 초과 | `Retry-After` 헤더의 시간(초)이 지난 뒤 다시 시도하도록 안내합니다 |
 | 400, 403(`error.id`가 있는 본문) | policy 서비스의 거부 | [오류 응답](../reference/responses.md)의 `error.id`에 따라 안내합니다 |
 
-400 `invalid_request_body`는 본문의 형식이 맞지 않을 때의 응답입니다. `method`가 없거나, `method`가 정의하지 않은 필드를 보냈거나, 값의 형식이 다른 경우입니다([제출 본문](../reference/submit-bodies.md)). 사용자의 입력으로는 발생하지 않으므로 화면의 요청 코드를 확인하세요.
+400 `invalid_method`, `undefined_field`, `invalid_field_type`, `invalid_request_body`는 본문의 형식이 맞지 않을 때의 응답입니다. `method`가 없거나, `method`가 정의하지 않은 필드를 보냈거나, 값의 형식이 다른 경우이며 응답의 `reason`에 해당 필드 이름이 들어 있습니다([제출 본문](../reference/submit-bodies.md#거부-조건)). 사용자의 입력으로는 발생하지 않으므로 화면의 요청 코드를 확인하세요.
 
 ## 회원 가입, 이메일 인증, 계정 복구
 
