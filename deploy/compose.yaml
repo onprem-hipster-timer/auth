@@ -173,6 +173,11 @@ services:
       config:
         condition: service_completed_successfully
         restart: true
+    # 운영자가 Kratos 설정을 환경 변수로 바꾸는 파일(kratos/kratos.env.example 참고). 없으면 읽지 않는다.
+    # 아래 environment의 값이 이 파일의 같은 이름보다 우선한다
+    env_file:
+      - path: kratos/kratos.env
+        required: false
     environment:
       # DATABASE_URL/데이터베이스 이름. DATABASE_OPTIONS가 있으면 ? 뒤에 붙인다
       DSN: ${DATABASE_URL:?DATABASE_URL이 필요함}/${KRATOS_DATABASE:-kratos}${DATABASE_OPTIONS:+?${DATABASE_OPTIONS}}
@@ -225,6 +230,11 @@ services:
       config:
         condition: service_completed_successfully
         restart: true
+    # 운영자가 Hydra 설정을 환경 변수로 바꾸는 파일(hydra/hydra.env.example 참고). 없으면 읽지 않는다.
+    # 아래 environment의 값이 이 파일의 같은 이름보다 우선한다
+    env_file:
+      - path: hydra/hydra.env
+        required: false
     environment:
       # DATABASE_URL/데이터베이스 이름. DATABASE_OPTIONS가 있으면 ? 뒤에 붙인다
       DSN: ${DATABASE_URL:?DATABASE_URL이 필요함}/${HYDRA_DATABASE:-hydra}${DATABASE_OPTIONS:+?${DATABASE_OPTIONS}}

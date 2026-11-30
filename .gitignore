@@ -36,3 +36,7 @@ go.work.sum
 
 # mkdocs build
 site/
+
+# 운영자의 Kratos, Hydra 설정 파일
+deploy/kratos/kratos.env
+deploy/hydra/hydra.env
