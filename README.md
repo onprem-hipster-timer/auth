@@ -76,6 +76,8 @@ auth/
 │   ├── whoami/           # Kratos 세션 조회
 │   ├── outbound/         # 외부 호출용 HTTP 클라이언트
 │   ├── consent/          # 승인 요청 처리, 토큰 클레임
+│   ├── hydra/            # Hydra 관리 API의 승인 요청 조회, 수락, 거부
+│   ├── kratosadmin/      # Kratos 관리 API의 identity 조회
 │   ├── envoyconfig/      # Envoy 설정 생성
 │   ├── kratosconfig/     # Kratos 추가 설정 생성
 │   ├── envvar/           # 환경 변수 이름, 기본값, 설명
