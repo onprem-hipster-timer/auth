@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/onprem-hipster-timer/auth/internal/ratelimit"
 )
 
@@ -30,9 +32,7 @@ func newTestStore() (*ratelimit.MemoryStore, *clock) {
 func record(t *testing.T, s ratelimit.Store) (allowed bool, retryAfter int) {
 	t.Helper()
 	allowed, retryAfter, err := s.Record(t.Context(), "k", testLimit, testWindow)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	return allowed, retryAfter
 }
 
@@ -51,26 +51,24 @@ func recordTimes(t *testing.T, s ratelimit.Store, n int) int {
 func TestMemoryStoreLimit(t *testing.T) {
 	t.Run("같은 키로 60번까지 받고 61번째는 61초 뒤에 다시 하라며 거절한다", func(t *testing.T) {
 		s, _ := newTestStore()
-		if n := recordTimes(t, s, 60); n != 60 {
-			t.Fatalf("받은 수 %d", n)
-		}
-		if ok, reset := record(t, s); ok || reset != 61 {
-			t.Fatalf("61번째: %v, %d", ok, reset)
-		}
+		require.Equal(t, 60, recordTimes(t, s, 60), "받은 수")
+		ok, reset := record(t, s)
+		require.False(t, ok, "61번째")
+		require.Equal(t, 61, reset, "61번째")
 	})
 	t.Run("처음 받은 제출의 다시 할 때까지 남은 초는 61이다", func(t *testing.T) {
 		s, _ := newTestStore()
-		if ok, reset := record(t, s); !ok || reset != 61 {
-			t.Fatalf("첫 제출: %v, %d", ok, reset)
-		}
+		ok, reset := record(t, s)
+		require.True(t, ok, "첫 제출")
+		require.Equal(t, 61, reset, "첫 제출")
 	})
 	t.Run("60번 받은 뒤 10.5초가 지나 거절하면 남은 49.5초를 버림해 50초 뒤에 다시 하라고 한다", func(t *testing.T) {
 		s, c := newTestStore()
 		recordTimes(t, s, 60)
 		c.t = c.t.Add(10500 * time.Millisecond)
-		if ok, reset := record(t, s); ok || reset != 50 {
-			t.Fatalf("거절: %v, %d", ok, reset)
-		}
+		ok, reset := record(t, s)
+		require.False(t, ok, "거절")
+		require.Equal(t, 50, reset, "거절")
 	})
 }
 
@@ -80,26 +78,20 @@ func TestMemoryStoreWindow(t *testing.T) {
 		start := c.t
 		recordTimes(t, s, 60)
 		c.t = start.Add(testWindow - time.Millisecond)
-		if ok, reset := record(t, s); ok || reset != 1 {
-			t.Fatalf("59.999초: %v, %d", ok, reset)
-		}
+		ok, reset := record(t, s)
+		require.False(t, ok, "59.999초")
+		require.Equal(t, 1, reset, "59.999초")
 		c.t = start.Add(testWindow)
-		if n := recordTimes(t, s, 61); n != 60 {
-			t.Fatalf("60초 뒤 받은 수 %d", n)
-		}
+		require.Equal(t, 60, recordTimes(t, s, 61), "60초 뒤 받은 수")
 	})
 	t.Run("거절한 제출은 세지 않아 받은 제출이 창을 벗어나면 다시 60번 받는다", func(t *testing.T) {
 		s, c := newTestStore()
 		start := c.t
 		recordTimes(t, s, 60)
 		c.t = start.Add(30 * time.Second)
-		if n := recordTimes(t, s, 60); n != 0 {
-			t.Fatalf("30초 뒤 받은 수 %d", n)
-		}
+		require.Equal(t, 0, recordTimes(t, s, 60), "30초 뒤 받은 수")
 		c.t = start.Add(testWindow)
-		if n := recordTimes(t, s, 60); n != 60 {
-			t.Fatalf("60초 뒤 받은 수 %d", n)
-		}
+		require.Equal(t, 60, recordTimes(t, s, 60), "60초 뒤 받은 수")
 	})
 	t.Run("창은 미끄러져 30초 간격으로 30번씩 받은 뒤 60초가 지나면 앞의 30번만 빠진다", func(t *testing.T) {
 		s, c := newTestStore()
@@ -108,9 +100,7 @@ func TestMemoryStoreWindow(t *testing.T) {
 		c.t = start.Add(30 * time.Second)
 		recordTimes(t, s, 30)
 		c.t = start.Add(testWindow)
-		if n := recordTimes(t, s, 31); n != 30 {
-			t.Fatalf("받은 수 %d", n)
-		}
+		require.Equal(t, 30, recordTimes(t, s, 31), "받은 수")
 	})
 }
 
@@ -131,31 +121,29 @@ func testStoreContract(t *testing.T, newStore func(t *testing.T) (ratelimit.Stor
 	hit := func(t *testing.T, s ratelimit.Store, key string, limit int) (bool, int) {
 		t.Helper()
 		allowed, retryAfter, err := s.Record(t.Context(), key, limit, contractWindow)
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		return allowed, retryAfter
 	}
 	t.Run("한도만큼 받고 그다음은 창 길이에 1초를 더한 값 안에서 다시 하라며 거절한다", func(t *testing.T) {
 		s, _ := newStore(t)
 		for i := range 3 {
-			if ok, retryAfter := hit(t, s, "k", 3); !ok || retryAfter < 1 || retryAfter > 3 {
-				t.Fatalf("%d번째: %v, %d", i+1, ok, retryAfter)
-			}
+			ok, retryAfter := hit(t, s, "k", 3)
+			require.True(t, ok, "%d번째", i+1)
+			require.GreaterOrEqual(t, retryAfter, 1, "%d번째", i+1)
+			require.LessOrEqual(t, retryAfter, 3, "%d번째", i+1)
 		}
-		if ok, retryAfter := hit(t, s, "k", 3); ok || retryAfter < 1 || retryAfter > 3 {
-			t.Fatalf("4번째: %v, %d", ok, retryAfter)
-		}
+		ok, retryAfter := hit(t, s, "k", 3)
+		require.False(t, ok, "4번째")
+		require.GreaterOrEqual(t, retryAfter, 1, "4번째")
+		require.LessOrEqual(t, retryAfter, 3, "4번째")
 	})
 	t.Run("키마다 따로 센다", func(t *testing.T) {
 		s, _ := newStore(t)
 		hit(t, s, "a", 1)
-		if ok, _ := hit(t, s, "b", 1); !ok {
-			t.Fatal("다른 키를 거절함")
-		}
-		if ok, _ := hit(t, s, "a", 1); ok {
-			t.Fatal("한도를 넘은 키를 받음")
-		}
+		ok, _ := hit(t, s, "b", 1)
+		require.True(t, ok, "다른 키를 거절함")
+		ok, _ = hit(t, s, "a", 1)
+		require.False(t, ok, "한도를 넘은 키를 받음")
 	})
 	t.Run("거절한 제출은 세지 않아 받은 제출이 창을 벗어나면 다시 한도만큼 받는다", func(t *testing.T) {
 		s, advance := newStore(t)
@@ -163,15 +151,13 @@ func testStoreContract(t *testing.T, newStore func(t *testing.T) (ratelimit.Stor
 		hit(t, s, "k", 2)
 		advance(contractWindow / 2)
 		for range 3 {
-			if ok, _ := hit(t, s, "k", 2); ok {
-				t.Fatal("창 안에서 한도를 넘어 받음")
-			}
+			ok, _ := hit(t, s, "k", 2)
+			require.False(t, ok, "창 안에서 한도를 넘어 받음")
 		}
 		advance(contractWindow/2 + 100*time.Millisecond)
 		for i := range 2 {
-			if ok, _ := hit(t, s, "k", 2); !ok {
-				t.Fatalf("창이 지난 뒤 %d번째를 거절함", i+1)
-			}
+			ok, _ := hit(t, s, "k", 2)
+			require.True(t, ok, "창이 지난 뒤 %d번째를 거절함", i+1)
 		}
 	})
 	t.Run("같은 키로 함께 세어도 한도만큼만 받는다", func(t *testing.T) {
@@ -203,7 +189,6 @@ func assertConcurrentLimit(t *testing.T, s ratelimit.Store, n, limit int) {
 		})
 	}
 	wg.Wait()
-	if len(failures) > 0 || allowed != limit {
-		t.Fatalf("받은 수 %d, 오류 %v", allowed, failures)
-	}
+	require.Empty(t, failures)
+	require.Equal(t, limit, allowed, "받은 수")
 }

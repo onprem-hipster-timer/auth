@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
@@ -30,9 +32,8 @@ func TestKratosPath(t *testing.T) {
 		name := map[bool]string{true: " 경로는 접두사를 떼고 Kratos로 간다", false: " 경로는 Hydra로 간다"}[c.toKratos]
 		t.Run(c.path+name, func(t *testing.T) {
 			got, ok := layout.KratosPath(c.path)
-			if ok != c.toKratos || got != c.kratos {
-				t.Fatalf("KratosPath(%q) = %q, %v", c.path, got, ok)
-			}
+			require.Equal(t, c.toKratos, ok, "KratosPath(%q)", c.path)
+			require.Equal(t, c.kratos, got, "KratosPath(%q)", c.path)
 		})
 	}
 }
@@ -65,12 +66,8 @@ func TestAdminPathRegex(t *testing.T) {
 		name := map[bool]string{true: "에 맞는다", false: "에 맞지 않는다"}[c.match]
 		t.Run(c.path+"는 "+c.op+name, func(t *testing.T) {
 			op, ok := byPath[c.op]
-			if !ok {
-				t.Fatalf("AdminOperations에 %s가 없음", c.op)
-			}
-			if got := regexp.MustCompile(layout.AdminPathRegex(op)).MatchString(c.path); got != c.match {
-				t.Fatalf("%s: %v", layout.AdminPathRegex(op), got)
-			}
+			require.True(t, ok, "AdminOperations에 %s가 없음", c.op)
+			require.Equal(t, c.match, regexp.MustCompile(layout.AdminPathRegex(op)).MatchString(c.path), layout.AdminPathRegex(op))
 		})
 	}
 }
@@ -82,17 +79,15 @@ func TestToConsent(t *testing.T) {
 	} {
 		name := map[bool]string{true: " 경로는 승인 서비스로 간다", false: " 경로는 승인 서비스로 가지 않는다"}[want]
 		t.Run(path+name, func(t *testing.T) {
-			if got := layout.ToConsent(path); got != want {
-				t.Fatalf("ToConsent(%q) = %v", path, got)
-			}
+			require.Equal(t, want, layout.ToConsent(path), "ToConsent(%q)", path)
 		})
 	}
 }
 
 func TestRefreshHookPath(t *testing.T) {
 	t.Run("RefreshHookPath는 Envoy가 승인 서비스나 Kratos로 전달하는 경로가 아니다", func(t *testing.T) {
-		if _, toKratos := layout.KratosPath(layout.RefreshHookPath); layout.ToConsent(layout.RefreshHookPath) || toKratos {
-			t.Fatalf("%s가 승인 서비스나 Kratos로 감", layout.RefreshHookPath)
-		}
+		_, toKratos := layout.KratosPath(layout.RefreshHookPath)
+		require.False(t, layout.ToConsent(layout.RefreshHookPath), "%s가 승인 서비스로 감", layout.RefreshHookPath)
+		require.False(t, toKratos, "%s가 Kratos로 감", layout.RefreshHookPath)
 	})
 }

@@ -3,6 +3,8 @@ package ratelimit
 import (
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 // 테스트가 세는 한도와 창 길이.
@@ -27,9 +29,7 @@ func newTestStore() (*MemoryStore, *clock) {
 func record(t *testing.T, s Store, key string) (allowed bool, retryAfter int) {
 	t.Helper()
 	allowed, retryAfter, err := s.Record(t.Context(), key, testLimit, testWindow)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	return allowed, retryAfter
 }
 
@@ -49,28 +49,24 @@ func TestMemoryStoreKeys(t *testing.T) {
 	t.Run("한 키가 한도에 닿아도 다른 키는 받는다", func(t *testing.T) {
 		s, _ := newTestStore()
 		recordTimes(t, s, "a", 61)
-		if ok, _ := record(t, s, "b"); !ok {
-			t.Fatal("다른 키를 거절함")
-		}
+		ok, _ := record(t, s, "b")
+		require.True(t, ok, "다른 키를 거절함")
 	})
 	t.Run("창을 벗어난 키는 창 길이만큼 지난 뒤 다른 키를 셀 때 지운다", func(t *testing.T) {
 		s, c := newTestStore()
 		record(t, s, "a")
 		c.t = c.t.Add(testWindow)
 		record(t, s, "b")
-		if _, ok := s.requests["a"]; ok || len(s.requests) != 1 {
-			t.Fatalf("남은 키: %v", s.requests)
-		}
+		require.NotContains(t, s.requests, "a")
+		require.Len(t, s.requests, 1)
 	})
 	t.Run("창이 긴 키는 짧은 창으로 다른 키를 셀 때 지우지 않는다", func(t *testing.T) {
 		s, c := newTestStore()
-		if _, _, err := s.Record(t.Context(), "long", 1, 2*testWindow); err != nil {
-			t.Fatal(err)
-		}
+		_, _, err := s.Record(t.Context(), "long", 1, 2*testWindow)
+		require.NoError(t, err)
 		c.t = c.t.Add(testWindow)
 		record(t, s, "b")
-		if ok, _, _ := s.Record(t.Context(), "long", 1, 2*testWindow); ok {
-			t.Fatal("창 안의 제출을 잊고 받음")
-		}
+		ok, _, _ := s.Record(t.Context(), "long", 1, 2*testWindow)
+		require.False(t, ok, "창 안의 제출을 잊고 받음")
 	})
 }

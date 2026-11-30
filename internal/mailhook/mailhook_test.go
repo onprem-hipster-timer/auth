@@ -7,6 +7,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/onprem-hipster-timer/auth/internal/mailhook"
 )
 
@@ -32,9 +34,7 @@ func hookAt(t *testing.T, path, header string, handler http.HandlerFunc) (*mailh
 		url = server.URL + path
 	}
 	h, err := mailhook.New(url, header)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	return h, func() []hookRequest {
 		mu.Lock()
 		defer mu.Unlock()
@@ -48,39 +48,36 @@ func ok(http.ResponseWriter, *http.Request) {}
 func assertHookKey(t *testing.T, header, want string) {
 	t.Helper()
 	h, got := hookAt(t, "/mail", header, ok)
-	if err := h.Start(t.Context()); err != nil || len(got()) != 1 || got()[0].key != want {
-		t.Fatalf("err=%v, 요청 %+v", err, got())
-	}
+	require.NoError(t, h.Start(t.Context()))
+	g := got()
+	require.Len(t, g, 1)
+	require.Equal(t, want, g[0].key)
 }
 
 func TestHook(t *testing.T) {
 	t.Run("URL이 있으면 그 URL로 본문 {}인 JSON POST를 한 번 보내고 헤더를 붙인다", func(t *testing.T) {
 		h, got := hookAt(t, "/mail", "X-Hook-Key: k1", ok)
-		if err := h.Start(t.Context()); err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, h.Start(t.Context()))
 		want := hookRequest{"POST", "/mail", "application/json", "k1", "{}"}
-		if g := got(); len(g) != 1 || g[0] != want {
-			t.Fatalf("요청이 다름: %+v", g)
-		}
+		g := got()
+		require.Len(t, g, 1)
+		require.Equal(t, want, g[0])
 	})
 	t.Run("헤더 설정이 없으면 헤더를 붙이지 않는다", func(t *testing.T) {
 		assertHookKey(t, "", "")
 	})
 	t.Run("URL이 비어 있으면 아무 요청도 보내지 않는다", func(t *testing.T) {
 		h, got := hookAt(t, "", "X-Hook-Key: k1", ok)
-		if err := h.Start(t.Context()); err != nil || len(got()) != 0 {
-			t.Fatalf("err=%v, 요청 %d개", err, len(got()))
-		}
+		require.NoError(t, h.Start(t.Context()))
+		require.Empty(t, got())
 	})
 }
 
 func TestHookHeader(t *testing.T) {
 	for _, header := range []string{"X-Hook-Key", ": k1", "  : k1"} {
 		t.Run("헤더 설정 "+header+"은 이름이나 콜론이 없어 오류다", func(t *testing.T) {
-			if _, err := mailhook.New("http://127.0.0.1/", header); err == nil {
-				t.Fatal("오류가 아님")
-			}
+			_, err := mailhook.New("http://127.0.0.1/", header)
+			require.Error(t, err)
 		})
 	}
 	t.Run("헤더 값의 앞뒤 공백은 떼고 보낸다", func(t *testing.T) {

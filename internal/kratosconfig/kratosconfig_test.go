@@ -9,6 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/onprem-hipster-timer/auth/internal/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 
@@ -30,16 +33,17 @@ var hookEnv = map[string]string{
 func TestFromEnv(t *testing.T) {
 	t.Run("훅 변수가 모두 비어 있으면 빈 Hooks를 반환한다", func(t *testing.T) {
 		setEnv(t, map[string]string{"KRATOS_GUEST_SCHEMA_ID": "guest"})
-		if h, err := kratosconfig.FromEnv(); err != nil || h != (kratosconfig.Hooks{}) {
-			t.Fatalf("%+v %v", h, err)
-		}
+		h, err := kratosconfig.FromEnv()
+		require.NoError(t, err)
+		require.Equal(t, kratosconfig.Hooks{}, h)
 	})
 	t.Run("주소 끝의 슬래시를 제거하고 값을 읽는다", func(t *testing.T) {
 		setEnv(t, hookEnv)
 		h, err := kratosconfig.FromEnv()
-		if err != nil || h.URL != "http://app:8000/internal/kratos/hooks" || h.Authorization != "Bearer hook-secret-1" || h.SchemaID != "guest" {
-			t.Fatalf("%+v %v", h, err)
-		}
+		require.NoError(t, err)
+		require.Equal(t, "http://app:8000/internal/kratos/hooks", h.URL)
+		require.Equal(t, "Bearer hook-secret-1", h.Authorization)
+		require.Equal(t, "guest", h.SchemaID)
 	})
 	for _, c := range []struct{ name, key, value, mention string }{
 		{"주소만 비우면", "KRATOS_HOOK_URL", "", "함께"},
@@ -57,9 +61,9 @@ func TestFromEnv(t *testing.T) {
 			values[c.key] = c.value
 			setEnv(t, values)
 			_, err := kratosconfig.FromEnv()
-			if err == nil || !strings.Contains(err.Error(), c.mention) || strings.Contains(err.Error(), "hook-secret") {
-				t.Fatalf("오류 %v", err)
-			}
+			require.Error(t, err)
+			require.Contains(t, err.Error(), c.mention)
+			require.NotContains(t, err.Error(), "hook-secret")
 		})
 	}
 }
@@ -82,51 +86,45 @@ func hookList(t *testing.T, config map[string]any, key string) []map[string]any 
 
 func TestRender(t *testing.T) {
 	t.Run("훅이 없으면 빈 객체다", func(t *testing.T) {
-		if out, err := kratosconfig.Render(kratosconfig.Hooks{}); err != nil || string(out) != "{}\n" {
-			t.Fatalf("%q %v", out, err)
-		}
+		out, err := kratosconfig.Render(kratosconfig.Hooks{})
+		require.NoError(t, err)
+		require.Equal(t, "{}\n", string(out))
 	})
 
 	out, err := kratosconfig.Render(kratosconfig.Hooks{URL: "http://app/hooks", Authorization: "Bearer hook-secret-1", SchemaID: "guest-schema"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	var config map[string]any
-	if err := json.Unmarshal(out, &config); err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, json.Unmarshal(out, &config))
 	kratosYML, err := os.ReadFile("../../deploy/kratos/kratos.yml")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	for key, path := range kratosconfig.HookPaths {
 		t.Run(key+"의 첫 훅은 "+path+"로 Authorization 헤더를 붙여 호출하는 web hook이고, 나머지 훅은 kratos.yml에 있는 훅이다", func(t *testing.T) {
 			list := hookList(t, config, key)
-			if len(list) == 0 || list[0]["hook"] != "web_hook" {
-				t.Fatalf("훅 %v", list)
-			}
+			require.NotEmpty(t, list)
+			require.Equal(t, "web_hook", list[0]["hook"])
 			c := list[0]["config"].(map[string]any)
 			auth := c["auth"].(map[string]any)["config"].(map[string]any)
-			if c["url"] != "http://app/hooks"+path || c["method"] != "POST" || auth["name"] != "Authorization" || auth["value"] != "Bearer hook-secret-1" ||
-				auth["in"] != "header" || c["response"].(map[string]any)["parse"] != true {
-				t.Fatalf("설정 %v", c)
-			}
+			require.Equal(t, "http://app/hooks"+path, c["url"])
+			require.Equal(t, "POST", c["method"])
+			require.Equal(t, "Authorization", auth["name"])
+			require.Equal(t, "Bearer hook-secret-1", auth["value"])
+			require.Equal(t, "header", auth["in"])
+			require.Equal(t, true, c["response"].(map[string]any)["parse"])
 			body, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(c["body"].(string), "base64://"))
-			if err != nil || !strings.Contains(string(body), `!= "guest-schema" then error 'cancel'`) || !strings.Contains(string(body), "identity_id: ctx.identity.id") {
-				t.Fatalf("본문 %s", body)
-			}
+			require.NoError(t, err)
+			require.Contains(t, string(body), `!= "guest-schema" then error 'cancel'`)
+			require.Contains(t, string(body), "identity_id: ctx.identity.id")
 			for _, h := range list[1:] {
-				if !strings.Contains(string(kratosYML), "- hook: "+h["hook"].(string)+"\n") {
-					t.Fatalf("kratos.yml에 %s 훅이 없음", h["hook"])
-				}
+				require.Contains(t, string(kratosYML), "- hook: "+h["hook"].(string)+"\n", "kratos.yml에 %s 훅이 없음", h["hook"])
 			}
 		})
 	}
 	t.Run("로그인 훅 다음에 require_verified_address, 비밀번호 변경 훅 다음에 revoke_active_sessions가 있다", func(t *testing.T) {
 		login, password := hookList(t, config, "selfservice.flows.login.after.password"), hookList(t, config, "selfservice.flows.settings.after.password")
-		if len(login) != 2 || login[1]["hook"] != "require_verified_address" || len(password) != 2 || password[1]["hook"] != "revoke_active_sessions" {
-			t.Fatalf("로그인 %v, 비밀번호 %v", login, password)
-		}
+		require.Len(t, login, 2)
+		require.Equal(t, "require_verified_address", login[1]["hook"])
+		require.Len(t, password, 2)
+		require.Equal(t, "revoke_active_sessions", password[1]["hook"])
 	})
 }
 
@@ -136,33 +134,23 @@ const kratosImageVolumes = `["/home/ory:uid=10000,gid=101", "/var/lib/sqlite:uid
 
 func TestComposeKratosVolumes(t *testing.T) {
 	compose, err := os.ReadFile("../../deploy/compose.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	services := 0
 	for _, block := range strings.Split(string(compose), "\n\n") {
 		if !strings.Contains(block, "    image: oryd/kratos:") {
 			continue
 		}
 		services++
-		if !strings.Contains(block, "\n    tmpfs: "+kratosImageVolumes+"\n") {
-			t.Errorf("Kratos 이미지 서비스가 %s를 tmpfs로 연결하지 않음:\n%s", kratosImageVolumes, block)
-		}
+		assert.Contains(t, block, "\n    tmpfs: "+kratosImageVolumes+"\n", "Kratos 이미지 서비스가 %s를 tmpfs로 연결하지 않음", kratosImageVolumes)
 	}
-	if services != 2 {
-		t.Fatalf("Kratos 이미지 서비스 %d개", services)
-	}
+	require.Equal(t, 2, services, "Kratos 이미지 서비스 수")
 }
 
 func TestKratosOAuth2Provider(t *testing.T) {
 	t.Run("deploy/kratos/kratos.yml의 oauth2_provider.url은 Hydra 관리 API 주소다", func(t *testing.T) {
 		kratosYML, err := os.ReadFile("../../deploy/kratos/kratos.yml")
-		if err != nil {
-			t.Fatal(err)
-		}
+		require.NoError(t, err)
 		want := "\noauth2_provider:\n  url: http://" + net.JoinHostPort(layout.HydraAdminHost, strconv.Itoa(layout.HydraAdminPort)) + "\n"
-		if !strings.Contains(string(kratosYML), want) {
-			t.Fatalf("kratos.yml에 다음 설정이 없음:%s", want)
-		}
+		require.Contains(t, string(kratosYML), want)
 	})
 }

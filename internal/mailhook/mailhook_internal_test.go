@@ -7,6 +7,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 )
 
 type hookRequest struct {
@@ -31,9 +33,7 @@ func hookAt(t *testing.T, path, header string, handler http.HandlerFunc) (*Hook,
 		url = server.URL + path
 	}
 	h, err := New(url, header)
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	return h, func() []hookRequest {
 		mu.Lock()
 		defer mu.Unlock()
@@ -44,9 +44,8 @@ func hookAt(t *testing.T, path, header string, handler http.HandlerFunc) (*Hook,
 func TestHookFailure(t *testing.T) {
 	t.Run("2xx가 아닌 응답은 실패다", func(t *testing.T) {
 		h, got := hookAt(t, "/mail", "", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusServiceUnavailable) })
-		if err := h.Start(t.Context()); err == nil || len(got()) != 1 {
-			t.Fatalf("err=%v, 요청 %d개", err, len(got()))
-		}
+		require.Error(t, h.Start(t.Context()))
+		require.Len(t, got(), 1)
 	})
 	t.Run("리다이렉트는 따라가지 않고 실패다", func(t *testing.T) {
 		h, got := hookAt(t, "/mail", "", func(w http.ResponseWriter, r *http.Request) {
@@ -54,15 +53,13 @@ func TestHookFailure(t *testing.T) {
 				http.Redirect(w, r, "/elsewhere", http.StatusFound)
 			}
 		})
-		if err := h.Start(t.Context()); err == nil || len(got()) != 1 {
-			t.Fatalf("err=%v, 요청 %+v", err, got())
-		}
+		require.Error(t, h.Start(t.Context()))
+		require.Len(t, got(), 1)
 	})
 	t.Run("기다리는 시간의 상한은 10초다", func(t *testing.T) {
 		h, err := New("http://127.0.0.1/", "")
-		if err != nil || h.timeout != 10*time.Second {
-			t.Fatalf("err=%v, 상한 %s", err, h.timeout)
-		}
+		require.NoError(t, err)
+		require.Equal(t, 10*time.Second, h.timeout)
 	})
 	t.Run("상한 안에 끝나지 않으면 상한이 지난 뒤 실패한다", func(t *testing.T) {
 		h, _ := hookAt(t, "/mail", "", func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
@@ -70,8 +67,8 @@ func TestHookFailure(t *testing.T) {
 		started := time.Now()
 		err := h.Start(t.Context())
 		elapsed := time.Since(started)
-		if err == nil || elapsed < h.timeout || elapsed > h.timeout+2*time.Second {
-			t.Fatalf("err=%v, %s 걸림", err, elapsed)
-		}
+		require.Error(t, err)
+		require.GreaterOrEqual(t, elapsed, h.timeout, "걸린 시간")
+		require.LessOrEqual(t, elapsed, h.timeout+2*time.Second, "걸린 시간")
 	})
 }

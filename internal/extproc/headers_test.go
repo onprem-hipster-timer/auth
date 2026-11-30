@@ -3,6 +3,8 @@ package extproc
 import (
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	corev3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	"google.golang.org/protobuf/types/known/structpb"
 )
@@ -43,9 +45,7 @@ func TestClientIP(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got := clientIP(c.headers, sourceAddress(c.address), c.header); got != c.want {
-				t.Fatalf("clientIP = %q", got)
-			}
+			require.Equal(t, c.want, clientIP(c.headers, sourceAddress(c.address), c.header))
 		})
 	}
 }

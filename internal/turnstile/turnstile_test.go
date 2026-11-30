@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/onprem-hipster-timer/auth/internal/turnstile"
 )
 
@@ -72,18 +74,22 @@ func TestTurnstileVerify(t *testing.T) {
 		sv := &siteverify{}
 		passed, err := newTurnstile(t, sv).Verify(t.Context(), "token-from-widget")
 		calls := sv.calls()
-		if !passed || err != nil || len(calls) != 1 || calls[0].method != "POST" || calls[0].path != "/turnstile/v0/siteverify" ||
-			calls[0].contentType != "application/x-www-form-urlencoded" || len(calls[0].form) != 2 ||
-			calls[0].form.Get("secret") != testSecret || calls[0].form.Get("response") != "token-from-widget" {
-			t.Fatalf("통과 %v, 오류 %v, 요청 %+v", passed, err, calls)
-		}
+		require.True(t, passed)
+		require.NoError(t, err)
+		require.Len(t, calls, 1)
+		require.Equal(t, "POST", calls[0].method)
+		require.Equal(t, "/turnstile/v0/siteverify", calls[0].path)
+		require.Equal(t, "application/x-www-form-urlencoded", calls[0].contentType)
+		require.Len(t, calls[0].form, 2)
+		require.Equal(t, testSecret, calls[0].form.Get("secret"))
+		require.Equal(t, "token-from-widget", calls[0].form.Get("response"))
 	})
 	for _, body := range []string{`{"success":false,"error-codes":["invalid-input-response"]}`, `{"success":true,"success":false}`} {
 		t.Run("siteverify가 "+body+"로 답하면 통과하지 못한다", func(t *testing.T) {
 			sv := &siteverify{body: body}
-			if passed, err := newTurnstile(t, sv).Verify(t.Context(), "t"); passed || err != nil {
-				t.Fatalf("통과 %v, 오류 %v", passed, err)
-			}
+			passed, err := newTurnstile(t, sv).Verify(t.Context(), "t")
+			require.False(t, passed)
+			require.NoError(t, err)
 		})
 	}
 }
@@ -94,43 +100,42 @@ func TestTurnstileSpentTokens(t *testing.T) {
 		turnstile := newTurnstile(t, sv)
 		first, _ := turnstile.Verify(t.Context(), "once")
 		second, err := turnstile.Verify(t.Context(), "once")
-		if !first || second || err != nil || len(sv.calls()) != 1 {
-			t.Fatalf("첫 번째 %v, 두 번째 %v, 오류 %v, 요청 %d번", first, second, err, len(sv.calls()))
-		}
+		require.True(t, first, "첫 번째")
+		require.False(t, second, "두 번째")
+		require.NoError(t, err)
+		require.Len(t, sv.calls(), 1)
 	})
 	t.Run("통과하지 못한 토큰은 siteverify가 통과로 바뀌어도 다시 받지 않는다", func(t *testing.T) {
 		sv := &siteverify{body: `{"success":false}`}
 		turnstile := newTurnstile(t, sv)
-		if passed, err := turnstile.Verify(t.Context(), "once"); passed || err != nil {
-			t.Fatalf("첫 번째: 통과 %v, 오류 %v", passed, err)
-		}
+		passed, err := turnstile.Verify(t.Context(), "once")
+		require.False(t, passed, "첫 번째")
+		require.NoError(t, err, "첫 번째")
 		sv.set(0, "")
-		if passed, _ := turnstile.Verify(t.Context(), "once"); passed || len(sv.calls()) != 1 {
-			t.Fatalf("통과 %v, 요청 %d번", passed, len(sv.calls()))
-		}
+		passed, _ = turnstile.Verify(t.Context(), "once")
+		require.False(t, passed)
+		require.Len(t, sv.calls(), 1)
 	})
 	t.Run("확인할 수 없던 토큰은 siteverify가 돌아와도 다시 받지 않는다", func(t *testing.T) {
 		sv := &siteverify{status: 500}
 		turnstile := newTurnstile(t, sv)
-		if _, err := turnstile.Verify(t.Context(), "once"); err == nil {
-			t.Fatal("첫 번째: 오류 없음")
-		}
+		_, err := turnstile.Verify(t.Context(), "once")
+		require.Error(t, err, "첫 번째")
 		sv.set(0, "")
-		if passed, err := turnstile.Verify(t.Context(), "once"); passed || err != nil || len(sv.calls()) != 1 {
-			t.Fatalf("통과 %v, 오류 %v, 요청 %d번", passed, err, len(sv.calls()))
-		}
+		passed, err := turnstile.Verify(t.Context(), "once")
+		require.False(t, passed)
+		require.NoError(t, err)
+		require.Len(t, sv.calls(), 1)
 	})
 	t.Run("다른 토큰은 저마다 확인한다", func(t *testing.T) {
 		sv := &siteverify{}
 		turnstile := newTurnstile(t, sv)
 		for _, token := range []string{"first", "second"} {
-			if passed, err := turnstile.Verify(t.Context(), token); !passed || err != nil {
-				t.Fatalf("%s: 통과 %v, 오류 %v", token, passed, err)
-			}
+			passed, err := turnstile.Verify(t.Context(), token)
+			require.True(t, passed, token)
+			require.NoError(t, err, token)
 		}
-		if len(sv.calls()) != 2 {
-			t.Fatalf("요청 %d번", len(sv.calls()))
-		}
+		require.Len(t, sv.calls(), 2)
 	})
 }
 
@@ -151,8 +156,7 @@ func TestTurnstileSpentTokensConcurrent(t *testing.T) {
 				passedCount++
 			}
 		}
-		if passedCount != 1 || len(sv.calls()) != 1 {
-			t.Fatalf("통과 %d번, 요청 %d번", passedCount, len(sv.calls()))
-		}
+		require.Equal(t, 1, passedCount, "통과 횟수")
+		require.Len(t, sv.calls(), 1)
 	})
 }

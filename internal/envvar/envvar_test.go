@@ -7,27 +7,23 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	"github.com/onprem-hipster-timer/auth/internal/envvar"
 )
 
 func TestVarValue(t *testing.T) {
 	v := envvar.Var{Name: "POLICY_TEST_VALUE", Default: "기본"}
 	t.Run("변수가 없으면 Default를 돌려준다", func(t *testing.T) {
-		if got := v.Value(); got != "기본" {
-			t.Fatalf("값 %q", got)
-		}
+		require.Equal(t, "기본", v.Value())
 	})
 	t.Run("변수를 빈 값으로 두면 빈 값을 돌려준다", func(t *testing.T) {
 		t.Setenv(v.Name, "")
-		if got := v.Value(); got != "" {
-			t.Fatalf("값 %q", got)
-		}
+		require.Empty(t, v.Value())
 	})
 	t.Run("변수에 값이 있으면 그 값을 돌려준다", func(t *testing.T) {
 		t.Setenv(v.Name, "x")
-		if got := v.Value(); got != "x" {
-			t.Fatalf("값 %q", got)
-		}
+		require.Equal(t, "x", v.Value())
 	})
 }
 
@@ -43,30 +39,29 @@ func TestVarBool(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv(v.Name, c.value)
-			if got, err := v.Bool(); err != nil || got != c.want {
-				t.Fatalf("값 %v, 오류 %v", got, err)
-			}
+			got, err := v.Bool()
+			require.NoError(t, err)
+			require.Equal(t, c.want, got)
 		})
 	}
 	t.Run("변수가 없으면 Default를 읽는다", func(t *testing.T) {
-		if got, err := v.Bool(); err != nil || !got {
-			t.Fatalf("값 %v, 오류 %v", got, err)
-		}
+		got, err := v.Bool()
+		require.NoError(t, err)
+		require.True(t, got)
 	})
 	t.Run("읽을 수 없는 값이면 오류를 돌려준다", func(t *testing.T) {
 		t.Setenv(v.Name, "yes")
-		if _, err := v.Bool(); err == nil {
-			t.Fatal("오류 없음")
-		}
+		_, err := v.Bool()
+		require.Error(t, err)
 	})
 }
 
 func TestVarPositiveInt(t *testing.T) {
 	v := envvar.Var{Name: "POLICY_TEST_INT", Default: "7"}
 	t.Run("변수가 없으면 Default를 읽는다", func(t *testing.T) {
-		if got, err := v.PositiveInt(); err != nil || got != 7 {
-			t.Fatalf("값 %d, 오류 %v", got, err)
-		}
+		got, err := v.PositiveInt()
+		require.NoError(t, err)
+		require.Equal(t, 7, got)
 	})
 	for _, c := range []struct {
 		value string
@@ -74,26 +69,23 @@ func TestVarPositiveInt(t *testing.T) {
 	}{{"", 7}, {"1", 1}, {"120", 120}} {
 		t.Run("변수가 "+strconv.Quote(c.value)+"이면 "+strconv.Itoa(c.want)+"을 반환한다", func(t *testing.T) {
 			t.Setenv(v.Name, c.value)
-			if got, err := v.PositiveInt(); err != nil || got != c.want {
-				t.Fatalf("값 %d, 오류 %v", got, err)
-			}
+			got, err := v.PositiveInt()
+			require.NoError(t, err)
+			require.Equal(t, c.want, got)
 		})
 	}
 	for _, value := range []string{"0", "-1", "1.5", "abc", " 5"} {
 		t.Run("변수가 "+strconv.Quote(value)+"이면 오류를 반환한다", func(t *testing.T) {
 			t.Setenv(v.Name, value)
-			if got, err := v.PositiveInt(); err == nil {
-				t.Fatalf("값 %d, 오류 없음", got)
-			}
+			got, err := v.PositiveInt()
+			require.Error(t, err, "값 %d", got)
 		})
 	}
 }
 
 func TestComposePassesEnvVars(t *testing.T) {
 	compose, err := os.ReadFile("../../deploy/compose.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
+	require.NoError(t, err)
 	// config는 policy 서비스가 읽는 값도 검사하므로 둘 다 전달받는다
 	config := append(slices.Clone(envvar.Policy), envvar.Config...)
 	for service, vars := range map[string][]envvar.Var{"policy": envvar.Policy, "config": config} {
@@ -101,11 +93,9 @@ func TestComposePassesEnvVars(t *testing.T) {
 		for _, v := range vars {
 			t.Run(v.Name+"를 deploy/compose.yaml의 "+service+" 서비스가 전달하고 기본값이 Default와 같다", func(t *testing.T) {
 				def, ok := passedDefault(environment, v.Name)
-				if !ok {
-					t.Fatalf("%s 서비스에 %s: ${%s:-...} 줄이 없음", service, v.Name, v.Name)
-				}
-				if def != "" && def != v.Default {
-					t.Fatalf("Compose 기본값 %q, Default %q", def, v.Default)
+				require.True(t, ok, "%s 서비스에 %s: ${%s:-...} 줄이 없음", service, v.Name, v.Name)
+				if def != "" {
+					require.Equal(t, v.Default, def, "Compose 기본값과 Default")
 				}
 			})
 		}
