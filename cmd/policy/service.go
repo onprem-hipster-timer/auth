@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
 	"regexp"
@@ -78,7 +79,7 @@ func checkServiceEnv() error {
 			continue
 		}
 		if _, err := url.ParseRequestURI(value); err != nil {
-			return fmt.Errorf("%s가 주소가 아님: %q", v.Name, value)
+			return errors.New(v.Name + "가 주소가 아님")
 		}
 	}
 	if value := serviceSMTPURI.Value(); value != "" &&

@@ -22,7 +22,7 @@ func TestUIURLFromEnv(t *testing.T) {
 			t.Setenv("CONSENT_UI_URL", value)
 			_, err := consent.UIURLFromEnv()
 			require.Error(t, err)
-			require.Equal(t, `CONSENT_UI_URL가 http, https 주소가 아님: "`+value+`"`, err.Error())
+			require.Equal(t, "CONSENT_UI_URL가 http, https 주소가 아님", err.Error())
 		})
 	}
 }

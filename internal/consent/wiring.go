@@ -1,7 +1,7 @@
 package consent
 
 import (
-	"fmt"
+	"errors"
 	"net"
 	"net/url"
 	"strconv"
@@ -32,7 +32,7 @@ func UIURLFromEnv() (string, error) {
 	}
 	u, err := url.Parse(value)
 	if err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Host == "" {
-		return "", fmt.Errorf("%s가 http, https 주소가 아님: %q", envvar.ConsentUIURL.Name, value)
+		return "", errors.New(envvar.ConsentUIURL.Name + "가 http, https 주소가 아님")
 	}
 	return value, nil
 }

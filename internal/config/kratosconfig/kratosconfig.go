@@ -47,7 +47,7 @@ func FromEnv() (Hooks, error) {
 	}
 	u, err := url.Parse(h.URL)
 	if err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Host == "" || u.RawQuery != "" || u.Fragment != "" {
-		return Hooks{}, fmt.Errorf("%s가 http, https 주소가 아님: %q", envvar.KratosHookURL.Name, h.URL)
+		return Hooks{}, errors.New(envvar.KratosHookURL.Name + "가 http, https 주소가 아님")
 	}
 	h.URL = strings.TrimSuffix(h.URL, "/")
 	if !httpguts.ValidHeaderFieldValue(h.Authorization) || strings.TrimSpace(h.Authorization) != h.Authorization {

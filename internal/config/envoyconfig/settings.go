@@ -70,7 +70,7 @@ func adminJWT() (*AdminJWT, error) {
 	j := &AdminJWT{Issuer: values[0], JWKSURI: values[1], Audience: values[2]}
 	u, err := url.Parse(j.JWKSURI)
 	if err != nil || u.Scheme != schemeHTTP && u.Scheme != schemeHTTPS || u.Hostname() == "" || u.User != nil {
-		return nil, fmt.Errorf("%s가 http, https 주소가 아님: %q", envvar.AdminJWTJWKSURI.Name, j.JWKSURI)
+		return nil, errors.New(envvar.AdminJWTJWKSURI.Name + "가 http, https 주소가 아님")
 	}
 	for _, item := range strings.Split(values[3], ",") {
 		sub := strings.TrimSpace(item)
@@ -89,12 +89,12 @@ func corsOrigins(value string) ([]string, error) {
 		return nil, nil
 	}
 	var origins []string
-	for _, item := range strings.Split(value, ",") {
+	for i, item := range strings.Split(value, ",") {
 		origin := strings.TrimSpace(item)
 		u, err := url.Parse(origin)
 		if origin == "" || err != nil || u.Scheme != schemeHTTP && u.Scheme != schemeHTTPS || u.Host == "" ||
 			u.Scheme+"://"+u.Host != origin || strings.ToLower(origin) != origin {
-			return nil, fmt.Errorf("출처 형식이 아님: %q", item)
+			return nil, fmt.Errorf("%d번째 항목이 출처 형식이 아님", i+1)
 		}
 		origins = append(origins, origin)
 	}

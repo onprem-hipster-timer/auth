@@ -71,11 +71,12 @@ func TestFromEnvCORS(t *testing.T) {
 		"https://app.example.com/", "https://app.example.com/path", "https://app.example.com?x=1", "app.example.com",
 		"ftp://app.example.com", "https://user@app.example.com", "https://App.example.com", "*", "https://a.example.com,,https://b.example.com",
 	} {
-		t.Run(item+"는 출처 형식이 아니므로 변수 이름이 담긴 오류를 반환한다", func(t *testing.T) {
+		t.Run(item+"는 출처 형식이 아니므로 값을 담지 않고 변수 이름이 담긴 오류를 반환한다", func(t *testing.T) {
 			setEnv(t, map[string]string{"CORS_ALLOWED_ORIGINS": item})
 			_, err := envoyconfig.FromEnv()
 			require.Error(t, err)
 			require.Contains(t, err.Error(), "CORS_ALLOWED_ORIGINS")
+			require.NotContains(t, err.Error(), item)
 		})
 	}
 }
