@@ -123,7 +123,7 @@ linters:
         linters:
           - gosec
       # 생성 명령은 실행하는 사람이 준 경로에 저장소에 커밋하는 파일을 쓴다.
-      - path: ^cmd/(docgen|envoyconfig)/main\.go$
+      - path: ^cmd/(apispec|docgen|envoyconfig)/main\.go$
         linters:
           - gosec
         text: "G306|G703"

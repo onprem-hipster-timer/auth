@@ -1,0 +1,14 @@
+# api.json에서 hydraapi.gen.go를 생성하는 oapi-codegen 설정(generate.go의 go:generate)
+package: hydraapi
+generate:
+  models: true
+output: hydraapi.gen.go
+output-options:
+  # api.json에는 경로가 없으므로 경로에서 참조하지 않는 스키마도 생성한다
+  skip-prune: true
+  # format: uuid는 표준 라이브러리 밖의 타입 대신 string으로 둔다
+  type-mapping:
+    string:
+      formats:
+        uuid:
+          type: string

@@ -1,0 +1,337 @@
+{
+  "components": {
+    "schemas": {
+      "JSONRawMessage": {
+        "type": "object"
+      },
+      "NullUUID": {
+        "format": "uuid4",
+        "nullable": true,
+        "type": "string"
+      },
+      "authenticatorAssuranceLevel": {
+        "enum": [
+          "aal0",
+          "aal1",
+          "aal2",
+          "aal3"
+        ],
+        "type": "string"
+      },
+      "identity": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "credentials": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/identityCredentials"
+            },
+            "type": "object"
+          },
+          "external_id": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "metadata_admin": {
+            "$ref": "#/components/schemas/nullJsonRawMessage"
+          },
+          "metadata_public": {
+            "$ref": "#/components/schemas/nullJsonRawMessage"
+          },
+          "organization_id": {
+            "$ref": "#/components/schemas/NullUUID"
+          },
+          "recovery_addresses": {
+            "items": {
+              "$ref": "#/components/schemas/recoveryIdentityAddress"
+            },
+            "type": "array",
+            "x-omitempty": true
+          },
+          "schema_id": {
+            "type": "string"
+          },
+          "schema_url": {
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "active",
+              "inactive"
+            ],
+            "type": "string",
+            "x-go-enum-desc": "active StateActive\ninactive StateInactive"
+          },
+          "state_changed_at": {
+            "$ref": "#/components/schemas/nullTime"
+          },
+          "traits": {
+            "$ref": "#/components/schemas/identityTraits"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "verifiable_addresses": {
+            "items": {
+              "$ref": "#/components/schemas/verifiableIdentityAddress"
+            },
+            "type": "array",
+            "x-omitempty": true
+          }
+        },
+        "required": [
+          "id",
+          "schema_id",
+          "schema_url",
+          "traits"
+        ],
+        "type": "object"
+      },
+      "identityCredentials": {
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/JSONRawMessage"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "identifiers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": {
+            "enum": [
+              "password",
+              "oidc",
+              "totp",
+              "lookup_secret",
+              "webauthn",
+              "code",
+              "passkey",
+              "profile",
+              "saml",
+              "link_recovery",
+              "code_recovery"
+            ],
+            "type": "string",
+            "x-go-enum-desc": "password CredentialsTypePassword\noidc CredentialsTypeOIDC\ntotp CredentialsTypeTOTP\nlookup_secret CredentialsTypeLookup\nwebauthn CredentialsTypeWebAuthn\ncode CredentialsTypeCodeAuth\npasskey CredentialsTypePasskey\nprofile CredentialsTypeProfile\nsaml CredentialsTypeSAML\nlink_recovery CredentialsTypeRecoveryLink  CredentialsTypeRecoveryLink is a special credential type linked to the link strategy (recovery flow).  It is not used within the credentials object itself.\ncode_recovery CredentialsTypeRecoveryCode"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "identityTraits": {},
+      "identityVerifiableAddressStatus": {
+        "type": "string"
+      },
+      "nullJsonRawMessage": {
+        "nullable": true
+      },
+      "nullTime": {
+        "format": "date-time",
+        "type": "string"
+      },
+      "recoveryIdentityAddress": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "via": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "via"
+        ],
+        "type": "object"
+      },
+      "session": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "authenticated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "authentication_methods": {
+            "$ref": "#/components/schemas/sessionAuthenticationMethods"
+          },
+          "authenticator_assurance_level": {
+            "$ref": "#/components/schemas/authenticatorAssuranceLevel"
+          },
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/sessionDevice"
+            },
+            "type": "array"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "identity": {
+            "$ref": "#/components/schemas/identity"
+          },
+          "issued_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "tokenized": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "sessionAuthenticationMethod": {
+        "properties": {
+          "aal": {
+            "$ref": "#/components/schemas/authenticatorAssuranceLevel"
+          },
+          "completed_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "password",
+              "oidc",
+              "totp",
+              "lookup_secret",
+              "webauthn",
+              "code",
+              "passkey",
+              "profile",
+              "saml",
+              "link_recovery",
+              "code_recovery"
+            ],
+            "type": "string",
+            "x-go-enum-desc": "password CredentialsTypePassword\noidc CredentialsTypeOIDC\ntotp CredentialsTypeTOTP\nlookup_secret CredentialsTypeLookup\nwebauthn CredentialsTypeWebAuthn\ncode CredentialsTypeCodeAuth\npasskey CredentialsTypePasskey\nprofile CredentialsTypeProfile\nsaml CredentialsTypeSAML\nlink_recovery CredentialsTypeRecoveryLink  CredentialsTypeRecoveryLink is a special credential type linked to the link strategy (recovery flow).  It is not used within the credentials object itself.\ncode_recovery CredentialsTypeRecoveryCode"
+          },
+          "organization": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "sessionAuthenticationMethods": {
+        "items": {
+          "$ref": "#/components/schemas/sessionAuthenticationMethod"
+        },
+        "type": "array"
+      },
+      "sessionDevice": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "ip_address": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "user_agent": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "verifiableIdentityAddress": {
+        "properties": {
+          "created_at": {
+            "example": "2014-01-01T23:28:56.782Z",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/identityVerifiableAddressStatus"
+          },
+          "updated_at": {
+            "example": "2014-01-01T23:28:56.782Z",
+            "format": "date-time",
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "verified": {
+            "example": true,
+            "type": "boolean"
+          },
+          "verified_at": {
+            "$ref": "#/components/schemas/nullTime"
+          },
+          "via": {
+            "enum": [
+              "email",
+              "sms"
+            ],
+            "example": "email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "verified",
+          "via",
+          "status"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "Ory Identities API",
+    "version": ""
+  },
+  "openapi": "3.0.3"
+}

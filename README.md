@@ -65,7 +65,8 @@ auth/
 ├── cmd/
 │   ├── policy/           # policy 서비스 실행 파일(ext_proc gRPC 서버, 승인 서비스, 설정 생성 명령)
 │   ├── envoyconfig/      # 기본 Envoy 설정 파일 생성
-│   └── docgen/           # 문서에 들어가는 표 생성
+│   ├── docgen/           # 문서에 들어가는 표 생성
+│   └── apispec/          # Kratos, Hydra OpenAPI 명세에서 타입 생성에 쓰는 부분 추출
 ├── internal/
 │   ├── policy/           # 요청 검사 규칙, 요청 제한 기준, 메일 제출·접근 기록 대상
 │   ├── apierror/         # 거절 응답의 형식과 목록
@@ -79,6 +80,8 @@ auth/
 │   ├── consent/          # 승인 요청 처리, 토큰 클레임
 │   ├── hydra/            # Hydra 관리 API의 승인 요청 조회, 수락, 거부
 │   ├── kratosadmin/      # Kratos 관리 API의 identity 조회
+│   ├── kratosapi/        # Kratos API 타입(OpenAPI 명세에서 생성)
+│   ├── hydraapi/         # Hydra API 타입(OpenAPI 명세에서 생성)
 │   ├── envoyconfig/      # Envoy 설정 생성
 │   ├── kratosconfig/     # Kratos 추가 설정 생성
 │   ├── envvar/           # 환경 변수 이름, 기본값, 설명

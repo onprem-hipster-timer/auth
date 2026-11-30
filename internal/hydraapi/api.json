@@ -1,0 +1,365 @@
+{
+  "components": {
+    "schemas": {
+      "JSONRawMessage": {},
+      "NullDuration": {
+        "pattern": "^([0-9]+(ns|us|ms|s|m|h))*$",
+        "type": "string"
+      },
+      "StringSliceJSONFormat": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "jsonWebKey": {
+        "properties": {
+          "alg": {
+            "example": "RS256",
+            "type": "string"
+          },
+          "crv": {
+            "example": "P-256",
+            "type": "string"
+          },
+          "d": {
+            "example": "T_N8I-6He3M8a7X1vWt6TGIx4xB_GP3Mb4SsZSA4v-orvJzzRiQhLlRR81naWYxfQAYt5isDI6_C2L9bdWo4FFPjGQFvNoRX-_sBJyBI_rl-TBgsZYoUlAj3J92WmY2inbA-PwyJfsaIIDceYBC-eX-xiCu6qMqkZi3MwQAFL6bMdPEM0z4JBcwFT3VdiWAIRUuACWQwrXMq672x7fMuaIaHi7XDGgt1ith23CLfaREmJku9PQcchbt_uEY-hqrFY6ntTtS4paWWQj86xLL94S-Tf6v6xkL918PfLSOTq6XCzxvlFwzBJqApnAhbwqLjpPhgUG04EDRrqrSBc5Y1BLevn6Ip5h1AhessBp3wLkQgz_roeckt-ybvzKTjESMuagnpqLvOT7Y9veIug2MwPJZI2VjczRc1vzMs25XrFQ8DpUy-bNdp89TmvAXwctUMiJdgHloJw23Cv03gIUAkDnsTqZmkpbIf-crpgNKFmQP_EDKoe8p_PXZZgfbRri3NoEVGP7Mk6yEu8LjJhClhZaBNjuWw2-KlBfOA3g79mhfBnkInee5KO9mGR50qPk1V-MorUYNTFMZIm0kFE6eYVWFBwJHLKYhHU34DoiK1VP-svZpC2uAMFNA_UJEwM9CQ2b8qe4-5e9aywMvwcuArRkAB5mBIfOaOJao3mfukKAE",
+            "type": "string"
+          },
+          "dp": {
+            "example": "G4sPXkc6Ya9y8oJW9_ILj4xuppu0lzi_H7VTkS8xj5SdX3coE0oimYwxIi2emTAue0UOa5dpgFGyBJ4c8tQ2VF402XRugKDTP8akYhFo5tAA77Qe_NmtuYZc3C3m3I24G2GvR5sSDxUyAN2zq8Lfn9EUms6rY3Ob8YeiKkTiBj0",
+            "type": "string"
+          },
+          "dq": {
+            "example": "s9lAH9fggBsoFR8Oac2R_E2gw282rT2kGOAhvIllETE1efrA6huUUvMfBcMpn8lqeW6vzznYY5SSQF7pMdC_agI3nG8Ibp1BUb0JUiraRNqUfLhcQb_d9GF4Dh7e74WbRsobRonujTYN1xCaP6TO61jvWrX-L18txXw494Q_cgk",
+            "type": "string"
+          },
+          "e": {
+            "example": "AQAB",
+            "type": "string"
+          },
+          "k": {
+            "example": "GawgguFyGrWKav7AX4VKUg",
+            "type": "string"
+          },
+          "kid": {
+            "example": "1603dfe0af8f4596",
+            "type": "string"
+          },
+          "kty": {
+            "example": "RSA",
+            "type": "string"
+          },
+          "n": {
+            "example": "vTqrxUyQPl_20aqf5kXHwDZrel-KovIp8s7ewJod2EXHl8tWlRB3_Rem34KwBfqlKQGp1nqah-51H4Jzruqe0cFP58hPEIt6WqrvnmJCXxnNuIB53iX_uUUXXHDHBeaPCSRoNJzNysjoJ30TIUsKBiirhBa7f235PXbKiHducLevV6PcKxJ5cY8zO286qJLBWSPm-OIevwqsIsSIH44Qtm9sioFikhkbLwoqwWORGAY0nl6XvVOlhADdLjBSqSAeT1FPuCDCnXwzCDR8N9IFB_IjdStFkC-rVt2K5BYfPd0c3yFp_vHR15eRd0zJ8XQ7woBC8Vnsac6Et1pKS59pX6256DPWu8UDdEOolKAPgcd_g2NpA76cAaF_jcT80j9KrEzw8Tv0nJBGesuCjPNjGs_KzdkWTUXt23Hn9QJsdc1MZuaW0iqXBepHYfYoqNelzVte117t4BwVp0kUM6we0IqyXClaZgOI8S-WDBw2_Ovdm8e5NmhYAblEVoygcX8Y46oH6bKiaCQfKCFDMcRgChme7AoE1yZZYsPbaG_3IjPrC4LBMHQw8rM9dWjJ8ImjicvZ1pAm0dx-KHCP3y5PVKrxBDf1zSOsBRkOSjB8TPODnJMz6-jd5hTtZxpZPwPoIdCanTZ3ZD6uRBpTmDwtpRGm63UQs1m5FWPwb0T2IF0",
+            "type": "string"
+          },
+          "p": {
+            "example": "6NbkXwDWUhi-eR55Cgbf27FkQDDWIamOaDr0rj1q0f1fFEz1W5A_09YvG09Fiv1AO2-D8Rl8gS1Vkz2i0zCSqnyy8A025XOcRviOMK7nIxE4OH_PEsko8dtIrb3TmE2hUXvCkmzw9EsTF1LQBOGC6iusLTXepIC1x9ukCKFZQvdgtEObQ5kzd9Nhq-cdqmSeMVLoxPLd1blviVT9Vm8-y12CtYpeJHOaIDtVPLlBhJiBoPKWg3vxSm4XxIliNOefqegIlsmTIa3MpS6WWlCK3yHhat0Q-rRxDxdyiVdG_wzJvp0Iw_2wms7pe-PgNPYvUWH9JphWP5K38YqEBiJFXQ",
+            "type": "string"
+          },
+          "q": {
+            "example": "0A1FmpOWR91_RAWpqreWSavNaZb9nXeKiBo0DQGBz32DbqKqQ8S4aBJmbRhJcctjCLjain-ivut477tAUMmzJwVJDDq2MZFwC9Q-4VYZmFU4HJityQuSzHYe64RjN-E_NQ02TWhG3QGW6roq6c57c99rrUsETwJJiwS8M5p15Miuz53DaOjv-uqqFAFfywN5WkxHbraBcjHtMiQuyQbQqkCFh-oanHkwYNeytsNhTu2mQmwR5DR2roZ2nPiFjC6nsdk-A7E3S3wMzYYFw7jvbWWoYWo9vB40_MY2Y0FYQSqcDzcBIcq_0tnnasf3VW4Fdx6m80RzOb2Fsnln7vKXAQ",
+            "type": "string"
+          },
+          "qi": {
+            "example": "GyM_p6JrXySiz1toFgKbWV-JdI3jQ4ypu9rbMWx3rQJBfmt0FoYzgUIZEVFEcOqwemRN81zoDAaa-Bk0KWNGDjJHZDdDmFhW3AN7lI-puxk_mHZGJ11rxyR8O55XLSe3SPmRfKwZI6yU24ZxvQKFYItdldUKGzO6Ia6zTKhAVRU",
+            "type": "string"
+          },
+          "use": {
+            "example": "sig",
+            "type": "string"
+          },
+          "x": {
+            "example": "f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU",
+            "type": "string"
+          },
+          "x5c": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "y": {
+            "example": "x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0",
+            "type": "string"
+          }
+        },
+        "required": [
+          "use",
+          "kty",
+          "kid",
+          "alg"
+        ],
+        "type": "object"
+      },
+      "jsonWebKeySet": {
+        "properties": {
+          "keys": {
+            "items": {
+              "$ref": "#/components/schemas/jsonWebKey"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "oAuth2Client": {
+        "properties": {
+          "access_token_strategy": {
+            "type": "string"
+          },
+          "allowed_cors_origins": {
+            "$ref": "#/components/schemas/StringSliceJSONFormat"
+          },
+          "audience": {
+            "$ref": "#/components/schemas/StringSliceJSONFormat"
+          },
+          "authorization_code_grant_access_token_lifespan": {
+            "$ref": "#/components/schemas/NullDuration"
+          },
+          "authorization_code_grant_id_token_lifespan": {
+            "$ref": "#/components/schemas/NullDuration"
+          },
+          "authorization_code_grant_refresh_token_lifespan": {
+            "$ref": "#/components/schemas/NullDuration"
+          },
+          "backchannel_logout_session_required": {
+            "type": "boolean"
+          },
+          "backchannel_logout_uri": {
+            "type": "string"
+          },
+          "client_credentials_grant_access_token_lifespan": {
+            "$ref": "#/components/schemas/NullDuration"
+          },
+          "client_id": {
+            "type": "string"
+          },
+          "client_name": {
+            "type": "string"
+          },
+          "client_secret": {
+            "type": "string"
+          },
+          "client_secret_expires_at": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "client_uri": {
+            "type": "string"
+          },
+          "contacts": {
+            "$ref": "#/components/schemas/StringSliceJSONFormat"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "device_authorization_grant_access_token_lifespan": {
+            "$ref": "#/components/schemas/NullDuration"
+          },
+          "device_authorization_grant_id_token_lifespan": {
+            "$ref": "#/components/schemas/NullDuration"
+          },
+          "device_authorization_grant_refresh_token_lifespan": {
+            "$ref": "#/components/schemas/NullDuration"
+          },
+          "frontchannel_logout_session_required": {
+            "type": "boolean"
+          },
+          "frontchannel_logout_uri": {
+            "type": "string"
+          },
+          "grant_types": {
+            "$ref": "#/components/schemas/StringSliceJSONFormat"
+          },
+          "implicit_grant_access_token_lifespan": {
+            "$ref": "#/components/schemas/NullDuration"
+          },
+          "implicit_grant_id_token_lifespan": {
+            "$ref": "#/components/schemas/NullDuration"
+          },
+          "jwks": {
+            "$ref": "#/components/schemas/jsonWebKeySet"
+          },
+          "jwks_uri": {
+            "type": "string"
+          },
+          "jwt_bearer_grant_access_token_lifespan": {
+            "$ref": "#/components/schemas/NullDuration"
+          },
+          "logo_uri": {
+            "type": "string"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/JSONRawMessage"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "policy_uri": {
+            "type": "string"
+          },
+          "post_logout_redirect_uris": {
+            "$ref": "#/components/schemas/StringSliceJSONFormat"
+          },
+          "redirect_uris": {
+            "$ref": "#/components/schemas/StringSliceJSONFormat"
+          },
+          "refresh_token_grant_access_token_lifespan": {
+            "$ref": "#/components/schemas/NullDuration"
+          },
+          "refresh_token_grant_id_token_lifespan": {
+            "$ref": "#/components/schemas/NullDuration"
+          },
+          "refresh_token_grant_refresh_token_lifespan": {
+            "$ref": "#/components/schemas/NullDuration"
+          },
+          "registration_access_token": {
+            "type": "string"
+          },
+          "registration_client_uri": {
+            "type": "string"
+          },
+          "request_object_signing_alg": {
+            "type": "string"
+          },
+          "request_uris": {
+            "$ref": "#/components/schemas/StringSliceJSONFormat"
+          },
+          "response_types": {
+            "$ref": "#/components/schemas/StringSliceJSONFormat"
+          },
+          "scope": {
+            "example": "scope1 scope-2 scope.3 scope:4",
+            "type": "string"
+          },
+          "sector_identifier_uri": {
+            "type": "string"
+          },
+          "skip_consent": {
+            "type": "boolean"
+          },
+          "skip_logout_consent": {
+            "type": "boolean"
+          },
+          "subject_type": {
+            "type": "string"
+          },
+          "token_endpoint_auth_method": {
+            "default": "client_secret_basic",
+            "type": "string"
+          },
+          "token_endpoint_auth_signing_alg": {
+            "type": "string"
+          },
+          "tos_uri": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "userinfo_signed_response_alg": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "oAuth2ConsentRequest": {
+        "properties": {
+          "acr": {
+            "type": "string"
+          },
+          "amr": {
+            "$ref": "#/components/schemas/StringSliceJSONFormat"
+          },
+          "challenge": {
+            "type": "string"
+          },
+          "client": {
+            "$ref": "#/components/schemas/oAuth2Client"
+          },
+          "consent_request_id": {
+            "type": "string"
+          },
+          "context": {
+            "$ref": "#/components/schemas/JSONRawMessage"
+          },
+          "login_challenge": {
+            "type": "string"
+          },
+          "login_session_id": {
+            "type": "string"
+          },
+          "oidc_context": {
+            "$ref": "#/components/schemas/oAuth2ConsentRequestOpenIDConnectContext"
+          },
+          "request_url": {
+            "type": "string"
+          },
+          "requested_access_token_audience": {
+            "$ref": "#/components/schemas/StringSliceJSONFormat"
+          },
+          "requested_scope": {
+            "$ref": "#/components/schemas/StringSliceJSONFormat"
+          },
+          "skip": {
+            "type": "boolean"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge"
+        ],
+        "type": "object"
+      },
+      "oAuth2ConsentRequestOpenIDConnectContext": {
+        "properties": {
+          "acr_values": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "display": {
+            "type": "string"
+          },
+          "id_token_hint_claims": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "login_hint": {
+            "type": "string"
+          },
+          "ui_locales": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "oAuth2RedirectTo": {
+        "properties": {
+          "redirect_to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "redirect_to"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "Ory Hydra API",
+    "version": ""
+  },
+  "openapi": "3.0.3"
+}
