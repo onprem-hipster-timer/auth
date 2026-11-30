@@ -15,8 +15,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/onprem-hipster-timer/auth/internal/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
-	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
 // secureJar는 http 주소에도 Secure 쿠키를 저장하고 보내는 쿠키 저장소다. Kratos는 Secure 쿠키를 설정하고, 테스트의 Envoy
@@ -60,7 +60,7 @@ func (b *browser) do(t *testing.T, method, address string, header http.Header, b
 		req.Header = header.Clone()
 	}
 	if originHeader != "" {
-		req.Header.Set(originHeader, policy.OriginHeaderValueEnv.Value())
+		req.Header.Set(originHeader, envvar.OriginHeaderValue.Value())
 	}
 	resp, err := b.client.Do(req)
 	if err != nil {

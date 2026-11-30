@@ -46,13 +46,13 @@ CI의 `static` 작업입니다. 각 단계의 `run` 명령을 위에서부터 �
 
 #### 환경 변수 읽기
 
-`forbidigo`는 `os.Getenv`, `os.LookupEnv`, `os.Environ` 호출을 금지합니다. policy 서비스가 읽는 환경 변수는 `internal/policy/env.go`의 `EnvVars`에 모두 정의되어 있고, 문서의 환경 변수 표도 이 목록에서 생성됩니다. 환경 변수는 `EnvVar`의 `Value` 또는 `Bool` 메서드로 읽어야 합니다.
+`forbidigo`는 `os.Getenv`, `os.LookupEnv`, `os.Environ` 호출을 금지합니다. policy 서비스가 읽는 환경 변수는 `internal/envvar/envvar.go`에 모두 정의되어 있고, 문서의 환경 변수 표도 이 목록에서 생성됩니다. 환경 변수는 `envvar.Var`의 `Value` 또는 `Bool` 메서드로 읽어야 합니다.
 
 ```yaml
 {% include "../../.golangci.yml" start="# docs:forbidigo:start" end="# docs:forbidigo:end" %}
 ```
 
-`env.go`만 이 규칙에서 제외됩니다.
+`envvar.go`만 이 규칙에서 제외됩니다.
 
 ```yaml
 {% include "../../.golangci.yml" start="# docs:forbidigo-exclusion:start" end="# docs:forbidigo-exclusion:end" %}

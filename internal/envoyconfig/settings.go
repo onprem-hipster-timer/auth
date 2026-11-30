@@ -4,39 +4,41 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 
 	"golang.org/x/net/http/httpguts"
 
-	"github.com/onprem-hipster-timer/auth/internal/policy"
+	"github.com/onprem-hipster-timer/auth/internal/envvar"
+	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
-// FromEnv는 Envoy 설정 환경 변수(policy.EnvVars)를 읽어 Settings를 반환한다. 값을 사용할 수 없으면 이유를 한 줄로 적은 오류를
+// FromEnv는 Envoy 설정 환경 변수(envvar.Config)를 읽어 Settings를 반환한다. 값을 사용할 수 없으면 이유를 한 줄로 적은 오류를
 // 반환한다. 오류에는 헤더 값을 넣지 않는다.
 func FromEnv() (Settings, error) {
 	var s Settings
-	name := strings.ToLower(strings.TrimSpace(policy.OriginHeaderNameEnv.Value()))
-	value := policy.OriginHeaderValueEnv.Value()
+	name := strings.ToLower(strings.TrimSpace(envvar.OriginHeaderName.Value()))
+	value := envvar.OriginHeaderValue.Value()
 	switch {
 	case name == "" && value == "":
 	case name == "" || value == "":
-		return Settings{}, fmt.Errorf("%s와 %s는 함께 설정해야 함", policy.OriginHeaderNameEnv.Name, policy.OriginHeaderValueEnv.Name)
+		return Settings{}, fmt.Errorf("%s와 %s는 함께 설정해야 함", envvar.OriginHeaderName.Name, envvar.OriginHeaderValue.Name)
 	case !httpguts.ValidHeaderFieldName(name):
-		return Settings{}, fmt.Errorf("%s가 헤더 이름이 아님: %q", policy.OriginHeaderNameEnv.Name, name)
+		return Settings{}, fmt.Errorf("%s가 헤더 이름이 아님: %q", envvar.OriginHeaderName.Name, name)
 	case !httpguts.ValidHeaderFieldValue(value) || strings.TrimSpace(value) != value:
-		return Settings{}, errors.New(policy.OriginHeaderValueEnv.Name + "를 헤더 값으로 사용할 수 없음")
+		return Settings{}, errors.New(envvar.OriginHeaderValue.Name + "를 헤더 값으로 사용할 수 없음")
 	default:
 		s.OriginHeader, s.OriginValue = name, value
 	}
-	origins, err := corsOrigins(policy.CORSAllowedOriginsEnv.Value())
+	origins, err := corsOrigins(envvar.CORSAllowedOrigins.Value())
 	if err != nil {
-		return Settings{}, fmt.Errorf("%s를 읽을 수 없음: %w", policy.CORSAllowedOriginsEnv.Name, err)
+		return Settings{}, fmt.Errorf("%s를 읽을 수 없음: %w", envvar.CORSAllowedOrigins.Name, err)
 	}
 	s.CORSOrigins = origins
-	if s.ForwardHeaders, err = policy.ParseForwardHeaders(policy.KratosForwardHeadersEnv.Value()); err != nil {
-		return Settings{}, fmt.Errorf("%s를 읽을 수 없음: %w", policy.KratosForwardHeadersEnv.Name, err)
+	if s.ForwardHeaders, err = parseForwardHeaders(envvar.KratosForwardHeaders.Value()); err != nil {
+		return Settings{}, fmt.Errorf("%s를 읽을 수 없음: %w", envvar.KratosForwardHeaders.Name, err)
 	}
-	s.AdminListener = strings.TrimSpace(policy.AdminListenEnv.Value()) != ""
+	s.AdminListener = strings.TrimSpace(envvar.AdminListen.Value()) != ""
 	s.AdminJWT, err = adminJWT()
 	if err != nil {
 		return Settings{}, err
@@ -46,8 +48,8 @@ func FromEnv() (Settings, error) {
 
 // adminJWT는 관리 경로 토큰 변수를 읽는다. 모두 비어 있으면 nil이다.
 func adminJWT() (*AdminJWT, error) {
-	vars := []policy.EnvVar{
-		policy.AdminJWTIssuerEnv, policy.AdminJWTJWKSURIEnv, policy.AdminJWTAudienceEnv, policy.AdminJWTSubjectsEnv,
+	vars := []envvar.Var{
+		envvar.AdminJWTIssuer, envvar.AdminJWTJWKSURI, envvar.AdminJWTAudience, envvar.AdminJWTSubjects,
 	}
 	var values, names []string
 	set := 0
@@ -68,12 +70,12 @@ func adminJWT() (*AdminJWT, error) {
 	j := &AdminJWT{Issuer: values[0], JWKSURI: values[1], Audience: values[2]}
 	u, err := url.Parse(j.JWKSURI)
 	if err != nil || u.Scheme != schemeHTTP && u.Scheme != schemeHTTPS || u.Hostname() == "" || u.User != nil {
-		return nil, fmt.Errorf("%s가 http, https 주소가 아님: %q", policy.AdminJWTJWKSURIEnv.Name, j.JWKSURI)
+		return nil, fmt.Errorf("%s가 http, https 주소가 아님: %q", envvar.AdminJWTJWKSURI.Name, j.JWKSURI)
 	}
 	for _, item := range strings.Split(values[3], ",") {
 		sub := strings.TrimSpace(item)
 		if sub == "" {
-			return nil, errors.New(policy.AdminJWTSubjectsEnv.Name + "에 빈 항목이 있음")
+			return nil, errors.New(envvar.AdminJWTSubjects.Name + "에 빈 항목이 있음")
 		}
 		j.Subjects = append(j.Subjects, sub)
 	}
@@ -97,4 +99,24 @@ func corsOrigins(value string) ([]string, error) {
 		origins = append(origins, origin)
 	}
 	return origins, nil
+}
+
+// parseForwardHeaders는 쉼표로 나눈 헤더 이름 목록을 읽어 소문자 이름의 집합을 반환한다. 비어 있으면 빈 집합이다.
+// layout.ClientAddressHeaders에 없는 이름이나 빈 항목은 오류다.
+func parseForwardHeaders(value string) (map[string]bool, error) {
+	names := map[string]bool{}
+	if strings.TrimSpace(value) == "" {
+		return names, nil
+	}
+	for _, item := range strings.Split(value, ",") {
+		name := strings.ToLower(strings.TrimSpace(item))
+		switch {
+		case name == "":
+			return nil, errors.New("빈 항목이 있음")
+		case !slices.Contains(layout.ClientAddressHeaders, name):
+			return nil, fmt.Errorf("클라이언트 주소 헤더가 아님: %q", item)
+		}
+		names[name] = true
+	}
+	return names, nil
 }

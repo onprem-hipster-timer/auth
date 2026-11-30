@@ -37,9 +37,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/onprem-hipster-timer/auth/internal/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/outbound"
-	"github.com/onprem-hipster-timer/auth/internal/policy"
 	"github.com/onprem-hipster-timer/auth/internal/whoami"
 )
 
@@ -60,16 +60,16 @@ var rejection = map[string]any{
 	"error_description": "The resource owner or authorization server denied the request.",
 }
 
-// UIURLFromEnv는 policy.ConsentUIURLEnv를 읽는다. 비어 있으면 빈 값이다. http, https 절대 주소가 아니면 이유를 한 줄로 적은
+// UIURLFromEnv는 envvar.ConsentUIURL을 읽는다. 비어 있으면 빈 값이다. http, https 절대 주소가 아니면 이유를 한 줄로 적은
 // 오류를 반환한다.
 func UIURLFromEnv() (string, error) {
-	value := policy.ConsentUIURLEnv.Value()
+	value := envvar.ConsentUIURL.Value()
 	if value == "" {
 		return "", nil
 	}
 	u, err := url.Parse(value)
 	if err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Host == "" {
-		return "", fmt.Errorf("%s가 http, https 주소가 아님: %q", policy.ConsentUIURLEnv.Name, value)
+		return "", fmt.Errorf("%s가 http, https 주소가 아님: %q", envvar.ConsentUIURL.Name, value)
 	}
 	return value, nil
 }

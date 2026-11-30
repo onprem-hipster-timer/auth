@@ -505,7 +505,7 @@ func TestEnvoyWithKratosClientAddress(t *testing.T) {
 
 	t.Run("클라이언트 주소 헤더를 붙여 로그인하면 세션 기기 정보에 Envoy가 연결한 주소가 기록되고 위치는 비어 있다", func(t *testing.T) {
 		header := http.Header{"User-Agent": {"client-address-test"}}
-		for i, name := range policy.ClientAddressHeaders {
+		for i, name := range layout.ClientAddressHeaders {
 			header.Set(name, "198.51.100."+strconv.Itoa(i+1))
 		}
 		resp := submit(t, "/identity/self-service/login?flow="+newFlow(t, "login"), header,

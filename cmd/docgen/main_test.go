@@ -10,6 +10,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/onprem-hipster-timer/auth/internal/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
@@ -173,7 +174,7 @@ func TestChecksFlow(t *testing.T) {
 
 func TestChecksFlowLayout(t *testing.T) {
 	t.Run("단계를 줄 안에서 왼쪽에서 오른쪽으로 잇고 줄끼리 위에서 아래로 이으며 거부 응답과 환경 변수를 노드에 적는다", func(t *testing.T) {
-		setting := policy.EnvVar{Name: "A_ENABLED"}
+		setting := envvar.Var{Name: "A_ENABLED"}
 		steps := []policy.CheckStep{
 			{Name: `"a" 단계`, Responses: []policy.Response{{Status: 400, Body: `{"error":{"id":"x\"y"}}`}, {Status: 502, Body: `{}`}}},
 			{Name: "b", Responses: []policy.Response{{Status: 429, Body: `{}`}}, Setting: &setting},

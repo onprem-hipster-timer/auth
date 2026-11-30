@@ -9,15 +9,15 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/onprem-hipster-timer/auth/internal/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
-	"github.com/onprem-hipster-timer/auth/internal/policy"
 
 	"github.com/onprem-hipster-timer/auth/internal/kratosconfig"
 )
 
 func setEnv(t *testing.T, values map[string]string) {
 	t.Helper()
-	for _, v := range policy.ConfigEnvVars {
+	for _, v := range envvar.Config {
 		t.Setenv(v.Name, values[v.Name])
 	}
 }

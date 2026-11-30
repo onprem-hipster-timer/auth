@@ -10,7 +10,7 @@
 // 추가하지 않는다.
 //
 // Kratos로 가는 요청은 Host를 Kratos 주소로 바꾸고 layout.KratosRemovedHeaders와 Settings.ForwardHeaders에 없는
-// policy.ClientAddressHeaders를 제거하며, 설정 변경의 GET 이외 요청은
+// layout.ClientAddressHeaders를 제거하며, 설정 변경의 GET 이외 요청은
 // layout.SettingsSubmitRemovedHeaders도 제거한다. 연결은 3초, 응답은 15초까지 기다린다.
 // 리다이렉트는 따라가지 않고 그대로 반환한다. Kratos로 가는 요청은 본문을 1 MiB까지 모두 받은 뒤에 policy 서비스를 호출하고,
 // 초과하면 413으로 응답한다.
@@ -57,7 +57,6 @@ import (
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
 	"github.com/onprem-hipster-timer/auth/internal/layout"
-	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
 const (
@@ -84,7 +83,7 @@ type Settings struct {
 	AdminListener bool
 	// AdminJWT가 nil이 아니면 공개 리스너에 토큰을 확인하는 관리 경로(tokenAdminRoutes)를 둔다
 	AdminJWT *AdminJWT
-	// ForwardHeaders는 policy.ClientAddressHeaders 중 Kratos로 전달하는 헤더의 소문자 이름이다(policy.ParseForwardHeaders).
+	// ForwardHeaders는 layout.ClientAddressHeaders 중 Kratos로 전달하는 헤더의 소문자 이름이다(parseForwardHeaders).
 	// 나머지는 Kratos로 가는 요청에서 제거한다
 	ForwardHeaders map[string]bool
 }
@@ -209,10 +208,10 @@ func route(match *routev3.RouteMatch, cluster string) *routev3.Route {
 }
 
 // kratosRemovedHeaders는 Kratos로 가는 요청에서 제거하는 헤더다: layout.KratosRemovedHeaders와 forward에 없는
-// policy.ClientAddressHeaders.
+// layout.ClientAddressHeaders.
 func kratosRemovedHeaders(forward map[string]bool) []string {
 	removed := slices.Clone(layout.KratosRemovedHeaders)
-	for _, name := range policy.ClientAddressHeaders {
+	for _, name := range layout.ClientAddressHeaders {
 		if !forward[name] {
 			removed = append(removed, name)
 		}

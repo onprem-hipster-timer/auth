@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/onprem-hipster-timer/auth/internal/policy"
+	"github.com/onprem-hipster-timer/auth/internal/envvar"
 )
 
 // 허용한 출처(features.env의 CORS_ALLOWED_ORIGINS 첫 항목)와 허용하지 않은 출처.
 var (
-	allowedOrigin = strings.Split(policy.CORSAllowedOriginsEnv.Value(), ",")[0]
+	allowedOrigin = strings.Split(envvar.CORSAllowedOrigins.Value(), ",")[0]
 	otherOrigin   = "https://other.example.com"
 )
 

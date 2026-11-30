@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/onprem-hipster-timer/auth/internal/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
-	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
 // featuresEnvValue는 features.env에 적힌 name의 값이다.
@@ -34,9 +34,9 @@ func featuresEnvValue(t *testing.T, name string) string {
 // docker compose run으로 실행한다. deploy/compose.yaml이 config를 다시 생성하고 envoy와 네임스페이스를 공유하는 컨테이너를
 // 재시작한 상태에서 실행된다.
 func TestEnvoyWithFeaturesReconfiguredOrigin(t *testing.T) {
-	value, previous := policy.OriginHeaderValueEnv.Value(), featuresEnvValue(t, policy.OriginHeaderValueEnv.Name)
+	value, previous := envvar.OriginHeaderValue.Value(), featuresEnvValue(t, envvar.OriginHeaderValue.Name)
 	if value == "" || value == previous {
-		t.Fatalf("%s를 features.env와 다른 값으로 설정해 실행해야 함", policy.OriginHeaderValueEnv.Name)
+		t.Fatalf("%s를 features.env와 다른 값으로 설정해 실행해야 함", envvar.OriginHeaderValue.Name)
 	}
 	startKratosPolicy(t)
 

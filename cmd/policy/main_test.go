@@ -7,13 +7,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/onprem-hipster-timer/auth/internal/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
 // clearConfigEnv는 설정 생성 환경 변수와 policy 서비스 환경 변수를 모두 비운다.
 func clearConfigEnv(t *testing.T) {
 	t.Helper()
-	for _, v := range slices.Concat(policy.ConfigEnvVars, policy.EnvVars, policy.ConsentEnvVars) {
+	for _, v := range slices.Concat(envvar.Config, envvar.Policy, envvar.Consent) {
 		t.Setenv(v.Name, "")
 	}
 }
@@ -184,7 +185,7 @@ func TestComposePassesServiceEnv(t *testing.T) {
 		t.Fatal("deploy/compose.yaml에 config, envoy 서비스가 없음")
 	}
 	config := string(compose[start:end])
-	for _, v := range slices.Concat(serviceEnvVars, policy.ConsentEnvVars) {
+	for _, v := range slices.Concat(serviceEnvVars, envvar.Consent) {
 		t.Run(v.Name+"를 deploy/compose.yaml의 config 서비스가 전달한다", func(t *testing.T) {
 			if !strings.Contains(config, "\n      "+v.Name+": ${"+v.Name+":-") {
 				t.Fatalf("config 서비스에 %s: ${%s:-...} 줄이 없음", v.Name, v.Name)

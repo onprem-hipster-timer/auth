@@ -3,92 +3,13 @@ package policytest
 import (
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/onprem-hipster-timer/auth/internal/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
-
-func TestEnvVarValue(t *testing.T) {
-	v := policy.EnvVar{Name: "POLICY_TEST_VALUE", Default: "기본"}
-	t.Run("변수가 없으면 Default를 돌려준다", func(t *testing.T) {
-		if got := v.Value(); got != "기본" {
-			t.Fatalf("값 %q", got)
-		}
-	})
-	t.Run("변수를 빈 값으로 두면 빈 값을 돌려준다", func(t *testing.T) {
-		t.Setenv(v.Name, "")
-		if got := v.Value(); got != "" {
-			t.Fatalf("값 %q", got)
-		}
-	})
-	t.Run("변수에 값이 있으면 그 값을 돌려준다", func(t *testing.T) {
-		t.Setenv(v.Name, "x")
-		if got := v.Value(); got != "x" {
-			t.Fatalf("값 %q", got)
-		}
-	})
-}
-
-func TestEnvVarBool(t *testing.T) {
-	v := policy.EnvVar{Name: "POLICY_TEST_BOOL", Default: "true"}
-	for _, c := range []struct {
-		name, value string
-		want        bool
-	}{
-		{"변수를 빈 값으로 두면 Default를 읽는다", "", true},
-		{"변수가 false면 false다", "false", false},
-		{"변수가 0이면 false다", "0", false},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Setenv(v.Name, c.value)
-			if got, err := v.Bool(); err != nil || got != c.want {
-				t.Fatalf("값 %v, 오류 %v", got, err)
-			}
-		})
-	}
-	t.Run("변수가 없으면 Default를 읽는다", func(t *testing.T) {
-		if got, err := v.Bool(); err != nil || !got {
-			t.Fatalf("값 %v, 오류 %v", got, err)
-		}
-	})
-	t.Run("읽을 수 없는 값이면 오류를 돌려준다", func(t *testing.T) {
-		t.Setenv(v.Name, "yes")
-		if _, err := v.Bool(); err == nil {
-			t.Fatal("오류 없음")
-		}
-	})
-}
-
-func TestEnvVarPositiveInt(t *testing.T) {
-	v := policy.EnvVar{Name: "POLICY_TEST_INT", Default: "7"}
-	t.Run("변수가 없으면 Default를 읽는다", func(t *testing.T) {
-		if got, err := v.PositiveInt(); err != nil || got != 7 {
-			t.Fatalf("값 %d, 오류 %v", got, err)
-		}
-	})
-	for _, c := range []struct {
-		value string
-		want  int
-	}{{"", 7}, {"1", 1}, {"120", 120}} {
-		t.Run("변수가 "+strconv.Quote(c.value)+"이면 "+strconv.Itoa(c.want)+"을 반환한다", func(t *testing.T) {
-			t.Setenv(v.Name, c.value)
-			if got, err := v.PositiveInt(); err != nil || got != c.want {
-				t.Fatalf("값 %d, 오류 %v", got, err)
-			}
-		})
-	}
-	for _, value := range []string{"0", "-1", "1.5", "abc", " 5"} {
-		t.Run("변수가 "+strconv.Quote(value)+"이면 오류를 반환한다", func(t *testing.T) {
-			t.Setenv(v.Name, value)
-			if got, err := v.PositiveInt(); err == nil {
-				t.Fatalf("값 %d, 오류 없음", got)
-			}
-		})
-	}
-}
 
 func TestLimitsFromEnv(t *testing.T) {
 	t.Run("변수가 없으면 DefaultLimits를 반환한다", func(t *testing.T) {
@@ -97,16 +18,16 @@ func TestLimitsFromEnv(t *testing.T) {
 		}
 	})
 	t.Run("설정한 횟수와 집계 기간(초)을 반환한다", func(t *testing.T) {
-		t.Setenv(policy.RateLimitPerIPEnv.Name, "100")
-		t.Setenv(policy.RateLimitPerIdentifierEnv.Name, "3")
-		t.Setenv(policy.RateLimitPerIdentityEnv.Name, "4")
-		t.Setenv(policy.RateLimitWindowEnv.Name, "300")
+		t.Setenv(envvar.RateLimitPerIP.Name, "100")
+		t.Setenv(envvar.RateLimitPerIdentifier.Name, "3")
+		t.Setenv(envvar.RateLimitPerIdentity.Name, "4")
+		t.Setenv(envvar.RateLimitWindow.Name, "300")
 		want := policy.Limits{PerIP: 100, PerIdentifier: 3, PerIdentity: 4, Window: 300 * time.Second}
 		if got, err := policy.LimitsFromEnv(); err != nil || got != want {
 			t.Fatalf("값 %+v, 오류 %v", got, err)
 		}
 	})
-	for _, v := range []policy.EnvVar{policy.RateLimitPerIPEnv, policy.RateLimitPerIdentifierEnv, policy.RateLimitPerIdentityEnv, policy.RateLimitWindowEnv} {
+	for _, v := range []envvar.Var{envvar.RateLimitPerIP, envvar.RateLimitPerIdentifier, envvar.RateLimitPerIdentity, envvar.RateLimitWindow} {
 		t.Run(v.Name+"가 0이면 변수 이름이 담긴 오류를 반환한다", func(t *testing.T) {
 			t.Setenv(v.Name, "0")
 			if _, err := policy.LimitsFromEnv(); err == nil || !strings.Contains(err.Error(), v.Name) {
@@ -122,8 +43,8 @@ func TestComposePassesEnvVars(t *testing.T) {
 		t.Fatal(err)
 	}
 	// config는 policy 서비스가 읽는 값도 검사하므로 둘 다 전달받는다
-	config := append(slices.Clone(policy.EnvVars), policy.ConfigEnvVars...)
-	for service, vars := range map[string][]policy.EnvVar{"policy": policy.EnvVars, "config": config} {
+	config := append(slices.Clone(envvar.Policy), envvar.Config...)
+	for service, vars := range map[string][]envvar.Var{"policy": envvar.Policy, "config": config} {
 		environment := composeService(string(compose), service)
 		for _, v := range vars {
 			t.Run(v.Name+"를 deploy/compose.yaml의 "+service+" 서비스가 전달하고 기본값이 Default와 같다", func(t *testing.T) {
@@ -171,7 +92,7 @@ func passedDefault(lines []string, name string) (def string, ok bool) {
 // clearServerEnv는 policy 서비스 환경 변수를 모두 제거한다(테스트가 끝나면 되돌린다).
 func clearServerEnv(t *testing.T) {
 	t.Helper()
-	for _, v := range policy.EnvVars {
+	for _, v := range envvar.Policy {
 		t.Setenv(v.Name, "")
 		if err := os.Unsetenv(v.Name); err != nil {
 			t.Fatal(err)

@@ -7,13 +7,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/onprem-hipster-timer/auth/internal/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
-	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
 func TestEnvoyWithFeaturesPolicyOrigin(t *testing.T) {
 	env := startPolicy(t)
-	value := policy.OriginHeaderValueEnv.Value()
+	value := envvar.OriginHeaderValue.Value()
 	if originHeader == "" || value == "" {
 		t.Fatal("ORIGIN_HEADER_NAME, ORIGIN_HEADER_VALUE가 설정되지 않음")
 	}

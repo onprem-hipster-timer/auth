@@ -1,16 +1,16 @@
 // policy는 Envoy가 ext_proc로 묻는 gRPC 서버다. layout.PolicyHost:PolicyPort에서 받는다. 같은 주소에서 표준 gRPC 상태 확인
 // (grpc.health.v1)에도 응답한다.
 //
-// 읽는 환경 변수는 policy.EnvVars다.
+// 읽는 환경 변수는 envvar.Policy다.
 //
 // 설정 제출의 세션은 같은 인스턴스의 Kratos 공개 API(layout.KratosHost:KratosPort)의 /sessions/whoami로 찾는다.
 //
 // policy consent는 gRPC 서버 대신 승인 서비스(internal/consent)를 layout.ConsentHost:ConsentPort에서 실행한다. 읽는 환경 변수는
-// policy.ConsentEnvVars다. 값을 사용할 수 없으면 종료 코드 1로 종료한다.
+// envvar.Consent다. 값을 사용할 수 없으면 종료 코드 1로 종료한다.
 //
 // policy config는 서버를 실행하지 않고 환경 변수로 읽은 Envoy 설정과 Kratos 추가 설정을 configDir/envoy.json,
-// configDir/kratos.json에 쓰고 종료한다. 쓰기 전에 policy.EnvVars를 서버 시작과 같은 함수(policy.ServerFromEnv)로 검사하고,
-// Kratos, Hydra가 읽는 값 중 실행되지 않는 값(checkServiceEnv)과 승인 서비스의 policy.ConsentEnvVars도 검사한다. 값 하나라도 사용할 수 없으면 파일을 쓰지 않고
+// configDir/kratos.json에 쓰고 종료한다. 쓰기 전에 envvar.Policy를 서버 시작과 같은 함수(policy.ServerFromEnv)로 검사하고,
+// Kratos, Hydra가 읽는 값 중 실행되지 않는 값(checkServiceEnv)과 승인 서비스의 envvar.Consent도 검사한다. 값 하나라도 사용할 수 없으면 파일을 쓰지 않고
 // 종료 코드 1로 종료한다.
 package main
 

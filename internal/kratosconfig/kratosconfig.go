@@ -13,7 +13,7 @@ import (
 
 	"golang.org/x/net/http/httpguts"
 
-	"github.com/onprem-hipster-timer/auth/internal/policy"
+	"github.com/onprem-hipster-timer/auth/internal/envvar"
 )
 
 // Hooks는 Kratos가 애플리케이션을 호출하는 web hook 설정이다. URL이 비어 있으면 훅을 설정하지 않는다.
@@ -34,30 +34,30 @@ var HookPaths = map[string]string{
 	"selfservice.flows.settings.after.oidc":     "/settings/oidc",
 }
 
-// FromEnv는 훅 환경 변수(policy.ConfigEnvVars)를 읽는다. 둘 다 비어 있으면 빈 Hooks다. 값을 사용할 수 없으면 이유를 한 줄로
+// FromEnv는 훅 환경 변수(envvar.Config)를 읽는다. 둘 다 비어 있으면 빈 Hooks다. 값을 사용할 수 없으면 이유를 한 줄로
 // 적은 오류를 반환한다. 오류에는 헤더 값을 넣지 않는다.
 func FromEnv() (Hooks, error) {
 	h := Hooks{
-		URL:           strings.TrimSpace(policy.KratosHookURLEnv.Value()),
-		Authorization: policy.KratosHookAuthorizationEnv.Value(),
-		SchemaID:      policy.GuestSchemaIDEnv.Value(),
+		URL:           strings.TrimSpace(envvar.KratosHookURL.Value()),
+		Authorization: envvar.KratosHookAuthorization.Value(),
+		SchemaID:      envvar.GuestSchemaID.Value(),
 	}
 	switch {
 	case h.URL == "" && h.Authorization == "":
 		return Hooks{}, nil
 	case h.URL == "" || h.Authorization == "":
-		return Hooks{}, fmt.Errorf("%s와 %s는 함께 설정해야 함", policy.KratosHookURLEnv.Name, policy.KratosHookAuthorizationEnv.Name)
+		return Hooks{}, fmt.Errorf("%s와 %s는 함께 설정해야 함", envvar.KratosHookURL.Name, envvar.KratosHookAuthorization.Name)
 	}
 	u, err := url.Parse(h.URL)
 	if err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Host == "" || u.RawQuery != "" || u.Fragment != "" {
-		return Hooks{}, fmt.Errorf("%s가 http, https 주소가 아님: %q", policy.KratosHookURLEnv.Name, h.URL)
+		return Hooks{}, fmt.Errorf("%s가 http, https 주소가 아님: %q", envvar.KratosHookURL.Name, h.URL)
 	}
 	h.URL = strings.TrimSuffix(h.URL, "/")
 	if !httpguts.ValidHeaderFieldValue(h.Authorization) || strings.TrimSpace(h.Authorization) != h.Authorization {
-		return Hooks{}, errors.New(policy.KratosHookAuthorizationEnv.Name + "를 헤더 값으로 사용할 수 없음")
+		return Hooks{}, errors.New(envvar.KratosHookAuthorization.Name + "를 헤더 값으로 사용할 수 없음")
 	}
 	if h.SchemaID == "" {
-		return Hooks{}, errors.New(policy.GuestSchemaIDEnv.Name + "가 비어 있음")
+		return Hooks{}, errors.New(envvar.GuestSchemaID.Name + "가 비어 있음")
 	}
 	return h, nil
 }

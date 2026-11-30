@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/onprem-hipster-timer/auth/internal/consent"
+	"github.com/onprem-hipster-timer/auth/internal/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/kratosconfig"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
@@ -176,9 +177,9 @@ func headers() [][]string {
 	for _, name := range layout.SettingsSubmitRemovedHeaders {
 		rows = append(rows, []string{code(name), envoyName, "설정 변경의 GET 이외 요청"})
 	}
-	for _, name := range policy.ClientAddressHeaders {
+	for _, name := range layout.ClientAddressHeaders {
 		rows = append(rows, []string{code(name), envoyName,
-			code(layout.IdentityPrefix) + "로 시작하는 모든 요청(" + code(policy.KratosForwardHeadersEnv.Name) + "에 지정한 헤더 제외)"})
+			code(layout.IdentityPrefix) + "로 시작하는 모든 요청(" + code(envvar.KratosForwardHeaders.Name) + "에 지정한 헤더 제외)"})
 	}
 	return rows
 }
@@ -198,9 +199,9 @@ func env() [][]string {
 	rows := [][]string{{"이름", "읽는 곳", "기본값", "설명"}}
 	for _, list := range []struct {
 		reader string
-		vars   []policy.EnvVar
+		vars   []envvar.Var
 	}{
-		{policyName, policy.EnvVars}, {"config(Envoy 설정 생성)", policy.ConfigEnvVars}, {consentName, policy.ConsentEnvVars},
+		{policyName, envvar.Policy}, {"config(Envoy 설정 생성)", envvar.Config}, {consentName, envvar.Consent},
 	} {
 		for _, v := range list.vars {
 			def := "없음"
@@ -336,11 +337,11 @@ func outbound() [][]string {
 			"연결을 포함한 호출 전체 " + seconds(consent.RefreshTimeout),
 			"502로 응답(Hydra는 두 번 더 요청한 뒤 토큰 요청에 500 " + code("server_error") + "로 응답), identity가 없거나(404) " +
 				code("state") + "가 " + code("active") + "가 아니면 403으로 응답(Hydra는 토큰 요청에 403 " + code("access_denied") + "로 응답)"},
-		{code("POST <"+policy.TurnstileVerifyURLEnv.Name+">") + "(secret, response 폼)", "게스트 요청",
+		{code("POST <"+envvar.TurnstileVerifyURL.Name+">") + "(secret, response 폼)", "게스트 요청",
 			"연결 " + seconds(policy.TurnstileConnectTimeout) + ", 응답 " + seconds(policy.TurnstileTimeout), "요청을 전달하지 않음"},
-		{code("POST <"+policy.MailSubmitHookURLEnv.Name+">") +
-			"(본문 `{}`, " + code(policy.MailSubmitHookHeaderEnv.Name) + " 헤더 포함)",
-			"메일 발송이 필요한 POST 요청에 Kratos가 200 또는 303으로 응답했을 때(" + code(policy.MailSubmitHookURLEnv.Name) + " 설정 시)",
+		{code("POST <"+envvar.MailSubmitHookURL.Name+">") +
+			"(본문 `{}`, " + code(envvar.MailSubmitHookHeader.Name) + " 헤더 포함)",
+			"메일 발송이 필요한 POST 요청에 Kratos가 200 또는 303으로 응답했을 때(" + code(envvar.MailSubmitHookURL.Name) + " 설정 시)",
 			seconds(policy.MailSubmitHookTimeout), "로그를 남기고 응답은 그대로 전달"},
 	}
 }
@@ -358,16 +359,16 @@ func admin() [][]string {
 func rateLimits() [][]string {
 	l := policy.DefaultLimits
 	window := seconds(l.Window)
-	setting := func(v policy.EnvVar) string {
-		return code(v.Name) + ", " + code(policy.RateLimitWindowEnv.Name)
+	setting := func(v envvar.Var) string {
+		return code(v.Name) + ", " + code(envvar.RateLimitWindow.Name)
 	}
 	return [][]string{
 		{"집계 단위", "기본 허용 횟수", "환경 변수"},
-		{"메서드, 클라이언트 IP", window + "당 " + strconv.Itoa(l.PerIP) + "회", setting(policy.RateLimitPerIPEnv)},
+		{"메서드, 클라이언트 IP", window + "당 " + strconv.Itoa(l.PerIP) + "회", setting(envvar.RateLimitPerIP)},
 		{"메서드, 클라이언트 IP, 제출 경로, 식별자", window + "당 " + strconv.Itoa(l.PerIdentifier) + "회",
-			setting(policy.RateLimitPerIdentifierEnv)},
+			setting(envvar.RateLimitPerIdentifier)},
 		{"메서드, 설정 변경 세션의 identity(없으면 클라이언트 IP)", window + "당 " + strconv.Itoa(l.PerIdentity) + "회",
-			setting(policy.RateLimitPerIdentityEnv)},
+			setting(envvar.RateLimitPerIdentity)},
 	}
 }
 

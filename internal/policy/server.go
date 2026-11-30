@@ -1,7 +1,7 @@
 // Package policy는 Envoy가 ext_proc로 묻는 Kratos 공개 API 요청 검사다. layout.IdentityPrefix 밖의 요청(Hydra로 간다)은
 // 보지 않고 넘긴다. 규칙은 접두사를 뗀 Kratos 쪽 경로로 본다(Envoy는 policy 서비스에 물은 뒤에 접두사를 뗀다).
 //
-//   - 요청 헤더: 바꾸지 않는다. 클라이언트 주소 헤더(ClientAddressHeaders), X-Turnstile-Token, 설정 변경의 Authorization은
+//   - 요청 헤더: 바꾸지 않는다. 클라이언트 주소 헤더(layout.ClientAddressHeaders), X-Turnstile-Token, 설정 변경의 Authorization은
 //     Envoy가 제거한다(internal/envoyconfig)
 //   - 제출 검사(check): CheckSteps의 순서로 보고 처음 걸린 단계의 응답으로 답한다. 소셜 로그인 제출은 traits.email을 뺀 본문으로 넘긴다
 //   - 메일 제출: 메일을 큐에 넣는 POST에 Kratos가 200이나 303으로 답하면 응답을 내보내기 전에 Courier.Start를 부른다.

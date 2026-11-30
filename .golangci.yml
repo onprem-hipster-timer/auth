@@ -45,14 +45,14 @@ linters:
     forbidigo:
       forbid:
         - pattern: ^os\.(Getenv|LookupEnv|Environ)$
-          msg: 환경 변수는 internal/policy/env.go의 EnvVar로 읽는다
+          msg: 환경 변수는 internal/envvar의 Var로 읽는다
     # docs:forbidigo:end
 
   exclusions:
     rules:
       # docs:forbidigo-exclusion:start
       # 환경 변수를 읽는 한 곳.
-      - path: ^internal/policy/env\.go$
+      - path: ^internal/envvar/envvar\.go$
         linters:
           - forbidigo
       # docs:forbidigo-exclusion:end

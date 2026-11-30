@@ -8,25 +8,25 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/onprem-hipster-timer/auth/internal/policy"
+	"github.com/onprem-hipster-timer/auth/internal/envvar"
 )
 
 // serviceLengths는 Kratos와 Hydra가 설정 스키마로 길이를 검사하는 비밀 값과 허용 길이(문자 수)다. 길이가 맞지 않으면
 // Kratos, Hydra가 실행되지 않는다.
 var serviceLengths = []struct {
-	v     policy.EnvVar
+	v     envvar.Var
 	min   int
 	exact bool // min자여야 한다
 }{
-	{policy.EnvVar{Name: "KRATOS_SECRETS_DEFAULT"}, 16, false},
-	{policy.EnvVar{Name: "KRATOS_SECRETS_COOKIE"}, 16, false},
-	{policy.EnvVar{Name: "KRATOS_SECRETS_CIPHER"}, 32, true},
-	{policy.EnvVar{Name: "HYDRA_SECRETS_SYSTEM"}, 16, false},
+	{envvar.Var{Name: "KRATOS_SECRETS_DEFAULT"}, 16, false},
+	{envvar.Var{Name: "KRATOS_SECRETS_COOKIE"}, 16, false},
+	{envvar.Var{Name: "KRATOS_SECRETS_CIPHER"}, 32, true},
+	{envvar.Var{Name: "HYDRA_SECRETS_SYSTEM"}, 16, false},
 }
 
 // serviceURLs는 Kratos가 주소로 읽는 값이다(url.ParseRequestURI로 읽는다). 화면 주소는 deploy/compose.yaml이 비워 둔
 // 경우의 기본값(AUTH_PUBLIC_URL/)을 넣어 전달한다. 주소가 아니면 Kratos가 실행되지 않는다.
-var serviceURLs = []policy.EnvVar{
+var serviceURLs = []envvar.Var{
 	{Name: "AUTH_PUBLIC_URL"},
 	{Name: "KRATOS_LOGIN_UI_URL"},
 	{Name: "KRATOS_REGISTRATION_UI_URL"},
@@ -37,18 +37,18 @@ var serviceURLs = []policy.EnvVar{
 }
 
 // serviceSMTPURI는 Kratos가 메일을 발송할 SMTP 서버 주소다. smtp:// 또는 smtps://로 시작하지 않으면 Kratos가 실행되지 않는다.
-var serviceSMTPURI = policy.EnvVar{Name: "KRATOS_SMTP_URI"}
+var serviceSMTPURI = envvar.Var{Name: "KRATOS_SMTP_URI"}
 
 // serviceDurations는 Hydra가 토큰의 유효 시간으로 읽는 값이다. Hydra의 설정 스키마가 허용하는 기간 형식(10m, 1h30m처럼 정수와
 // 단위 ns, us, ms, s, m, h의 반복)이 아니면 Hydra가 실행되지 않는다. 0 이하의 값도 받지 않는다.
-var serviceDurations = []policy.EnvVar{{Name: "ACCESS_TOKEN_TTL"}, {Name: "REFRESH_TOKEN_TTL"}}
+var serviceDurations = []envvar.Var{{Name: "ACCESS_TOKEN_TTL"}, {Name: "REFRESH_TOKEN_TTL"}}
 
 // hydraDuration은 Hydra 설정 스키마의 기간 형식이다.
 var hydraDuration = regexp.MustCompile(`^(\d+(ns|us|ms|s|m|h))+$`)
 
 // serviceEnvVars는 config가 Kratos, Hydra 대신 검사하는 환경 변수다(checkServiceEnv).
-var serviceEnvVars = func() []policy.EnvVar {
-	var vars []policy.EnvVar
+var serviceEnvVars = func() []envvar.Var {
+	var vars []envvar.Var
 	for _, l := range serviceLengths {
 		vars = append(vars, l.v)
 	}

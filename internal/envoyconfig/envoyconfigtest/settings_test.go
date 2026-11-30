@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/onprem-hipster-timer/auth/internal/policy"
+	"github.com/onprem-hipster-timer/auth/internal/envvar"
 
 	"github.com/onprem-hipster-timer/auth/internal/envoyconfig"
 )
@@ -12,7 +12,7 @@ import (
 // setEnv는 Envoy 설정 환경 변수를 모두 비우고 values로 설정한다.
 func setEnv(t *testing.T, values map[string]string) {
 	t.Helper()
-	for _, v := range policy.ConfigEnvVars {
+	for _, v := range envvar.Config {
 		t.Setenv(v.Name, values[v.Name])
 	}
 }

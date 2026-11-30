@@ -7,6 +7,7 @@ import (
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 	typev3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
 
+	"github.com/onprem-hipster-timer/auth/internal/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
@@ -36,7 +37,7 @@ type CheckStep struct {
 	Name      string
 	Requests  string
 	Responses []Response
-	Setting   *EnvVar
+	Setting   *envvar.Var
 	refuse    func(s *Server, ctx context.Context, r *request, body *[]byte) *extprocv3.ProcessingResponse
 }
 
@@ -48,7 +49,7 @@ var CheckSteps = []CheckStep{
 			"설정 변경을 제외한 POST·PUT·PATCH·DELETE 요청. 메서드와 클라이언트 IP 단위로 집계한다. " +
 			"이 단계를 통과한 요청만 집계하며, 이후 단계에서 거부된 요청도 집계에 포함된다",
 		Responses: []Response{tooManyRequests},
-		Setting:   &RateLimitEnabledEnv,
+		Setting:   &envvar.RateLimitEnabled,
 		refuse: func(s *Server, ctx context.Context, r *request, _ *[]byte) *extprocv3.ProcessingResponse {
 			if s.Limiter == nil || !counted(r) {
 				return nil
@@ -85,7 +86,7 @@ var CheckSteps = []CheckStep{
 			"메서드, 클라이언트 IP, 제출 경로, 식별자(앞뒤 공백을 제거하고 소문자로 변환한 값) 단위로 집계한다. " +
 			"이 단계를 통과한 요청만 집계하며, 이후 단계에서 거부된 요청도 집계에 포함된다",
 		Responses: []Response{tooManyRequests},
-		Setting:   &RateLimitEnabledEnv,
+		Setting:   &envvar.RateLimitEnabled,
 		refuse: func(s *Server, ctx context.Context, r *request, body *[]byte) *extprocv3.ProcessingResponse {
 			if s.Limiter == nil || !submitMethods[r.method] {
 				return nil
@@ -112,7 +113,7 @@ var CheckSteps = []CheckStep{
 		Requests: "로그인의 GET 이외 요청. 식별자가 두 개 이상이면 거부한다. " +
 			"식별자가 @" + guestHandleDomain + " 주소이면 게스트 요청으로 분류한다",
 		Responses: []Response{invalidRequestBody},
-		Setting:   &GuestEnabledEnv,
+		Setting:   &envvar.GuestEnabled,
 		refuse: func(s *Server, _ context.Context, r *request, body *[]byte) *extprocv3.ProcessingResponse {
 			return s.guestLoginRefusal(r, *body)
 		},
@@ -139,7 +140,7 @@ var CheckSteps = []CheckStep{
 			"메서드와 세션의 identity(identity id가 없으면 클라이언트 IP) 단위로 집계한다. " +
 			"이 단계를 통과한 요청만 집계하며, 이후 단계에서 거부된 요청도 집계에 포함된다",
 		Responses: []Response{tooManyRequests},
-		Setting:   &RateLimitEnabledEnv,
+		Setting:   &envvar.RateLimitEnabled,
 		refuse: func(s *Server, ctx context.Context, r *request, _ *[]byte) *extprocv3.ProcessingResponse {
 			if s.Limiter == nil || !r.settingsSubmit() || !submitMethods[r.method] {
 				return nil
@@ -157,7 +158,7 @@ var CheckSteps = []CheckStep{
 			"검증에 실패하거나, 이미 사용된 토큰이면 guest_verification_failed로 응답한다. " +
 			"Turnstile에 연결할 수 없거나 응답을 해석할 수 없으면 guest_verification_unavailable로 응답한다",
 		Responses: []Response{guestVerifyFailed, guestVerifyUnavailable},
-		Setting:   &GuestEnabledEnv,
+		Setting:   &envvar.GuestEnabled,
 		refuse: func(s *Server, ctx context.Context, r *request, _ *[]byte) *extprocv3.ProcessingResponse {
 			return s.turnstileRefusal(ctx, r)
 		},

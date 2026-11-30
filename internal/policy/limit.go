@@ -14,6 +14,7 @@ import (
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 	"google.golang.org/protobuf/types/known/structpb"
 
+	"github.com/onprem-hipster-timer/auth/internal/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
@@ -29,18 +30,18 @@ type Limits struct {
 // DefaultLimits는 환경 변수를 설정하지 않았을 때의 Limits다.
 var DefaultLimits = Limits{PerIP: 60, PerIdentifier: 5, PerIdentity: 10, Window: 60 * time.Second}
 
-// LimitsFromEnv는 요청 제한 환경 변수를 EnvVar.PositiveInt로 읽는다. 하나라도 읽을 수 없으면 오류를 반환한다.
+// LimitsFromEnv는 요청 제한 환경 변수를 envvar.Var.PositiveInt로 읽는다. 하나라도 읽을 수 없으면 오류를 반환한다.
 func LimitsFromEnv() (Limits, error) {
 	var l Limits
 	var seconds int
 	for _, setting := range []struct {
-		v   EnvVar
+		v   envvar.Var
 		out *int
 	}{
-		{RateLimitPerIPEnv, &l.PerIP},
-		{RateLimitPerIdentifierEnv, &l.PerIdentifier},
-		{RateLimitPerIdentityEnv, &l.PerIdentity},
-		{RateLimitWindowEnv, &seconds},
+		{envvar.RateLimitPerIP, &l.PerIP},
+		{envvar.RateLimitPerIdentifier, &l.PerIdentifier},
+		{envvar.RateLimitPerIdentity, &l.PerIdentity},
+		{envvar.RateLimitWindow, &seconds},
 	} {
 		n, err := setting.v.PositiveInt()
 		if err != nil {

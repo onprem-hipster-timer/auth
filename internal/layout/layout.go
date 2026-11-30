@@ -120,6 +120,12 @@ var (
 	SettingsSubmitRemovedHeaders = []string{"authorization"}
 )
 
+// ClientAddressHeaders는 Kratos가 세션의 기기 정보(IP 주소, 위치)로 기록하는 요청 헤더의 소문자 이름이다.
+// Envoy는 envvar.KratosForwardHeaders에 지정하지 않은 이 헤더를 Kratos로 가는 요청에서 제거한다(internal/envoyconfig).
+var ClientAddressHeaders = []string{
+	"x-forwarded-for", "true-client-ip", "x-real-ip", "cf-connecting-ip", "cf-ipcity", "cf-ipcountry",
+}
+
 // MessageTimeout은 Envoy가 policy 서비스의 한 메시지 답을 기다리는 시간이다. policy 서비스가 한 메시지에 답하기까지 걸리는 가장 긴 시간보다 길게 둔다:
 // 게스트 세션의 설정 제출은 whoami(연결 3초 + 응답 15초) 다음에 Turnstile 확인(연결 3초 + 응답 5초)을 한다.
 // 응답 단계의 메일 제출 훅 요청은 최대 10초, 접근 기록을 위한 whoami는 최대 18초다.
