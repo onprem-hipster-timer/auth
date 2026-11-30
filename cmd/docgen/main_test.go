@@ -95,10 +95,47 @@ func TestKratosExtra(t *testing.T) {
 				t.Errorf("base64 값이 그대로 남았다: %s", line)
 			}
 		}
-		for _, want := range []string{"<Jsonnet 1>", "<Jsonnet 2>", "<Jsonnet 3>", "**Jsonnet 3**", "error 'cancel'", "email_verified"} {
+		for _, want := range []string{"<Jsonnet 1>", "<Jsonnet 2>", "<Jsonnet 3>", "error 'cancel'", "email_verified"} {
 			if !strings.Contains(got, want) {
 				t.Errorf("%q가 없다", want)
 			}
+		}
+	})
+}
+
+func TestKratosExtraBoxes(t *testing.T) {
+	t.Run("JSON 상자가 처음이고 JSON이 가리키는 Jsonnet마다 번호 순서로 상자가 하나씩 있다", func(t *testing.T) {
+		got, err := kratosExtra()
+		if err != nil {
+			t.Fatal(err)
+		}
+		titles := regexp.MustCompile(`(?m)^\?\?\? note "([^"]*)"$`).FindAllStringSubmatch(got, -1)
+		if len(titles) == 0 || titles[0][1] != "Kratos 추가 설정(JSON)" || !strings.HasPrefix(got, titles[0][0]+"\n\n    ```json\n") {
+			t.Fatalf("첫 상자 %q", titles)
+		}
+		var referenced []string
+		for _, m := range regexp.MustCompile(`<Jsonnet (\d+)>`).FindAllStringSubmatch(got, -1) {
+			if !slices.Contains(referenced, m[1]) {
+				referenced = append(referenced, m[1])
+			}
+		}
+		var boxes []string
+		for _, title := range titles[1:] {
+			m := regexp.MustCompile(`^Jsonnet (\d+)\(([^():"]+)\)$`).FindStringSubmatch(title[1])
+			if m == nil {
+				t.Fatalf("상자 제목 %q", title[1])
+			}
+			boxes = append(boxes, m[1])
+		}
+		if want := []string{"1", "2", "3"}; !slices.Equal(referenced, want) || !slices.Equal(boxes, want) {
+			t.Fatalf("JSON이 가리키는 번호 %q, 상자 번호 %q", referenced, boxes)
+		}
+	})
+	t.Run("제목의 큰따옴표는 바꾸고 다른 위치는 코드 블록 앞 줄에 적으며 내용은 네 칸 들여 쓴다", func(t *testing.T) {
+		got := collapsed(`a "b"(c)`, []string{"`d`", "`e`"}, "jsonnet", "x\n\n  y\n")
+		want := "??? note \"a &quot;b&quot;(c)\"\n\n    이 Jsonnet을 함께 쓰는 위치 `d`, `e`\n\n    ```jsonnet\n    x\n\n      y\n    ```\n"
+		if got != want {
+			t.Fatalf("상자:\n%s", got)
 		}
 	})
 }
