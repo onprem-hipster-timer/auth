@@ -1,6 +1,7 @@
 package policytest
 
 import (
+	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"testing"
@@ -156,6 +157,41 @@ func TestProcessSettingsCookie(t *testing.T) {
 	})
 }
 
+func TestProcessSettingsWhoami(t *testing.T) {
+	unexpected := []struct {
+		name   string
+		status int
+		body   string
+	}{
+		{"끝난 세션(401)", 0, ""},
+		{"200이지만 JSON이 아닌 본문", 200, "not json"},
+		{"200이지만 JSON 배열", 200, `[{"method":"code_recovery"}]`},
+		{"authentication_methods가 빈 세션", 200, `{"authentication_methods":[]}`},
+		{"authentication_methods가 객체인 세션", 200, `{"authentication_methods":{"method":"code_recovery"}}`},
+		{"마지막 인증 방법이 객체가 아닌 세션", 200, `{"authentication_methods":["code_recovery"]}`},
+		{"500 응답", 500, recoverySession},
+		{"302 리다이렉트", http.StatusFound, ""},
+	}
+	for _, u := range unexpected {
+		t.Run("whoami가 "+u.name+"으로 답하면 403으로 답한다", func(t *testing.T) {
+			kratos := &whoami{sessions: map[string]string{"st": u.body}, status: u.status}
+			assertForbidden(t, settingsSubmit(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, "st", passwordChange))
+			if n := len(kratos.calls()); n != 1 {
+				t.Fatalf("whoami %d번", n)
+			}
+		})
+	}
+	t.Run("Kratos에 닿지 않으면 502로 답한다", func(t *testing.T) {
+		httpServer := httptest.NewServer(http.NotFoundHandler())
+		httpServer.Close()
+		stream := streams(t, &policy.Server{Courier: &fakeCourier{}, Sessions: policy.NewSessionLookup(httpServer.URL)})()
+		resp := settingsSubmit(t, stream, "POST", settingsPath, jsonType, "st", passwordChange)
+		if resp.GetImmediateResponse().GetStatus().GetCode() != 502 || string(resp.GetImmediateResponse().GetBody()) != `{"detail":"Authentication service unavailable"}` {
+			t.Fatalf("응답: %v", resp)
+		}
+	})
+}
+
 func TestProcessSettingsRequests(t *testing.T) {
 	for _, path := range []string{"/identity/self-service/settings/?flow=a", "/identity/self-service/Settings?flow=a", "/identity/Self-Service/SETTINGS"} {
 		t.Run("표기가 다른 "+path+"도 설정 제출로 보고 비밀번호 로그인 세션이면 403으로 답한다", func(t *testing.T) {
@@ -207,31 +243,32 @@ func TestProcessSettingsRuleOrder(t *testing.T) {
 		}
 	})
 	t.Run("IP 한도에 닿은 IP의 설정 제출도 IP로 세지 않아 넘긴다", func(t *testing.T) {
-		l := newLimiter()
+		l, _ := newTestLimiter()
 		stream := newSettingsServer(t, &whoami{sessions: map[string]string{"st": recoverySession}}, l)
 		for range 60 {
-			exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113.1"))
+			exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113.1", true))
 		}
 		assertPassed(t, settingsSubmit(t, stream(), "POST", settingsPath, jsonType, "st", passwordChange))
 	})
 }
 
-// newSettingsLimitStreams는 sessions로 답하는 whoami와 제출을 세는 Server를 띄운다.
-func newSettingsLimitStreams(t *testing.T, sessions map[string]string) func() extprocv3.ExternalProcessor_ProcessClient {
+// newSettingsLimitStreams는 sessions로 답하는 whoami와 제출을 세는 Server를 띄우고, 그 Limiter의 시계를 돌려준다.
+func newSettingsLimitStreams(t *testing.T, sessions map[string]string) (func() extprocv3.ExternalProcessor_ProcessClient, *clock) {
 	t.Helper()
-	return newSettingsServer(t, &whoami{sessions: sessions}, newLimiter())
+	l, c := newTestLimiter()
+	return newSettingsServer(t, &whoami{sessions: sessions}, l), c
 }
 
 func TestProcessSettingsLimit(t *testing.T) {
 	t.Run("같은 identity의 설정 제출은 10번까지 넘기고 11번째는 한도 10의 429로 답하며 다른 identity는 넘긴다", func(t *testing.T) {
-		stream := newSettingsLimitStreams(t, map[string]string{"a": recoverySession, "b": `{"identity":{"id":"identity-2"},"authentication_methods":[{"method":"code_recovery"}]}`})
+		stream, _ := newSettingsLimitStreams(t, map[string]string{"a": recoverySession, "b": `{"identity":{"id":"identity-2"},"authentication_methods":[{"method":"code_recovery"}]}`})
 		for i := range 10 {
 			if resp := settingsSubmit(t, stream(), "POST", settingsPath, jsonType, "a", passwordChange); resp.GetRequestBody() == nil {
 				t.Fatalf("%d번째를 거절함: %v", i+1, resp)
 			}
 		}
 		resp := settingsSubmit(t, stream(), "POST", settingsPath, jsonType, "a", passwordChange)
-		if resp.GetImmediateResponse().GetStatus().GetCode() != 429 || header(headerMapOf(resp), "x-ratelimit-limit") != "10" {
+		if resp.GetImmediateResponse().GetStatus().GetCode() != 429 || rateLimitLimit(resp) != "10" {
 			t.Fatalf("11번째: %v", resp)
 		}
 		assertPassed(t, settingsSubmit(t, stream(), "POST", settingsPath, jsonType, "b", passwordChange))
@@ -241,7 +278,7 @@ func TestProcessSettingsLimit(t *testing.T) {
 		for i := range 11 {
 			sessions["t"+strconv.Itoa(i)] = recoverySession
 		}
-		stream := newSettingsLimitStreams(t, sessions)
+		stream, _ := newSettingsLimitStreams(t, sessions)
 		for i := range 10 {
 			assertPassed(t, settingsSubmit(t, stream(), "POST", settingsPath, jsonType, "t"+strconv.Itoa(i), passwordChange))
 		}
@@ -250,12 +287,38 @@ func TestProcessSettingsLimit(t *testing.T) {
 		}
 	})
 	t.Run("identity id가 없는 세션의 설정 제출은 클라이언트 IP로 10번까지 센다", func(t *testing.T) {
-		stream := newSettingsLimitStreams(t, map[string]string{"st": `{"authentication_methods":[{"method":"code_recovery"}]}`})
+		stream, _ := newSettingsLimitStreams(t, map[string]string{"st": `{"authentication_methods":[{"method":"code_recovery"}]}`})
 		for range 10 {
 			assertPassed(t, settingsSubmit(t, stream(), "POST", settingsPath, jsonType, "st", passwordChange))
 		}
 		if resp := settingsSubmit(t, stream(), "POST", settingsPath, jsonType, "st", passwordChange); resp.GetImmediateResponse().GetStatus().GetCode() != 429 {
 			t.Fatalf("11번째: %v", resp)
 		}
+	})
+}
+
+func TestProcessSettingsLimitNotCounted(t *testing.T) {
+	t.Run("한도에 닿은 identity도 60초가 지나면, 그리고 다른 메서드면 넘긴다", func(t *testing.T) {
+		stream, c := newSettingsLimitStreams(t, map[string]string{"st": recoverySession})
+		for range 10 {
+			settingsSubmit(t, stream(), "POST", settingsPath, jsonType, "st", passwordChange)
+		}
+		assertPassed(t, settingsSubmit(t, stream(), "PUT", settingsPath, jsonType, "st", passwordChange))
+		c.t = c.t.Add(policy.DefaultLimits.Window)
+		assertPassed(t, settingsSubmit(t, stream(), "POST", settingsPath, jsonType, "st", passwordChange))
+	})
+	t.Run("세션 규칙으로 거절한 설정 제출은 세지 않아 70번 거절한 뒤에도 넘긴다", func(t *testing.T) {
+		stream, _ := newSettingsLimitStreams(t, map[string]string{"st": recoverySession, "pw": passwordSession})
+		for range 70 {
+			assertForbidden(t, settingsSubmit(t, stream(), "POST", settingsPath, jsonType, "pw", passwordChange))
+		}
+		assertPassed(t, settingsSubmit(t, stream(), "POST", settingsPath, jsonType, "st", passwordChange))
+	})
+	t.Run("본문의 표현으로 거절한 설정 제출은 세지 않는다", func(t *testing.T) {
+		stream, _ := newSettingsLimitStreams(t, map[string]string{"st": recoverySession})
+		for range 70 {
+			assertUnreadableBody(t, settingsSubmit(t, stream(), "POST", settingsPath, jsonType, "st", `{"method":"password","traits.name":"x"}`))
+		}
+		assertPassed(t, settingsSubmit(t, stream(), "POST", settingsPath, jsonType, "st", passwordChange))
 	})
 }

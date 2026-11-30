@@ -26,9 +26,9 @@ func assertAddressNotAccepted(t *testing.T, resp *extprocv3.ProcessingResponse) 
 }
 
 // newGuestStreams는 sv를 siteverify로 쓰고 게스트 규칙을 켠 Server를 띄운다.
-func newGuestStreams(t *testing.T, sv *siteverify) func() extprocv3.ExternalProcessor_ProcessClient {
+func newGuestStreams(t *testing.T, sv *siteverify, limiter *policy.SubmitLimiter) func() extprocv3.ExternalProcessor_ProcessClient {
 	t.Helper()
-	return streams(t, &policy.Server{Courier: &fakeCourier{}, Guest: &policy.Guest{SchemaID: "guest", Turnstile: newTurnstile(t, sv, testSecret)}})
+	return streams(t, &policy.Server{Courier: &fakeCourier{}, Limiter: limiter, Guest: &policy.Guest{SchemaID: "guest", Turnstile: newTurnstile(t, sv, testSecret)}})
 }
 
 func assertGuestVerificationFailed(t *testing.T, resp *extprocv3.ProcessingResponse) {
@@ -152,6 +152,53 @@ func TestProcessGuestAddress(t *testing.T) {
 	})
 }
 
+func TestProcessGuestAddressRuleOrder(t *testing.T) {
+	t.Run("본문의 표현 규칙에서도 거부되는 게스트 주소 복구 제출은 400 invalid_request_body로 응답한다", func(t *testing.T) {
+		assertUnreadableBody(t, submitBody(t, open(t, &fakeCourier{}), "POST", "/identity/self-service/recovery?flow=a", jsonType,
+			`{"method":"code","email":"x@guest.invalid","traits.email":"x"}`))
+	})
+	t.Run("email이 중복된 복구 제출은 400 invalid_request_body로 응답한다", func(t *testing.T) {
+		assertUnreadableBody(t, submitBody(t, open(t, &fakeCourier{}), "POST", "/identity/self-service/recovery?flow=a", formType,
+			"email=m%40example.com&Email=x%40guest.invalid"))
+	})
+	t.Run("ASCII가 아닌 문자가 있는 게스트 도메인 주소는 400 invalid_identifier로 응답한다", func(t *testing.T) {
+		assertInvalidIdentifier(t, submitBody(t, open(t, &fakeCourier{}), "POST", "/identity/self-service/recovery?flow=a", jsonType,
+			`{"method":"code","email":"x@guest.ınvalid"}`))
+	})
+	t.Run("쿼리 문자열 규칙에서도 거부되는 게스트 주소 인증 제출은 400 invalid_request_body로 응답한다", func(t *testing.T) {
+		assertUnreadableBody(t, submitBody(t, open(t, &fakeCourier{}), "POST", "/identity/self-service/verification?flow=a&x=1", jsonType,
+			`{"method":"code","email":"x@guest.invalid"}`))
+	})
+	t.Run("IP별 허용 횟수를 초과한 게스트 주소 복구 제출은 429로 응답한다", func(t *testing.T) {
+		l, _ := newTestLimiter()
+		stream := streams(t, &policy.Server{Courier: &fakeCourier{}, Limiter: l})
+		for range 60 {
+			exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113.1", true))
+		}
+		assertRateLimited(t, loginFrom(t, stream, "/identity/self-service/recovery?flow=a", "203.0.113.1", `{"method":"code","email":"x@guest.invalid"}`))
+	})
+	t.Run("게스트 주소로 거절한 제출도 같은 식별자로 세어 6번째는 허용 횟수 5의 429로 응답한다", func(t *testing.T) {
+		l, _ := newTestLimiter()
+		stream := streams(t, &policy.Server{Courier: &fakeCourier{}, Limiter: l})
+		for range 5 {
+			assertAddressNotAccepted(t, loginFrom(t, stream, "/identity/self-service/recovery?flow=a", "203.0.113.1", `{"method":"code","email":"x@guest.invalid"}`))
+		}
+		resp := loginFrom(t, stream, "/identity/self-service/recovery?flow=a", "203.0.113.1", `{"method":"code","email":" X@guest.invalid"}`)
+		if resp.GetImmediateResponse().GetStatus().GetCode() != 429 || rateLimitLimit(resp) != "5" {
+			t.Fatalf("6번째: %v", resp)
+		}
+	})
+	t.Run("게스트 주소로 거절한 제출도 IP로 세어 60번 거절한 뒤 61번째는 허용 횟수 60의 429로 응답한다", func(t *testing.T) {
+		l, _ := newTestLimiter()
+		stream := streams(t, &policy.Server{Courier: &fakeCourier{}, Limiter: l})
+		for i := range 60 {
+			// 같은 식별자의 허용 횟수를 초과하지 않게 주소를 바꾼다
+			assertAddressNotAccepted(t, loginFrom(t, stream, "/identity/self-service/recovery?flow=a", "203.0.113.1", `{"method":"code","email":"x`+strconv.Itoa(i)+`@guest.invalid"}`))
+		}
+		assertRateLimited(t, loginFrom(t, stream, "/identity/self-service/recovery?flow=a", "203.0.113.1", `{"method":"code","email":"m@example.com"}`))
+	})
+}
+
 const (
 	loginPath   = "/identity/self-service/login?flow=a"
 	guestHandle = "0b6f8f7e-1c2d-4e5f-8a9b-0c1d2e3f4a5b@guest.invalid"
@@ -164,13 +211,13 @@ func guestPassword(identifier string) string {
 func TestProcessGuestLoginToken(t *testing.T) {
 	t.Run("게스트 handle 로그인은 X-Turnstile-Token이 통과하면 넘기고 siteverify에 그 토큰을 보낸다", func(t *testing.T) {
 		sv := &siteverify{}
-		assertForwarded(t, submitWith(t, newGuestStreams(t, sv)(), "POST", loginPath, jsonType, guestPassword(guestHandle), "x-turnstile-token", "token-from-widget"))
+		assertForwarded(t, submitWith(t, newGuestStreams(t, sv, nil)(), "POST", loginPath, jsonType, guestPassword(guestHandle), "x-turnstile-token", "token-from-widget"))
 		if calls := sv.calls(); len(calls) != 1 || calls[0].form.Get("response") != "token-from-widget" {
 			t.Fatalf("siteverify 요청: %+v", calls)
 		}
 	})
 	t.Run("X-Turnstile-Token은 제거하지 않고 전달한다", func(t *testing.T) {
-		resp := exchange(t, newGuestStreams(t, &siteverify{})(), &extprocv3.ProcessingRequest{Request: &extprocv3.ProcessingRequest_RequestHeaders{
+		resp := exchange(t, newGuestStreams(t, &siteverify{}, nil)(), &extprocv3.ProcessingRequest{Request: &extprocv3.ProcessingRequest_RequestHeaders{
 			RequestHeaders: &extprocv3.HttpHeaders{Headers: headerMap(":method", "POST", ":path", loginPath, "content-type", jsonType, "x-turnstile-token", "t")},
 		}})
 		if removed := resp.GetRequestHeaders().GetResponse().GetHeaderMutation().GetRemoveHeaders(); len(removed) != 0 {
@@ -184,7 +231,7 @@ func TestProcessGuestLoginToken(t *testing.T) {
 	} {
 		t.Run(name+" 게스트 handle 로그인은 siteverify를 부르지 않고 403 guest_verification_failed로 답한다", func(t *testing.T) {
 			sv := &siteverify{}
-			assertGuestVerificationFailed(t, submitWith(t, newGuestStreams(t, sv)(), "POST", loginPath, jsonType, guestPassword(guestHandle), extra...))
+			assertGuestVerificationFailed(t, submitWith(t, newGuestStreams(t, sv, nil)(), "POST", loginPath, jsonType, guestPassword(guestHandle), extra...))
 			if n := len(sv.calls()); n != 0 {
 				t.Fatalf("siteverify %d번", n)
 			}
@@ -192,17 +239,55 @@ func TestProcessGuestLoginToken(t *testing.T) {
 	}
 	t.Run("2048바이트 토큰은 siteverify로 확인한다", func(t *testing.T) {
 		sv := &siteverify{}
-		assertForwarded(t, submitWith(t, newGuestStreams(t, sv)(), "POST", loginPath, jsonType, guestPassword(guestHandle), "x-turnstile-token", strings.Repeat("a", 2048)))
+		assertForwarded(t, submitWith(t, newGuestStreams(t, sv, nil)(), "POST", loginPath, jsonType, guestPassword(guestHandle), "x-turnstile-token", strings.Repeat("a", 2048)))
 		if n := len(sv.calls()); n != 1 {
 			t.Fatalf("siteverify %d번", n)
 		}
 	})
 	t.Run("X-Turnstile-Token이 두 번 오면 첫 값으로 확인한다", func(t *testing.T) {
 		sv := &siteverify{}
-		assertForwarded(t, submitWith(t, newGuestStreams(t, sv)(), "POST", loginPath, jsonType, guestPassword(guestHandle),
+		assertForwarded(t, submitWith(t, newGuestStreams(t, sv, nil)(), "POST", loginPath, jsonType, guestPassword(guestHandle),
 			"x-turnstile-token", "first", "x-turnstile-token", "second"))
 		if calls := sv.calls(); len(calls) != 1 || calls[0].form.Get("response") != "first" {
 			t.Fatalf("siteverify 요청: %+v", calls)
+		}
+	})
+}
+
+func TestProcessGuestLoginSiteverify(t *testing.T) {
+	t.Run("siteverify가 success=false로 답하면 403 guest_verification_failed로 답한다", func(t *testing.T) {
+		sv := &siteverify{body: `{"success":false}`}
+		assertGuestVerificationFailed(t, submitWith(t, newGuestStreams(t, sv, nil)(), "POST", loginPath, jsonType, guestPassword(guestHandle), "x-turnstile-token", "t"))
+	})
+	for name, sv := range map[string]*siteverify{
+		"500으로":              {status: 500},
+		"JSON이 아닌 본문으로":      {body: "<html>"},
+		"success 없는 JSON으로":  {body: `{"error-codes":[]}`},
+		"문자열 success JSON으로": {body: `{"success":"true"}`},
+	} {
+		t.Run("siteverify가 "+name+" 답하면 503 guest_verification_unavailable로 답한다", func(t *testing.T) {
+			resp := submitWith(t, newGuestStreams(t, sv, nil)(), "POST", loginPath, jsonType, guestPassword(guestHandle), "x-turnstile-token", "t")
+			if immediate := resp.GetImmediateResponse(); immediate.GetStatus().GetCode() != 503 || string(immediate.GetBody()) != `{"error":{"id":"guest_verification_unavailable","code":503,`+
+				`"status":"Service Unavailable","reason":"확인 서비스에 연결할 수 없습니다."}}` {
+				t.Fatalf("응답: %v", resp)
+			}
+		})
+	}
+	t.Run("siteverify에 닿지 않으면 503으로 답한다", func(t *testing.T) {
+		server := httptest.NewServer(http.NotFoundHandler())
+		server.Close()
+		stream := streams(t, &policy.Server{Courier: &fakeCourier{}, Guest: &policy.Guest{SchemaID: "guest", Turnstile: policy.NewTurnstile(server.URL, testSecret)}})()
+		if resp := submitWith(t, stream, "POST", loginPath, jsonType, guestPassword(guestHandle), "x-turnstile-token", "t"); resp.GetImmediateResponse().GetStatus().GetCode() != 503 {
+			t.Fatalf("응답: %v", resp)
+		}
+	})
+	t.Run("같은 토큰으로 다시 로그인하면 siteverify를 부르지 않고 403으로 답한다", func(t *testing.T) {
+		sv := &siteverify{}
+		stream := newGuestStreams(t, sv, nil)
+		assertForwarded(t, submitWith(t, stream(), "POST", loginPath, jsonType, guestPassword(guestHandle), "x-turnstile-token", "once"))
+		assertGuestVerificationFailed(t, submitWith(t, stream(), "POST", loginPath, jsonType, guestPassword(guestHandle), "x-turnstile-token", "once"))
+		if n := len(sv.calls()); n != 1 {
+			t.Fatalf("siteverify %d번", n)
 		}
 	})
 }
@@ -217,7 +302,7 @@ func TestProcessGuestLoginHandle(t *testing.T) {
 	}
 	for _, h := range handleSpellings {
 		t.Run("표기가 다른 게스트 handle "+jsonString(h)+"도 토큰 없이 보내면 403으로 답한다", func(t *testing.T) {
-			assertGuestVerificationFailed(t, submitWith(t, newGuestStreams(t, &siteverify{})(), "POST", loginPath, jsonType, guestPassword(h)))
+			assertGuestVerificationFailed(t, submitWith(t, newGuestStreams(t, &siteverify{}, nil)(), "POST", loginPath, jsonType, guestPassword(h)))
 		})
 	}
 	for _, h := range []string{
@@ -228,7 +313,7 @@ func TestProcessGuestLoginHandle(t *testing.T) {
 	} {
 		t.Run("ASCII 밖의 문자로 쓴 게스트 handle "+jsonString(h)+"은 siteverify를 부르지 않고 400 invalid_identifier로 답한다", func(t *testing.T) {
 			sv := &siteverify{}
-			assertInvalidIdentifier(t, submitWith(t, newGuestStreams(t, sv)(), "POST", loginPath, jsonType, guestPassword(h), "x-turnstile-token", "t"))
+			assertInvalidIdentifier(t, submitWith(t, newGuestStreams(t, sv, nil)(), "POST", loginPath, jsonType, guestPassword(h), "x-turnstile-token", "t"))
 			if n := len(sv.calls()); n != 0 {
 				t.Fatalf("siteverify %d번", n)
 			}
@@ -236,13 +321,13 @@ func TestProcessGuestLoginHandle(t *testing.T) {
 	}
 	for _, key := range []string{"Identifier", "password_identifier", "PASSWORD_IDENTIFIER", "paſſword_identifier"} {
 		t.Run("JSON 키 "+key+"에 둔 게스트 handle도 토큰 없이 보내면 403으로 답한다", func(t *testing.T) {
-			assertGuestVerificationFailed(t, submitWith(t, newGuestStreams(t, &siteverify{})(), "POST", loginPath, jsonType,
+			assertGuestVerificationFailed(t, submitWith(t, newGuestStreams(t, &siteverify{}, nil)(), "POST", loginPath, jsonType,
 				`{"method":"password","`+key+`":"`+guestHandle+`","password":"1234"}`))
 		})
 	}
 	for _, key := range []string{"identifier", "Password_Identifier"} {
 		t.Run("폼 필드 "+key+"에 둔 게스트 handle도 토큰 없이 보내면 403으로 답한다", func(t *testing.T) {
-			assertGuestVerificationFailed(t, submitWith(t, newGuestStreams(t, &siteverify{})(), "POST", loginPath, formType,
+			assertGuestVerificationFailed(t, submitWith(t, newGuestStreams(t, &siteverify{}, nil)(), "POST", loginPath, formType,
 				"method=password&"+key+"="+url.QueryEscape(guestHandle)+"&password=1234"))
 		})
 	}
@@ -252,17 +337,17 @@ func TestProcessGuestLoginHandle(t *testing.T) {
 		`{"identifier":"` + guestHandle + `"}`,
 	} {
 		t.Run("method가 비밀번호가 아니어도 게스트 handle 로그인 "+body+"은 토큰 없이 보내면 403으로 답한다", func(t *testing.T) {
-			assertGuestVerificationFailed(t, submitWith(t, newGuestStreams(t, &siteverify{})(), "POST", loginPath, jsonType, body))
+			assertGuestVerificationFailed(t, submitWith(t, newGuestStreams(t, &siteverify{}, nil)(), "POST", loginPath, jsonType, body))
 		})
 	}
 	for _, path := range []string{"/identity/self-service/login/?flow=a", "/identity/Self-Service/Login", "/identity/self-service/LOGIN"} {
 		t.Run("표기가 다른 로그인 경로 "+path+"의 게스트 handle 로그인도 토큰 없이 보내면 403으로 답한다", func(t *testing.T) {
-			assertGuestVerificationFailed(t, submitWith(t, newGuestStreams(t, &siteverify{})(), "POST", path, jsonType, guestPassword(guestHandle)))
+			assertGuestVerificationFailed(t, submitWith(t, newGuestStreams(t, &siteverify{}, nil)(), "POST", path, jsonType, guestPassword(guestHandle)))
 		})
 	}
 	for _, method := range []string{"PUT", "PATCH", "DELETE"} {
 		t.Run(method+" 게스트 handle 로그인도 토큰 없이 보내면 403으로 답한다", func(t *testing.T) {
-			assertGuestVerificationFailed(t, submitWith(t, newGuestStreams(t, &siteverify{})(), method, loginPath, jsonType, guestPassword(guestHandle)))
+			assertGuestVerificationFailed(t, submitWith(t, newGuestStreams(t, &siteverify{}, nil)(), method, loginPath, jsonType, guestPassword(guestHandle)))
 		})
 	}
 }
@@ -281,14 +366,14 @@ func TestProcessGuestLoginNotGuest(t *testing.T) {
 	} {
 		t.Run("게스트 handle이 아닌 로그인 "+body+"은 토큰 없이 넘기고 siteverify를 부르지 않는다", func(t *testing.T) {
 			sv := &siteverify{}
-			assertForwarded(t, submitWith(t, newGuestStreams(t, sv)(), "POST", loginPath, jsonType, body))
+			assertForwarded(t, submitWith(t, newGuestStreams(t, sv, nil)(), "POST", loginPath, jsonType, body))
 			if n := len(sv.calls()); n != 0 {
 				t.Fatalf("siteverify %d번", n)
 			}
 		})
 	}
 	t.Run("본문 없는 폼 로그인은 식별자가 없어 토큰 없이 넘긴다", func(t *testing.T) {
-		resp := exchange(t, newGuestStreams(t, &siteverify{})(), requestHeaders("POST", loginPath, formType, true))
+		resp := exchange(t, newGuestStreams(t, &siteverify{}, nil)(), requestHeaders("POST", loginPath, formType, true))
 		if resp.GetRequestHeaders() == nil {
 			t.Fatalf("거절함: %v", resp)
 		}
@@ -304,7 +389,7 @@ func TestProcessGuestLoginTwoIdentifiers(t *testing.T) {
 	for _, d := range doubled {
 		t.Run("식별자가 둘인 로그인 "+d.body+"은 siteverify를 부르지 않고 400 invalid_request_body로 답한다", func(t *testing.T) {
 			sv := &siteverify{}
-			assertUnreadableBody(t, submitWith(t, newGuestStreams(t, sv)(), "POST", loginPath, d.contentType, d.body, "x-turnstile-token", "t"))
+			assertUnreadableBody(t, submitWith(t, newGuestStreams(t, sv, nil)(), "POST", loginPath, d.contentType, d.body, "x-turnstile-token", "t"))
 			if n := len(sv.calls()); n != 0 {
 				t.Fatalf("siteverify %d번", n)
 			}
@@ -321,7 +406,7 @@ func TestProcessGuestRuleScope(t *testing.T) {
 	})
 	t.Run("게스트 규칙을 켜도 게스트 주소의 복구 제출은 Turnstile 없이 400 address_not_accepted로 답한다", func(t *testing.T) {
 		sv := &siteverify{}
-		assertAddressNotAccepted(t, submitWith(t, newGuestStreams(t, sv)(), "POST", "/identity/self-service/recovery?flow=a", jsonType,
+		assertAddressNotAccepted(t, submitWith(t, newGuestStreams(t, sv, nil)(), "POST", "/identity/self-service/recovery?flow=a", jsonType,
 			`{"method":"code","email":"x@guest.invalid"}`, "x-turnstile-token", "t"))
 		if n := len(sv.calls()); n != 0 {
 			t.Fatalf("siteverify %d번", n)
@@ -329,7 +414,7 @@ func TestProcessGuestRuleScope(t *testing.T) {
 	})
 	t.Run("게스트 규칙을 켜도 가입 제출의 게스트 주소는 Turnstile 없이 넘긴다", func(t *testing.T) {
 		sv := &siteverify{}
-		assertForwarded(t, submitWith(t, newGuestStreams(t, sv)(), "POST", "/identity/self-service/registration?flow=a", jsonType,
+		assertForwarded(t, submitWith(t, newGuestStreams(t, sv, nil)(), "POST", "/identity/self-service/registration?flow=a", jsonType,
 			`{"method":"password","traits":{"email":"`+guestHandle+`"},"password":"x"}`))
 		if n := len(sv.calls()); n != 0 {
 			t.Fatalf("siteverify %d번", n)
@@ -355,24 +440,74 @@ func TestProcessGuestLoginRuleOrder(t *testing.T) {
 			{multipartType, "--b0--\r\n"},
 		} {
 			sv := &siteverify{}
-			assertUnreadableBody(t, submitWith(t, newGuestStreams(t, sv)(), "POST", loginPath, b.contentType, b.body, "x-turnstile-token", "t"))
+			assertUnreadableBody(t, submitWith(t, newGuestStreams(t, sv, nil)(), "POST", loginPath, b.contentType, b.body, "x-turnstile-token", "t"))
 			assertNoSiteverify(t, sv)
 		}
 	})
 	t.Run("쿼리 문자열에 게스트 handle을 둔 로그인은 siteverify를 부르지 않고 400 invalid_request_body로 답한다", func(t *testing.T) {
 		sv := &siteverify{}
-		assertUnreadableBody(t, submitWith(t, newGuestStreams(t, sv)(), "POST", loginPath+"&identifier="+url.QueryEscape(guestHandle), jsonType,
+		assertUnreadableBody(t, submitWith(t, newGuestStreams(t, sv, nil)(), "POST", loginPath+"&identifier="+url.QueryEscape(guestHandle), jsonType,
 			`{"method":"password","password":"1234"}`, "x-turnstile-token", "t"))
 		assertNoSiteverify(t, sv)
 	})
 	t.Run("값을 쿼리 문자열에 둔 로그인 GET은 토큰이 있어도 siteverify를 부르지 않고 400 invalid_request_body로 답한다", func(t *testing.T) {
 		sv := &siteverify{}
-		resp := exchange(t, newGuestStreams(t, sv)(), &extprocv3.ProcessingRequest{Request: &extprocv3.ProcessingRequest_RequestHeaders{RequestHeaders: &extprocv3.HttpHeaders{
+		resp := exchange(t, newGuestStreams(t, sv, nil)(), &extprocv3.ProcessingRequest{Request: &extprocv3.ProcessingRequest_RequestHeaders{RequestHeaders: &extprocv3.HttpHeaders{
 			Headers:     headerMap(":method", "GET", ":path", loginPath+"&method=password&identifier="+url.QueryEscape(guestHandle)+"&password=1234", "x-turnstile-token", "t"),
 			EndOfStream: true,
 		}}})
 		assertUnreadableBody(t, resp)
 		assertNoSiteverify(t, sv)
+	})
+}
+
+func TestProcessGuestLoginLimit(t *testing.T) {
+	t.Run("IP 한도를 넘은 게스트 handle 로그인은 siteverify를 부르지 않고 429로 답한다", func(t *testing.T) {
+		l, _ := newTestLimiter()
+		sv := &siteverify{}
+		stream := newGuestStreams(t, sv, l)
+		for range 60 {
+			exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113.1", true))
+		}
+		assertRateLimited(t, submitWith(t, stream(), "POST", loginPath, jsonType, guestPassword(guestHandle), "x-turnstile-token", "t"))
+		assertNoSiteverify(t, sv)
+	})
+	t.Run("Turnstile로 거절한 게스트 handle 로그인도 같은 식별자로 세어 6번째는 siteverify를 부르지 않고 한도 5의 429로 답한다", func(t *testing.T) {
+		l, _ := newTestLimiter()
+		sv := &siteverify{body: `{"success":false}`}
+		stream := newGuestStreams(t, sv, l)
+		for i := range 5 {
+			assertGuestVerificationFailed(t, submitWith(t, stream(), "POST", loginPath, jsonType, guestPassword(guestHandle), "x-turnstile-token", "t"+strconv.Itoa(i)))
+		}
+		resp := submitWith(t, stream(), "POST", loginPath, jsonType, guestPassword(strings.ToUpper(guestHandle)), "x-turnstile-token", "t5")
+		if resp.GetImmediateResponse().GetStatus().GetCode() != 429 || rateLimitLimit(resp) != "5" || len(sv.calls()) != 5 {
+			t.Fatalf("6번째: %v, siteverify %d번", resp, len(sv.calls()))
+		}
+	})
+	t.Run("토큰 없이 거절한 게스트 handle 로그인도 IP로 세어 61번째는 한도 60의 429로 답한다", func(t *testing.T) {
+		l, _ := newTestLimiter()
+		stream := newGuestStreams(t, &siteverify{}, l)
+		for i := range 60 {
+			// 같은 식별자의 한도에 닿지 않게 handle을 바꾼다
+			assertGuestVerificationFailed(t, submitWith(t, stream(), "POST", loginPath, jsonType, guestPassword("g"+strconv.Itoa(i)+"@guest.invalid")))
+		}
+		assertRateLimited(t, submitWith(t, stream(), "POST", loginPath, jsonType, guestPassword(guestHandle)))
+	})
+	t.Run("요청 한도로 거절한 로그인의 토큰은 쓰지 않아 창이 지난 뒤 같은 토큰으로 넘긴다", func(t *testing.T) {
+		l, c := newTestLimiter()
+		sv := &siteverify{}
+		stream := newGuestStreams(t, sv, l)
+		for i := range 5 {
+			assertForwarded(t, submitWith(t, stream(), "POST", loginPath, jsonType, guestPassword(guestHandle), "x-turnstile-token", "t"+strconv.Itoa(i)))
+		}
+		if resp := submitWith(t, stream(), "POST", loginPath, jsonType, guestPassword(guestHandle), "x-turnstile-token", "kept"); resp.GetImmediateResponse().GetStatus().GetCode() != 429 {
+			t.Fatalf("6번째: %v", resp)
+		}
+		c.t = c.t.Add(policy.DefaultLimits.Window)
+		assertForwarded(t, submitWith(t, stream(), "POST", loginPath, jsonType, guestPassword(guestHandle), "x-turnstile-token", "kept"))
+		if n := len(sv.calls()); n != 6 {
+			t.Fatalf("siteverify %d번", n)
+		}
 	})
 }
 
@@ -564,19 +699,19 @@ func TestProcessGuestSettingsRuleOrder(t *testing.T) {
 		}
 	})
 	t.Run("같은 게스트 identity의 profile 제출은 10번까지 Turnstile을 확인하고 11번째는 siteverify를 부르지 않고 한도 10의 429로 답한다", func(t *testing.T) {
-		l := newLimiter()
+		l, _ := newTestLimiter()
 		kratos, sv := &whoami{sessions: map[string]string{"st": guestSession}}, &siteverify{}
 		stream := newGuestSettingsStreams(t, kratos, sv, l, "guest")
 		for i := range 10 {
 			assertForwarded(t, submitWith(t, stream(), "POST", settingsPath, jsonType, guestRename, "x-session-token", "st", "x-turnstile-token", "t"+strconv.Itoa(i)))
 		}
 		resp := submitWith(t, stream(), "POST", settingsPath, jsonType, guestRename, "x-session-token", "st", "x-turnstile-token", "t10")
-		if resp.GetImmediateResponse().GetStatus().GetCode() != 429 || header(headerMapOf(resp), "x-ratelimit-limit") != "10" || len(sv.calls()) != 10 {
+		if resp.GetImmediateResponse().GetStatus().GetCode() != 429 || rateLimitLimit(resp) != "10" || len(sv.calls()) != 10 {
 			t.Fatalf("11번째: %v, siteverify %d번", resp, len(sv.calls()))
 		}
 	})
 	t.Run("Turnstile로 거절한 profile 제출도 identity로 세어 10번 거절한 뒤 11번째는 429로 답한다", func(t *testing.T) {
-		l := newLimiter()
+		l, _ := newTestLimiter()
 		kratos := &whoami{sessions: map[string]string{"st": guestSession}}
 		stream := newGuestSettingsStreams(t, kratos, &siteverify{}, l, "guest")
 		for range 10 {
@@ -642,7 +777,7 @@ func TestProcessGuestSettingsHandleOrder(t *testing.T) {
 		assertForwarded(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, &siteverify{}, nil, "guest"), jsonType, passwordChange))
 	})
 	t.Run("handle 변경을 거부한 제출은 identity별로 집계하지 않아 15번 거부한 뒤에도 같은 handle의 제출을 전달한다", func(t *testing.T) {
-		l := newLimiter()
+		l, _ := newTestLimiter()
 		kratos, sv := &whoami{sessions: map[string]string{"st": guestSession}}, &siteverify{}
 		stream := newGuestSettingsStreams(t, kratos, sv, l, "guest")
 		for i := range 15 {

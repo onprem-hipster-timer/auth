@@ -61,7 +61,7 @@ const (
 // 본문 단계의 답을 돌려준다(본문을 받지 않는 요청이면 nil).
 func answer(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, method, path, status, body string) *extprocv3.ProcessingResponse {
 	t.Helper()
-	resp := exchange(t, stream, fromIP(method, path, formType, "203.0.113.9"))
+	resp := exchange(t, stream, fromIP(method, path, formType, "203.0.113.9", true))
 	mode := resp.GetModeOverride()
 	if resp.GetRequestHeaders() == nil {
 		t.Fatalf("넘기지 않음: %v", resp)
@@ -155,7 +155,7 @@ func TestProcessAccessRecordNotLogged(t *testing.T) {
 	t.Run("버퍼 한도를 넘어 일부만 온 200 로그인 응답 본문은 기록을 남기지 않고 바꾸지 않는다", func(t *testing.T) {
 		out := &syncBuffer{}
 		stream := streams(t, &policy.Server{Courier: &fakeCourier{}, AccessLog: out, ClientIPHeader: testClientIPHeader})()
-		exchange(t, stream, fromIP("POST", "/identity/self-service/login?flow=a", formType, "203.0.113.9"))
+		exchange(t, stream, fromIP("POST", "/identity/self-service/login?flow=a", formType, "203.0.113.9", true))
 		exchange(t, stream, responseHeaders("200"))
 		resp := exchange(t, stream, responseBody(loginResponse, false))
 		if resp.GetResponseBody() == nil || resp.GetResponseBody().GetResponse() != nil || len(out.lines(t)) != 0 {
@@ -196,7 +196,7 @@ var handOffSetCookies = []string{
 // answerWithCookies는 로그인 POST를 넘긴 뒤 Kratos가 status, setCookies, body로 답한 것처럼 응답 헤더·본문을 보내고 본문 단계의 답을 돌려준다.
 func answerWithCookies(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, status string, setCookies []string, body string) *extprocv3.ProcessingResponse {
 	t.Helper()
-	exchange(t, stream, fromIP("POST", "/identity/self-service/login?flow=a", formType, "203.0.113.9"))
+	exchange(t, stream, fromIP("POST", "/identity/self-service/login?flow=a", formType, "203.0.113.9", true))
 	pairs := []string{":status", status}
 	for _, c := range setCookies {
 		pairs = append(pairs, "set-cookie", c)

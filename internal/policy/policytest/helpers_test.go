@@ -174,12 +174,12 @@ func sourceAddress(address string) map[string]*structpb.Struct {
 // 단위 테스트가 클라이언트 주소를 담는 헤더.
 const testClientIPHeader = "x-client-ip"
 
-// fromIP는 ip를 testClientIPHeader에 담은 본문 없는 요청 헤더다.
-func fromIP(method, path, contentType, ip string) *extprocv3.ProcessingRequest {
+// fromIP는 ip를 testClientIPHeader에 담은 요청 헤더다.
+func fromIP(method, path, contentType, ip string, endOfStream bool) *extprocv3.ProcessingRequest {
 	return &extprocv3.ProcessingRequest{
 		Request: &extprocv3.ProcessingRequest_RequestHeaders{RequestHeaders: &extprocv3.HttpHeaders{
 			Headers:     headerMap(":method", method, ":path", path, "content-type", contentType, testClientIPHeader, ip),
-			EndOfStream: true,
+			EndOfStream: endOfStream,
 		}},
 		Attributes: sourceAddress("127.0.0.1:40000"),
 	}
@@ -193,23 +193,14 @@ func headerValues(resp *extprocv3.ProcessingResponse) []*corev3.HeaderValue {
 	return values
 }
 
-func headerMapOf(resp *extprocv3.ProcessingResponse) *corev3.HeaderMap {
-	return &corev3.HeaderMap{Headers: headerValues(resp)}
-}
-
-// header는 headers에서 이름이 name인 첫 헤더 값이다.
-func header(headers *corev3.HeaderMap, name string) string {
-	for _, h := range headers.GetHeaders() {
-		if h.GetKey() == name {
+// rateLimitLimit은 resp가 담은 x-ratelimit-limit 헤더 값이다.
+func rateLimitLimit(resp *extprocv3.ProcessingResponse) string {
+	for _, h := range headerValues(resp) {
+		if h.GetKey() == "x-ratelimit-limit" {
 			return string(h.GetRawValue())
 		}
 	}
 	return ""
-}
-
-// newLimiter는 프로세스 메모리에 DefaultLimits로 세는 SubmitLimiter다.
-func newLimiter() *policy.SubmitLimiter {
-	return policy.NewSubmitLimiter(policy.NewMemoryLimitStore(), policy.DefaultLimits)
 }
 
 // jsonString은 s를 JSON 문자열로 쓴 것이다.

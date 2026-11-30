@@ -4,9 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	extprocconfigv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
-	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
-
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 )
 
@@ -272,48 +269,5 @@ func TestIdentifierKey(t *testing.T) {
 		if _, ok := identifierKey(&request{method: "POST", submitPath: "/self-service/settings", contentType: jsonType}, []byte(`{"traits":{"email":"a@b.c"}}`)); ok {
 			t.Fatal("셈")
 		}
-	})
-}
-
-func assertInvalidIdentifier(t *testing.T, resp *extprocv3.ProcessingResponse) {
-	t.Helper()
-	assertResponse(t, resp, invalidIdentifier)
-}
-
-// submitBody는 POST 요청 헤더를 보내 본문을 모아 받게 한 뒤 본문을 보내고 그 답을 돌려준다.
-func submitBody(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, path, contentType, body string) *extprocv3.ProcessingResponse {
-	t.Helper()
-	resp := exchange(t, stream, requestHeaders("POST", path, contentType, false))
-	if resp.GetModeOverride().GetRequestBodyMode() != extprocconfigv3.ProcessingMode_BUFFERED {
-		t.Fatalf("본문을 모아 받지 않음: %v", resp)
-	}
-	return exchange(t, stream, requestBody(body))
-}
-
-func TestProcessRuleOrder(t *testing.T) {
-	t.Run("본문의 표현과 식별자 규칙에 함께 걸리는 로그인 제출은 400 invalid_request_body로 답한다", func(t *testing.T) {
-		assertUnreadableBody(t, submitBody(t, open(t, &fakeCourier{}), "/identity/self-service/login?flow=a", jsonType,
-			`{"method":"password","identifier":"mémber@example.com","traits.email":"member@example.com"}`))
-	})
-	t.Run("식별자와 쿼리 문자열 규칙에 함께 걸리는 복구 제출은 400 invalid_identifier로 답한다", func(t *testing.T) {
-		assertInvalidIdentifier(t, submitBody(t, open(t, &fakeCourier{}), "/identity/self-service/recovery?flow=a&x=1", jsonType,
-			`{"method":"code","email":"mémber@example.com"}`))
-	})
-	t.Run("본문의 표현과 쿼리 문자열 규칙에 함께 걸리는 설정 제출은 400 invalid_request_body로 답한다", func(t *testing.T) {
-		assertUnreadableBody(t, submitBody(t, open(t, &fakeCourier{}), "/identity/self-service/settings?flow=a&method=x", "text/plain", `{}`))
-	})
-	t.Run("한도를 넘은 제출은 식별자 규칙에도 걸려도 429로 답한다", func(t *testing.T) {
-		l, _ := newTestLimiter()
-		stream := streams(t, &Server{Courier: &fakeCourier{}, Limiter: l})
-		for range 60 {
-			exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113.1", true))
-		}
-		s := stream()
-		exchange(t, s, fromIP("POST", "/identity/self-service/recovery?flow=a", jsonType, "203.0.113.1", false))
-		assertRateLimited(t, exchange(t, s, requestBody(`{"method":"code","email":"mémber@example.com"}`)))
-	})
-	t.Run("ASCII 밖의 식별자가 있는 소셜 가입 제출은 traits.email을 빼기 전에 400 invalid_identifier로 답한다", func(t *testing.T) {
-		assertInvalidIdentifier(t, submitBody(t, open(t, &fakeCourier{}), "/identity/self-service/registration?flow=a", jsonType,
-			`{"method":"oidc","provider":"example","traits":{"email":"mémber@example.com"}}`))
 	})
 }
