@@ -141,10 +141,10 @@ Hydra로 가는 요청은 헤더를 제거하지 않으며, 본문을 버퍼링�
 
 접근 방법은 두 가지이며 기본적으로 모두 비활성화되어 있습니다. policy 서비스의 검사와 요청 제한은 적용되지 않습니다.
 
-| 방법 | 설정 | 용도 |
+| 방법 | 설정 | 동작 |
 | --- | --- | --- |
-| 관리 리스너 | `AUTH_ADMIN_LISTEN` | 별도 포트를 지정한 주소에 엽니다. 애플리케이션 서버와 내부 네트워크로 연결되는 환경에서 사용합니다 |
-| 토큰으로 보호하는 관리 경로 | `ADMIN_JWT_ISSUER`, `ADMIN_JWT_JWKS_URI`, `ADMIN_JWT_AUDIENCE`, `ADMIN_JWT_SUBJECTS` | 공개 포트에서 지정한 발급자, 대상, 주체의 JWT가 있는 요청만 허용합니다. 포트를 하나만 열 수 있는 환경에서 사용합니다 |
+| 관리 리스너 | `AUTH_ADMIN_LISTEN` | 별도 포트를 지정한 주소에 엽니다 |
+| 토큰으로 보호하는 관리 경로 | `ADMIN_JWT_ISSUER`, `ADMIN_JWT_JWKS_URI`, `ADMIN_JWT_AUDIENCE`, `ADMIN_JWT_SUBJECTS` | 공개 포트에서 지정한 발급자, 대상, 주체의 JWT가 있는 요청만 허용합니다 |
 
 !!! danger "관리 리스너 주소"
     관리 리스너에는 인증이 없습니다. `AUTH_ADMIN_LISTEN`에는 애플리케이션 서버만 접근할 수 있는 내부 네트워크 주소를 지정해야 합니다.
