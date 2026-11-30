@@ -51,6 +51,8 @@ services:
       KRATOS_SECRETS_COOKIE: ${KRATOS_SECRETS_COOKIE:-}
       KRATOS_SECRETS_CIPHER: ${KRATOS_SECRETS_CIPHER:-}
       HYDRA_SECRETS_SYSTEM: ${HYDRA_SECRETS_SYSTEM:-}
+      ACCESS_TOKEN_TTL: ${ACCESS_TOKEN_TTL:-10m}
+      REFRESH_TOKEN_TTL: ${REFRESH_TOKEN_TTL:-720h}
       KRATOS_SMTP_URI: ${KRATOS_SMTP_URI:-}
       KRATOS_LOGIN_UI_URL: ${KRATOS_LOGIN_UI_URL:-${AUTH_PUBLIC_URL}/}
       KRATOS_REGISTRATION_UI_URL: ${KRATOS_REGISTRATION_UI_URL:-${AUTH_PUBLIC_URL}/}
@@ -226,6 +228,10 @@ services:
       URLS_LOGIN: ${KRATOS_LOGIN_UI_URL:-${AUTH_PUBLIC_URL}/}
       # 로그인 뒤 브라우저를 보낼 동의 화면 주소. Envoy가 동의 서비스로 전달한다
       URLS_CONSENT: ${AUTH_PUBLIC_URL:?AUTH_PUBLIC_URL이 필요함}/consent
+      # 액세스 토큰과 ID 토큰, 리프레시 토큰의 유효 시간
+      TTL_ACCESS_TOKEN: ${ACCESS_TOKEN_TTL:-10m}
+      TTL_ID_TOKEN: ${ACCESS_TOKEN_TTL:-10m}
+      TTL_REFRESH_TOKEN: ${REFRESH_TOKEN_TTL:-720h}
     volumes:
       - ./hydra:/etc/config/hydra:ro
     command: ["serve", "all", "-c", "/etc/config/hydra/hydra.yml", "--sqa-opt-out"]

@@ -117,7 +117,7 @@ func TestCheckServiceEnv(t *testing.T) {
 		"KRATOS_SECRETS_DEFAULT": "default-secret-16", "KRATOS_SECRETS_COOKIE": strings.Repeat("값", 16),
 		"KRATOS_SECRETS_CIPHER": strings.Repeat("c", 32), "HYDRA_SECRETS_SYSTEM": "system-secret-016",
 		"KRATOS_SMTP_URI": "smtps://user:pw@smtp.example.com:465/", "AUTH_PUBLIC_URL": "https://auth.example.com",
-		"KRATOS_LOGIN_UI_URL": "https://app.example.com/login",
+		"KRATOS_LOGIN_UI_URL": "https://app.example.com/login", "ACCESS_TOKEN_TTL": "1h30m", "REFRESH_TOKEN_TTL": "720h",
 	}
 	setServiceEnv := func(t *testing.T, change map[string]string) {
 		t.Helper()
@@ -145,6 +145,13 @@ func TestCheckServiceEnv(t *testing.T) {
 		{"AUTH_PUBLIC_URL", "auth.example.com", `AUTH_PUBLIC_URL가 주소가 아님: "auth.example.com"`},
 		{"KRATOS_ERROR_UI_URL", "not a url", `KRATOS_ERROR_UI_URL가 주소가 아님: "not a url"`},
 		{"KRATOS_SMTP_URI", "user:pw@smtp.example.com", "KRATOS_SMTP_URI가 smtp:// 또는 smtps://로 시작하지 않음"},
+		{"ACCESS_TOKEN_TTL", "10", `ACCESS_TOKEN_TTL가 기간이 아님(예: 10m, 720h): "10"`},
+		{"ACCESS_TOKEN_TTL", "1.5h", `ACCESS_TOKEN_TTL가 기간이 아님(예: 10m, 720h): "1.5h"`},
+		{"ACCESS_TOKEN_TTL", "-10m", `ACCESS_TOKEN_TTL가 기간이 아님(예: 10m, 720h): "-10m"`},
+		{"REFRESH_TOKEN_TTL", "30d", `REFRESH_TOKEN_TTL가 기간이 아님(예: 10m, 720h): "30d"`},
+		{"REFRESH_TOKEN_TTL", "9999999999h", `REFRESH_TOKEN_TTL가 기간이 아님(예: 10m, 720h): "9999999999h"`},
+		{"ACCESS_TOKEN_TTL", "0s", `ACCESS_TOKEN_TTL는 0보다 길어야 함: "0s"`},
+		{"REFRESH_TOKEN_TTL", "0h0m", `REFRESH_TOKEN_TTL는 0보다 길어야 함: "0h0m"`},
 	} {
 		t.Run(c.name+"="+c.value+"이면 값을 담지 않은 이유를 반환한다", func(t *testing.T) {
 			setServiceEnv(t, map[string]string{c.name: c.value})

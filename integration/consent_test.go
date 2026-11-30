@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -276,6 +277,55 @@ func TestEnvoyWithHydraConsentScreenDecision(t *testing.T) {
 		got := callback(t, b, redirected(t, b, a.consentLocation(t, b, email, nil)))
 		if got.Get("error") != "access_denied" || got.Get("code") != "" {
 			t.Fatalf("클라이언트가 받은 쿼리 %v", got)
+		}
+	})
+}
+
+// testEnvDuration은 test.env에 적힌 name의 기간이다.
+func testEnvDuration(t *testing.T, name string) time.Duration {
+	t.Helper()
+	data, err := os.ReadFile("test.env")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for line := range strings.Lines(string(data)) {
+		if value, ok := strings.CutPrefix(strings.TrimSpace(line), name+"="); ok {
+			d, err := time.ParseDuration(value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return d
+		}
+	}
+	t.Fatalf("test.env에 %s가 없음", name)
+	return 0
+}
+
+// lifetime은 JWT token을 keys로 검증한 클레임의 exp - iat다.
+func lifetime(t *testing.T, token string, keys []map[string]any) time.Duration {
+	t.Helper()
+	var claims struct {
+		Exp int64 `json:"exp"`
+		Iat int64 `json:"iat"`
+	}
+	if err := verifyRS256(token, keys, &claims); err != nil {
+		t.Fatal(err)
+	}
+	return time.Duration(claims.Exp-claims.Iat) * time.Second
+}
+
+func TestEnvoyWithHydraTokenLifetime(t *testing.T) {
+	startKratosPolicy(t)
+	waitForEnvoy(t, "/health/ready")
+	_, keys := discovery(t)
+	a := newAuthorization(t, true)
+	email, _ := newNamedMember(t, "회원")
+	t.Run("로그인으로 받은 액세스 토큰과 ID 토큰의 exp - iat는 ACCESS_TOKEN_TTL이다", func(t *testing.T) {
+		want := testEnvDuration(t, "ACCESS_TOKEN_TTL")
+		b := newBrowser(t)
+		got := a.exchange(t, callback(t, b, redirected(t, b, a.consentLocation(t, b, email, nil))).Get("code"))
+		if access, id := lifetime(t, got.AccessToken, keys), lifetime(t, got.IDToken, keys); access != want || id != want {
+			t.Fatalf("액세스 토큰 %v, ID 토큰 %v, ACCESS_TOKEN_TTL %v", access, id, want)
 		}
 	})
 }

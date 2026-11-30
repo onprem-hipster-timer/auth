@@ -11,6 +11,8 @@
 | `KRATOS_SECRETS_COOKIE` | 예 | 없음 | Kratos 쿠키 서명용 비밀 값(16자 이상) |
 | `KRATOS_SECRETS_CIPHER` | 예 | 없음 | Kratos 암호화용 비밀 값(정확히 32자) |
 | `HYDRA_SECRETS_SYSTEM` | 예 | 없음 | Hydra 시스템 비밀 값(16자 이상) |
+| `ACCESS_TOKEN_TTL` | 아니요 | `10m` | 액세스 토큰과 ID 토큰의 유효 시간. 삭제한 계정의 액세스 토큰은 이 시간이 지날 때까지 서명 검증을 통과한다 |
+| `REFRESH_TOKEN_TTL` | 아니요 | `720h` | 리프레시 토큰의 유효 시간. 마지막 갱신부터 이 시간 동안 다시 갱신하지 않으면 다시 로그인해야 한다 |
 | `KRATOS_SMTP_URI` | 예 | 없음 | Kratos가 인증, 복구 메일을 발송할 SMTP 서버(예: smtps://user:password@smtp.example.com:465/) |
 | `KRATOS_LOGIN_UI_URL` | 아니요 | 없음 | 로그인 화면 주소. Hydra가 인가 요청에서 브라우저를 보내는 주소로도 사용한다. 비워 두면 AUTH_PUBLIC_URL/을 사용한다 |
 | `KRATOS_REGISTRATION_UI_URL` | 아니요 | 없음 | 회원 가입 화면 주소. 비워 두면 AUTH_PUBLIC_URL/을 사용한다 |
