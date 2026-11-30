@@ -69,10 +69,11 @@ auth/
 │   ├── envoyconfig/      # 기본 Envoy 설정 파일 생성
 │   └── docgen/           # 문서에 들어가는 표 생성
 ├── internal/
-│   ├── policy/           # 요청 검사, 요청 제한, 접근 기록
+│   ├── policy/           # 요청 검사, 요청 제한, 접근 기록(공개 API 테스트는 policytest/)
 │   ├── consent/          # 동의 요청 처리, 토큰 클레임
 │   ├── envoyconfig/      # Envoy 설정 생성
 │   ├── kratosconfig/     # Kratos 추가 설정 생성
+│   ├── repocheck/        # 테스트 파일 배치 검사
 │   └── layout/           # 주소, 포트, 경로, Envoy 제한 값
 ├── deploy/               # 배포 파일
 │   ├── compose.yaml      # 컨테이너 구성
