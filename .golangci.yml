@@ -73,6 +73,21 @@ linters:
               desc: 접근 기록은 internal/extproc가 쓴다
             - pkg: github.com/onprem-hipster-timer/auth/internal/outbound
               desc: 외부 호출은 규칙이 둔 인터페이스를 채우는 패키지가 한다
+        # 승인 서비스의 판정은 HTTP 요청과 도구를 모른다. 판정이 묻는 것은 internal/consent가 둔 인터페이스로 받는다.
+        consent-service:
+          files:
+            - "**/internal/consent/service.go"
+            - "**/internal/consent/claims.go"
+            - "**/internal/consent/dto.go"
+          deny:
+            - pkg: github.com/onprem-hipster-timer/auth/internal/hydra
+              desc: 승인 요청은 consent.Requests로 읽고 수락·거부한다
+            - pkg: github.com/onprem-hipster-timer/auth/internal/kratosadmin
+              desc: identity는 consent.IdentityReader로 읽는다
+            - pkg: github.com/onprem-hipster-timer/auth/internal/whoami
+              desc: 세션은 consent.SessionFinder로 찾는다
+            - pkg: github.com/onprem-hipster-timer/auth/internal/outbound
+              desc: 외부 호출은 판정이 둔 인터페이스를 채우는 패키지가 한다
 
     testifylint:
       disable:
@@ -128,10 +143,15 @@ linters:
           - staticcheck
         text: "ST1005"
       # 승인 서비스는 Hydra가 반환한 redirect_to와 운영자가 설정한 CONSENT_UI_URL로만 이동시킨다.
-      - path: ^internal/consent/consent\.go$
+      - path: ^internal/consent/handler\.go$
         linters:
           - gosec
         text: "G710"
+      # 응답 본문은 JSON으로 인코딩한 값이고 Content-Type은 application/json이다.
+      - path: ^internal/consent/handler\.go$
+        linters:
+          - gosec
+        text: "G705"
       # 요청 주소는 layout의 Kratos, Hydra 주소와 운영자가 설정한 Turnstile, 메일 제출 훅 주소다.
       - path: ^internal/outbound/outbound\.go$
         linters:

@@ -3,6 +3,7 @@ package consent
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"io"
 	"log"
 	"mime"
@@ -16,38 +17,35 @@ import (
 const RefreshTimeout = 2 * time.Second
 
 // refresh는 POST layout.RefreshHookPath다.
-func (s *Service) refresh(w http.ResponseWriter, r *http.Request) {
+func (h *handler) refresh(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), RefreshTimeout)
 	defer cancel()
-	var body struct {
-		Subject string `json:"subject"`
-	}
+	var body refreshRequest
 	media, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBodyBytes))
 	if media != "application/json" || err != nil || json.Unmarshal(data, &body) != nil || body.Subject == "" {
 		writeJSON(w, http.StatusBadRequest, invalidBodyJSON)
 		return
 	}
-	identity, found, err := s.identity(ctx, body.Subject)
+	claims, err := h.service.Refresh(ctx, body.Subject)
 	switch {
-	case err == nil && !found:
+	case errors.Is(err, ErrIdentityNotFound):
 		writeJSON(w, http.StatusForbidden, identityNotFoundJSON)
+		return
+	case errors.Is(err, ErrIdentityInactive):
+		writeJSON(w, http.StatusForbidden, identityInactiveJSON)
 		return
 	case err != nil:
 		log.Printf("토큰 갱신의 identity를 읽을 수 없음: %v", err)
 		writeJSON(w, http.StatusBadGateway, unavailableJSON)
 		return
-	case identity.State != "active":
-		// Kratos는 active가 아닌 identity의 로그인을 거부하고 그 세션을 인정하지 않는다
-		writeJSON(w, http.StatusForbidden, identityInactiveJSON)
-		return
 	}
-	claims := Claims(identity)
-	out, err := json.Marshal(map[string]any{"session": map[string]any{"access_token": claims, "id_token": claims}},
-		json.Deterministic(true))
+	var out refreshResponse
+	out.Session.AccessToken, out.Session.IDToken = claims, claims
+	resp, err := json.Marshal(out, json.Deterministic(true))
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, string(out))
+	writeJSON(w, http.StatusOK, string(resp))
 }
