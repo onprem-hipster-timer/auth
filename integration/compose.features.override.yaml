@@ -1,0 +1,9 @@
+# 선택 기능을 켠 통합 테스트가 deploy/compose.yaml에 덧씌우는 것: 운영자의 kratos.env, hydra.env처럼 테스트용 설정 파일을 더한다.
+# 상대 경로는 deploy/compose.yaml의 디렉터리 기준이다
+services:
+  kratos:
+    env_file:
+      - ../integration/features.kratos.env
+  hydra:
+    env_file:
+      - ../integration/features.hydra.env
