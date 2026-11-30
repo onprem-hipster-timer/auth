@@ -6,6 +6,19 @@ import (
 	"time"
 )
 
+// clock은 테스트가 옮기는 시계다.
+type clock struct{ t time.Time }
+
+func (c *clock) now() time.Time { return c.t }
+
+// newTestStore는 시계를 c로 둔 MemoryLimitStore다.
+func newTestStore() (*MemoryLimitStore, *clock) {
+	c := &clock{t: time.Date(2026, 11, 29, 0, 0, 0, 0, time.UTC)}
+	s := NewMemoryLimitStore()
+	s.now = c.now
+	return s, c
+}
+
 // record는 s로 key를 SubmitLimit과 SubmitWindow로 한 번 센다.
 func record(t *testing.T, s LimitStore, key string) (allowed bool, retryAfter int) {
 	t.Helper()

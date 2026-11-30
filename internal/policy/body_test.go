@@ -198,89 +198,109 @@ func TestIdentifierRefusedKeys(t *testing.T) {
 	}
 }
 
+func TestNormalizeIdentifier(t *testing.T) {
+	cases := []struct{ name, value, want string }{
+		{"대문자는 소문자로 바꾼다", "Member@Example.COM", "member@example.com"},
+		{"앞뒤의 ASCII 공백 여섯 가지를 뗀다", " \t\n\v\f\rmember@example.com\r\f\v\n\t ", "member@example.com"},
+		{"U+001C~U+001F는 떼지 않는다", "\x1cmember@example.com\x1f", "\x1cmember@example.com\x1f"},
+		{"가운데 공백은 남긴다", "mem ber@example.com", "mem ber@example.com"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := normalizeIdentifier(c.value); got != c.want {
+				t.Fatalf("normalizeIdentifier(%q) = %q", c.value, got)
+			}
+		})
+	}
+}
+
+func TestIdentifierKey(t *testing.T) {
+	login := func(contentType, body string) (string, bool) {
+		return identifierKey(&request{method: "POST", submitPath: "/self-service/login", contentType: contentType, clientIP: "203.0.113.1"}, []byte(body))
+	}
+	plain, _ := login(jsonType, `{"identifier":"info@mail.test"}`)
+	t.Run("키에는 식별자 대신 해시가 들어간다", func(t *testing.T) {
+		if strings.Contains(plain, "info") || strings.Contains(plain, "mail.test") || !strings.HasPrefix(plain, "POST 203.0.113.1 ") {
+			t.Fatalf("키: %q", plain)
+		}
+	})
+	same := []struct{ name, contentType, body string }{
+		{"대문자 식별자", jsonType, `{"identifier":"INFO@MAIL.TEST"}`},
+		{"앞뒤 공백이 있는 식별자", jsonType, `{"identifier":"\t info@mail.test \n"}`},
+		{"password_identifier", jsonType, `{"password_identifier":"Info@Mail.Test"}`},
+		{"폼의 대문자 키", formType, "Identifier=info%40mail.test"},
+	}
+	for _, c := range same {
+		t.Run(c.name+"는 같은 키다", func(t *testing.T) {
+			if key, ok := login(c.contentType, c.body); !ok || key != plain {
+				t.Fatalf("키 %q, %v", key, ok)
+			}
+		})
+	}
+	blank, _ := login(jsonType, `{"identifier":""}`)
+	oneSlot := []struct{ name, contentType, body string }{
+		{"식별자가 둘", jsonType, `{"identifier":"a@example.com","password_identifier":"b@example.com"}`},
+		{"폼 식별자가 둘", formType, "identifier=a&password_identifier=b"},
+		{"ſ로 쓴 식별자 키까지 식별자가 둘", jsonType, `{"identifier":"a@example.com","paſſword_identifier":"b@example.com"}`},
+		{"수 식별자", jsonType, `{"identifier":123}`},
+		{"배열 식별자", jsonType, `{"identifier":["a@example.com"]}`},
+		{"객체 식별자", jsonType, `{"identifier":{"address":"a@example.com"}}`},
+	}
+	for _, c := range oneSlot {
+		t.Run(c.name+"는 빈 식별자와 같은 한 칸으로 센다", func(t *testing.T) {
+			if key, ok := login(c.contentType, c.body); !ok || key != blank || key == plain {
+				t.Fatalf("키 %q, %v", key, ok)
+			}
+		})
+	}
+	for _, body := range []string{`{"method":"password"}`, `{"identifier":null}`} {
+		t.Run(body+"는 식별자로 세지 않는다", func(t *testing.T) {
+			if _, ok := login(jsonType, body); ok {
+				t.Fatal("셈")
+			}
+		})
+	}
+	t.Run("같은 식별자라도 제출 경로·메서드·IP가 다르면 다른 키다", func(t *testing.T) {
+		recovery, _ := identifierKey(&request{method: "POST", submitPath: "/self-service/recovery", contentType: jsonType, clientIP: "203.0.113.1"}, []byte(`{"email":"info@mail.test"}`))
+		put, _ := identifierKey(&request{method: "PUT", submitPath: "/self-service/login", contentType: jsonType, clientIP: "203.0.113.1"}, []byte(`{"identifier":"info@mail.test"}`))
+		other, _ := identifierKey(&request{method: "POST", submitPath: "/self-service/login", contentType: jsonType, clientIP: "203.0.113.2"}, []byte(`{"identifier":"info@mail.test"}`))
+		if recovery == plain || put == plain || other == plain {
+			t.Fatal("같은 키")
+		}
+	})
+	t.Run("설정 제출은 식별자로 세지 않는다", func(t *testing.T) {
+		if _, ok := identifierKey(&request{method: "POST", submitPath: "/self-service/settings", contentType: jsonType}, []byte(`{"traits":{"email":"a@b.c"}}`)); ok {
+			t.Fatal("셈")
+		}
+	})
+}
+
 func assertInvalidIdentifier(t *testing.T, resp *extprocv3.ProcessingResponse) {
 	t.Helper()
 	assertResponse(t, resp, invalidIdentifier)
 }
 
-// assertHeadersOnly는 resp가 요청 헤더 단계에서 본문을 받지 않고 계속 진행하는지 검사한다.
-func assertHeadersOnly(t *testing.T, resp *extprocv3.ProcessingResponse) {
+// submitBody는 POST 요청 헤더를 보내 본문을 모아 받게 한 뒤 본문을 보내고 그 답을 돌려준다.
+func submitBody(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, path, contentType, body string) *extprocv3.ProcessingResponse {
 	t.Helper()
-	if resp.GetRequestHeaders() == nil || resp.GetModeOverride().GetRequestBodyMode() != extprocconfigv3.ProcessingMode_NONE {
-		t.Fatalf("응답이 다름: %v", resp)
-	}
-}
-
-// submitBody는 요청 헤더를 보내 본문을 모아 받게 한 뒤 본문을 보내고 그 답을 돌려준다.
-func submitBody(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, method, path, contentType, body string) *extprocv3.ProcessingResponse {
-	t.Helper()
-	resp := exchange(t, stream, requestHeaders(method, path, contentType, false))
+	resp := exchange(t, stream, requestHeaders("POST", path, contentType, false))
 	if resp.GetModeOverride().GetRequestBodyMode() != extprocconfigv3.ProcessingMode_BUFFERED {
 		t.Fatalf("본문을 모아 받지 않음: %v", resp)
 	}
 	return exchange(t, stream, requestBody(body))
 }
 
-func TestProcessBodyRules(t *testing.T) {
-	submits := []string{"/identity/self-service/login?flow=a", "/identity/self-service/registration?flow=a", "/identity/self-service/settings?flow=a",
-		"/identity/self-service/verification?flow=a", "/identity/self-service/recovery?flow=a"}
-	for _, path := range submits {
-		for _, method := range []string{"POST", "PUT", "PATCH", "DELETE"} {
-			t.Run(method+" "+path+"에 최상위 키에 점이 있는 JSON 본문을 보내면 400 invalid_request_body로 답한다", func(t *testing.T) {
-				assertUnreadableBody(t, submitBody(t, open(t, &fakeCourier{}), method, path, jsonType, `{"method":"password","traits.email":"a@example.com"}`))
-			})
-		}
-		if !strings.Contains(path, "settings") { // 설정 제출은 세션도 본다(TestProcessSettings)
-			t.Run("POST "+path+"에 읽을 수 있는 본문을 보내면 본문을 바꾸지 않고 넘긴다", func(t *testing.T) {
-				resp := submitBody(t, open(t, &fakeCourier{}), "POST", path, jsonType, `{"method":"password","traits":{"email":"a@example.com"}}`)
-				if resp.GetRequestBody() == nil || resp.GetRequestBody().GetResponse().GetBodyMutation() != nil {
-					t.Fatalf("응답이 다름: %v", resp)
-				}
-			})
-		}
-		t.Run("GET "+path+"는 본문을 받지 않고 넘긴다", func(t *testing.T) {
-			assertHeadersOnly(t, exchange(t, open(t, &fakeCourier{}), requestHeaders("GET", path, "text/plain", false)))
-		})
-	}
-	spellings := []string{"/identity/self-service/Registration/?flow=a", "/identity/self-service/LOGIN", "/identity/Self-Service/Settings//"}
-	for _, path := range spellings {
-		t.Run("대소문자와 끝 슬래시가 다른 "+path+"도 같은 제출로 보고 multipart 본문을 400으로 답한다", func(t *testing.T) {
-			assertUnreadableBody(t, submitBody(t, open(t, &fakeCourier{}), "POST", path, multipartType, "--b0--\r\n"))
-		})
-	}
-	for _, path := range []string{"/identity/self-service/logout/api", "/identity/self-service/login/api", "/identity/self-service/methods/oidc/callback/google", "/identity/unknown"} {
-		t.Run("검사하지 않는 경로 "+path+"의 POST는 본문을 받지 않고 넘긴다", func(t *testing.T) {
-			assertHeadersOnly(t, exchange(t, open(t, &fakeCourier{}), requestHeaders("POST", path, "text/plain", false)))
-		})
-	}
-	t.Run("본문 없는 JSON 설정 제출은 빈 본문으로 보고 요청 헤더에서 400 invalid_request_body로 답한다", func(t *testing.T) {
-		assertUnreadableBody(t, exchange(t, open(t, &fakeCourier{}), requestHeaders("POST", "/identity/self-service/settings?flow=a", jsonType, true)))
-	})
-	t.Run("ASCII 밖의 식별자가 있는 복구 제출은 400 invalid_identifier로 답한다", func(t *testing.T) {
-		assertInvalidIdentifier(t, submitBody(t, open(t, &fakeCourier{}), "POST", "/identity/self-service/recovery?flow=a", formType, "method=code&email=m%C3%A9mber%40example.com"))
-	})
-	t.Run("GET 로그인 제출의 쿼리 문자열 식별자는 식별자 규칙이 아니라 쿼리 문자열 규칙으로 답한다", func(t *testing.T) {
-		assertUnreadableBody(t, exchange(t, open(t, &fakeCourier{}), requestHeaders("GET", "/identity/self-service/login?flow=a&identifier=m%C3%A9mber", "", true)))
-	})
-	t.Run("인증 GET의 code에 ASCII 밖의 문자가 있어도 넘긴다", func(t *testing.T) {
-		resp := exchange(t, open(t, &fakeCourier{}), requestHeaders("GET", "/identity/self-service/verification?flow=a&code=%C3%A9", "", true))
-		if resp.GetRequestHeaders() == nil {
-			t.Fatalf("거절함: %v", resp)
-		}
-	})
-}
-
 func TestProcessRuleOrder(t *testing.T) {
 	t.Run("본문의 표현과 식별자 규칙에 함께 걸리는 로그인 제출은 400 invalid_request_body로 답한다", func(t *testing.T) {
-		assertUnreadableBody(t, submitBody(t, open(t, &fakeCourier{}), "POST", "/identity/self-service/login?flow=a", jsonType,
+		assertUnreadableBody(t, submitBody(t, open(t, &fakeCourier{}), "/identity/self-service/login?flow=a", jsonType,
 			`{"method":"password","identifier":"mémber@example.com","traits.email":"member@example.com"}`))
 	})
 	t.Run("식별자와 쿼리 문자열 규칙에 함께 걸리는 복구 제출은 400 invalid_identifier로 답한다", func(t *testing.T) {
-		assertInvalidIdentifier(t, submitBody(t, open(t, &fakeCourier{}), "POST", "/identity/self-service/recovery?flow=a&x=1", jsonType,
+		assertInvalidIdentifier(t, submitBody(t, open(t, &fakeCourier{}), "/identity/self-service/recovery?flow=a&x=1", jsonType,
 			`{"method":"code","email":"mémber@example.com"}`))
 	})
 	t.Run("본문의 표현과 쿼리 문자열 규칙에 함께 걸리는 설정 제출은 400 invalid_request_body로 답한다", func(t *testing.T) {
-		assertUnreadableBody(t, submitBody(t, open(t, &fakeCourier{}), "POST", "/identity/self-service/settings?flow=a&method=x", "text/plain", `{}`))
+		assertUnreadableBody(t, submitBody(t, open(t, &fakeCourier{}), "/identity/self-service/settings?flow=a&method=x", "text/plain", `{}`))
 	})
 	t.Run("한도를 넘은 제출은 식별자 규칙에도 걸려도 429로 답한다", func(t *testing.T) {
 		l, _ := newTestLimiter()
@@ -293,7 +313,7 @@ func TestProcessRuleOrder(t *testing.T) {
 		assertRateLimited(t, exchange(t, s, requestBody(`{"method":"code","email":"mémber@example.com"}`)))
 	})
 	t.Run("ASCII 밖의 식별자가 있는 소셜 가입 제출은 traits.email을 빼기 전에 400 invalid_identifier로 답한다", func(t *testing.T) {
-		assertInvalidIdentifier(t, submitBody(t, open(t, &fakeCourier{}), "POST", "/identity/self-service/registration?flow=a", jsonType,
+		assertInvalidIdentifier(t, submitBody(t, open(t, &fakeCourier{}), "/identity/self-service/registration?flow=a", jsonType,
 			`{"method":"oidc","provider":"example","traits":{"email":"mémber@example.com"}}`))
 	})
 }

@@ -1,6 +1,8 @@
 package policy
 
-import "testing"
+import (
+	"testing"
+)
 
 const (
 	formType = "application/x-www-form-urlencoded"

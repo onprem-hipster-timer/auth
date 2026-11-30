@@ -1,6 +1,8 @@
 package policy
 
-import "testing"
+import (
+	"testing"
+)
 
 func TestQueryRefused(t *testing.T) {
 	cases := []struct {

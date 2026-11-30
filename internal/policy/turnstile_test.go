@@ -20,11 +20,6 @@ type siteverify struct {
 	delay    time.Duration
 }
 
-type siteverifyRequest struct {
-	method, path, contentType string
-	form                      url.Values
-}
-
 func (s *siteverify) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_ = r.ParseForm()
 	s.mu.Lock()
@@ -55,6 +50,11 @@ func (s *siteverify) set(status int, body string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.status, s.body = status, body
+}
+
+type siteverifyRequest struct {
+	method, path, contentType string
+	form                      url.Values
 }
 
 const testSecret = "test-secret"
