@@ -5,13 +5,15 @@
 ```mermaid
 flowchart LR
     start(["GET /consent?consent_challenge=..."]) --> skip{"동의 없이<br/>수락할 수 있는 요청"}
-    skip -- "예" --> accept["수락"]
+    skip -- "예" --> account{"계정이 있고<br/>active"}
     skip -- "아니요" --> ui{"CONSENT_UI_URL 설정"}
     ui -- "예" --> screen["동의 화면으로 이동"]
     ui -- "아니요" --> reject["거부(access_denied)"]
     screen -- "POST /consent" --> decide{"accept"}
-    decide -- "true" --> accept
+    decide -- "true" --> account
     decide -- "false" --> reject
+    account -- "예" --> accept["수락"]
+    account -- "아니요" --> reject
     accept --> done(["Hydra로 이동"])
     reject --> done
 ```
@@ -38,6 +40,12 @@ flowchart LR
 
 !!! warning "동의 화면의 출처"
     동의 화면은 로그인 화면과 같은 조건을 충족해야 Kratos 세션 쿠키를 보낼 수 있습니다([로그인 화면의 출처](../flow/login.md#로그인-화면의-요청)).
+
+## 계정 확인
+
+동의 서비스는 수락하기 전에 Kratos에서 계정을 조회합니다. 계정이 없거나 비활성화되어 있으면(`state`가 `active`가 아님) 수락하지 않고 거부하며, 클라이언트는 `redirect_uri`에서 `error=access_denied`를 받습니다. 동의 없는 수락과 동의 화면의 수락에 모두 적용됩니다.
+
+비활성화된 계정의 세션은 Kratos가 인정하지 않으므로, 동의 화면의 두 요청은 계정이 비활성화된 뒤에는 403(`consent_forbidden`)으로 응답합니다.
 
 ## 토큰 갱신
 
