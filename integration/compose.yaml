@@ -44,7 +44,7 @@ services:
       - gocache:/root/.cache/go-build
       - gomod:/go/pkg/mod
       - variants:/variants
-    command: ["go", "test", "-count=1", "-run", "^TestVariants$$", "./internal/envoyconfig/envoyconfigtest/", "-args", "-variants", "/variants"]
+    command: ["go", "test", "-count=1", "-run", "^TestVariants$$", "./internal/envoyconfig/", "-args", "-variants", "/variants"]
 
   test:
     <<: *test
