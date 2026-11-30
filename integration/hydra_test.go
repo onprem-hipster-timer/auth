@@ -11,7 +11,9 @@ import (
 	"errors"
 	"math/big"
 	"net/http"
+	"net/http/cookiejar"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -28,7 +30,12 @@ var hydraClients = "http://127.0.0.1:" + strconv.Itoa(layout.HydraAdminPort) + "
 // newCredentialsClient는 Hydra 관리 API로 client_credentials 클라이언트를 만들고 id와 secret을 반환한다.
 func newCredentialsClient(t *testing.T) (id, secret string) {
 	t.Helper()
-	body := `{"grant_types":["client_credentials"],"token_endpoint_auth_method":"client_secret_post"}`
+	return newHydraClient(t, `{"grant_types":["client_credentials"],"token_endpoint_auth_method":"client_secret_post"}`)
+}
+
+// newHydraClient는 Hydra 관리 API로 body의 OAuth 2.0 클라이언트를 만들고 id와 secret을 반환한다.
+func newHydraClient(t *testing.T, body string) (id, secret string) {
+	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), "POST", hydraClients, strings.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
@@ -179,6 +186,145 @@ func TestEnvoyWithHydraAccessToken(t *testing.T) {
 		}
 		if claims.Iss != issuer || claims.ClientID != id {
 			t.Fatalf("iss %q(issuer %q), client_id %q(클라이언트 %q)", claims.Iss, issuer, claims.ClientID, id)
+		}
+	})
+}
+
+// hydraCallback은 인증 코드 플로우 클라이언트의 redirect_uri다. 이 주소에서 응답하는 서버는 없고 Location에서 code만 읽는다.
+const hydraCallback = "http://127.0.0.1:9/callback"
+
+// hydraAccept는 Hydra 관리 API의 로그인·동의 요청(kind는 login 또는 consent)을 body로 수락하고 redirect_to를 반환한다.
+func hydraAccept(t *testing.T, kind, challenge, body string) string {
+	t.Helper()
+	address := "http://127.0.0.1:" + strconv.Itoa(layout.HydraAdminPort) + "/admin/oauth2/auth/requests/" + kind + "/accept?" +
+		url.Values{kind + "_challenge": {challenge}}.Encode()
+	req, err := http.NewRequestWithContext(t.Context(), "PUT", address, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var accepted struct {
+		RedirectTo string `json:"redirect_to"`
+	}
+	if resp.StatusCode != 200 || json.NewDecoder(resp.Body).Decode(&accepted) != nil || accepted.RedirectTo == "" {
+		t.Fatalf("%s 수락 응답 %d", kind, resp.StatusCode)
+	}
+	return accepted.RedirectTo
+}
+
+// redirectQuery는 browser로 address에 GET 요청하고, 리다이렉트 응답의 Location에서 name 쿼리 값을 반환한다.
+// address는 Envoy의 주소로 시작해야 한다.
+func redirectQuery(t *testing.T, browser *http.Client, address, name string) string {
+	t.Helper()
+	if !strings.HasPrefix(address, envoyURL+"/") {
+		t.Fatalf("Envoy 주소가 아님: %s", address)
+	}
+	req, err := http.NewRequestWithContext(t.Context(), "GET", address, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := browser.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	location, err := url.Parse(resp.Header.Get("Location"))
+	if resp.StatusCode/100 != 3 || err != nil || location.Query().Get(name) == "" {
+		t.Fatalf("%s 응답 %d, Location %q", address, resp.StatusCode, resp.Header.Get("Location"))
+	}
+	return location.Query().Get(name)
+}
+
+// authorizationCodeToken은 인증 코드 플로우로 subject의 액세스 토큰을 받는다. 동의는 session.access_token에 accessToken을
+// 담아 수락한다. 로그인·동의 화면 대신 Hydra 관리 API로 수락하고, 단계 사이에 Hydra의 쿠키를 유지한다.
+func authorizationCodeToken(t *testing.T, subject string, accessToken map[string]any) string {
+	t.Helper()
+	id, secret := newHydraClient(t, `{"grant_types":["authorization_code"],"response_types":["code"],`+
+		`"redirect_uris":["`+hydraCallback+`"],"token_endpoint_auth_method":"client_secret_post"}`)
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	browser := &http.Client{Jar: jar, CheckRedirect: client.CheckRedirect}
+	auth := envoyURL + "/oauth2/auth?" +
+		url.Values{"client_id": {id}, "response_type": {"code"}, "redirect_uri": {hydraCallback}, "state": {"state-12345678"}}.Encode()
+	login := redirectQuery(t, browser, auth, "login_challenge")
+	consent := redirectQuery(t, browser, hydraAccept(t, "login", login, `{"subject":"`+subject+`"}`), "consent_challenge")
+	session, err := json.Marshal(map[string]any{"session": map[string]any{"access_token": accessToken}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := redirectQuery(t, browser, hydraAccept(t, "consent", consent, string(session)), "code")
+	form := url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {hydraCallback},
+		"client_id": {id}, "client_secret": {secret}}.Encode()
+	resp := send(t, "POST", "/oauth2/token", http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}, form)
+	var token struct {
+		AccessToken string `json:"access_token"`
+	}
+	if resp.err != nil || resp.status != 200 || json.Unmarshal([]byte(resp.body), &token) != nil {
+		t.Fatalf("토큰 응답: %+v", resp)
+	}
+	return token.AccessToken
+}
+
+// credentialsToken은 client_credentials로 받은 액세스 토큰이다. audience가 비어 있으면 audience 파라미터를 보내지 않는다.
+func credentialsToken(t *testing.T, id, secret, audience string) string {
+	t.Helper()
+	form := url.Values{"grant_type": {"client_credentials"}, "client_id": {id}, "client_secret": {secret}}
+	if audience != "" {
+		form.Set("audience", audience)
+	}
+	resp := send(t, "POST", "/oauth2/token", http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}, form.Encode())
+	var token struct {
+		AccessToken string `json:"access_token"`
+	}
+	if resp.err != nil || resp.status != 200 || json.Unmarshal([]byte(resp.body), &token) != nil {
+		t.Fatalf("토큰 응답: %+v", resp)
+	}
+	return token.AccessToken
+}
+
+func TestEnvoyWithHydraAccessTokenClaims(t *testing.T) {
+	startHydraPolicy(t)
+	waitForEnvoy(t, "/health/ready")
+	_, keys := discovery(t)
+
+	t.Run("동의 수락의 session.access_token 중 허용한 이름은 액세스 토큰의 최상위 클레임이 되고 나머지는 되지 않는다", func(t *testing.T) {
+		given := map[string]any{"schema_id": "member", "email": "member@example.com", "email_verified": true, "name": "회원", "plan": "basic"}
+		var claims map[string]any
+		if err := verifyRS256(authorizationCodeToken(t, "identity-1", given), keys, &claims); err != nil {
+			t.Fatal(err)
+		}
+		if claims["sub"] != "identity-1" {
+			t.Fatalf("sub %v", claims["sub"])
+		}
+		for _, name := range []string{"schema_id", "email", "email_verified", "name"} {
+			if claims[name] != given[name] {
+				t.Fatalf("%s %v", name, claims[name])
+			}
+		}
+		if _, ok := claims["plan"]; ok {
+			t.Fatalf("plan이 최상위에 있음: %v", claims)
+		}
+	})
+
+	t.Run("audience를 허용한 클라이언트가 그 audience로 요청하면 aud에 담기고, audience 없이 요청하면 aud는 빈 배열이다", func(t *testing.T) {
+		id, secret := newHydraClient(t, `{"grant_types":["client_credentials"],"token_endpoint_auth_method":"client_secret_post","audience":["app-api"]}`)
+		var with, without struct {
+			Aud []string `json:"aud"`
+		}
+		errWith := verifyRS256(credentialsToken(t, id, secret, "app-api"), keys, &with)
+		errWithout := verifyRS256(credentialsToken(t, id, secret, ""), keys, &without)
+		if err := errors.Join(errWith, errWithout); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Contains(with.Aud, "app-api") || without.Aud == nil || len(without.Aud) != 0 {
+			t.Fatalf("audience 요청 aud %q, audience 없는 요청 aud %q", with.Aud, without.Aud)
 		}
 	})
 }

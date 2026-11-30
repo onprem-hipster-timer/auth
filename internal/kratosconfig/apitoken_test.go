@@ -180,6 +180,24 @@ func TestSigningKeySetInDeploy(t *testing.T) {
 			t.Fatal("broadcast_keys에 키 세트가 없음")
 		}
 	})
+	t.Run("deploy/hydra/hydra.yml은 API 토큰의 iss, aud 외 클레임 이름을 순서대로 액세스 토큰의 최상위 클레임으로 허용한다", func(t *testing.T) {
+		_, block, _ := strings.Cut(claimsMapper, "  claims: {\n")
+		block, _, _ = strings.Cut(block, "\n  },")
+		want := "oauth2:\n  allowed_top_level_claims:\n"
+		for _, line := range strings.Split(block, "\n") {
+			name, _, _ := strings.Cut(strings.TrimSpace(line), ":")
+			if conditional, ok := strings.CutPrefix(name, "[if "); ok {
+				_, name, _ = strings.Cut(conditional, "then '")
+				name, _, _ = strings.Cut(name, "'")
+			}
+			if name != "iss" && name != "aud" {
+				want += "    - " + name + "\n"
+			}
+		}
+		if !strings.Contains(want, "    - schema_id\n    - email\n") || !strings.Contains(read("../../deploy/hydra/hydra.yml"), want) {
+			t.Fatalf("hydra.yml에 다음 목록이 없음:\n%s", want)
+		}
+	})
 	t.Run("deploy/compose.yaml의 hydra-keys는 키 세트에 ES256 키가 없을 때만 생성한다", func(t *testing.T) {
 		compose := read("../../deploy/compose.yaml")
 		if !strings.Contains(compose, "hydra get jwk "+SigningKeySet+" --public --format json 2>/dev/null | grep -q '\"alg\":\"ES256\"'") ||
