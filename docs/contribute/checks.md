@@ -16,21 +16,36 @@ CI의 `static` 작업입니다. 각 단계의 `run` 명령을 위에서부터 �
 
 ### 테스트 파일 배치
 
-테스트는 검사하는 소스 파일 옆에 두고, 파일 이름을 소스 파일과 짝지어 짓습니다. 예를 들어 `internal/ratelimit/store.go`의 테스트는 다음과 같습니다.
+테스트는 검사하는 소스 파일 옆에 두고, 파일 이름을 소스 파일과 짝지어 짓습니다. 예를 들어 `internal/adapter/ratelimit/store.go`의 테스트는 다음과 같습니다.
 
 | 테스트의 종류 | 파일 | 패키지 |
 | --- | --- | --- |
 | 공개 API만 사용하는 테스트 | `store_test.go` | 외부 테스트 패키지(`package ratelimit_test`) |
-| 비공개 이름을 사용하는 테스트 | 공개 API 테스트 파일이 없으면 `store_test.go`, 있으면 `store_internal_test.go` | 같은 패키지(`package ratelimit`) |
+| 비공개 이름을 사용하는 테스트 | `store_internal_test.go` | 같은 패키지(`package ratelimit`) |
+| 주제별로 나눈 테스트 | `store_<주제>_test.go`, `store_internal_<주제>_test.go` | 위와 같음 |
 
 여러 테스트가 함께 쓰는 도우미는 가장 관련 있는 테스트 파일에 둡니다. 소스 파일과 짝이 맞지 않는 테스트 파일은 두지 않습니다.
 
-동작별로 묶은 테스트는 소스 파일과 짝짓지 않고 별도 디렉터리에 둡니다.
+동작별로 묶은 테스트는 소스 파일과 짝짓지 않고 별도 디렉터리에 둡니다. 도우미만 있는 파일은 `*_helpers_test.go`로 이름 짓습니다.
 
 - `internal/extproc/extproctest`: Envoy가 보내는 ext_proc 메시지로 검사 규칙을 확인하는 테스트. 파일은 요청 제한, 게스트, 설정처럼 동작별로 나눕니다.
 - `integration/`: 실제 Envoy, Kratos, Hydra로 확인하는 통합 테스트.
 
-저장소의 `.vscode/settings.json`은 VS Code 탐색기에서 `x_test.go`와 `x_internal_test.go`를 `x.go` 아래로 접어 보여 줍니다.
+저장소의 `.vscode/settings.json`은 VS Code 탐색기에서 `x_test.go`, `x_internal_test.go`, `x_<주제>_test.go`를 `x.go` 아래로 접어 보여 줍니다.
+
+### 소스 구조
+
+아래 규칙은 린터와 `go test`가 확인합니다. 테스트 파일에도 같은 상한이 적용되며, 경로별 예외는 없습니다.
+
+| 규칙 | 확인하는 곳 | 맞추는 방법 |
+| --- | --- | --- |
+| 파일 하나는 코드 200줄까지(주석과 빈 줄 제외) | golangci-lint의 `revive`(`file-length-limit`) | 하는 일이나 주제별로 파일을 나눕니다 |
+| 메서드가 없는 구조체 타입은 그 패키지의 `dto.go`에 선언 | `internal/structcheck`(`go test`) | 타입을 `dto.go`로 옮깁니다 |
+| `dto.go`는 입출력 패키지(`net`, `os`, `io`, `log`, `context` 등)와 외부 호출 패키지를 import하지 않음 | golangci-lint의 `depguard` | 입출력이 필요한 코드는 다른 파일에 둡니다 |
+| `internal/`, 묶음 디렉터리, 안쪽 `internal/`은 바로 아래 디렉터리를 8개까지 | `internal/structcheck`(`go test`) | 하위 패키지를 묶거나 줄입니다 |
+| `//nolint`에는 린터 이름과 까닭을 적음 | golangci-lint의 `nolintlint` | `//nolint:<린터> // 까닭` |
+
+한 패키지만 사용하는 패키지는 그 패키지의 `internal/` 아래에 둡니다(`internal/policy/internal/submission`, `internal/consent/internal/hydra`). 안쪽 `internal/`의 패키지는 그 바깥 패키지와 하위에서만 import할 수 있으며, 컴파일러가 확인합니다.
 
 ### 테스트 assertion
 
@@ -50,7 +65,7 @@ CI의 `static` 작업입니다. 각 단계의 `run` 명령을 위에서부터 �
 
 #### 환경 변수 읽기
 
-`forbidigo`는 `os.Getenv`, `os.LookupEnv`, `os.Environ` 호출을 금지합니다. policy 서비스가 읽는 환경 변수는 `internal/envvar/envvar.go`에 모두 정의되어 있고, 문서의 환경 변수 표도 이 목록에서 생성됩니다. 환경 변수는 `envvar.Var`의 `Value` 또는 `Bool` 메서드로 읽어야 합니다.
+`forbidigo`는 `os.Getenv`, `os.LookupEnv`, `os.Environ` 호출을 금지합니다. policy 서비스가 읽는 환경 변수는 `internal/config/envvar/envvar.go`에 모두 정의되어 있고, 문서의 환경 변수 표도 이 목록에서 생성됩니다. 환경 변수는 `envvar.Var`의 `Value` 또는 `Bool` 메서드로 읽어야 합니다.
 
 ```yaml
 {% include "../../.golangci.yml" start="# docs:forbidigo:start" end="# docs:forbidigo:end" %}

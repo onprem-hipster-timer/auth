@@ -47,7 +47,7 @@ golangci-lint, govulncheck, actionlint, ko의 버전은 `.github/workflows/ci.ym
 
 ### Kratos, Hydra API 타입
 
-`internal/kratosapi`, `internal/hydraapi`의 타입은 `deploy/compose.yaml`에 고정한 Kratos, Hydra 버전의 OpenAPI 명세에서 생성합니다. 각 패키지의 `api.json`은 `cmd/apispec`으로 원본 명세에서 사용하는 스키마만 남기고 스키마의 `description`, `title`을 뺀 명세이고, `*.gen.go`는 `api.json`에서 oapi-codegen으로 생성한 파일입니다. 두 파일 모두 직접 수정하지 않습니다.
+`internal/ory/kratosapi`, `internal/ory/hydraapi`의 타입은 `deploy/compose.yaml`에 고정한 Kratos, Hydra 버전의 OpenAPI 명세에서 생성합니다. 각 패키지의 `api.json`은 `cmd/apispec`으로 원본 명세에서 사용하는 스키마만 남기고 스키마의 `description`, `title`을 뺀 명세이고, `*.gen.go`는 `api.json`에서 oapi-codegen으로 생성한 파일입니다. 두 파일 모두 직접 수정하지 않습니다.
 
 셀프서비스 제출 본문의 스키마(`-submit`으로 지정한 `update*FlowBody`의 `method`별 스키마)는 두 가지를 더 바꿉니다. 필수 표시(`required`)를 빼서 모든 필드를 없을 수 있는 값으로 생성하고, 하위 정의가 없는 객체 필드(`traits`, `transient_payload`, `upstream_parameters`)는 내용을 그대로 두는 타입(`jsontext.Value`)으로 생성합니다. 필수 여부와 객체의 내용은 Kratos가 확인합니다.
 
@@ -58,7 +58,7 @@ Kratos나 Hydra 버전을 올릴 때는 다음 순서로 진행합니다.
 1. 새 태그의 원본 명세를 내려받아 SHA-256을 계산합니다(`sha256sum`).
 2. `generate.go`의 태그, 원본 주소, SHA-256을 새 값으로 바꿉니다.
 3. `generate.go`에 적힌 명령으로 `api.json`을 다시 만들고 `go generate`로 타입을 생성합니다.
-4. `git diff internal/kratosapi internal/hydraapi`로 타입 변경을 검토합니다. 필드 이름이나 타입이 바뀌었으면 그 타입을 사용하는 코드도 함께 수정합니다. 제출 본문에 `method`가 추가되거나 빠졌으면 `internal/policy/submit_bodies.go`의 `submitBodyTypes`를 맞춥니다(`TestSubmitBodyTypesMatchSpec`이 차이를 알려 줍니다).
+4. `git diff internal/ory`로 타입 변경을 검토합니다. 필드 이름이나 타입이 바뀌었으면 그 타입을 사용하는 코드도 함께 수정합니다. 제출 본문에 `method`가 추가되거나 빠졌으면 `internal/policy/internal/submission/methods.go`의 `submitBodyTypes`를 맞춥니다(`TestSubmitBodyTypesMatchSpec`이 차이를 알려 줍니다).
 5. `go run ./cmd/docgen docs/_generated`로 [제출 본문](../reference/submit-bodies.md)의 표를 다시 생성합니다.
 6. 실제 Kratos, Hydra로 [통합 테스트](checks.md#통합-테스트)(`test-ory`, `test-features-ory`)를 실행합니다.
 

@@ -1,10 +1,10 @@
 # 규칙 추가와 변경
 
-policy 서비스의 검사 규칙은 `internal/policy/check.go`의 `CheckSteps`에 순서대로 정의되어 있습니다. 요청은 첫 단계부터 차례로 검사되며, 처음으로 거부한 단계의 응답이 반환됩니다.
+policy 서비스의 검사 규칙은 `internal/policy/check.go`의 `CheckSteps`에 순서대로 정의되어 있고, 각 단계의 내용은 같은 디렉터리의 `steps_*.go`에 있습니다. 요청은 첫 단계부터 차례로 검사되며, 처음으로 거부한 단계의 응답이 반환됩니다.
 
 ## 거절 응답
 
-policy 서비스와 승인 서비스가 반환하는 오류 응답은 모두 `internal/apierror/catalog.go`의 목록에서 만듭니다. 새 거절 응답은 이 목록에 id, 상태, 문구를 추가하고, `catalog_test.go`에 기대하는 본문을 그대로 적습니다. 응답하는 서비스의 목록(`apierror.Policy` 또는 `apierror.Consent`)에도 이름을 추가하고, 그 응답이 나오는 요청을 `internal/extproc/extproctest/refusals_test.go`의 `TestProcessRefusals`나 `internal/consent/handler_test.go`의 `TestRefusals`에 추가합니다. 목록에만 있고 요청이 없는 응답은 테스트가 실패합니다. 본문의 JSON은 형식(`Error`, `Detail`, `RetryDetail`)이 생성하므로 상태 코드를 본문에 따로 적지 않습니다. 검사 단계가 반환하는 응답은 `CheckSteps`의 `Responses`에도 추가해야 [응답](../reference/responses.md) 표에 나타납니다.
+policy 서비스와 승인 서비스가 반환하는 오류 응답은 모두 `internal/apierror/catalog.go`의 목록에서 만듭니다. 새 거절 응답은 이 목록에 id, 상태, 문구를 추가하고, `catalog_test.go`에 기대하는 본문을 그대로 적습니다. 응답하는 서비스의 목록(`apierror.Policy` 또는 `apierror.Consent`)에도 이름을 추가하고, 그 응답이 나오는 요청을 `internal/extproc/extproctest/refusals_test.go`의 `TestProcessRefusals`나 `internal/consent/handler_refusals_test.go`의 `TestRefusals`에 추가합니다. 목록에만 있고 요청이 없는 응답은 테스트가 실패합니다. 본문의 JSON은 형식(`Error`, `Detail`, `RetryDetail`)이 생성하므로 상태 코드를 본문에 따로 적지 않습니다. 검사 단계가 반환하는 응답은 `CheckSteps`의 `Responses`에도 추가해야 [응답](../reference/responses.md) 표에 나타납니다.
 
 ## 단계 순서
 
@@ -21,12 +21,12 @@ policy 서비스와 승인 서비스가 반환하는 오류 응답은 모두 `in
 | 변경한 내용 | 함께 해야 하는 작업 |
 | --- | --- |
 | 검사 단계, 환경 변수, 제한 값 상수, 거절 응답 | `go run ./cmd/docgen docs/_generated` 실행 |
-| 주소, 경로, Envoy 제한 값, `internal/envoyconfig` | `go run ./cmd/envoyconfig deploy/envoy.json` 실행 |
-| 환경 변수 추가 | `internal/envvar/envvar.go`의 `Policy`(policy 서비스가 읽는 값) 또는 `Config`(설정 생성 단계가 읽는 값), `deploy/compose.yaml`의 해당 서비스, `deploy/env.example`에 모두 추가합니다. `env.example`에는 변수 바로 위에 설명 주석을 한 줄 작성합니다 |
+| 주소, 경로, Envoy 제한 값, `internal/config/envoyconfig` | `go run ./cmd/envoyconfig deploy/envoy.json` 실행 |
+| 환경 변수 추가 | `internal/config/envvar/envvar.go`의 `Policy`(policy 서비스가 읽는 값) 또는 `Config`(설정 생성 단계가 읽는 값), `deploy/compose.yaml`의 해당 서비스, `deploy/env.example`에 모두 추가합니다. `env.example`에는 변수 바로 위에 설명 주석을 한 줄 작성합니다 |
 | 기존 표에 없는 값 추가 | `cmd/docgen/main.go`의 `render`에 표를 추가하고, 해당 표를 보여 줄 문서 페이지에 포함시킵니다 |
 | Kratos, Hydra 버전, 사용하는 API 스키마 | [Kratos, Hydra API 타입](dependencies.md#kratos-hydra-api-타입)의 순서로 `api.json`과 타입을 다시 생성합니다 |
-| 제출 본문에서 읽는 필드 | 규칙은 `internal/policy/submission.go`의 `submission`으로만 본문을 읽습니다. 새 필드는 `submission`의 `values`로 읽고, 본문을 직접 해석하지 않습니다 |
-| 외부 호출 추가, 대기 시간 증가 | `internal/layout`의 `MessageTimeout`이 가장 오래 걸리는 응답보다 길어야 합니다 |
+| 제출 본문에서 읽는 필드 | 규칙은 `internal/policy/internal/submission`의 `Submission`이 제공하는 함수(`Method`, `LoginIdentifiers`, `Email`, `TraitsEmail`, `TraitsHandle`)로만 본문을 읽습니다. 새 필드를 읽으려면 `submission/dto.go`에 읽는 함수를 추가하고, 규칙에서 본문을 직접 해석하지 않습니다 |
+| 외부 호출 추가, 대기 시간 증가 | `internal/config/layout`의 `MessageTimeout`이 가장 오래 걸리는 응답보다 길어야 합니다 |
 | 운영자에게 영향을 주는 동작 | [기능](../features/proxy.md)과 [참조](../reference/env.md) 문서의 해당 설명을 수정합니다 |
 
 !!! warning "생성 파일 커밋"

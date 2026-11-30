@@ -69,23 +69,27 @@ auth/
 │   └── apispec/          # Kratos, Hydra OpenAPI 명세를 타입 생성에 쓰는 형태로 변환
 ├── internal/
 │   ├── policy/           # 요청 검사 규칙, 요청 제한 기준, 메일 제출·접근 기록 대상
-│   ├── apierror/         # 거절 응답의 형식과 목록
-│   ├── extproc/          # ext_proc gRPC 서버(동작별 테스트는 extproctest/)
-│   ├── ratelimit/        # 요청 제한 집계 저장소
-│   ├── turnstile/        # Turnstile 토큰 확인
-│   ├── mailhook/         # 메일 제출 훅 호출
-│   ├── accesslog/        # 접근 기록 쓰기
-│   ├── whoami/           # Kratos 세션 조회
-│   ├── outbound/         # 외부 호출용 HTTP 클라이언트
+│   │   └── internal/submission/  # 제출 본문 읽기와 다시 만들기
 │   ├── consent/          # 승인 요청 처리, 토큰 클레임
-│   ├── hydra/            # Hydra 관리 API의 승인 요청 조회, 수락, 거부
-│   ├── kratosadmin/      # Kratos 관리 API의 identity 조회
-│   ├── kratosapi/        # Kratos API 타입(OpenAPI 명세에서 생성)
-│   ├── hydraapi/         # Hydra API 타입(OpenAPI 명세에서 생성)
-│   ├── envoyconfig/      # Envoy 설정 생성
-│   ├── kratosconfig/     # Kratos 추가 설정 생성
-│   ├── envvar/           # 환경 변수 이름, 기본값, 설명
-│   └── layout/           # 주소, 포트, 경로, Envoy 제한 값
+│   │   └── internal/     # hydra(승인 요청 조회, 수락, 거부), kratosadmin(identity 조회)
+│   ├── extproc/          # ext_proc gRPC 서버(동작별 테스트는 extproctest/)
+│   ├── apierror/         # 거절 응답의 형식과 목록
+│   ├── ory/              # Kratos, Hydra와 주고받는 값
+│   │   ├── kratosapi/    # Kratos API 타입(OpenAPI 명세에서 생성)
+│   │   ├── hydraapi/     # Hydra API 타입(OpenAPI 명세에서 생성)
+│   │   └── whoami/       # Kratos 세션 조회
+│   ├── adapter/          # 외부 호출과 기록
+│   │   ├── ratelimit/    # 요청 제한 집계 저장소
+│   │   ├── turnstile/    # Turnstile 토큰 확인
+│   │   ├── mailhook/     # 메일 제출 훅 호출
+│   │   ├── accesslog/    # 접근 기록 쓰기
+│   │   └── outbound/     # 외부 호출용 HTTP 클라이언트
+│   ├── config/           # 설정 값과 설정 파일 생성
+│   │   ├── envvar/       # 환경 변수 이름, 기본값, 설명
+│   │   ├── layout/       # 주소, 포트, 경로, Envoy 제한 값
+│   │   ├── envoyconfig/  # Envoy 설정 생성
+│   │   └── kratosconfig/ # Kratos 추가 설정 생성
+│   └── structcheck/      # 소스 구조 규칙 검사
 ├── deploy/               # 배포 파일
 │   ├── compose.yaml      # 컨테이너 구성
 │   ├── env.example       # 설정 항목
