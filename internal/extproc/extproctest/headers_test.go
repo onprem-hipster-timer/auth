@@ -62,8 +62,9 @@ func TestProcessHeadersPrefix(t *testing.T) {
 		resp := exchange(t, open(t, &fakeCourier{}), requestHeaders("POST", "/identity/identity/self-service/login?x=1", jsonType, true))
 		require.NotNil(t, resp.GetRequestHeaders(), "넘기지 않음: %v", resp)
 	})
-	t.Run("접두사 아래의 본문 없는 폼 로그인 제출은 method가 없어 400 invalid_method로 거절한다", func(t *testing.T) {
-		assertInvalidMethod(t, exchange(t, open(t, &fakeCourier{}), requestHeaders("POST", "/identity/self-service/login?x=1", formType, true)))
+	t.Run("접두사 아래의 폼 로그인 제출은 쿼리 문자열에 flow 밖의 키가 있어 본문을 받은 뒤 400 invalid_request_body로 거절한다", func(t *testing.T) {
+		path := "/identity/self-service/login?x=1"
+		assertUnreadableBody(t, submitBody(t, open(t, &fakeCourier{}), "POST", path, formType, validForm(path)))
 	})
 	t.Run("소셜 가입 제출은 헤더를 바꾸지 않고 본문을 모아 받는다", func(t *testing.T) {
 		resp := exchange(t, open(t, &fakeCourier{}), &extprocv3.ProcessingRequest{Request: &extprocv3.ProcessingRequest_RequestHeaders{

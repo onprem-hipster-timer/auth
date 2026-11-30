@@ -12,9 +12,9 @@ import (
 )
 
 func TestProcessQuery(t *testing.T) {
-	t.Run("쿼리 문자열에 flow 밖의 키가 있는 본문 없는 폼 로그인 제출은 method가 없어 요청 헤더에서 400 invalid_method로 답한다", func(t *testing.T) {
-		stream := open(t, &fakeCourier{})
-		assertInvalidMethod(t, exchange(t, stream, requestHeaders("POST", "/identity/self-service/login?flow=a&identifier=b", formType, true)))
+	t.Run("폼 로그인 제출의 쿼리 문자열에 flow 밖의 키가 있으면 본문을 받은 뒤 400 invalid_request_body로 답한다", func(t *testing.T) {
+		path := "/identity/self-service/login?flow=a&identifier=b"
+		assertUnreadableBody(t, submitBody(t, open(t, &fakeCourier{}), "POST", path, formType, validForm(path)))
 	})
 	t.Run("본문 있는 로그인 제출의 쿼리 문자열에 flow 밖의 키가 있으면 본문을 받은 뒤 400 invalid_request_body로 답한다", func(t *testing.T) {
 		stream := open(t, &fakeCourier{})
