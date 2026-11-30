@@ -1,7 +1,8 @@
-// Package repocheck는 모듈 전체의 테스트 파일 배치를 검사한다. 검사는 go test로 실행한다(repocheck_test.go).
+// Package repocheck는 모듈 전체의 테스트 배치를 검사한다. 검사는 go test로 실행한다(repocheck_test.go).
 //
 // 소스 파일이 있는 디렉터리의 테스트 파일은 같은 패키지의 테스트이고, 이름이 같은 소스 파일(x.go ↔ x_test.go)과 짝을
-// 이루며, 그 디렉터리 소스의 비공개 이름을 쓴다. 공개 API만 쓰는 테스트는 테스트 파일만 있는 디렉터리에 둔다.
+// 이루며, 테스트 함수가 하나 이상 있다. 그 테스트 함수는 하나하나가 직접, 또는 같은 디렉터리 테스트 파일의 도우미를 거쳐
+// 그 디렉터리 소스의 비공개 이름을 쓴다. 공개 API만 쓰는 테스트는 테스트 파일만 있는 디렉터리에 둔다.
 package repocheck
 
 import (
@@ -14,28 +15,36 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // 규칙 이름.
 const (
-	ruleNoUnexported = "비공개 이름을 쓰지 않는 같은 패키지 테스트"
+	ruleNoUnexported = "비공개 이름을 쓰지 않는 같은 패키지 테스트 함수"
 	ruleUnpaired     = "이름이 같은 소스 파일이 없는 같은 패키지 테스트"
+	ruleNoTests      = "테스트 함수가 없는 같은 패키지 테스트 파일"
 	ruleExternal     = "소스 옆의 외부 패키지 테스트"
 )
 
-// violation은 규칙을 어긴 파일 하나다. File은 검사한 파일 시스템 안의 슬래시 경로다.
+// violation은 규칙을 어긴 파일이나 테스트 함수 하나다. File은 검사한 파일 시스템 안의 슬래시 경로이고, Func는 함수 규칙일
+// 때 테스트 함수 이름이다.
 type violation struct {
 	File    string
+	Func    string
 	Rule    string
 	Message string
 }
 
 func (v violation) String() string {
+	if v.Func != "" {
+		return v.File + ": " + v.Func + ": " + v.Rule + ": " + v.Message
+	}
 	return v.File + ": " + v.Rule + ": " + v.Message
 }
 
-// check는 fsys를 모듈 루트로 보고 모든 디렉터리의 테스트 파일 배치를 검사해 경로 순서로 돌려준다. go 명령이 패키지로 보지
-// 않는 디렉터리(이름이 . 이나 _로 시작하거나 testdata, vendor인 것)와 go.mod가 있는 다른 모듈은 건너뛴다.
+// check는 fsys를 모듈 루트로 보고 모든 디렉터리의 테스트 배치를 검사해 경로 순서로 돌려준다. go 명령이 패키지로 보지 않는
+// 디렉터리(이름이 . 이나 _로 시작하거나 testdata, vendor인 것)와 go.mod가 있는 다른 모듈은 건너뛴다.
 func check(fsys fs.FS) ([]violation, error) {
 	var found []violation
 	err := fs.WalkDir(fsys, ".", func(dir string, d fs.DirEntry, err error) error {
@@ -57,7 +66,7 @@ func check(fsys fs.FS) ([]violation, error) {
 		found = append(found, v...)
 		return err
 	})
-	sort.Slice(found, func(i, j int) bool {
+	sort.SliceStable(found, func(i, j int) bool {
 		if found[i].File != found[j].File {
 			return found[i].File < found[j].File
 		}
@@ -91,33 +100,41 @@ func checkDir(fsys fs.FS, dir string) ([]violation, error) {
 			files = append(files, s.file)
 		}
 	}
-	var internal []goFile
+	var internal, helpers []goFile
 	var found []violation
 	for _, t := range tests {
 		switch t.file.Name.Name {
 		case pkg:
 			files = append(files, t.file)
+			helpers = append(helpers, t)
 			if !ast.IsGenerated(t.file) {
 				internal = append(internal, t)
 			}
 		case pkg + "_test":
 			if !ast.IsGenerated(t.file) {
-				found = append(found, violation{path.Join(dir, t.name), ruleExternal,
-					"공개 API로 검사하는 테스트는 테스트 파일만 두는 디렉터리" + suggestedDir(dir, pkg) + "로 옮기세요."})
+				found = append(found, violation{File: path.Join(dir, t.name), Rule: ruleExternal,
+					Message: "공개 API로 검사하는 테스트는 테스트 파일만 두는 디렉터리" + suggestedDir(dir, pkg) + "로 옮기세요."})
 			}
 		}
 	}
-	uses := typeCheck(fset, pkg, files)
+	r := newReach(fset, pkg, files, helpers)
 	for _, t := range internal {
 		file := path.Join(dir, t.name)
 		if pair := strings.TrimSuffix(t.name, "_test.go") + ".go"; !sourceFiles[pair] {
-			found = append(found, violation{file, ruleUnpaired,
-				pair + "가 없습니다. 테스트를 검사하는 소스 파일과 이름이 같은 _test.go 파일로 옮기세요."})
+			found = append(found, violation{File: file, Rule: ruleUnpaired,
+				Message: pair + "가 없습니다. 테스트를 검사하는 소스 파일과 이름이 같은 _test.go 파일로 옮기세요."})
 		}
-		if !usesUnexported(fset, t.file, uses) {
-			found = append(found, violation{file, ruleNoUnexported,
-				"이 디렉터리 소스의 비공개 이름을 쓰지 않습니다. 공개 API로 검사하는 테스트는 테스트 파일만 두는 디렉터리" +
-					suggestedDir(dir, pkg) + "로 옮기세요."})
+		funcs := testFuncs(t.file)
+		if len(funcs) == 0 {
+			found = append(found, violation{File: file, Rule: ruleNoTests,
+				Message: "도우미는 그것을 쓰는 테스트 함수가 있는 파일로 옮기세요."})
+		}
+		for _, fn := range funcs {
+			if !r.reaches(fn) {
+				found = append(found, violation{File: file, Func: fn.Name.Name, Rule: ruleNoUnexported,
+					Message: "이 디렉터리 소스의 비공개 이름을 직접도, 같은 디렉터리 테스트 파일의 도우미를 거쳐서도 쓰지 않습니다. " +
+						"공개 API로 검사하는 테스트는 테스트 파일만 두는 디렉터리" + suggestedDir(dir, pkg) + "로 옮기세요."})
+			}
 		}
 	}
 	return found, nil
@@ -159,13 +176,120 @@ func suggestedDir(dir, pkg string) string {
 	return "(예: " + path.Join(dir, pkg+"test") + ")"
 }
 
-// typeCheck는 한 패키지의 소스와 같은 패키지 테스트를 함께 타입 검사해 이름마다 가리키는 선언을 돌려준다. 가져온 패키지는
-// 내용 없이 이름만 두므로 그 패키지의 이름은 풀리지 않고, 그에 따른 오류는 무시한다. 이 패키지가 선언한 이름은 풀린다.
-func typeCheck(fset *token.FileSet, pkg string, files []*ast.File) map[*ast.Ident]types.Object {
-	info := &types.Info{Uses: map[*ast.Ident]types.Object{}}
+// testFuncs는 file의 테스트 함수(go test가 실행하는 Test, Benchmark, Fuzz, Example 함수)다. TestMain은 테스트를 실행하는
+// 준비이므로 넣지 않는다.
+func testFuncs(file *ast.File) []*ast.FuncDecl {
+	var funcs []*ast.FuncDecl
+	for _, d := range file.Decls {
+		fn, ok := d.(*ast.FuncDecl)
+		if !ok || fn.Recv != nil || fn.Name.Name == "TestMain" {
+			continue
+		}
+		for _, prefix := range []string{"Test", "Benchmark", "Fuzz", "Example"} {
+			if rest, ok := strings.CutPrefix(fn.Name.Name, prefix); ok {
+				if first, _ := utf8.DecodeRuneInString(rest); rest == "" || !unicode.IsLower(first) {
+					funcs = append(funcs, fn)
+				}
+				break
+			}
+		}
+	}
+	return funcs
+}
+
+// reach는 테스트 파일의 선언이 같은 디렉터리 소스의 비공개 이름에 닿는지 답한다. 한 패키지의 소스와 같은 패키지 테스트를
+// 함께 타입 검사해 이름마다 가리키는 선언을 찾는다. 가져온 패키지는 내용 없이 이름만 두므로 그 패키지의 이름은 풀리지
+// 않고, 그에 따른 오류는 무시한다. 이 패키지가 선언한 이름은 풀린다.
+type reach struct {
+	fset  *token.FileSet
+	uses  map[*ast.Ident]types.Object
+	decls map[types.Object]ast.Node // 테스트 파일의 패키지 수준 선언과 메서드
+	known map[ast.Node]bool         // 끝까지 따라간 선언의 답
+	busy  map[ast.Node]bool         // 따라가는 중인 선언
+	cut   bool                      // 지금 따라가는 선언 아래에서 따라가는 중인 선언을 만났다
+}
+
+func newReach(fset *token.FileSet, pkg string, files []*ast.File, tests []goFile) *reach {
+	info := &types.Info{Uses: map[*ast.Ident]types.Object{}, Defs: map[*ast.Ident]types.Object{}}
 	conf := types.Config{Importer: emptyImporter{}, Error: func(error) {}}
 	_, _ = conf.Check(pkg, fset, files, info)
-	return info.Uses
+	r := &reach{fset: fset, uses: info.Uses, decls: map[types.Object]ast.Node{},
+		known: map[ast.Node]bool{}, busy: map[ast.Node]bool{}}
+	add := func(id *ast.Ident, n ast.Node) {
+		if obj := info.Defs[id]; obj != nil {
+			r.decls[obj] = n
+		}
+	}
+	for _, t := range tests {
+		for _, d := range t.file.Decls {
+			switch d := d.(type) {
+			case *ast.FuncDecl:
+				add(d.Name, d)
+			case *ast.GenDecl:
+				for _, s := range d.Specs {
+					switch s := s.(type) {
+					case *ast.ValueSpec:
+						for _, id := range s.Names {
+							add(id, s)
+						}
+					case *ast.TypeSpec:
+						add(s.Name, s)
+					}
+				}
+			}
+		}
+	}
+	return r
+}
+
+// reaches는 n이 소스 파일에서 선언한 비공개 이름(패키지 수준 이름, 필드, 메서드)을 쓰거나, 테스트 파일에서 선언한 이름 중
+// 그런 이름을 쓰는 것을 거쳐 쓰는지 답한다.
+func (r *reach) reaches(n ast.Node) bool {
+	if v, ok := r.known[n]; ok {
+		return v
+	}
+	if r.busy[n] {
+		r.cut = true
+		return false
+	}
+	outerCut := r.cut
+	r.cut = false
+	r.busy[n] = true
+	found := false
+	ast.Inspect(n, func(x ast.Node) bool {
+		if found {
+			return false
+		}
+		id, ok := x.(*ast.Ident)
+		if !ok {
+			return true
+		}
+		obj := r.uses[id]
+		if obj == nil {
+			return true
+		}
+		if r.unexportedSource(obj) {
+			found = true
+		} else if d, ok := r.decls[obj]; ok && d != n {
+			found = r.reaches(d)
+		}
+		return !found
+	})
+	delete(r.busy, n)
+	// 따라가는 중인 선언을 만나 멈춘 답은 그 선언의 답이 정해지기 전이므로, 닿은 답이거나 그런 선언을 만나지 않았을 때만
+	// 기억한다.
+	if found || !r.cut {
+		r.known[n] = found
+	}
+	r.cut = outerCut || r.cut
+	return found
+}
+
+func (r *reach) unexportedSource(obj types.Object) bool {
+	if obj.Exported() || obj.Pkg() == nil || !obj.Pos().IsValid() {
+		return false
+	}
+	return !strings.HasSuffix(r.fset.Position(obj.Pos()).Filename, "_test.go")
 }
 
 // emptyImporter는 가져오는 패키지마다 내용 없는 패키지를 돌려준다.
@@ -182,25 +306,4 @@ func (emptyImporter) Import(importPath string) (*types.Package, error) {
 	p := types.NewPackage(importPath, name)
 	p.MarkComplete()
 	return p, nil
-}
-
-// usesUnexported는 test가 같은 디렉터리 소스 파일에서 선언한 비공개 이름(패키지 수준 이름, 필드, 메서드)을 쓰는지 답한다.
-// 테스트 파일에서 선언한 이름은 세지 않는다.
-func usesUnexported(fset *token.FileSet, test *ast.File, uses map[*ast.Ident]types.Object) bool {
-	found := false
-	ast.Inspect(test, func(n ast.Node) bool {
-		id, ok := n.(*ast.Ident)
-		if !ok || found {
-			return !found
-		}
-		obj := uses[id]
-		if obj == nil || obj.Exported() || obj.Pkg() == nil || !obj.Pos().IsValid() {
-			return true
-		}
-		if !strings.HasSuffix(fset.Position(obj.Pos()).Filename, "_test.go") {
-			found = true
-		}
-		return !found
-	})
-	return found
 }
