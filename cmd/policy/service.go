@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -52,11 +53,11 @@ var serviceEnvVars = func() []envvar.Var {
 	for _, l := range serviceLengths {
 		vars = append(vars, l.v)
 	}
-	return append(append(append(vars, serviceURLs...), serviceSMTPURI), serviceDurations...)
+	return slices.Concat(vars, serviceURLs, []envvar.Var{serviceSMTPURI}, serviceDurations, databaseEnvVars)
 }()
 
-// checkServiceEnv는 Kratos, Hydra가 실행되지 않는 값을 찾아 이유를 한 줄로 적은 오류를 반환한다. 비어 있는 값은 검사하지
-// 않는다(deploy/compose.yaml이 필수 값을 요구한다). 오류에는 값을 넣지 않는다.
+// checkServiceEnv는 Kratos, Hydra가 실행되지 않는 값과 데이터베이스 설정(checkDatabase)을 찾아 이유를 한 줄로 적은 오류를
+// 반환한다. 데이터베이스 이름 밖의 비어 있는 값은 검사하지 않는다(deploy/compose.yaml이 필수 값을 요구한다). 오류에는 값을 넣지 않는다.
 func checkServiceEnv() error {
 	for _, l := range serviceLengths {
 		value := l.v.Value()
@@ -84,7 +85,10 @@ func checkServiceEnv() error {
 		!strings.HasPrefix(value, "smtp://") && !strings.HasPrefix(value, "smtps://") {
 		return fmt.Errorf("%s가 smtp:// 또는 smtps://로 시작하지 않음", serviceSMTPURI.Name)
 	}
-	return checkDurations()
+	if err := checkDurations(); err != nil {
+		return err
+	}
+	return checkDatabase()
 }
 
 // checkDurations는 serviceDurations 중 Hydra가 실행되지 않거나 0 이하인 값을 찾아 이유를 한 줄로 적은 오류를 반환한다. 비어

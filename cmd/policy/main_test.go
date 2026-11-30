@@ -102,6 +102,7 @@ func TestCheckServiceEnv(t *testing.T) {
 		"KRATOS_SECRETS_CIPHER": strings.Repeat("c", 32), "HYDRA_SECRETS_SYSTEM": "system-secret-016",
 		"KRATOS_SMTP_URI": "smtps://user:pw@smtp.example.com:465/", "AUTH_PUBLIC_URL": "https://auth.example.com",
 		"KRATOS_LOGIN_UI_URL": "https://app.example.com/login", "ACCESS_TOKEN_TTL": "1h30m", "REFRESH_TOKEN_TTL": "720h",
+		"DATABASE_URL": "postgres://user:pw@db:5432", "DATABASE_OPTIONS": "sslmode=require", "KRATOS_DATABASE": "kratos", "HYDRA_DATABASE": "hydra",
 	}
 	setServiceEnv := func(t *testing.T, change map[string]string) {
 		t.Helper()

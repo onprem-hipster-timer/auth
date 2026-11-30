@@ -60,6 +60,11 @@ services:
       KRATOS_RECOVERY_UI_URL: ${KRATOS_RECOVERY_UI_URL:-${AUTH_PUBLIC_URL}/}
       KRATOS_SETTINGS_UI_URL: ${KRATOS_SETTINGS_UI_URL:-${AUTH_PUBLIC_URL}/}
       KRATOS_ERROR_UI_URL: ${KRATOS_ERROR_UI_URL:-${AUTH_PUBLIC_URL}/}
+      # Kratos와 Hydra의 DSN을 만드는 값. 주소에 데이터베이스 이름이 없고 두 데이터베이스 이름이 다른지 검사한다
+      DATABASE_URL: ${DATABASE_URL:-}
+      DATABASE_OPTIONS: ${DATABASE_OPTIONS:-}
+      KRATOS_DATABASE: ${KRATOS_DATABASE:-kratos}
+      HYDRA_DATABASE: ${HYDRA_DATABASE:-hydra}
     volumes:
       - config:/config
   # docs:config:end
@@ -149,7 +154,8 @@ services:
     network_mode: service:envoy
     depends_on: [envoy]
     environment:
-      DSN: ${KRATOS_DSN:?KRATOS_DSN이 필요함}
+      # DATABASE_URL/데이터베이스 이름. DATABASE_OPTIONS가 있으면 ? 뒤에 붙인다
+      DSN: ${DATABASE_URL:?DATABASE_URL이 필요함}/${KRATOS_DATABASE:-kratos}${DATABASE_OPTIONS:+?${DATABASE_OPTIONS}}
     # 이미지가 VOLUME으로 선언한 경로. 익명 볼륨을 만들지 않도록 이미지의 디렉터리와 같은 소유자의 tmpfs로 연결한다
     tmpfs: ["/home/ory:uid=10000,gid=101", "/var/lib/sqlite:uid=10000,gid=101"]
     command: ["migrate", "sql", "-e", "--yes"]
@@ -168,7 +174,8 @@ services:
         condition: service_completed_successfully
         restart: true
     environment:
-      DSN: ${KRATOS_DSN:?KRATOS_DSN이 필요함}
+      # DATABASE_URL/데이터베이스 이름. DATABASE_OPTIONS가 있으면 ? 뒤에 붙인다
+      DSN: ${DATABASE_URL:?DATABASE_URL이 필요함}/${KRATOS_DATABASE:-kratos}${DATABASE_OPTIONS:+?${DATABASE_OPTIONS}}
       # Kratos가 생성하는 주소(ui.action 등)의 기준. Envoy가 /identity/ 하위 경로를 Kratos로 전달하므로 접두사를 포함한다
       SERVE_PUBLIC_BASE_URL: ${AUTH_PUBLIC_URL:?AUTH_PUBLIC_URL이 필요함}/identity/
       # 브라우저 플로우 완료 후 이동할 주소. 없으면 Kratos가 실행되지 않는다
@@ -201,7 +208,8 @@ services:
     network_mode: service:envoy
     depends_on: [envoy]
     environment:
-      DSN: ${HYDRA_DSN:?HYDRA_DSN이 필요함}
+      # DATABASE_URL/데이터베이스 이름. DATABASE_OPTIONS가 있으면 ? 뒤에 붙인다
+      DSN: ${DATABASE_URL:?DATABASE_URL이 필요함}/${HYDRA_DATABASE:-hydra}${DATABASE_OPTIONS:+?${DATABASE_OPTIONS}}
     command: ["migrate", "sql", "-e", "--yes"]
 
   hydra:
@@ -218,7 +226,8 @@ services:
         condition: service_completed_successfully
         restart: true
     environment:
-      DSN: ${HYDRA_DSN:?HYDRA_DSN이 필요함}
+      # DATABASE_URL/데이터베이스 이름. DATABASE_OPTIONS가 있으면 ? 뒤에 붙인다
+      DSN: ${DATABASE_URL:?DATABASE_URL이 필요함}/${HYDRA_DATABASE:-hydra}${DATABASE_OPTIONS:+?${DATABASE_OPTIONS}}
       # 외부에서 접속하는 Envoy의 루트 주소. http로 시작하면 Hydra가 실행되지 않는다
       URLS_SELF_ISSUER: ${AUTH_PUBLIC_URL:?AUTH_PUBLIC_URL이 필요함}/
       # 없으면 discovery와 JWKS 요청이 500으로 실패한다

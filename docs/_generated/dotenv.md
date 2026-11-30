@@ -5,8 +5,10 @@
 | `AUTH_LISTEN` | 예 | 없음 | Envoy가 요청을 받을 호스트 주소와 포트(예: 0.0.0.0:80). 외부에 여는 포트는 이것 하나뿐이다 |
 | `AUTH_PUBLIC_URL` | 예 | 없음 | 클라이언트가 접속하는 외부 주소. https로 시작해야 하며 끝에 슬래시를 붙이지 않는다(예: https://auth.example.com) |
 | `POLICY_IMAGE` | 예 | 없음 | policy 서비스 이미지(ko로 빌드한 이미지 이름) |
-| `KRATOS_DSN` | 예 | 없음 | Kratos 데이터베이스 DSN(예: postgres://user:password@host:5432/kratos?sslmode=require) |
-| `HYDRA_DSN` | 예 | 없음 | Hydra 데이터베이스 DSN(예: postgres://user:password@host:5432/hydra?sslmode=require) |
+| `DATABASE_URL` | 예 | 없음 | 데이터베이스 서버의 주소와 계정. 데이터베이스 이름과 ? 뒤의 옵션은 넣지 않는다(예: postgres://user:password@host:5432) |
+| `DATABASE_OPTIONS` | 아니요 | 없음 | 연결 옵션. ? 없이 쿼리 문자열로 적는다(예: sslmode=require). 비워 두면 붙이지 않는다 |
+| `KRATOS_DATABASE` | 아니요 | `kratos` | Kratos가 쓰는 데이터베이스 이름. HYDRA_DATABASE와 달라야 한다 |
+| `HYDRA_DATABASE` | 아니요 | `hydra` | Hydra가 쓰는 데이터베이스 이름. KRATOS_DATABASE와 달라야 한다 |
 | `KRATOS_SECRETS_DEFAULT` | 예 | 없음 | Kratos 기본 비밀 값(16자 이상) |
 | `KRATOS_SECRETS_COOKIE` | 예 | 없음 | Kratos 쿠키 서명용 비밀 값(16자 이상) |
 | `KRATOS_SECRETS_CIPHER` | 예 | 없음 | Kratos 암호화용 비밀 값(정확히 32자) |
