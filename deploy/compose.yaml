@@ -9,7 +9,7 @@
 # 외부에 여는 포트는 envoy의 포트 하나이고, AUTH_ADMIN_LISTEN을 설정하면 관리 리스너의 포트도 연다.
 services:
   # docs:config:start
-  # policy 이미지로 Envoy 설정(/config/envoy.json)과 Kratos 추가 설정(/config/kratos.json)을 생성한 뒤 종료한다.
+  # policy 이미지로 Envoy 설정(/config/envoy.json)과 Kratos, Hydra 추가 설정(/config/kratos.json, /config/hydra.json)을 생성한 뒤 종료한다.
   # 값 하나라도 사용할 수 없으면 파일을 쓰지 않고 종료 코드 1로 종료한다
   config:
     image: ${POLICY_IMAGE:?POLICY_IMAGE가 필요함}
@@ -202,7 +202,8 @@ services:
     volumes:
       - ./kratos:/etc/config/kratos:ro
       - config:/config:ro
-    # /config/kratos.json은 KRATOS_HOOK_URL을 설정했을 때 훅 목록을 담는다. 설정하지 않았으면 빈 객체다
+    # /config/kratos.json은 policy 서비스와 승인 서비스가 기대는 설정과 KRATOS_HOOK_URL을 설정했을 때의 훅을 담는다.
+    # kratos.yml 뒤에 읽어 kratos.yml의 같은 키를 바꾼다
     command: ["serve", "-c", "/etc/config/kratos/kratos.yml", "-c", "/config/kratos.json", "--watch-courier", "--sqa-opt-out"]
   # docs:kratos:end
 
@@ -252,10 +253,12 @@ services:
       TTL_REFRESH_TOKEN: ${REFRESH_TOKEN_TTL:-720h}
     volumes:
       - ./hydra:/etc/config/hydra:ro
-    command: ["serve", "all", "-c", "/etc/config/hydra/hydra.yml", "--sqa-opt-out"]
+      - config:/config:ro
+    # /config/hydra.json은 policy 서비스와 승인 서비스가 기대는 설정을 담는다. hydra.yml 뒤에 읽어 hydra.yml의 같은 키를 바꾼다
+    command: ["serve", "all", "-c", "/etc/config/hydra/hydra.yml", "-c", "/config/hydra.json", "--sqa-opt-out"]
 
   # docs:hydra:end
 
 volumes:
-  # config가 생성한 Envoy 설정과 Kratos 추가 설정
+  # config가 생성한 Envoy 설정과 Kratos, Hydra 추가 설정
   config:

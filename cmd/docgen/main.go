@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/onprem-hipster-timer/auth/internal/config/hydraconfig"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
@@ -68,6 +69,11 @@ func render(root fs.FS) (map[string][]byte, error) {
 		return nil, err
 	}
 	out["kratos-extra.md"] = []byte(header + extra)
+	hydra, err := hydraconfig.Render()
+	if err != nil {
+		return nil, err
+	}
+	out["hydra-extra.md"] = []byte(header + collapsed("Hydra 추가 설정(JSON)", nil, "json", string(hydra)))
 	out["checks-flow.md"] = []byte(header + checksFlow(policy.CheckSteps))
 	out["submit-fields.md"] = []byte(header + submitFields())
 	return out, nil

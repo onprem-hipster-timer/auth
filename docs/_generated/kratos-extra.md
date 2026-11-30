@@ -4,6 +4,24 @@
 
     ```json
     {
+      "feature_flags": {
+        "use_continue_with_transitions": true
+      },
+      "identity": {
+        "schemas": [
+          {
+            "id": "default",
+            "url": "file:///etc/config/kratos/identity.schema.json"
+          },
+          {
+            "id": "guest",
+            "url": "file:///etc/config/kratos/guest.schema.json"
+          }
+        ]
+      },
+      "oauth2_provider": {
+        "url": "http://127.0.0.1:4445"
+      },
       "selfservice": {
         "flows": {
           "login": {
@@ -31,6 +49,34 @@
                   },
                   {
                     "hook": "require_verified_address"
+                  }
+                ]
+              }
+            }
+          },
+          "recovery": {
+            "after": {
+              "hooks": [
+                {
+                  "hook": "revoke_active_sessions"
+                }
+              ]
+            },
+            "use": "code"
+          },
+          "registration": {
+            "after": {
+              "oidc": {
+                "hooks": [
+                  {
+                    "hook": "session"
+                  }
+                ]
+              },
+              "password": {
+                "hooks": [
+                  {
+                    "hook": "show_verification_ui"
                   }
                 ]
               }
@@ -111,7 +157,20 @@
                 ]
               }
             }
+          },
+          "verification": {
+            "use": "code"
           }
+        }
+      },
+      "serve": {
+        "admin": {
+          "host": "127.0.0.1",
+          "port": 4434
+        },
+        "public": {
+          "host": "127.0.0.1",
+          "port": 4433
         }
       }
     }

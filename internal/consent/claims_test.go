@@ -2,7 +2,6 @@ package consent_test
 
 import (
 	"encoding/json/v2"
-	"os"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -65,17 +64,5 @@ func TestClaims(t *testing.T) {
 			require.Contains(t, consent.ClaimNames, name)
 		}
 		require.Len(t, got, len(consent.ClaimNames))
-	})
-}
-
-func TestHydraAllowedTopLevelClaims(t *testing.T) {
-	t.Run("deploy/hydra/hydra.yml은 ClaimNames를 순서대로 액세스 토큰의 최상위 클레임으로 허용한다", func(t *testing.T) {
-		hydraYML, err := os.ReadFile("../../deploy/hydra/hydra.yml")
-		require.NoError(t, err)
-		want := "oauth2:\n  allowed_top_level_claims:\n"
-		for _, name := range consent.ClaimNames {
-			want += "    - " + name + "\n"
-		}
-		require.Contains(t, string(hydraYML), want)
 	})
 }

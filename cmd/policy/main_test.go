@@ -9,6 +9,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
+	"github.com/onprem-hipster-timer/auth/internal/config/hydraconfig"
+	"github.com/onprem-hipster-timer/auth/internal/config/kratosconfig"
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
 )
 
@@ -21,7 +23,7 @@ func clearConfigEnv(t *testing.T) {
 }
 
 func TestWriteConfig(t *testing.T) {
-	t.Run("환경 변수가 없으면 저장소의 deploy/envoy.json과 같은 envoy.json과 빈 객체의 kratos.json을 쓴다", func(t *testing.T) {
+	t.Run("환경 변수가 없으면 저장소의 deploy/envoy.json과 같은 envoy.json과 Kratos, Hydra 추가 설정을 쓴다", func(t *testing.T) {
 		clearConfigEnv(t)
 		dir := t.TempDir()
 		require.NoError(t, writeConfig(dir))
@@ -30,11 +32,17 @@ func TestWriteConfig(t *testing.T) {
 		got, err := os.ReadFile(dir + "/envoy.json")
 		require.NoError(t, err)
 		require.Equal(t, want, got, "envoy.json이 deploy/envoy.json과 다름")
-		kratos, err := os.ReadFile(dir + "/kratos.json")
+		wantKratos, err := kratosconfig.Render(kratosconfig.Hooks{})
 		require.NoError(t, err)
-		require.Equal(t, "{}\n", string(kratos))
+		wantHydra, err := hydraconfig.Render()
+		require.NoError(t, err)
+		for name, want := range map[string][]byte{"kratos.json": wantKratos, "hydra.json": wantHydra} {
+			got, err := os.ReadFile(dir + "/" + name)
+			require.NoError(t, err)
+			require.Equal(t, string(want), string(got), name)
+		}
 		entries, _ := os.ReadDir(dir)
-		require.Len(t, entries, 2)
+		require.Len(t, entries, 3)
 	})
 	t.Run("기존 파일이 있으면 내용을 바꾸고 권한은 0644다", func(t *testing.T) {
 		clearConfigEnv(t)
@@ -78,7 +86,7 @@ func TestWriteConfigServerSettings(t *testing.T) {
 			}
 			_, want := extproc.ServerFromEnv()
 			dir := t.TempDir()
-			for _, f := range []string{"envoy.json", "kratos.json"} {
+			for _, f := range []string{"envoy.json", "kratos.json", "hydra.json"} {
 				require.NoError(t, os.WriteFile(dir+"/"+f, []byte("old"), 0o644))
 			}
 			err := writeConfig(dir)
@@ -86,8 +94,8 @@ func TestWriteConfigServerSettings(t *testing.T) {
 			require.Error(t, want, "policy 서비스의 오류")
 			require.Equal(t, want.Error(), err.Error())
 			entries, _ := os.ReadDir(dir)
-			require.Len(t, entries, 2)
-			for _, f := range []string{"envoy.json", "kratos.json"} {
+			require.Len(t, entries, 3)
+			for _, f := range []string{"envoy.json", "kratos.json", "hydra.json"} {
 				got, err := os.ReadFile(dir + "/" + f)
 				require.NoError(t, err, f)
 				require.Equal(t, "old", string(got), f)

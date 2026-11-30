@@ -2,11 +2,8 @@ package consent_test
 
 import (
 	"io"
-	"net"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -156,14 +153,4 @@ func TestRefreshInactive(t *testing.T) {
 			require.Contains(t, resp.body, `"id":"identity_inactive"`)
 		})
 	}
-}
-
-func TestRefreshHookPath(t *testing.T) {
-	t.Run("deploy/hydra/hydra.yml은 승인 서비스의 RefreshHookPath를 리프레시 토큰 훅으로 호출한다", func(t *testing.T) {
-		hydraYML, err := os.ReadFile("../../deploy/hydra/hydra.yml")
-		require.NoError(t, err)
-		address := net.JoinHostPort(layout.ConsentHost, strconv.Itoa(layout.ConsentPort))
-		want := "\n  refresh_token_hook: http://" + address + layout.RefreshHookPath + "\n"
-		require.Contains(t, string(hydraYML), want)
-	})
 }

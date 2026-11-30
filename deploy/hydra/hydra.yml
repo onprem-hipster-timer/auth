@@ -1,32 +1,12 @@
-# Hydra 설정. issuer, 비밀 값, DSN은 deploy/compose.yaml이 환경 변수로 주입한다
+# Hydra 설정. issuer, 로그인·승인 화면 주소, 토큰 유효 시간, 비밀 값, DSN은 deploy/compose.yaml이 환경 변수로 주입한다.
+# 공개·관리 API의 주소와 포트, 액세스 토큰 형식(strategies.access_token), oauth2.allowed_top_level_claims,
+# oauth2.refresh_token_hook은 config가 만드는 /config/hydra.json(internal/config/hydraconfig)이 이 파일 뒤에 읽혀 정하므로 이 파일에서
+# 바꿔도 적용되지 않는다. 그 밖의 설정은 이 파일이나 hydra.env(hydra.env.example 참고)로 바꾼다
 serve:
-  # Envoy가 /identity/ 이외의 요청을 전달하는 공개 API(internal/config/layout의 HydraHost·HydraPort)
   public:
-    host: 127.0.0.1
-    port: 4444
     # /health/alive, /health/ready 요청은 요청 로그에 남기지 않는다(Envoy가 주기적으로 /health/ready를 검사한다)
     request_log:
       disable_for_health: true
-  # 관리 API. 같은 네트워크 네임스페이스 안에서만 접근할 수 있으며 Envoy는 이곳으로 전달하지 않는다
-  admin:
-    host: 127.0.0.1
-    port: 4445
-
-# 액세스 토큰을 JWT로 발급한다. 리소스 서버가 Hydra를 호출하지 않고 JWKS로 서명을 확인할 수 있다.
-# JWT는 만료 전에 취소할 수 없으므로 유효 시간(ttl.access_token)은 deploy/compose.yaml이 ACCESS_TOKEN_TTL로 주입한다
-strategies:
-  access_token: jwt
-
-# 승인 서비스가 승인 요청 수락의 session.access_token에 담는 클레임(internal/consent의 ClaimNames) 가운데 액세스 토큰의 최상위에 넣을 이름
-oauth2:
-  allowed_top_level_claims:
-    - schema_id
-    - email
-    - email_verified
-    - name
-  # 리프레시 토큰으로 토큰을 갱신할 때마다 승인 서비스(internal/config/layout의 ConsentHost·ConsentPort·RefreshHookPath)에 POST한다.
-  # 승인 서비스는 subject의 identity가 있으면 현재 클레임으로 답하고, 없으면 갱신을 거부한다
-  refresh_token_hook: http://127.0.0.1:9001/hooks/refresh-token
 
 # Hydra의 JWKS(/.well-known/jwks.json)에 공개 키를 게시하는 키 세트. hydra.openid.id-token은 ID 토큰을, hydra.jwt.access-token은
 # 액세스 토큰을 서명하는 키다

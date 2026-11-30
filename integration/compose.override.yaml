@@ -43,7 +43,7 @@ services:
     environment:
       DSN: memory
   hydra:
-    command: ["serve", "all", "-c", "/etc/config/hydra/hydra.yml", "--dev", "--sqa-opt-out"]
+    command: ["serve", "all", "-c", "/etc/config/hydra/hydra.yml", "-c", "/config/hydra.json", "--dev", "--sqa-opt-out"]
     environment:
       DSN: memory
 

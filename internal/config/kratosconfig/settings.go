@@ -1,0 +1,74 @@
+package kratosconfig
+
+import (
+	"net"
+	"strconv"
+	"strings"
+
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
+)
+
+// DefaultSchemaID는 회원 identity schema의 id다(deploy/kratos/kratos.yml의 identity.default_schema_id).
+const DefaultSchemaID = "default"
+
+// identity schema 파일. deploy/compose.yaml이 deploy/kratos를 Kratos 컨테이너의 /etc/config/kratos에 연결한다.
+const (
+	defaultSchemaURL = "file:///etc/config/kratos/identity.schema.json"
+	guestSchemaURL   = "file:///etc/config/kratos/guest.schema.json"
+)
+
+// settings는 policy 서비스와 승인 서비스가 기대는 Kratos 설정이다. 키는 점으로 구분한 Kratos 설정 키다.
+func settings(h Hooks) (map[string]any, error) {
+	hooks, err := hookLists(h)
+	if err != nil {
+		return nil, err
+	}
+	schemas := []map[string]any{{"id": DefaultSchemaID, urlKey: defaultSchemaURL}}
+	if h.SchemaID != "" {
+		// policy 서비스의 게스트 규칙과 훅은 이 id의 identity를 게스트로 본다(envvar.GuestSchemaID)
+		schemas = append(schemas, map[string]any{"id": h.SchemaID, urlKey: guestSchemaURL})
+	}
+	flat := map[string]any{
+		// Envoy와 policy 서비스가 부르는 공개 API, Envoy의 관리 경로와 승인 서비스가 부르는 관리 API
+		"serve.public.host": layout.KratosHost,
+		"serve.public.port": layout.KratosPort,
+		"serve.admin.host":  layout.KratosAdminHost,
+		"serve.admin.port":  layout.KratosAdminPort,
+		// 브라우저 로그인 플로우가 login_challenge로 시작되면 로그인 성공 뒤 Hydra의 로그인 요청을 수락한다
+		"oauth2_provider." + urlKey: "http://" + net.JoinHostPort(layout.HydraAdminHost, strconv.Itoa(layout.HydraAdminPort)),
+		"identity.schemas":          schemas,
+		// policy 서비스는 복구 코드로 만든 세션(code_recovery)의 비밀번호 변경만 넘기고, 이메일 인증 링크의 쿼리 문자열은 code만 넘긴다
+		"selfservice.flows.recovery.use":     "code",
+		"selfservice.flows.verification.use": "code",
+		// 가입은 세션을 발급하지 않고 이메일 인증 플로우를 응답에 담는다. 소셜 로그인 가입은 바로 세션을 발급한다
+		"selfservice.flows.registration.after.password.hooks": []map[string]any{{hookKey: "show_verification_ui"}},
+		"selfservice.flows.registration.after.oidc.hooks":     []map[string]any{{hookKey: "session"}},
+		// 계정을 복구하면 identity의 다른 세션을 모두 만료한다
+		"selfservice.flows.recovery.after.hooks": []map[string]any{revokeActiveSessions},
+		// API 플로우 계정 복구 응답의 continue_with에 세션 토큰과 설정 플로우를 담는다. 끄면 복구 코드 제출이 422로 실패한다
+		"feature_flags.use_continue_with_transitions": true,
+	}
+	for key, list := range hooks {
+		flat[key+".hooks"] = list
+	}
+	config := map[string]any{}
+	for key, value := range flat {
+		setPath(config, key, value)
+	}
+	return config, nil
+}
+
+// setPath는 config의 key(점으로 구분한 키) 자리에 value를 둔다. 중간 객체가 없으면 만든다.
+func setPath(config map[string]any, key string, value any) {
+	parts := strings.Split(key, ".")
+	node := config
+	for _, part := range parts[:len(parts)-1] {
+		next, ok := node[part].(map[string]any)
+		if !ok {
+			next = map[string]any{}
+			node[part] = next
+		}
+		node = next
+	}
+	node[parts[len(parts)-1]] = value
+}

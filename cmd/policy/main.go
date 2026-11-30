@@ -8,8 +8,8 @@
 // policy consent는 gRPC 서버 대신 승인 서비스(internal/consent)를 layout.ConsentHost:ConsentPort에서 실행한다. 읽는 환경 변수는
 // envvar.Consent다. 값을 사용할 수 없으면 종료 코드 1로 종료한다.
 //
-// policy config는 서버를 실행하지 않고 환경 변수로 읽은 Envoy 설정과 Kratos 추가 설정을 configDir/envoy.json,
-// configDir/kratos.json에 쓰고 종료한다. 쓰기 전에 envvar.Policy를 서버 시작과 같은 함수(extproc.ServerFromEnv)로 검사하고,
+// policy config는 서버를 실행하지 않고 환경 변수로 읽은 Envoy 설정과 Kratos, Hydra 추가 설정을 configDir/envoy.json,
+// configDir/kratos.json, configDir/hydra.json에 쓰고 종료한다. 쓰기 전에 envvar.Policy를 서버 시작과 같은 함수(extproc.ServerFromEnv)로 검사하고,
 // Kratos, Hydra가 읽는 값 중 실행되지 않는 값(checkServiceEnv)과 승인 서비스의 envvar.Consent도 검사한다. 값 하나라도 사용할 수 없으면 파일을 쓰지 않고
 // 종료 코드 1로 종료한다.
 package main
@@ -23,6 +23,7 @@ import (
 	"strconv"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig"
+	"github.com/onprem-hipster-timer/auth/internal/config/hydraconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/kratosconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 	"github.com/onprem-hipster-timer/auth/internal/consent"
@@ -59,7 +60,7 @@ func main() {
 // configDir는 policy config가 설정 파일을 쓰는 디렉터리다. deploy/compose.yaml이 Envoy와 공유하는 볼륨을 이 경로에 연결한다.
 const configDir = "/config"
 
-// writeConfig는 Envoy 설정을 dir/envoy.json에, Kratos 추가 설정을 dir/kratos.json에 쓴다. 모든 값을 검사한 뒤에 쓰고,
+// writeConfig는 Envoy 설정을 dir/envoy.json에, Kratos, Hydra 추가 설정을 dir/kratos.json, dir/hydra.json에 쓴다. 모든 값을 검사한 뒤에 쓰고,
 // 같은 디렉터리의 임시 파일에 쓴 뒤 이름을 바꿔 읽는 쪽이 쓰는 중인 파일을 읽지 않게 한다.
 func writeConfig(dir string) error {
 	if _, err := extproc.ServerFromEnv(); err != nil {
@@ -87,10 +88,19 @@ func writeConfig(dir string) error {
 	if err != nil {
 		return err
 	}
-	if err := writeFile(filepath.Join(dir, "envoy.json"), envoy); err != nil {
+	hydra, err := hydraconfig.Render()
+	if err != nil {
 		return err
 	}
-	return writeFile(filepath.Join(dir, "kratos.json"), kratos)
+	for _, f := range []struct {
+		name string
+		data []byte
+	}{{"envoy.json", envoy}, {"kratos.json", kratos}, {"hydra.json", hydra}} {
+		if err := writeFile(filepath.Join(dir, f.name), f.data); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // writeFile은 data를 path에 0644 권한으로 쓴다. 임시 파일에 쓴 뒤 이름을 바꾼다.

@@ -3,9 +3,7 @@ package kratosconfig_test
 import (
 	"encoding/base64"
 	"encoding/json"
-	"net"
 	"os"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -13,7 +11,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
-	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/kratosconfig"
 )
@@ -31,11 +28,16 @@ var hookEnv = map[string]string{
 }
 
 func TestFromEnv(t *testing.T) {
-	t.Run("훅 변수가 모두 비어 있으면 빈 Hooks를 반환한다", func(t *testing.T) {
+	t.Run("훅 변수가 모두 비어 있으면 게스트 schema id만 있는 Hooks를 반환한다", func(t *testing.T) {
 		setEnv(t, map[string]string{"KRATOS_GUEST_SCHEMA_ID": "guest"})
 		h, err := kratosconfig.FromEnv()
 		require.NoError(t, err)
-		require.Equal(t, kratosconfig.Hooks{}, h)
+		require.Equal(t, kratosconfig.Hooks{SchemaID: "guest"}, h)
+	})
+	t.Run("게스트 schema id가 회원 schema id와 같으면 오류를 반환한다", func(t *testing.T) {
+		setEnv(t, map[string]string{"KRATOS_GUEST_SCHEMA_ID": kratosconfig.DefaultSchemaID})
+		_, err := kratosconfig.FromEnv()
+		require.EqualError(t, err, "KRATOS_GUEST_SCHEMA_ID가 회원 identity schema id(default)와 같음")
 	})
 	t.Run("주소 끝의 슬래시를 제거하고 값을 읽는다", func(t *testing.T) {
 		setEnv(t, hookEnv)
@@ -85,20 +87,12 @@ func hookList(t *testing.T, config map[string]any, key string) []map[string]any 
 }
 
 func TestRender(t *testing.T) {
-	t.Run("훅이 없으면 빈 객체다", func(t *testing.T) {
-		out, err := kratosconfig.Render(kratosconfig.Hooks{})
-		require.NoError(t, err)
-		require.Equal(t, "{}\n", string(out))
-	})
-
 	out, err := kratosconfig.Render(kratosconfig.Hooks{URL: "http://app/hooks", Authorization: "Bearer hook-secret-1", SchemaID: "guest-schema"})
 	require.NoError(t, err)
 	var config map[string]any
 	require.NoError(t, json.Unmarshal(out, &config))
-	kratosYML, err := os.ReadFile("../../../deploy/kratos/kratos.yml")
-	require.NoError(t, err)
 	for key, path := range kratosconfig.HookPaths {
-		t.Run(key+"의 첫 훅은 "+path+"로 Authorization 헤더를 붙여 호출하는 web hook이고, 나머지 훅은 kratos.yml에 있는 훅이다", func(t *testing.T) {
+		t.Run(key+"의 첫 훅은 "+path+"로 Authorization 헤더를 붙여 호출하는 web hook이다", func(t *testing.T) {
 			list := hookList(t, config, key)
 			require.NotEmpty(t, list)
 			require.Equal(t, "web_hook", list[0]["hook"])
@@ -114,9 +108,6 @@ func TestRender(t *testing.T) {
 			require.NoError(t, err)
 			require.Contains(t, string(body), `!= "guest-schema" then error 'cancel'`)
 			require.Contains(t, string(body), "identity_id: ctx.identity.id")
-			for _, h := range list[1:] {
-				require.Contains(t, string(kratosYML), "- hook: "+h["hook"].(string)+"\n", "kratos.yml에 %s 훅이 없음", h["hook"])
-			}
 		})
 	}
 	t.Run("로그인 훅 다음에 require_verified_address, 비밀번호 변경 훅 다음에 revoke_active_sessions가 있다", func(t *testing.T) {
@@ -144,13 +135,4 @@ func TestComposeKratosVolumes(t *testing.T) {
 		assert.Contains(t, block, "\n    tmpfs: "+kratosImageVolumes+"\n", "Kratos 이미지 서비스가 %s를 tmpfs로 연결하지 않음", kratosImageVolumes)
 	}
 	require.Equal(t, 2, services, "Kratos 이미지 서비스 수")
-}
-
-func TestKratosOAuth2Provider(t *testing.T) {
-	t.Run("deploy/kratos/kratos.yml의 oauth2_provider.url은 Hydra 관리 API 주소다", func(t *testing.T) {
-		kratosYML, err := os.ReadFile("../../../deploy/kratos/kratos.yml")
-		require.NoError(t, err)
-		want := "\noauth2_provider:\n  url: http://" + net.JoinHostPort(layout.HydraAdminHost, strconv.Itoa(layout.HydraAdminPort)) + "\n"
-		require.Contains(t, string(kratosYML), want)
-	})
 }

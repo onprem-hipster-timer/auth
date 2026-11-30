@@ -1,0 +1,30 @@
+<!-- go run ./cmd/docgen docs/_generated 가 만든다. 손으로 고치지 않는다 -->
+
+??? note "Hydra 추가 설정(JSON)"
+
+    ```json
+    {
+      "oauth2": {
+        "allowed_top_level_claims": [
+          "schema_id",
+          "email",
+          "email_verified",
+          "name"
+        ],
+        "refresh_token_hook": "http://127.0.0.1:9001/hooks/refresh-token"
+      },
+      "serve": {
+        "admin": {
+          "host": "127.0.0.1",
+          "port": 4445
+        },
+        "public": {
+          "host": "127.0.0.1",
+          "port": 4444
+        }
+      },
+      "strategies": {
+        "access_token": "jwt"
+      }
+    }
+    ```
