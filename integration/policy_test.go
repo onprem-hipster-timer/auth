@@ -18,6 +18,7 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
+	"github.com/onprem-hipster-timer/auth/internal/ratelimit"
 	"github.com/onprem-hipster-timer/auth/internal/whoami"
 )
 
@@ -217,7 +218,7 @@ func startPolicy(t *testing.T) *policyEnv {
 	env.turnstile = turnstile
 	env.policy = &policy.Server{
 		Courier:        env.mail,
-		Limiter:        policy.NewSubmitLimiter(policy.NewMemoryLimitStore(), policy.DefaultLimits),
+		Limiter:        policy.NewSubmitLimiter(ratelimit.NewMemoryStore(), policy.DefaultLimits),
 		Sessions:       whoami.New("http://127.0.0.1:" + strconv.Itoa(layout.KratosPort)),
 		AccessLog:      env.access,
 		Guest:          &policy.Guest{SchemaID: "guest", Turnstile: policy.NewTurnstile(verifyURL, "integration-secret")},

@@ -22,6 +22,7 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/layout"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
+	"github.com/onprem-hipster-timer/auth/internal/ratelimit"
 )
 
 // hydraClients는 Hydra 관리 API의 OAuth 2.0 클라이언트 주소다.
@@ -95,7 +96,7 @@ func verifyRS256(token string, keys []map[string]any, out any) error {
 // startHydraPolicy는 규칙을 켜지 않은 policy 서비스를 띄우고 그 gRPC 서버를 반환한다. 테스트가 끝나면 멈춘다.
 func startHydraPolicy(t *testing.T) *grpc.Server {
 	t.Helper()
-	policyServer := policy.NewGRPCServer(&policy.Server{Courier: &policy.MailSubmitHook{}, Limiter: policy.NewSubmitLimiter(policy.NewMemoryLimitStore(), policy.DefaultLimits)})
+	policyServer := policy.NewGRPCServer(&policy.Server{Courier: &policy.MailSubmitHook{}, Limiter: policy.NewSubmitLimiter(ratelimit.NewMemoryStore(), policy.DefaultLimits)})
 	policyListener := listen(t, layout.PolicyPort)
 	go func() { _ = policyServer.Serve(policyListener) }()
 	t.Cleanup(policyServer.Stop)

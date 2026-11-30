@@ -13,7 +13,20 @@ import (
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 
 	"github.com/onprem-hipster-timer/auth/internal/policy"
+	"github.com/onprem-hipster-timer/auth/internal/ratelimit"
 )
+
+// clock은 테스트가 옮기는 시계다.
+type clock struct{ t time.Time }
+
+func (c *clock) now() time.Time { return c.t }
+
+// newTestStore는 시계를 c로 둔 MemoryStore다.
+func newTestStore() (*ratelimit.MemoryStore, *clock) {
+	c := &clock{t: time.Date(2026, 11, 29, 0, 0, 0, 0, time.UTC)}
+	s := ratelimit.NewMemoryStore(ratelimit.WithClock(c.now))
+	return s, c
+}
 
 // newTestLimiter는 newTestStore로 세는 SubmitLimiter다.
 func newTestLimiter() (*policy.SubmitLimiter, *clock) {
@@ -190,7 +203,7 @@ func TestProcessLimitBodyAndWindow(t *testing.T) {
 	})
 }
 
-// failingStore는 fails가 참인 키에 오류를 돌려주고, 아니면 받는 LimitStore다.
+// failingStore는 fails가 참인 키에 오류를 돌려주고, 아니면 받는 Counter다.
 type failingStore struct {
 	fails func(key string) bool
 	calls int

@@ -87,14 +87,20 @@ func clientIP(headers *corev3.HeaderMap, attributes map[string]*structpb.Struct,
 	return address
 }
 
-// SubmitLimiter는 키마다 지난 limits.Window 안에 받은 제출을 LimitStore로 세어 허용 횟수만큼 받는다.
+// Counter는 요청 한도가 제출을 세는 곳이다(internal/ratelimit). Record는 key로 제출 하나를 세어, 지난 window 안에 받은 제출이
+// limit번보다 적으면 받고(allowed가 true), 아니면 거절한다. retryAfter는 다시 받을 때까지 남은 초다.
+type Counter interface {
+	Record(ctx context.Context, key string, limit int, window time.Duration) (allowed bool, retryAfter int, err error)
+}
+
+// SubmitLimiter는 키마다 지난 limits.Window 안에 받은 제출을 Counter로 세어 허용 횟수만큼 받는다.
 type SubmitLimiter struct {
-	store  LimitStore
+	store  Counter
 	limits Limits
 }
 
 // NewSubmitLimiter는 store로 limits만큼 세는 SubmitLimiter다.
-func NewSubmitLimiter(store LimitStore, limits Limits) *SubmitLimiter {
+func NewSubmitLimiter(store Counter, limits Limits) *SubmitLimiter {
 	return &SubmitLimiter{store: store, limits: limits}
 }
 

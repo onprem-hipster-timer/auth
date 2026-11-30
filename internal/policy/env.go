@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/onprem-hipster-timer/auth/internal/envvar"
+	"github.com/onprem-hipster-timer/auth/internal/ratelimit"
 )
 
 // ServerFromEnv는 policy 서비스 환경 변수(envvar.Policy)로 만든 Server다. Sessions는 설정하지 않는다. 값을 사용할 수 없으면 이유를
@@ -19,7 +20,7 @@ func ServerFromEnv() (*Server, error) {
 		if err != nil {
 			return nil, fmt.Errorf("요청 제한 설정을 읽을 수 없음: %w", err)
 		}
-		s.Limiter = NewSubmitLimiter(NewMemoryLimitStore(), limits)
+		s.Limiter = NewSubmitLimiter(ratelimit.NewMemoryStore(), limits)
 	}
 	guest, err := envFlag(envvar.GuestEnabled)
 	if err != nil {

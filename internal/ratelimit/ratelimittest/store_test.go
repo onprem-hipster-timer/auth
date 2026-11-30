@@ -1,11 +1,17 @@
-package policytest
+package ratelimittest
 
 import (
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/onprem-hipster-timer/auth/internal/policy"
+	"github.com/onprem-hipster-timer/auth/internal/ratelimit"
+)
+
+// 테스트가 세는 한도와 창 길이.
+const (
+	testLimit  = 60
+	testWindow = 60 * time.Second
 )
 
 // clock은 테스트가 옮기는 시계다.
@@ -13,17 +19,17 @@ type clock struct{ t time.Time }
 
 func (c *clock) now() time.Time { return c.t }
 
-// newTestStore는 시계를 c로 둔 MemoryLimitStore다.
-func newTestStore() (*policy.MemoryLimitStore, *clock) {
+// newTestStore는 시계를 c로 둔 MemoryStore다.
+func newTestStore() (*ratelimit.MemoryStore, *clock) {
 	c := &clock{t: time.Date(2026, 11, 29, 0, 0, 0, 0, time.UTC)}
-	s := policy.NewMemoryLimitStore(policy.WithClock(c.now))
+	s := ratelimit.NewMemoryStore(ratelimit.WithClock(c.now))
 	return s, c
 }
 
-// record는 s로 키 k를 SubmitLimit과 SubmitWindow로 한 번 센다.
-func record(t *testing.T, s policy.LimitStore) (allowed bool, retryAfter int) {
+// record는 s로 키 k를 testLimit과 testWindow로 한 번 센다.
+func record(t *testing.T, s ratelimit.Store) (allowed bool, retryAfter int) {
 	t.Helper()
-	allowed, retryAfter, err := s.Record(t.Context(), "k", policy.DefaultLimits.PerIP, policy.DefaultLimits.Window)
+	allowed, retryAfter, err := s.Record(t.Context(), "k", testLimit, testWindow)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +37,7 @@ func record(t *testing.T, s policy.LimitStore) (allowed bool, retryAfter int) {
 }
 
 // recordTimes는 키 k로 n번 세고 받은 수를 돌려준다.
-func recordTimes(t *testing.T, s policy.LimitStore, n int) int {
+func recordTimes(t *testing.T, s ratelimit.Store, n int) int {
 	t.Helper()
 	allowed := 0
 	for range n {
@@ -42,7 +48,7 @@ func recordTimes(t *testing.T, s policy.LimitStore, n int) int {
 	return allowed
 }
 
-func TestMemoryLimitStoreLimit(t *testing.T) {
+func TestMemoryStoreLimit(t *testing.T) {
 	t.Run("같은 키로 60번까지 받고 61번째는 61초 뒤에 다시 하라며 거절한다", func(t *testing.T) {
 		s, _ := newTestStore()
 		if n := recordTimes(t, s, 60); n != 60 {
@@ -68,16 +74,16 @@ func TestMemoryLimitStoreLimit(t *testing.T) {
 	})
 }
 
-func TestMemoryLimitStoreWindow(t *testing.T) {
+func TestMemoryStoreWindow(t *testing.T) {
 	t.Run("가장 오래된 제출에서 59.999초가 지나면 거절하고 1초 뒤에 다시 하라고 하며, 60초가 지나면 받는다", func(t *testing.T) {
 		s, c := newTestStore()
 		start := c.t
 		recordTimes(t, s, 60)
-		c.t = start.Add(policy.DefaultLimits.Window - time.Millisecond)
+		c.t = start.Add(testWindow - time.Millisecond)
 		if ok, reset := record(t, s); ok || reset != 1 {
 			t.Fatalf("59.999초: %v, %d", ok, reset)
 		}
-		c.t = start.Add(policy.DefaultLimits.Window)
+		c.t = start.Add(testWindow)
 		if n := recordTimes(t, s, 61); n != 60 {
 			t.Fatalf("60초 뒤 받은 수 %d", n)
 		}
@@ -90,7 +96,7 @@ func TestMemoryLimitStoreWindow(t *testing.T) {
 		if n := recordTimes(t, s, 60); n != 0 {
 			t.Fatalf("30초 뒤 받은 수 %d", n)
 		}
-		c.t = start.Add(policy.DefaultLimits.Window)
+		c.t = start.Add(testWindow)
 		if n := recordTimes(t, s, 60); n != 60 {
 			t.Fatalf("60초 뒤 받은 수 %d", n)
 		}
@@ -101,28 +107,28 @@ func TestMemoryLimitStoreWindow(t *testing.T) {
 		recordTimes(t, s, 30)
 		c.t = start.Add(30 * time.Second)
 		recordTimes(t, s, 30)
-		c.t = start.Add(policy.DefaultLimits.Window)
+		c.t = start.Add(testWindow)
 		if n := recordTimes(t, s, 31); n != 30 {
 			t.Fatalf("받은 수 %d", n)
 		}
 	})
 }
 
-func TestMemoryLimitStoreContract(t *testing.T) {
-	testLimitStoreContract(t, func(*testing.T) (policy.LimitStore, func(time.Duration)) {
+func TestMemoryStoreContract(t *testing.T) {
+	testStoreContract(t, func(*testing.T) (ratelimit.Store, func(time.Duration)) {
 		s, c := newTestStore()
 		return s, func(d time.Duration) { c.t = c.t.Add(d) }
 	})
 }
 
-// contractWindow는 testLimitStoreContract가 쓰는 창 길이다.
+// contractWindow는 testStoreContract가 쓰는 창 길이다.
 const contractWindow = 2 * time.Second
 
-// testLimitStoreContract는 newStore가 만든 LimitStore가 LimitStore.Record의 약속을 지키는지 본다. newStore는 비어 있는
-// 저장소와, 저장소가 보는 시각을 d만큼 옮기는 함수를 돌려준다. LimitStore 구현마다 이 함수로 테스트를 하나 둔다.
-func testLimitStoreContract(t *testing.T, newStore func(t *testing.T) (policy.LimitStore, func(d time.Duration))) {
+// testStoreContract는 newStore가 만든 Store가 Store.Record의 약속을 지키는지 본다. newStore는 비어 있는
+// 저장소와, 저장소가 보는 시각을 d만큼 옮기는 함수를 돌려준다. Store 구현마다 이 함수로 테스트를 하나 둔다.
+func testStoreContract(t *testing.T, newStore func(t *testing.T) (ratelimit.Store, func(d time.Duration))) {
 	t.Helper()
-	hit := func(t *testing.T, s policy.LimitStore, key string, limit int) (bool, int) {
+	hit := func(t *testing.T, s ratelimit.Store, key string, limit int) (bool, int) {
 		t.Helper()
 		allowed, retryAfter, err := s.Record(t.Context(), key, limit, contractWindow)
 		if err != nil {
@@ -175,7 +181,7 @@ func testLimitStoreContract(t *testing.T, newStore func(t *testing.T) (policy.Li
 }
 
 // assertConcurrentLimit은 goroutine n개가 같은 키로 한 번씩 함께 셀 때 limit번만 받는지 본다.
-func assertConcurrentLimit(t *testing.T, s policy.LimitStore, n, limit int) {
+func assertConcurrentLimit(t *testing.T, s ratelimit.Store, n, limit int) {
 	t.Helper()
 	var (
 		wg       sync.WaitGroup

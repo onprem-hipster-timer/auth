@@ -59,6 +59,11 @@ type siteverifyRequest struct {
 
 const testSecret = "test-secret"
 
+// clock은 테스트가 옮기는 시계다.
+type clock struct{ t time.Time }
+
+func (c *clock) now() time.Time { return c.t }
+
 // newTurnstile은 sv를 siteverify로 쓰는 Turnstile이다.
 func newTurnstile(t *testing.T, sv *siteverify, secret string) *Turnstile {
 	t.Helper()
