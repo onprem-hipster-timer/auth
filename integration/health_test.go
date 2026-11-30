@@ -53,12 +53,12 @@ func TestEnvoyWithPolicyHealth(t *testing.T) {
 		}
 	})
 
-	t.Run("쿼리 문자열이 붙은 /healthz는 policy 서비스를 거쳐 Hydra로 전달한다", func(t *testing.T) {
+	t.Run("쿼리 문자열이 붙은 /healthz는 policy 서비스를 거치지 않고 Hydra로 전달한다", func(t *testing.T) {
 		before := env.processStreams.Load()
 		resp := do(t, "GET", layout.HealthPath+"?x=1", "", "")
 		got := env.hydra.take()
 		if resp.status != 200 || resp.body != `{"upstream":true}` || len(got) != 1 || got[0].uri != layout.HealthPath+"?x=1" ||
-			env.processStreams.Load()-before != 1 {
+			env.processStreams.Load() != before {
 			t.Fatalf("응답 %d %s, Hydra가 받은 요청 %+v", resp.status, resp.body, got)
 		}
 	})

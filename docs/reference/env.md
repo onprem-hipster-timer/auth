@@ -15,4 +15,4 @@
 {% include-markdown "../_generated/env.md" %}
 
 !!! warning "잘못된 값과 실행 실패"
-    표에서 "실행되지 않는다"고 표시한 값이 잘못되어 있으면 `config`나 policy 서비스가 원인을 한 줄 출력하고 종료 코드 1로 종료합니다. policy 서비스만 종료된 경우 Envoy는 모든 요청에 500으로 응답합니다.
+    표에서 "실행되지 않는다"고 표시한 값이 잘못되어 있으면 `config`나 policy 서비스가 원인을 한 줄 출력하고 종료 코드 1로 종료합니다. policy 서비스만 종료된 경우 Envoy는 Kratos로 가는 요청에 500으로 응답합니다.

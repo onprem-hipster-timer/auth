@@ -94,6 +94,12 @@
                             "route": {
                               "cluster": "consent",
                               "timeout": "15s"
+                            },
+                            "typedPerFilterConfig": {
+                              "envoy.filters.http.ext_proc": {
+                                "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExtProcPerRoute",
+                                "disabled": true
+                              }
                             }
                           },
                           {
@@ -103,6 +109,12 @@
                             "route": {
                               "cluster": "consent",
                               "timeout": "15s"
+                            },
+                            "typedPerFilterConfig": {
+                              "envoy.filters.http.ext_proc": {
+                                "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExtProcPerRoute",
+                                "disabled": true
+                              }
                             }
                           },
                           {
@@ -115,6 +127,10 @@
                             "typedPerFilterConfig": {
                               "envoy.filters.http.buffer": {
                                 "@type": "type.googleapis.com/envoy.extensions.filters.http.buffer.v3.BufferPerRoute",
+                                "disabled": true
+                              },
+                              "envoy.filters.http.ext_proc": {
+                                "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExtProcPerRoute",
                                 "disabled": true
                               }
                             }

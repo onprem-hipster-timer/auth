@@ -93,4 +93,14 @@ func TestEnvoyWithPolicyStopped(t *testing.T) {
 			t.Fatalf("응답 %d, Kratos가 받은 요청: %+v", resp.status, got)
 		}
 	})
+	t.Run("policy 서비스가 멈춰도 Hydra와 승인 서비스로 가는 요청은 전달한다", func(t *testing.T) {
+		env.policyServer.Stop()
+		token := do(t, "POST", "/oauth2/token", "application/x-www-form-urlencoded", "grant_type=x")
+		consent := do(t, "GET", "/consent?consent_challenge=c", "", "")
+		atHydra, atConsent := env.hydra.take(), env.consent.take()
+		if token.status != 200 || consent.status != 200 || len(atHydra) != 1 || atHydra[0].uri != "/oauth2/token" ||
+			len(atConsent) != 1 || atConsent[0].uri != "/consent?consent_challenge=c" {
+			t.Fatalf("응답 %d, %d, Hydra가 받은 요청: %+v, 승인 서비스가 받은 요청: %+v", token.status, consent.status, atHydra, atConsent)
+		}
+	})
 }

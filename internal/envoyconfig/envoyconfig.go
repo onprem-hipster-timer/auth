@@ -3,8 +3,9 @@
 //
 // 0.0.0.0:8080에서 받아 layout.IdentityPrefix로 시작하는 경로는 접두사를 제거한 경로로 Kratos에, layout.ToConsent인 경로는
 // 경로 그대로 승인 서비스에, 그 밖은 경로 그대로 Hydra로 전달한다. layout.AdminPrefix 하위 요청(대소문자 구분 없음)은 Kratos
-// 공개 API로 전달하지 않고 404로 응답한다(토큰을 확인하는 관리 경로를 설정하면 그 경로의 요청은 제외). 모든 요청은 전달하기 전에
-// ext_proc로 policy 서비스를 호출하고, policy 서비스에 연결할 수 없으면 전달하지 않는다.
+// 공개 API로 전달하지 않고 404로 응답한다(토큰을 확인하는 관리 경로를 설정하면 그 경로의 요청은 제외). Kratos로 가는 요청은
+// 전달하기 전에 ext_proc로 policy 서비스를 호출하고, policy 서비스에 연결할 수 없으면 전달하지 않는다. Hydra와 승인 서비스로
+// 가는 요청은 policy 서비스를 호출하지 않는다.
 // policy 서비스에는 source.address(X-Forwarded-For가 없으면 클라이언트가 연결한 주소)도 보낸다. router는 x-envoy-* 헤더를
 // 추가하지 않는다.
 //
@@ -160,9 +161,10 @@ func httpListener(name string, address *corev3.Address, manager *hcmv3.HttpConne
 
 func routes(s Settings) *routev3.RouteConfiguration {
 	hydra := route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: "/"}}, hydraName)
-	// Hydra로 가는 요청은 본문을 모으지 않고 그대로 흘려 넘긴다
+	// Hydra로 가는 요청은 policy 서비스를 거치지 않고 본문을 모으지 않은 채 그대로 흘려 넘긴다
 	hydra.TypedPerFilterConfig = map[string]*anypb.Any{
-		bufferFilter: mustAny(&bufferv3.BufferPerRoute{Override: &bufferv3.BufferPerRoute_Disabled{Disabled: true}}),
+		extProcFilter: extProcDisabled(),
+		bufferFilter:  mustAny(&bufferv3.BufferPerRoute{Override: &bufferv3.BufferPerRoute_Disabled{Disabled: true}}),
 	}
 	list := append([]*routev3.Route{settingsSubmitRoute(), kratosRoute()}, append(consentRoutes(), hydra)...)
 	// layout.AdminPrefix 하위 요청은 Kratos 공개 API로 전달하지 않는다
@@ -235,6 +237,7 @@ func settingsSubmitRoute() *routev3.Route {
 }
 
 // consentRoutes는 layout.ConsentPath(정확히 같은 경로)와 그 하위 경로를 경로 그대로 승인 서비스로 전달하는 경로다(대소문자 구분).
+// policy 서비스를 거치지 않는다.
 func consentRoutes() []*routev3.Route {
 	exact := route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Path{Path: layout.ConsentPath}}, consentName)
 	below := route(
@@ -242,6 +245,7 @@ func consentRoutes() []*routev3.Route {
 	)
 	for _, r := range []*routev3.Route{exact, below} {
 		r.GetRoute().Timeout = durationpb.New(layout.ConsentResponseTimeout)
+		r.TypedPerFilterConfig = map[string]*anypb.Any{extProcFilter: extProcDisabled()}
 	}
 	return []*routev3.Route{exact, below}
 }

@@ -6,7 +6,7 @@ auth는 프로세스 다섯 개로 구성됩니다. 다섯 프로세스는 네�
 
 | 컨테이너 | 이미지 | 역할 |
 | --- | --- | --- |
-| Envoy | 공식 이미지 `envoyproxy/envoy` | 모든 요청을 받아 policy 서비스의 검사를 거친 뒤 Kratos, Hydra, 승인 서비스로 전달합니다 |
+| Envoy | 공식 이미지 `envoyproxy/envoy` | 모든 요청을 받아 Kratos, Hydra, 승인 서비스로 전달합니다. Kratos로 가는 요청은 policy 서비스의 검사를 거칩니다 |
 | policy 서비스 | 이 저장소의 `cmd/policy`를 ko로 빌드한 이미지 | Envoy의 ext_proc 호출을 받아 Kratos로 가는 요청을 검사합니다 |
 | 승인 서비스 | policy 서비스와 같은 이미지(`consent` 명령) | Hydra의 승인 요청을 처리합니다([클라이언트 승인](../features/consent.md)) |
 | Kratos | `oryd/kratos` | 회원 가입, 로그인, 이메일 인증, 계정 복구, 설정 변경, 세션을 처리합니다 |
@@ -68,7 +68,7 @@ Envoy는 경로를 정규화한 다음 `/identity/`로 시작하는지 확인합
 
 ## 요청 처리 흐름
 
-Envoy는 모든 요청을 전달하기 전에 policy 서비스를 호출합니다. policy 서비스는 Hydra와 승인 서비스로 가는 요청은 검사하지 않고 통과시킵니다. Kratos 셀프서비스 플로우의 제출 요청은 다음과 같이 처리됩니다.
+Envoy는 Kratos로 가는 요청을 전달하기 전에 policy 서비스를 호출합니다. Hydra와 승인 서비스로 가는 요청은 policy 서비스를 거치지 않습니다. Kratos 셀프서비스 플로우의 제출 요청은 다음과 같이 처리됩니다.
 
 ```mermaid
 sequenceDiagram
@@ -111,12 +111,12 @@ Envoy는 Kratos 응답을 `Set-Cookie`를 포함해 그대로 반환합니다. �
 
 ### Hydra 요청
 
-Hydra로 가는 요청은 헤더를 제거하지 않으며, 본문을 버퍼링하지 않고 스트리밍으로 전달합니다. Kratos 요청에 적용되는 본문 크기 제한도 적용되지 않습니다.
+Hydra로 가는 요청은 policy 서비스를 거치지 않고 헤더를 제거하지 않으며, 본문을 버퍼링하지 않고 스트리밍으로 전달합니다. Kratos 요청에 적용되는 본문 크기 제한도 적용되지 않습니다.
 
 ### policy 서비스 장애
 
-!!! danger "policy 서비스 중단 시 전체 요청 실패"
-    Envoy는 policy 서비스에 연결할 수 없으면 요청을 전달하지 않고 500으로 응답합니다. Hydra로 가는 요청도 동일합니다. `/healthz`는 503으로 응답합니다.
+!!! danger "policy 서비스 중단 시 Kratos 요청 실패"
+    Envoy는 policy 서비스에 연결할 수 없으면 Kratos로 가는 요청을 전달하지 않고 500으로 응답합니다. Hydra와 승인 서비스로 가는 요청은 그대로 전달합니다. `/healthz`는 503으로 응답합니다.
 
 ## 상태 확인
 
