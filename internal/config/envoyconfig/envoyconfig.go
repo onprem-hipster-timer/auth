@@ -10,8 +10,7 @@
 // 정하고(use_remote_address, xff_num_trusted_hops), 그 밖의 헤더 처리는 Envoy의 기본 동작을 따른다: 요청을 외부 요청으로 보고
 // X-Request-Id를 새 값으로 바꾸고, 받은 x-envoy-* 헤더를 지우고, X-Forwarded-For 끝에 연결한 쪽 주소를 덧붙인다.
 // X-Forwarded-Proto는 TrustedProxyHops가 0이면 Envoy가 받은 연결의 스킴(http)으로 바꾸고, 0보다 크면 받은 값을 둔다(없으면
-// 연결의 스킴). router는 x-envoy-* 헤더를 추가하지 않는다. 모든 요청에서 layout.ClientAddressHeaders를 제거하고
-// layout.ClientAddressHeader에 클라이언트 주소를 넣는다.
+// 연결의 스킴). router는 x-envoy-* 헤더를 추가하지 않는다. 그 밖의 클라이언트 주소 헤더는 받은 그대로 전달한다.
 //
 // Kratos로 가는 요청은 Host를 Kratos 주소로 바꾸고, 설정 변경의 GET 이외 요청은 layout.SettingsSubmitRemovedHeaders를
 // 제거한다. 연결은 3초, 응답은 15초까지 기다린다.

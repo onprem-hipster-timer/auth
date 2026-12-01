@@ -190,23 +190,6 @@
                               }
                             }
                           }
-                        ],
-                        "requestHeadersToAdd": [
-                          {
-                            "header": {
-                              "key": "true-client-ip",
-                              "value": "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"
-                            },
-                            "appendAction": "OVERWRITE_IF_EXISTS_OR_ADD"
-                          }
-                        ],
-                        "requestHeadersToRemove": [
-                          "x-forwarded-for",
-                          "true-client-ip",
-                          "x-real-ip",
-                          "cf-connecting-ip",
-                          "cf-ipcity",
-                          "cf-ipcountry"
                         ]
                       }
                     ]

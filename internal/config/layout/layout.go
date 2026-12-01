@@ -109,16 +109,6 @@ const (
 // X-Session-Token이나 Cookie의 세션으로만 처리된다).
 var SettingsSubmitRemovedHeaders = []string{"authorization"}
 
-// ClientAddressHeaders는 Envoy가 공개 리스너의 모든 요청에서 제거하는 클라이언트 주소·위치 헤더다. Kratos와 Hydra는 이 헤더로
-// 클라이언트 주소와 위치를 정한다. 제거한 뒤 ClientAddressHeader에 Envoy가 정한 클라이언트 주소를 넣는다.
-var ClientAddressHeaders = []string{
-	"x-forwarded-for", "true-client-ip", "x-real-ip", "cf-connecting-ip", "cf-ipcity", "cf-ipcountry",
-}
-
-// ClientAddressHeader는 Envoy가 정한 클라이언트 주소를 담아 Kratos와 Hydra로 보내는 헤더다. 두 서비스가 클라이언트 주소 헤더 중
-// 가장 먼저 읽는다.
-const ClientAddressHeader = "true-client-ip"
-
 // MessageTimeout은 Envoy가 policy 서비스의 한 메시지 답을 기다리는 시간이다. policy 서비스가 한 메시지에 답하기까지 걸리는 가장 긴 시간보다 길게 둔다:
 // 게스트 세션의 설정 제출은 whoami(연결 3초 + 응답 15초) 다음에 Turnstile 확인(연결 3초 + 응답 5초)을 한다.
 // 응답 단계의 메일 제출 훅 요청은 최대 10초다.

@@ -1,5 +1,5 @@
 // Package route는 공개 리스너의 경로다. 요청을 Kratos, Hydra, 승인 서비스 중 어디로 보낼지, 경로마다 어느 필터를 거칠지,
-// 전달하기 전에 어떤 헤더를 지우고 넣을지 정한다.
+// 전달하기 전에 어떤 헤더를 지울지 정한다.
 package route
 
 import (
@@ -10,7 +10,6 @@ import (
 	"strconv"
 	"strings"
 
-	corev3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	routev3 "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
 	matcherv3 "github.com/envoyproxy/go-control-plane/envoy/type/matcher/v3"
 	"google.golang.org/protobuf/types/known/anypb"
@@ -49,14 +48,9 @@ func PublicHost(o Options, admin []*routev3.Route) *routev3.VirtualHost {
 		Domains: []string{"*"},
 		Routes:  list,
 	}
-	host.RequestHeadersToRemove = slices.Clone(layout.ClientAddressHeaders)
 	if o.OriginHeader != "" {
-		host.RequestHeadersToRemove = append(host.RequestHeadersToRemove, o.OriginHeader)
+		host.RequestHeadersToRemove = []string{o.OriginHeader}
 	}
-	host.RequestHeadersToAdd = []*corev3.HeaderValueOption{{
-		Header:       &corev3.HeaderValue{Key: layout.ClientAddressHeader, Value: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"},
-		AppendAction: corev3.HeaderValueOption_OVERWRITE_IF_EXISTS_OR_ADD,
-	}}
 	if len(o.CORSOrigins) > 0 {
 		host.TypedPerFilterConfig = map[string]*anypb.Any{httpfilter.CORSName: httpfilter.CORSPolicy(o.CORSOrigins)}
 	}

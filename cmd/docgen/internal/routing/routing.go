@@ -65,13 +65,6 @@ func Headers() [][]string {
 	for _, name := range layout.SettingsSubmitRemovedHeaders {
 		rows = append(rows, []string{code(name), "제거", "Kratos로 가는 설정 변경의 GET 이외 요청"})
 	}
-	for _, name := range layout.ClientAddressHeaders {
-		action := "제거"
-		if name == layout.ClientAddressHeader {
-			action = "받은 값을 지우고 Envoy가 정한 클라이언트 주소(포트 없이)를 넣음"
-		}
-		rows = append(rows, []string{code(name), action, "공개 리스너의 모든 요청"})
-	}
 	return rows
 }
 

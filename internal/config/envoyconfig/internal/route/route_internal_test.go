@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"testing"
 
-	corev3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	routev3 "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
@@ -13,22 +12,17 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
-func TestPublicHostClientAddressHeaders(t *testing.T) {
-	for name, o := range map[string]Options{"기본 값": {}, "출처 확인 헤더를 정한 값": {OriginHeader: "x-origin-verify"}} {
-		t.Run(name+"은 모든 경로에서 클라이언트 주소 헤더를 지우고 true-client-ip를 Envoy가 정한 주소로 바꾼다", func(t *testing.T) {
-			host := PublicHost(o, nil)
-			require.Subset(t, host.GetRequestHeadersToRemove(), layout.ClientAddressHeaders)
-			require.Contains(t, layout.ClientAddressHeaders, layout.ClientAddressHeader)
-			add := host.GetRequestHeadersToAdd()
-			require.Len(t, add, 1)
-			require.Equal(t, layout.ClientAddressHeader, add[0].GetHeader().GetKey())
-			require.Equal(t, "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%", add[0].GetHeader().GetValue())
-			require.Equal(t, corev3.HeaderValueOption_OVERWRITE_IF_EXISTS_OR_ADD, add[0].GetAppendAction())
-			if o.OriginHeader != "" {
-				require.Contains(t, host.GetRequestHeadersToRemove(), o.OriginHeader)
-			}
-		})
-	}
+func TestPublicHostHeaders(t *testing.T) {
+	t.Run("기본 값은 모든 경로에서 요청 헤더를 지우거나 넣지 않는다", func(t *testing.T) {
+		host := PublicHost(Options{}, nil)
+		require.Empty(t, host.GetRequestHeadersToRemove())
+		require.Empty(t, host.GetRequestHeadersToAdd())
+	})
+	t.Run("출처 확인 헤더를 정한 값은 모든 경로에서 그 헤더만 지운다", func(t *testing.T) {
+		host := PublicHost(Options{OriginHeader: "x-origin-verify"}, nil)
+		require.Equal(t, []string{"x-origin-verify"}, host.GetRequestHeadersToRemove())
+		require.Empty(t, host.GetRequestHeadersToAdd())
+	})
 }
 
 func TestPublicHostAdminPrefix(t *testing.T) {
