@@ -42,7 +42,7 @@ func Health() [][]string {
 	return rows
 }
 
-// Outbound는 policy 서비스와 승인 서비스가 외부를 호출하는 표다.
+// Outbound는 policy 서비스와 인가 서비스가 외부를 호출하는 표다.
 func Outbound() [][]string {
 	kratos := "http://" + net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort))
 	whoamiCall := code("GET " + kratos + "/sessions/whoami")

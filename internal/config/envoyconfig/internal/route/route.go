@@ -1,4 +1,4 @@
-// Package route는 공개 리스너의 경로다. 요청을 Kratos, Hydra, 승인 서비스 중 어디로 보낼지, 경로마다 어느 필터를 거칠지,
+// Package route는 공개 리스너의 경로다. 요청을 Kratos, Hydra, 인가 서비스 중 어디로 보낼지, 경로마다 어느 필터를 거칠지,
 // 전달하기 전에 어떤 헤더를 지울지 정한다.
 package route
 
@@ -124,7 +124,7 @@ func settingsSubmitRoute() *routev3.Route {
 	return r
 }
 
-// consentRoutes는 layout.ConsentPath(정확히 같은 경로)와 그 하위 경로를 경로 그대로 승인 서비스로 전달하는 경로다(대소문자 구분).
+// consentRoutes는 layout.ConsentPath(정확히 같은 경로)와 그 하위 경로를 경로 그대로 인가 서비스로 전달하는 경로다(대소문자 구분).
 // policy 서비스를 거치지 않는다.
 func consentRoutes() []*routev3.Route {
 	path := &routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Path{Path: layout.ConsentPath}}

@@ -2,10 +2,10 @@
 // policy 이미지(cmd/policy config)는 시작할 때 환경 변수로 읽은 Settings로 만든 설정을 Envoy와 공유하는 볼륨에 쓴다.
 //
 // 0.0.0.0:8080에서 받아 layout.IdentityPrefix로 시작하는 경로는 접두사를 제거한 경로로 Kratos에, layout.ToConsent인 경로는
-// 경로 그대로 승인 서비스에, 그 밖은 경로 그대로 Hydra로 전달한다. layout.AdminPrefix 하위 요청(대소문자 구분 없음)은 Kratos
+// 경로 그대로 인가 서비스에, 그 밖은 경로 그대로 Hydra로 전달한다. layout.AdminPrefix 하위 요청(대소문자 구분 없음)은 Kratos
 // 공개 API로 전달하지 않고 404로 응답한다(토큰을 확인하는 관리 경로를 설정하면 그 경로의 요청은 제외). Kratos로 가는 요청 중
 // policy 서비스가 검사하는 요청(internal/route)은 전달하기 전에 ext_proc로 policy 서비스를 호출하고, policy
-// 서비스에 연결할 수 없으면 전달하지 않는다. 그 밖의 Kratos 요청과 Hydra, 승인 서비스로 가는 요청은 policy 서비스를 호출하지 않는다.
+// 서비스에 연결할 수 없으면 전달하지 않는다. 그 밖의 Kratos 요청과 Hydra, 인가 서비스로 가는 요청은 policy 서비스를 호출하지 않는다.
 // 공개 리스너는 클라이언트 주소를 Envoy에 연결한 쪽 주소나 Settings.TrustedProxyHops로 고른 X-Forwarded-For의 항목으로
 // 정하고(use_remote_address, xff_num_trusted_hops), 그 밖의 헤더 처리는 Envoy의 기본 동작을 따른다: 요청을 외부 요청으로 보고
 // X-Request-Id를 새 값으로 바꾸고, 받은 x-envoy-* 헤더를 지우고, X-Forwarded-For 끝에 연결한 쪽 주소를 덧붙인다.
@@ -21,7 +21,7 @@
 //
 // 요청은 수신 시작부터 Kratos·Hydra로 전달 완료까지(policy 서비스 대기 시간 포함) 60초 안에 끝나야 하고, 초과하면 408로 응답한다.
 //
-// Envoy는 policy 서비스(gRPC 상태 확인), 승인 서비스, Kratos, Hydra(GET layout.UpstreamHealthPath)를 검사하고, :path가
+// Envoy는 policy 서비스(gRPC 상태 확인), 인가 서비스, Kratos, Hydra(GET layout.UpstreamHealthPath)를 검사하고, :path가
 // layout.HealthPath인 요청에는 policy 서비스를 호출하지 않고 직접 응답한다(네 대상이 모두 정상이면 200, 아니면 503). 대상이 비정상이어도 그 대상으로
 // 가는 요청은 전과 같이 전달한다(대상마다 호스트가 하나라 패닉 임계값 아래에서 모든 호스트로 보낸다).
 //

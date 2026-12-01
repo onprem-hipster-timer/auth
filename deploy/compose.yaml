@@ -43,7 +43,7 @@ services:
       GUEST_ENABLED: ${GUEST_ENABLED:-false}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       TURNSTILE_VERIFY_URL: ${TURNSTILE_VERIFY_URL:-https://challenges.cloudflare.com/turnstile/v0/siteverify}
-      # 승인 서비스가 읽는 값. 승인 서비스의 시작과 같은 방법으로 검사한다
+      # 인가 서비스가 읽는 값. 인가 서비스의 시작과 같은 방법으로 검사한다
       CONSENT_UI_URL: ${CONSENT_UI_URL:-}
       # Kratos와 Hydra가 읽는 값. 길이와 형식이 맞지 않아 Kratos, Hydra가 실행되지 않는 값인지 검사한다
       KRATOS_SECRETS_DEFAULT: ${KRATOS_SECRETS_DEFAULT:-}
@@ -96,7 +96,7 @@ services:
       - "${AUTH_LISTEN:?AUTH_LISTEN이 필요함}:8080"
       # AUTH_ADMIN_LISTEN을 설정하면 관리 리스너(8081)를 그 주소에 연다. 설정하지 않으면 위와 같은 항목이 되어 추가로 열지 않는다
       - "${AUTH_ADMIN_LISTEN:-${AUTH_LISTEN}:8080}${AUTH_ADMIN_LISTEN:+:8081}"
-    # Envoy의 /healthz가 200이면 정상이다(policy 서비스, 승인 서비스, Kratos, Hydra가 모두 정상). 이미지에 있는 bash로 요청한다
+    # Envoy의 /healthz가 200이면 정상이다(policy 서비스, 인가 서비스, Kratos, Hydra가 모두 정상). 이미지에 있는 bash로 요청한다
     healthcheck:
       test:
         - CMD
@@ -211,7 +211,7 @@ services:
     volumes:
       - ./kratos:/etc/config/kratos:ro
       - config:/config:ro
-    # /config/kratos.json은 policy 서비스와 승인 서비스가 기대는 설정과 KRATOS_HOOK_URL을 설정했을 때의 훅을 담는다.
+    # /config/kratos.json은 policy 서비스와 인가 서비스가 기대는 설정과 KRATOS_HOOK_URL을 설정했을 때의 훅을 담는다.
     # kratos.yml 뒤에 읽어 kratos.yml의 같은 키를 바꾼다
     command: ["serve", "-c", "/etc/config/kratos/kratos.yml", "-c", "/config/kratos.json", "--watch-courier", "--sqa-opt-out"]
 
@@ -270,7 +270,7 @@ services:
       SECRETS_SYSTEM: ${HYDRA_SECRETS_SYSTEM:?HYDRA_SECRETS_SYSTEM이 필요함}
       # 인가 요청에서 브라우저를 보낼 로그인 화면 주소. Kratos의 로그인 화면과 같으며, 화면은 login_challenge로 Kratos 브라우저 로그인 플로우를 시작한다
       URLS_LOGIN: ${KRATOS_LOGIN_UI_URL:-${AUTH_PUBLIC_URL}/}
-      # 로그인 뒤 브라우저를 보낼 승인 화면 주소. Envoy가 승인 서비스로 전달한다
+      # 로그인 뒤 브라우저를 보낼 인가 화면 주소. Envoy가 인가 서비스로 전달한다
       URLS_CONSENT: ${AUTH_PUBLIC_URL:?AUTH_PUBLIC_URL이 필요함}/consent
       # 액세스 토큰과 ID 토큰, 리프레시 토큰의 유효 시간
       TTL_ACCESS_TOKEN: ${ACCESS_TOKEN_TTL:-10m}
@@ -279,10 +279,10 @@ services:
     volumes:
       - ./hydra:/etc/config/hydra:ro
       - config:/config:ro
-    # /config/hydra.json은 policy 서비스와 승인 서비스가 기대는 설정을 담는다. hydra.yml 뒤에 읽어 hydra.yml의 같은 키를 바꾼다
+    # /config/hydra.json은 policy 서비스와 인가 서비스가 기대는 설정을 담는다. hydra.yml 뒤에 읽어 hydra.yml의 같은 키를 바꾼다
     command: ["serve", "all", "-c", "/etc/config/hydra/hydra.yml", "-c", "/config/hydra.json", "--sqa-opt-out"]
 
-  # 유효 시간이 지난 액세스 토큰, 리프레시 토큰과 로그인·승인 요청의 행을 데이터베이스에서 지운 뒤 종료한다. up으로는 실행되지
+  # 유효 시간이 지난 액세스 토큰, 리프레시 토큰과 로그인·인가 요청의 행을 데이터베이스에서 지운 뒤 종료한다. up으로는 실행되지
   # 않으며(profiles) 서비스가 실행 중일 때 아래 명령으로 실행한다. --no-deps로 실행하면 config를 다시 실행하지 않고 hydra와 같은
   # /config/hydra.json을 읽는다. 실행 한 번에 종류마다 최대 10000행을 지운다(--limit 기본값). 지운 행은 되돌릴 수 없다
   #

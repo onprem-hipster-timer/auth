@@ -22,7 +22,7 @@ const (
 	KratosAdminName = "kratos_admin"
 )
 
-// Consent는 승인 서비스다.
+// Consent는 인가 서비스다.
 func Consent() *clusterv3.Cluster {
 	c := Static(ConsentName, layout.ConsentHost, layout.ConsentPort)
 	c.HealthChecks = []*corev3.HealthCheck{httpHealthCheck()}

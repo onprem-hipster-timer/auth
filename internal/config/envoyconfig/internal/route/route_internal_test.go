@@ -15,7 +15,7 @@ import (
 
 func TestPublicHostExtProc(t *testing.T) {
 	routes := PublicHost(Options{}, nil).GetRoutes()
-	t.Run("Hydra 경로와 승인 서비스 경로는 policy 서비스를 거치지 않는다", func(t *testing.T) {
+	t.Run("Hydra 경로와 인가 서비스 경로는 policy 서비스를 거치지 않는다", func(t *testing.T) {
 		var got []string
 		for _, r := range routes {
 			if name := r.GetRoute().GetCluster(); name == cluster.HydraName || name == cluster.ConsentName {
