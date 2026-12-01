@@ -7,7 +7,7 @@
 | 값 | 출처 |
 | --- | --- |
 | 인증 서버 주소 | 운영자가 설정한 `AUTH_PUBLIC_URL` |
-| `client_id` | [클라이언트 등록](../features/clients.md#클라이언트-등록)의 출력 |
+| `client_id` | [클라이언트 등록](registration.md)의 출력 |
 | `redirect_uri` | 등록한 주소. 네이티브 앱은 앱 전용 scheme, 웹 앱은 콜백 경로 |
 | `scope` | `openid offline_access` |
 | `audience` | 애플리케이션 서버가 검증하는 값 |
@@ -47,7 +47,7 @@
 
 ## 2. 콜백 수신
 
-로그인과 인가이 끝나면 브라우저가 `redirect_uri`로 이동합니다.
+로그인과 인가가 끝나면 브라우저가 `redirect_uri`로 이동합니다.
 
 | 결과 | 콜백 주소의 쿼리 |
 | --- | --- |

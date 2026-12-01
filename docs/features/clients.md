@@ -4,43 +4,7 @@
 
 ## 클라이언트 등록
 
-실행 중인 Hydra 컨테이너에서 등록합니다. 출력의 `client_id`를 클라이언트에 설정합니다.
-
-=== "직접 만든 앱"
-
-    클라이언트 비밀 값이 없는 공개 클라이언트로 등록하고 PKCE를 사용합니다. `--skip-consent`를 지정하면 [인가 서비스](consent.md)가 인가 화면 없이 수락합니다.
-
-    ```bash
-    docker compose -f "$DEPLOY/compose.yaml" exec hydra hydra create client -e http://127.0.0.1:4445 \
-      --name "앱" \
-      --grant-type authorization_code,refresh_token --response-type code \
-      --scope openid,offline_access \
-      --redirect-uri com.example.app:/oauth2/callback \
-      --audience app-api \
-      --token-endpoint-auth-method none \
-      --skip-consent --format json
-    ```
-
-=== "외부 클라이언트"
-
-    사용자의 인가 화면이 필요한 클라이언트입니다. 출력의 `client_secret`은 다시 조회할 수 없습니다.
-
-    ```bash
-    docker compose -f "$DEPLOY/compose.yaml" exec hydra hydra create client -e http://127.0.0.1:4445 \
-      --name "외부 클라이언트" \
-      --grant-type authorization_code,refresh_token --response-type code \
-      --scope openid,offline_access \
-      --redirect-uri https://client.example.com/callback \
-      --audience app-api \
-      --token-endpoint-auth-method client_secret_basic --format json
-    ```
-
-| 옵션 | 값 |
-| --- | --- |
-| `--redirect-uri` | 인가 코드를 받을 주소. 네이티브 앱은 앱 전용 scheme의 주소를 지정합니다 |
-| `--scope` | 클라이언트가 요청할 수 있는 scope. 리프레시 토큰을 받으려면 `offline_access`가 필요합니다 |
-| `--audience` | 클라이언트가 요청할 수 있는 `audience`. 애플리케이션 서버가 검증하는 값을 지정합니다 |
-| `--skip-consent` | 인가 화면 없이 수락할 클라이언트에 지정합니다 |
+등록하는 방법과 등록 옵션은 [클라이언트 등록](../integrate/registration.md)에 있습니다.
 
 ## 인가 요청과 토큰 요청
 

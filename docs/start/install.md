@@ -139,7 +139,7 @@ show_verification_ui
 클라이언트가 로그인하려면 다음 세 가지가 필요합니다.
 
 1. 로그인, 회원 가입, 이메일 인증, 계정 복구, 설정 변경, 오류 화면을 웹 서버에 올리고 각 주소를 `KRATOS_*_UI_URL`에, 화면의 출처를 `CORS_ALLOWED_ORIGINS`에 지정합니다. 순서는 [화면 배포](screens.md)에 있습니다.
-2. 클라이언트를 등록합니다([클라이언트 등록](../features/clients.md#클라이언트-등록)).
+2. 클라이언트를 등록합니다([클라이언트 등록](../integrate/registration.md)).
 3. 사용자의 인가 화면이 필요한 클라이언트가 있다면 인가 화면도 올리고 그 주소를 `CONSENT_UI_URL`에 지정합니다([인가 화면](../features/consent.md#인가-화면)).
 
 ## 설정 변경

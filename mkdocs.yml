@@ -69,6 +69,7 @@ nav:
     - Kratos와 Hydra: flow/kratos-hydra.md
     - 검사 순서: flow/checks.md
   - 연동:
+    - 클라이언트 등록: integrate/registration.md
     - 클라이언트 앱: integrate/client.md
     - 애플리케이션 서버: integrate/server.md
   - 화면:

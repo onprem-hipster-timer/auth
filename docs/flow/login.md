@@ -40,7 +40,7 @@ sequenceDiagram
     U->>B: 그 주소로 이동
 ```
 
-인가과 토큰 발급의 순서입니다.
+인가와 토큰 발급의 순서입니다.
 
 ```mermaid
 sequenceDiagram
