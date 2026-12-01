@@ -124,9 +124,10 @@ const (
 // 상한(consent.RequestTimeout)보다 길다.
 const ConsentResponseTimeout = 15 * time.Second
 
-// KratosMaxRequestBytes는 Kratos로 가는 요청 본문의 상한이다. policy 서비스가 본문을 모아 받는 Envoy 버퍼 한도(연결마다 1 MiB)와 같다.
-// 본문을 policy 서비스에 묻기 전에 다 받아 두므로, policy 서비스가 요청 헤더에 답하기 전에 한도를 넘는 본문이 와도 413으로 끝난다.
-const KratosMaxRequestBytes = 1 << 20
+// MaxRequestBytes는 Envoy가 공개 리스너에서 Kratos, Hydra, 승인 서비스로 전달하는 요청 본문의 상한이다(AdminPrefix 하위 요청 제외).
+// policy 서비스가 본문을 모아 받는 Envoy 버퍼 한도(연결마다 1 MiB)와 같다. 본문을 policy 서비스에 묻기 전에 다 받아 두므로,
+// policy 서비스가 요청 헤더에 답하기 전에 한도를 넘는 본문이 와도 413으로 끝난다.
+const MaxRequestBytes = 1 << 20
 
 // AddressLimitAddresses는 Envoy가 클라이언트 주소마다 요청을 세는 제한에서 기억하는 주소의 최대 개수다
 // (local_ratelimit의 max_dynamic_descriptors). 넘으면 가장 오래 쓰지 않은 주소의 기록을 지우고, 그 주소의 다음 요청은 새로 센다.

@@ -75,9 +75,18 @@ func TestEnvoyWithPolicyBodySize(t *testing.T) {
 		})
 	}
 
-	t.Run("Hydra로 가는 2MB chunked 제출은 본문을 모으지 않고 바이트 그대로 Hydra에 닿는다", func(t *testing.T) {
-		assertDelivered(t, "/oauth2/token", passwordBody(2_000_000), env.hydra)
+	t.Run("Hydra로 가는 900KB chunked 제출은 바이트 그대로 Hydra에 닿는다", func(t *testing.T) {
+		assertDelivered(t, "/oauth2/token", passwordBody(900_000), env.hydra)
 	})
+
+	for path, to := range map[string]*upstream{"/oauth2/token": env.hydra, "/consent": env.consent} {
+		t.Run(path+" 경로로 가는 2MB chunked 제출은 전달되지 않고 Envoy가 413으로 답한다", func(t *testing.T) {
+			resp := sendChunked(t, path, passwordBody(2_000_000), nil)
+			got := to.take()
+			require.Equal(t, 413, resp.status, "받은 요청 %d개", len(got))
+			require.Empty(t, got, "받은 요청")
+		})
+	}
 }
 
 func TestEnvoyWithPolicySubmitRules(t *testing.T) {

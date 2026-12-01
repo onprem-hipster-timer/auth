@@ -180,10 +180,6 @@
                               "cluster": "hydra"
                             },
                             "typedPerFilterConfig": {
-                              "envoy.filters.http.buffer": {
-                                "@type": "type.googleapis.com/envoy.extensions.filters.http.buffer.v3.BufferPerRoute",
-                                "disabled": true
-                              },
                               "envoy.filters.http.ext_proc": {
                                 "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExtProcPerRoute",
                                 "disabled": true

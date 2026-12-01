@@ -8,9 +8,29 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig/internal/cluster"
 	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig/internal/httpfilter"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
+
+func TestPublicHostBuffer(t *testing.T) {
+	routes := PublicHost(Options{}, nil).GetRoutes()
+	t.Run("관리 접두사 밖의 경로는 본문 상한을 끄지 않는다", func(t *testing.T) {
+		for _, r := range routes {
+			require.NotContains(t, r.GetTypedPerFilterConfig(), httpfilter.BufferName, "경로 %v", r)
+		}
+	})
+	t.Run("Hydra 경로와 승인 서비스 경로는 policy 서비스를 거치지 않는다", func(t *testing.T) {
+		var got []string
+		for _, r := range routes {
+			if name := r.GetRoute().GetCluster(); name == cluster.HydraName || name == cluster.ConsentName {
+				require.True(t, proto.Equal(httpfilter.ExtProcDisabled(), r.GetTypedPerFilterConfig()[httpfilter.ExtProcName]), "경로 %v", r)
+				got = append(got, name)
+			}
+		}
+		require.Equal(t, []string{cluster.ConsentName, cluster.ConsentName, cluster.HydraName}, got)
+	})
+}
 
 func TestPublicHostHeaders(t *testing.T) {
 	t.Run("기본 값은 모든 경로에서 요청 헤더를 지우거나 넣지 않는다", func(t *testing.T) {

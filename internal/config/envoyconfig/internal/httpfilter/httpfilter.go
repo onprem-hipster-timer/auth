@@ -18,10 +18,10 @@ const (
 	BufferName  = "envoy.filters.http.buffer"
 )
 
-// Buffer는 Kratos로 가는 요청 본문을 layout.KratosMaxRequestBytes까지 모두 받은 뒤에 다음 필터로 넘기는 필터다. 넘으면 413으로
-// 응답한다.
+// Buffer는 요청 본문을 layout.MaxRequestBytes까지 모두 받은 뒤에 다음 필터로 넘기는 필터다. 넘으면 413으로 응답한다. 응답
+// 본문은 모으지 않는다.
 func Buffer() *hcmv3.HttpFilter {
-	limit := wrapperspb.UInt32(layout.KratosMaxRequestBytes)
+	limit := wrapperspb.UInt32(layout.MaxRequestBytes)
 	return typedconfig.Filter(BufferName, &bufferv3.Buffer{MaxRequestBytes: limit})
 }
 

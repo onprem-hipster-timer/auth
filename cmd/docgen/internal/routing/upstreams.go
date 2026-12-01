@@ -21,7 +21,8 @@ func Envoy() [][]string {
 		{"policy 서비스의 메시지당 응답 시간", seconds(layout.MessageTimeout), "504(요청을 전달하지 않음)"},
 		{"Kratos 연결 시간", seconds(layout.KratosConnectTimeout), "503"},
 		{"Kratos 응답 시간", seconds(layout.KratosResponseTimeout), "504"},
-		{"Kratos로 가는 요청의 본문 크기", count(layout.KratosMaxRequestBytes) + "바이트", "413(요청을 전달하지 않음)"},
+		{"Kratos, Hydra, 승인 서비스로 가는 요청의 본문 크기(" + code(layout.AdminPrefix) + " 하위 요청 제외)",
+			count(layout.MaxRequestBytes) + "바이트", "413(요청을 전달하지 않음)"},
 	}
 }
 
