@@ -1,6 +1,6 @@
 # 검사 순서
 
-policy 서비스는 Envoy가 보낸 Kratos 요청([요청 처리 흐름](request.md#요청-처리-흐름))을 아래 순서로 검사하며, 처음으로 거부한 단계의 응답을 반환합니다. 환경 변수로 비활성화한 단계는 건너뜁니다.
+policy 서비스는 Envoy가 보낸 Kratos 요청([요청 처리 흐름](request.md#요청-처리-흐름))을 아래 순서로 검사하며, 처음으로 거부한 단계의 응답을 반환합니다. 환경 변수로 비활성화한 단계는 건너뜁니다. [요청 제한](../features/rate-limits.md)은 Envoy가 적용하며, 클라이언트 주소별 제한은 아래 검사보다 먼저, 식별자별 제한은 아래 검사를 모두 통과한 뒤에 적용됩니다.
 
 {% include-markdown "../_generated/checks-flow.md" %}
 
