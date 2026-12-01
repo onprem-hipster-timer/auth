@@ -6,8 +6,8 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/ory/kratosapi"
 )
 
-// ClaimNames는 승인 요청 수락이 액세스 토큰과 ID 토큰에 넣는 클레임 이름이다. Hydra 추가 설정(internal/config/hydraconfig)의
-// oauth2.allowed_top_level_claims가 같은 이름을 같은 순서로 허용한다.
+// ClaimNames는 승인 요청 수락이 액세스 토큰과 ID 토큰에 넣는 클레임 이름이다. cmd/policy config가 이 이름을 Hydra 추가 설정
+// (hydraconfig.Render)에 넘겨 oauth2.allowed_top_level_claims가 같은 이름을 같은 순서로 허용한다.
 var ClaimNames = []string{"schema_id", "email", "email_verified", "name"}
 
 // Claims는 identity의 클레임이다.

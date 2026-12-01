@@ -9,7 +9,6 @@ import (
 	"strconv"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
-	"github.com/onprem-hipster-timer/auth/internal/consent"
 )
 
 // ComposeEnvironment는 deploy/compose.yaml의 hydra 서비스가 environment로 넣는 Hydra 변수 이름이다.
@@ -33,8 +32,8 @@ const tlsKey = "tls"
 
 var tlsOff = map[string]any{"enabled": false}
 
-// Render는 Hydra 추가 설정(JSON)이다.
-func Render() ([]byte, error) {
+// Render는 Hydra 추가 설정(JSON)이다. claims는 액세스 토큰의 최상위에 넣도록 허용하는 클레임 이름이며 순서대로 적는다.
+func Render(claims []string) ([]byte, error) {
 	config := map[string]any{
 		// Envoy, Kratos, 승인 서비스는 두 API를 평문 HTTP로 부르므로 TLS를 끈다(serve.tls는 두 API의 기본값)
 		"serve": map[string]any{
@@ -48,7 +47,7 @@ func Render() ([]byte, error) {
 		"strategies": map[string]any{"access_token": "jwt"},
 		"oauth2": map[string]any{
 			// 승인 서비스가 승인 요청 수락의 session.access_token에 담는 클레임을 액세스 토큰의 최상위에 넣는다
-			"allowed_top_level_claims": consent.ClaimNames,
+			"allowed_top_level_claims": claims,
 			// 리프레시 토큰으로 토큰을 갱신할 때마다 승인 서비스에 POST한다. 승인 서비스는 identity가 없으면 갱신을 거부한다
 			"refresh_token_hook": refreshHookURL,
 		},

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"slices"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/config/hydraconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/kratosconfig"
+	"github.com/onprem-hipster-timer/auth/internal/consent"
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
 )
 
@@ -35,7 +37,7 @@ func TestWriteConfig(t *testing.T) {
 		require.Equal(t, want, got, "envoy.json이 deploy/envoy.json과 다름")
 		wantKratos, err := kratosconfig.Render(kratosconfig.Hooks{})
 		require.NoError(t, err)
-		wantHydra, err := hydraconfig.Render()
+		wantHydra, err := hydraconfig.Render(consent.ClaimNames)
 		require.NoError(t, err)
 		for name, want := range map[string][]byte{"kratos.json": wantKratos, "hydra.json": wantHydra} {
 			got, err := os.ReadFile(dir + "/" + name)
@@ -44,6 +46,20 @@ func TestWriteConfig(t *testing.T) {
 		}
 		entries, _ := os.ReadDir(dir)
 		require.Len(t, entries, 3)
+	})
+	t.Run("hydra.json은 승인 서비스가 토큰에 넣는 클레임 이름(consent.ClaimNames)을 같은 순서로 최상위에 허용한다", func(t *testing.T) {
+		clearConfigEnv(t)
+		dir := t.TempDir()
+		require.NoError(t, writeConfig(dir))
+		got, err := os.ReadFile(dir + "/hydra.json")
+		require.NoError(t, err)
+		var hydra struct {
+			OAuth2 struct {
+				AllowedTopLevelClaims []string `json:"allowed_top_level_claims"`
+			} `json:"oauth2"`
+		}
+		require.NoError(t, json.Unmarshal(got, &hydra))
+		require.Equal(t, consent.ClaimNames, hydra.OAuth2.AllowedTopLevelClaims)
 	})
 	t.Run("기존 파일이 있으면 내용을 바꾸고 권한은 0644다", func(t *testing.T) {
 		clearConfigEnv(t)

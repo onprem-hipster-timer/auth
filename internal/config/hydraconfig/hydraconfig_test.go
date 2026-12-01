@@ -12,13 +12,13 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
-	"github.com/onprem-hipster-timer/auth/internal/consent"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/hydraconfig"
 )
 
 func TestRender(t *testing.T) {
-	out, err := hydraconfig.Render()
+	claims := []string{"b", "a"}
+	out, err := hydraconfig.Render(claims)
 	require.NoError(t, err)
 	var config struct {
 		Serve map[string]struct {
@@ -52,8 +52,8 @@ func TestRender(t *testing.T) {
 	t.Run("액세스 토큰은 JWT다", func(t *testing.T) {
 		require.Equal(t, "jwt", config.Strategies.AccessToken)
 	})
-	t.Run("액세스 토큰의 최상위 클레임은 consent.ClaimNames를 같은 순서로 허용한다", func(t *testing.T) {
-		require.Equal(t, consent.ClaimNames, config.OAuth2.AllowedTopLevelClaims)
+	t.Run("액세스 토큰의 최상위 클레임은 받은 이름을 같은 순서로 허용한다", func(t *testing.T) {
+		require.Equal(t, claims, config.OAuth2.AllowedTopLevelClaims)
 	})
 	t.Run("리프레시 토큰 훅은 승인 서비스의 RefreshHookPath다", func(t *testing.T) {
 		want := "http://" + net.JoinHostPort(layout.ConsentHost, strconv.Itoa(layout.ConsentPort)) + layout.RefreshHookPath

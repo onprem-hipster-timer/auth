@@ -11,6 +11,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/config/hydraconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/kratosconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/operatorenv"
+	"github.com/onprem-hipster-timer/auth/internal/consent"
 )
 
 // setOperatorFiles는 운영자 설정 파일 자리를 임시 디렉터리로 바꾸고 kratos, hydra 내용을 쓴다. 내용이 비어 있으면 파일을 만들지 않는다.
@@ -48,7 +49,7 @@ func envName(key string) string {
 func TestWriteConfigRefusesSettings(t *testing.T) {
 	kratos, err := kratosconfig.Render(kratosconfig.Hooks{SchemaID: "guest"})
 	require.NoError(t, err)
-	hydra, err := hydraconfig.Render()
+	hydra, err := hydraconfig.Render(consent.ClaimNames)
 	require.NoError(t, err)
 	var cases []struct{ file, name, want string }
 	for file, config := range map[string][]byte{"kratos.env": kratos, "hydra.env": hydra} {

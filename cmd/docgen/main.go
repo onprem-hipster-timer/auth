@@ -21,6 +21,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/cmd/docgen/internal/structure"
 	"github.com/onprem-hipster-timer/auth/internal/config/hydraconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/kratosconfig"
+	"github.com/onprem-hipster-timer/auth/internal/consent"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
@@ -71,7 +72,7 @@ func render(root fs.FS) (map[string][]byte, error) {
 		return nil, err
 	}
 	out["kratos-extra.md"] = []byte(docformat.Header + extra)
-	hydra, err := hydraconfig.Render()
+	hydra, err := hydraconfig.Render(consent.ClaimNames)
 	if err != nil {
 		return nil, err
 	}

@@ -89,7 +89,7 @@ func writeConfig(dir string) error {
 	if err != nil {
 		return err
 	}
-	hydra, err := hydraconfig.Render()
+	hydra, err := hydraconfig.Render(consent.ClaimNames)
 	if err != nil {
 		return err
 	}

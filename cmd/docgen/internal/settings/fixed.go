@@ -10,6 +10,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/config/hydraconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/kratosconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/operatorenv"
+	"github.com/onprem-hipster-timer/auth/internal/consent"
 )
 
 // FixedSettings는 config가 Kratos, Hydra 추가 설정으로 정하는 설정 키와 값, deploy/compose.yaml이 environment로 정하는 변수를
@@ -20,7 +21,7 @@ func FixedSettings() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	hydra, err := hydraconfig.Render()
+	hydra, err := hydraconfig.Render(consent.ClaimNames)
 	if err != nil {
 		return "", err
 	}
