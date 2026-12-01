@@ -14,6 +14,8 @@
 | 파일 형식 | `.js` 파일을 `text/javascript`로 제공합니다. 화면의 스크립트는 JavaScript 모듈입니다 |
 | 응답 헤더 | 화면의 응답에 `Content-Security-Policy: frame-ancestors 'none'` 또는 `X-Frame-Options: DENY`를 붙입니다([보안](../integrate/screens/common.md#보안)) |
 
+웹 서버가 없다면 저장소의 구성으로 이 조건을 충족하는 웹 서버를 auth와 함께 실행할 수 있습니다([예시 웹 서버](#예시-웹-서버)).
+
 Kratos의 세션 쿠키는 `Secure`, `HttpOnly`, `SameSite=Lax`이고 auth 호스트에 설정되므로, 사이트가 다른 화면은 쿠키를 주고받을 수 없습니다.
 
 ## 1. 화면 파일 복사
@@ -57,20 +59,44 @@ CORS_ALLOWED_ORIGINS=https://app.example.com
 
 ## 4. 적용
 
-```bash
-DEPLOY=../auth-deploy
-docker compose -f "$DEPLOY/compose.yaml" run --rm config
-docker compose -f "$DEPLOY/compose.yaml" up -d
-```
+=== "Compose"
 
-첫 명령은 값이 올바른지 미리 확인하며, 올바르면 오류 메시지 없이 종료 코드 0으로 종료합니다([설정 변경](install.md#설정-변경)).
+    ```bash
+    DEPLOY=../auth-deploy
+    docker compose -f "$DEPLOY/compose.yaml" run --rm config
+    docker compose -f "$DEPLOY/compose.yaml" up -d
+    ```
+
+    첫 명령은 값이 올바른지 미리 확인하며, 올바르면 오류 메시지 없이 종료 코드 0으로 종료합니다([설정 변경](install.md#설정-변경)).
+
+=== "Kubernetes"
+
+    ```bash
+    DEPLOY=../auth-deploy
+    kubectl apply -k "$DEPLOY"
+    kubectl rollout status deployment/auth
+    ```
 
 ## 5. 동작 확인
 
-확인에 쓸 클라이언트를 등록합니다. `--redirect-uri`에는 화면과 같은 호스트의 주소를 지정합니다. 그 주소에 페이지가 없어도 됩니다.
+확인에 쓸 클라이언트를 등록합니다. 아래의 `hydra` 명령은 실행 중인 Hydra 컨테이너에서 실행하는 셸 함수이며, 먼저 정의합니다.
+
+=== "Compose"
+
+    ```bash
+    hydra() { docker compose -f "$DEPLOY/compose.yaml" exec hydra hydra "$@"; }
+    ```
+
+=== "Kubernetes"
+
+    ```bash
+    hydra() { kubectl exec deployment/auth -c hydra -- hydra "$@"; }
+    ```
+
+`--redirect-uri`에는 화면과 같은 호스트의 주소를 지정합니다. 그 주소에 페이지가 없어도 됩니다.
 
 ```bash
-docker compose -f "$DEPLOY/compose.yaml" exec hydra hydra create client -e http://127.0.0.1:4445 \
+hydra create client -e http://127.0.0.1:4445 \
   --name "화면 확인" --grant-type authorization_code,refresh_token --response-type code \
   --scope openid,offline_access --redirect-uri https://app.example.com/callback \
   --token-endpoint-auth-method none --skip-consent --format json
@@ -104,7 +130,7 @@ curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' "$LOGIN"
 인가 화면은 `--skip-consent` 없이 등록한 클라이언트로 확인합니다. 출력의 `client_id`를 `CLIENT_ID`에 넣어 위와 같은 주소를 만들고 브라우저에서 엽니다. 로그인하면 인가 화면이 열리고, 계속하기를 누르면 주소에 `code`가 붙어 돌아옵니다.
 
 ```bash
-docker compose -f "$DEPLOY/compose.yaml" exec hydra hydra create client -e http://127.0.0.1:4445 \
+hydra create client -e http://127.0.0.1:4445 \
   --name "인가 화면 확인" --grant-type authorization_code,refresh_token --response-type code \
   --scope openid,offline_access --redirect-uri https://app.example.com/callback \
   --token-endpoint-auth-method client_secret_basic --format json
@@ -116,9 +142,57 @@ docker compose -f "$DEPLOY/compose.yaml" exec hydra hydra create client -e http:
 
 화면 파일을 고친 뒤에는 `SCREENS`의 파일만 바꾸면 되며 auth를 다시 실행하지 않습니다. 화면의 주소가 바뀌면 3단계와 4단계를 다시 진행합니다.
 
+## 예시 웹 서버
+
+`examples/screens/serve/`는 화면 파일을 [준비 사항](#준비-사항)의 파일 형식과 응답 헤더로 제공하는 웹 서버(nginx)를 auth와 함께 실행하는 구성입니다. 화면의 주소는 `https://<화면 호스트>/auth/<파일>`이 됩니다. TLS와 화면 호스트로 온 요청의 전달은 앞단 프록시가 맡습니다.
+
+구성을 배포 디렉터리의 `screens/`로 복사합니다. 저장소 루트에서 실행합니다.
+
+```bash
+cp -r examples/screens/serve "$DEPLOY/screens"
+```
+
+[1단계](#1-화면-파일-복사)와 [2단계](#2-auth-주소-입력)를 `SCREENS="$DEPLOY/screens/html"`로 진행합니다. [3단계](#3-화면-주소-설정)의 값은 `$DEPLOY/screens/screens.env.example`에 있으며, `app.example.com`을 화면 호스트로 바꿔 `.env`에 입력합니다.
+
+=== "Compose"
+
+    웹 서버가 요청을 받을 호스트의 주소와 포트를 `$DEPLOY/screens/.env`에 입력합니다.
+
+    ```bash
+    cp "$DEPLOY/screens/env.example" "$DEPLOY/screens/.env"
+    ```
+
+    ```bash
+    SCREENS_LISTEN=127.0.0.1:8088
+    ```
+
+    웹 서버는 auth와 따로 실행하고 종료합니다.
+
+    ```bash
+    docker compose -f "$DEPLOY/screens/compose.yaml" up -d
+    ```
+
+    앞단 프록시는 화면 호스트로 온 요청을 `SCREENS_LISTEN`의 주소로 전달합니다. 화면 파일을 고친 뒤에는 `screens/html/`의 파일만 바꾸면 됩니다.
+
+=== "Kubernetes"
+
+    `$DEPLOY/kustomization.yaml`의 `components`에 `screens`를 넣습니다. `components` 줄은 파일에 주석으로 들어 있습니다.
+
+    ```yaml
+    components:
+    - screens
+    ```
+
+    ```bash
+    kubectl apply -k "$DEPLOY"
+    kubectl rollout status deployment/screens
+    ```
+
+    앞단 프록시는 화면 호스트로 온 요청을 Service `screens`의 8080 포트로 전달합니다. 화면 파일을 고친 뒤에는 위 명령을 다시 실행합니다.
+
 ## 로컬에서 실행
 
-예시 화면을 실제 Kratos, Hydra와 함께 실행해 인가 요청부터 토큰 발급까지 확인할 수 있습니다. 저장소 루트에서 실행합니다. 처음 실행할 때는 Go 이미지를 받아 저장소의 소스를 빌드하므로 몇 분이 걸립니다.
+예시 화면을 실제 Kratos, Hydra와 함께 실행해 인가 요청부터 토큰 발급까지 확인할 수 있습니다. Docker Compose로 실행하며, 저장소 루트에서 실행합니다. 처음 실행할 때는 Go 이미지를 받아 저장소의 소스를 빌드하므로 몇 분이 걸립니다.
 
 ```bash
 docker compose -f examples/screens/try/compose.yaml up -d --wait

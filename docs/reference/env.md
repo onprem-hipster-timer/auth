@@ -4,7 +4,7 @@
 
 ## 설정 항목
 
-필수 항목이 비어 있으면 `docker compose`가 실행되지 않습니다.
+필수 항목이 비어 있으면 실행되지 않습니다. 값을 비워 둔 항목에는 기본값이 적용됩니다. Kubernetes에서는 `AUTH_LISTEN`, `POLICY_IMAGE`, `AUTH_ADMIN_LISTEN`을 사용하지 않습니다([Compose와 다른 점](containers.md#compose와-다른-점)).
 
 {% include-markdown "../_generated/dotenv.md" %}
 

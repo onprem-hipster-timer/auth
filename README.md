@@ -7,6 +7,7 @@
 [![Ory Kratos](https://img.shields.io/badge/Ory-Kratos-5528FF?style=flat-square&logo=ory&logoColor=white)](https://www.ory.com/kratos)
 [![Ory Hydra](https://img.shields.io/badge/Ory-Hydra-5528FF?style=flat-square&logo=ory&logoColor=white)](https://www.ory.com/hydra)
 [![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat-square&logo=docker&logoColor=white)](https://docs.docker.com/compose/)
+[![Kubernetes](https://img.shields.io/badge/Kubernetes-beta-326CE5?style=flat-square&logo=kubernetes&logoColor=white)](https://kubernetes.io)
 
 ```mermaid
 flowchart TB
@@ -66,9 +67,9 @@ flowchart TB
 | `internal/adapter/` | Turnstile, 메일 제출 훅, HTTP 클라이언트 |
 | `internal/config/` | 환경 변수, 주소와 제한 값, Envoy·Kratos·Hydra 설정 생성 |
 | `tools/` | 저장소 구조 검사, 예시 화면 검사 |
-| `examples/` | 예시 화면(로그인, 회원 가입, 인가 등)과 로컬 실행 구성 |
+| `examples/` | 예시 화면(로그인, 회원 가입, 인가 등), 화면 웹 서버 구성, 로컬 실행 구성 |
 | `internal/apierror/` | 거절 응답의 형식과 목록 |
-| `deploy/` | 배포 파일(Compose, Kratos와 Hydra 설정, 생성된 Envoy 설정) |
+| `deploy/` | 배포 파일(Compose, Kubernetes, Kratos와 Hydra 설정, 생성된 Envoy 설정) |
 | `integration/` | 실제 Envoy, Kratos, Hydra로 확인하는 통합 테스트 |
 | `docs/` | 문서 |
 

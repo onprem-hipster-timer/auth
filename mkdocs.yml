@@ -24,6 +24,7 @@ theme:
     - navigation.top
     - search.highlight
     - content.code.copy
+    - content.tabs.link
 
 extra_css:
   - stylesheets/extra.css

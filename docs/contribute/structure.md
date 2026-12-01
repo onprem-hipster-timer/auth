@@ -73,8 +73,8 @@ flowchart TD
 | `cmd/` | 실행 파일과 생성 명령 |
 | `internal/` | 서비스의 코드 |
 | `tools/` | 저장소를 검사하는 도구 |
-| `examples/` | 운영자가 복사해 쓰는 예시 화면과 로컬 실행 구성 |
-| `deploy/` | 배포 파일(Compose, Kratos와 Hydra 설정, 생성된 Envoy 설정) |
+| `examples/` | 운영자가 복사해 쓰는 예시 화면, 화면 웹 서버 구성, 로컬 실행 구성 |
+| `deploy/` | 배포 파일(Compose, Kubernetes, Kratos와 Hydra 설정, 생성된 Envoy 설정) |
 | `integration/` | 실제 Envoy, Kratos, Hydra로 확인하는 통합 테스트 |
 | `docs/` | 문서. `docs/_generated/`의 표는 코드에서 생성합니다 |
 | `.github/` | CI, 의존성 자동 갱신 |
@@ -143,7 +143,9 @@ flowchart TD
 
     | 파일 | 내용 |
     | --- | --- |
-    | `compose.yaml` | 컨테이너 구성 |
+    | `compose.yaml` | Compose의 컨테이너 구성 |
+    | `kustomization.yaml` | Kubernetes 구성. 운영자 설정 파일을 읽어 Secret과 ConfigMap을 만듭니다 |
+    | `kubernetes/` | Kubernetes 매니페스트와 선택 구성(`admin`, `cleanup`) |
     | `env.example` | 설정 항목 |
     | `envoy.json` | 기본 Envoy 설정(생성 파일) |
     | `kratos/` | Kratos 설정, identity schema, 운영자 설정 파일의 예시(`kratos.env.example`) |

@@ -4,7 +4,7 @@
 
 ## 준비 사항
 
-- [backend](https://github.com/onprem-hipster-timer/backend) `v2026.11.30-37bc42d`와 그 버전이 쓰는 Kratos. `deploy/compose.yaml`의 Kratos와 같은 버전이어야 합니다
+- [backend](https://github.com/onprem-hipster-timer/backend) `v2026.11.30-37bc42d`와 그 버전이 쓰는 Kratos. `deploy/`에 지정된 Kratos와 같은 버전이어야 합니다
 - 기존 Kratos 데이터베이스의 백업
 - 기존 Kratos의 `secrets.default`와 `secrets.cipher` 값
 - Hydra의 인가 코드 Flow로 로그인하는 클라이언트([클라이언트 앱](../integrate/client.md))
@@ -37,6 +37,8 @@ COURIER_SMTP_FROM_ADDRESS=no-reply@example.com
 COURIER_SMTP_FROM_NAME=Example
 ```
 
+기존 Kratos가 메일 템플릿을 쓰고 있다면 그 설정의 `courier.templates` 항목을 `$DEPLOY/kratos/kratos.yml`에 옮깁니다([메일 템플릿](../features/mail.md#메일-템플릿)).
+
 ## 2. 소셜 로그인 설정
 
 기존 Kratos가 소셜 로그인을 쓰고 있다면 그 설정의 `selfservice.methods.oidc` 항목을 `$DEPLOY/kratos/kratos.yml`에 옮기고, 클라이언트 비밀 값은 `$DEPLOY/kratos/kratos.env`에 입력합니다. 제공자의 `id`는 기존 값을 그대로 씁니다.
@@ -53,7 +55,7 @@ COURIER_SMTP_FROM_NAME=Example
 
 | 순서 | 작업 | 결과 |
 | --- | --- | --- |
-| 1 | `docker compose -f "$DEPLOY/compose.yaml" up -d`로 auth 시작 | 기존 Kratos와 auth가 함께 요청을 받습니다 |
+| 1 | auth 시작([4. 실행](install.md#4-실행)) | 기존 Kratos와 auth가 함께 요청을 받습니다 |
 | 2 | [클라이언트 등록](../integrate/registration.md) | Hydra가 토큰을 발급합니다 |
 | 3 | 애플리케이션 서버가 기존 발급자와 Hydra의 토큰을 모두 받도록 설정 | 기존 클라이언트와 새 클라이언트가 함께 동작합니다 |
 | 4 | Hydra의 인가 코드 Flow를 쓰는 클라이언트 배포 | 사용자가 새 클라이언트로 옮겨 갑니다 |
@@ -75,6 +77,14 @@ COURIER_SMTP_FROM_NAME=Example
 
 auth를 종료하고 기존 Kratos를 같은 데이터베이스로 다시 시작합니다. auth에서 바꾼 비밀번호, 마친 이메일 인증, 만든 계정은 기존 Kratos에서도 그대로 유효합니다.
 
-```bash
-docker compose -f "$DEPLOY/compose.yaml" down
-```
+=== "Compose"
+
+    ```bash
+    docker compose -f "$DEPLOY/compose.yaml" down
+    ```
+
+=== "Kubernetes"
+
+    ```bash
+    kubectl delete -k "$DEPLOY"
+    ```

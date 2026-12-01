@@ -7,7 +7,19 @@
 | [PKCE](#pkce-클라이언트) | 비밀 값을 보관할 수 없는 클라이언트(네이티브 앱, 브라우저에서 실행되는 웹 앱) | 인가 요청 때 만든 `code_verifier` |
 | [클라이언트 비밀 값](#비밀-값-클라이언트) | 서버에서 토큰을 요청하는 클라이언트 | 등록할 때 받은 `client_secret` |
 
-등록 명령은 실행 중인 Hydra 컨테이너에서 실행합니다. `DEPLOY`는 [설치](../start/install.md#1-배포-파일-복사)에서 정한 배포 디렉터리입니다.
+등록 명령은 실행 중인 Hydra 컨테이너에서 실행합니다. 이 페이지의 `hydra` 명령은 아래 셸 함수이며, 명령을 실행할 셸에서 먼저 정의합니다. `DEPLOY`는 [설치](../start/install.md#1-배포-파일-복사)에서 정한 배포 디렉터리입니다.
+
+=== "Compose"
+
+    ```bash
+    hydra() { docker compose -f "$DEPLOY/compose.yaml" exec hydra hydra "$@"; }
+    ```
+
+=== "Kubernetes"
+
+    ```bash
+    hydra() { kubectl exec deployment/auth -c hydra -- hydra "$@"; }
+    ```
 
 ## PKCE 클라이언트
 
@@ -16,7 +28,7 @@
 `--token-endpoint-auth-method none`으로 등록합니다. 출력의 `client_id`를 앱에 설정합니다.
 
 ```bash
-docker compose -f "$DEPLOY/compose.yaml" exec hydra hydra create client -e http://127.0.0.1:4445 \
+hydra create client -e http://127.0.0.1:4445 \
   --name "앱" \
   --grant-type authorization_code,refresh_token --response-type code \
   --scope openid,offline_access \
@@ -53,7 +65,7 @@ curl -s "$AUTH/oauth2/token" \
 `--token-endpoint-auth-method client_secret_basic`으로 등록합니다. 출력의 `client_id`와 `client_secret`을 클라이언트의 서버에 설정합니다.
 
 ```bash
-docker compose -f "$DEPLOY/compose.yaml" exec hydra hydra create client -e http://127.0.0.1:4445 \
+hydra create client -e http://127.0.0.1:4445 \
   --name "외부 클라이언트" \
   --grant-type authorization_code,refresh_token --response-type code \
   --scope openid,offline_access \
@@ -104,9 +116,9 @@ curl -s "$AUTH/oauth2/token" \
 ## 조회, 변경, 삭제
 
 ```bash
-docker compose -f "$DEPLOY/compose.yaml" exec hydra hydra list clients -e http://127.0.0.1:4445
-docker compose -f "$DEPLOY/compose.yaml" exec hydra hydra get client <client_id> -e http://127.0.0.1:4445
-docker compose -f "$DEPLOY/compose.yaml" exec hydra hydra delete client <client_id> -e http://127.0.0.1:4445
+hydra list clients -e http://127.0.0.1:4445
+hydra get client <client_id> -e http://127.0.0.1:4445
+hydra delete client <client_id> -e http://127.0.0.1:4445
 ```
 
 `hydra update client <client_id>`는 클라이언트 전체를 새 값으로 바꿉니다. 지정하지 않은 옵션은 기본값이 되므로 등록할 때의 옵션을 모두 다시 지정합니다.

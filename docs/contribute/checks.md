@@ -1,6 +1,6 @@
 # 검사 실행
 
-CI(`.github/workflows/ci.yml`)는 main 브랜치에 푸시할 때와 PR마다 네 가지 작업을 실행합니다. 각 단계의 명령은 저장소 루트에서 그대로 실행할 수 있습니다. 로컬의 Go 버전은 `go.mod`의 `go` 지시문과 일치해야 합니다.
+CI(`.github/workflows/ci.yml`)는 main 브랜치에 푸시할 때와 PR마다 다섯 가지 작업을 실행합니다. 각 단계의 명령은 저장소 루트에서 그대로 실행할 수 있습니다. 로컬의 Go 버전은 `go.mod`의 `go` 지시문과 일치해야 합니다.
 
 ## 정적 검사와 단위 테스트
 
@@ -151,6 +151,16 @@ CI의 `integration` 작업입니다. Docker와 Docker Compose가 필요하며, �
     ```bash
     docker compose -p auth-skel -f integration/compose.yaml run --rm test go test -tags integration -count=1 -v -run '^TestEnvoyWithPolicyEnvoyTimeouts$/27초' ./integration/
     ```
+
+## Kubernetes 매니페스트
+
+CI의 `kubernetes` 작업입니다. `kubectl`이 필요하며 클러스터는 사용하지 않습니다. `deploy/`를 복사해 예시 설정 파일로 렌더링한 결과를 Kubernetes 스키마로 검사하고, 모든 객체에 공통 레이블이 있는지 확인합니다. 기본 구성과 선택 구성을 넣은 구성을 각각 검사합니다.
+
+```yaml
+{% include "../../.github/workflows/ci.yml" start="# docs:kubernetes:start" end="# docs:kubernetes:end" %}
+```
+
+컨테이너가 받는 환경 변수와 이미지가 `deploy/compose.yaml`과 같은지는 `go test`(`cmd/policy`)가 확인합니다.
 
 ## 이미지
 

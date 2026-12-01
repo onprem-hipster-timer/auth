@@ -14,6 +14,24 @@
 !!! note "인증 전 로그인의 메일"
     인증하지 않은 계정이 로그인을 시도할 때 Kratos가 보내는 인증 코드 메일에는 메일 제출 훅이 호출되지 않습니다.
 
+## 메일 템플릿
+
+메일의 제목과 본문은 `kratos/kratos.yml`의 `courier.templates`에서 바꿉니다. 지정하지 않으면 Kratos의 기본 메일(영문)을 보냅니다. 이메일 인증 코드는 `verification_code`, 계정 복구 코드는 `recovery_code` 템플릿으로 보냅니다.
+
+```yaml
+courier:
+  templates:
+    verification_code:
+      valid:
+        email:
+          subject: base64://<제목>
+          body:
+            html: base64://<HTML 본문>
+            plaintext: base64://<텍스트 본문>
+```
+
+본문에 쓸 수 있는 변수는 [Ory Kratos 문서](https://www.ory.com/docs/kratos/emails-sms/custom-email-templates)에 있습니다.
+
 ## 메일 제출 훅
 
 `MAIL_SUBMIT_HOOK_URL`을 설정했을 때만 호출합니다. 회원 가입, 이메일 인증, 계정 복구, 설정 변경 POST 요청에 Kratos가 200 또는 303으로 응답하면, 설정한 URL로 본문이 `{}`인 POST 요청을 한 번 보냅니다. `MAIL_SUBMIT_HOOK_HEADER`를 설정했다면 해당 헤더를 함께 보냅니다. 2xx가 아닌 응답은 실패로 처리합니다. 실패하면 `메일 제출 훅 요청 실패:`로 시작하는 로그를 남기며, 클라이언트 응답에는 영향을 주지 않습니다.

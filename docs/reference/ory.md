@@ -4,7 +4,7 @@ Kratos와 Hydra의 설정은 네 곳에서 정해지며, 위에 있는 것이 �
 
 | 정하는 곳 | 내용 | 바꾸는 방법 |
 | --- | --- | --- |
-| `deploy/compose.yaml` | 데이터베이스, 비밀 값, 주소, 토큰 유효 시간 | `.env`의 [설정 항목](env.md#설정-항목) |
+| `.env`의 값으로 auth가 정하는 설정 | 데이터베이스, 비밀 값, 주소, 토큰 유효 시간 | `.env`의 [설정 항목](env.md#설정-항목) |
 | `kratos.env`, `hydra.env` | 운영자가 바꾸는 설정 | [설정 변경](#설정-변경) |
 | `config`가 만드는 추가 설정 | policy 서비스와 인가 서비스가 기대는 설정 | 바꿀 수 없습니다([고정된 설정](#고정된-설정)) |
 | `kratos.yml`, `hydra.yml` | 그 밖의 기본값 | 파일을 수정하거나 `kratos.env`, `hydra.env`로 바꿉니다 |
@@ -48,12 +48,24 @@ cp "$DEPLOY/hydra/hydra.env.example" "$DEPLOY/hydra/hydra.env"
 | 경우 | 출력 |
 | --- | --- |
 | [고정된 설정](#고정된-설정)을 바꾸는 변수. 그 설정의 상위나 하위 키를 가리키는 변수도 해당합니다 | `kratos.env의 SELFSERVICE_FLOWS_RECOVERY_USE: config가 정하는 설정(selfservice.flows.recovery.use)을 바꾸므로 쓸 수 없음` |
-| `deploy/compose.yaml`이 정하는 변수 | `kratos.env의 dsn: deploy/compose.yaml이 정하는 설정(DSN)을 바꾸므로 쓸 수 없음` |
+| `.env`의 값으로 auth가 정하는 변수 | `kratos.env의 dsn: auth가 정하는 설정(DSN)을 바꾸므로 쓸 수 없음` |
 | 같은 설정을 가리키는 변수 둘 | `kratos.env의 A와 B가 같은 설정(session.lifespan)을 가리킴` |
 | 계정 복구 플로우와 코드의 유효 시간 중 하나만 있거나 값이 다름 | `kratos.env는 SELFSERVICE_FLOWS_RECOVERY_LIFESPAN와 SELFSERVICE_METHODS_CODE_CONFIG_LIFESPAN를 함께 같은 값으로 설정해야 함` |
 | 읽을 수 없는 파일 | `kratos.env를 env_file 형식으로 읽을 수 없음` |
 
-변수 이름은 대소문자를 구분하지 않고 비교합니다. `docker compose -f "$DEPLOY/compose.yaml" logs config`로 출력을 확인할 수 있습니다.
+변수 이름은 대소문자를 구분하지 않고 비교합니다. 출력은 `config`의 로그에서 확인합니다.
+
+=== "Compose"
+
+    ```bash
+    docker compose -f "$DEPLOY/compose.yaml" logs config
+    ```
+
+=== "Kubernetes"
+
+    ```bash
+    kubectl logs -l app.kubernetes.io/name=auth -c config
+    ```
 
 ## 고정된 설정
 

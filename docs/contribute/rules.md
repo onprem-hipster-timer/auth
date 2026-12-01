@@ -22,7 +22,8 @@ policy 서비스와 인가 서비스가 반환하는 오류 응답은 모두 `in
 | --- | --- |
 | 검사 단계, 환경 변수, 제한 값 상수, 거절 응답 | `go run ./cmd/docgen docs/_generated` 실행 |
 | 주소, 경로, Envoy 제한 값, `internal/config/envoyconfig` | `go run ./cmd/envoyconfig deploy/envoy.json` 실행 |
-| 환경 변수 추가 | `internal/config/envvar/envvar.go`의 `Policy`(policy 서비스가 읽는 값) 또는 `Config`(설정 생성 단계가 읽는 값), `deploy/compose.yaml`의 해당 서비스, `deploy/env.example`에 모두 추가합니다. `env.example`에는 변수 바로 위에 설명 주석을 한 줄 작성합니다 |
+| 환경 변수 추가 | `internal/config/envvar/envvar.go`의 `Policy`(policy 서비스가 읽는 값) 또는 `Config`(설정 생성 단계가 읽는 값), `deploy/compose.yaml`의 해당 서비스, `deploy/kubernetes/`의 해당 컨테이너, `deploy/env.example`에 모두 추가합니다. `env.example`에는 변수 바로 위에 설명 주석을 한 줄 작성합니다 |
+| `deploy/compose.yaml`의 `kratos`, `hydra` 서비스 `environment`에 값 추가 | `cmd/policy/environment.go`의 `composeEnvironment`가 같은 값을 만들게 하고, `internal/config/kratosconfig`나 `internal/config/hydraconfig`의 `EnvironmentKeys`에 그 변수의 설정 키를 추가합니다. Kubernetes의 Kratos, Hydra는 이 값을 `config`가 쓰는 파일로 받습니다 |
 | 기존 표에 없는 값 추가 | `cmd/docgen/main.go`의 `render`에 표를 추가하고, 해당 표를 보여 줄 문서 페이지에 포함시킵니다 |
 | Kratos, Hydra 버전, 사용하는 API 스키마 | [Kratos, Hydra API 타입](dependencies.md#kratos-hydra-api-타입)의 순서로 `api.json`과 타입을 다시 생성합니다 |
 | 제출 본문에서 읽는 필드 | 규칙은 `internal/policy/internal/submission`의 `Submission`이 제공하는 함수(`Method`, `LoginIdentifiers`, `Email`, `TraitsEmail`, `TraitsHandle`)로만 본문을 읽습니다. 새 필드를 읽으려면 `submission/dto.go`에 읽는 함수를 추가하고, 규칙에서 본문을 직접 해석하지 않습니다 |
