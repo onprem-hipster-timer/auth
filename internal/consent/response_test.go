@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -49,6 +50,35 @@ func TestWriteError(t *testing.T) {
 			server := httptest.NewServer((&consent.Service{Requests: failingRequests{c.err}}).Handler())
 			t.Cleanup(server.Close)
 			resp := request(t, "GET", server.URL+"/consent?consent_challenge=c1", nil, "")
+			require.Equal(t, c.want.Status, resp.status, "응답 %+v", resp)
+			require.Equal(t, c.want.Body, resp.body)
+		})
+	}
+}
+
+func TestHydraDecisionErrors(t *testing.T) {
+	cases := []struct {
+		name   string
+		status int
+		want   apierror.Response
+	}{
+		{"Hydra가 수락에 409로 답하면 409 invalid_consent_challenge로 응답한다", http.StatusConflict,
+			apierror.InvalidConsentChallenge(http.StatusConflict).Response()},
+		{"Hydra가 수락에 500으로 답하면 502로 응답한다", http.StatusInternalServerError, apierror.Unavailable.Response()},
+		{"Hydra가 수락에 redirect_to 없이 답하면 502로 응답한다", http.StatusOK, apierror.Unavailable.Response()},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			ory := &fakeOry{requests: map[string]string{"c1": consentRequestJSON(true, false)}}
+			hydra := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method != http.MethodPut {
+					ory.ServeHTTP(w, r)
+					return
+				}
+				w.WriteHeader(c.status)
+				_, _ = io.WriteString(w, `{}`)
+			})
+			resp := request(t, "GET", newTestService(t, hydra, "")+"/consent?consent_challenge=c1", nil, "")
 			require.Equal(t, c.want.Status, resp.status, "응답 %+v", resp)
 			require.Equal(t, c.want.Body, resp.body)
 		})
