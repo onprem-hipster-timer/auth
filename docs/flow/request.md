@@ -17,37 +17,30 @@ auth는 프로세스 다섯 개로 구성됩니다. 다섯 프로세스는 네�
 ```mermaid
 flowchart TB
     client(["클라이언트"])
-    subgraph instance["네트워크 네임스페이스"]
-        envoy["<b>Envoy</b><br/>요청 수신과 전달"]
-        subgraph own["auth의 서비스"]
-            direction LR
-            policy["<b>policy 서비스</b><br/>Kratos 요청 검사"]
-            consent["<b>승인 서비스</b><br/>승인 처리"]
-        end
-        subgraph ory["Ory"]
-            direction LR
-            kratos["<b>Kratos</b><br/>공개 API · 관리 API"]
-            hydra["<b>Hydra</b><br/>공개 API · 관리 API"]
-        end
+    subgraph ns["네트워크 네임스페이스"]
+        envoy["<b>Envoy</b><br/>요청 수신과 전달<br/>요청 제한 · 접근 로그"]
+        kratos["<b>Kratos</b><br/>계정 · 로그인 · 세션"]
+        consent["<b>승인 서비스</b><br/>클라이언트 승인"]
+        policy["<b>policy 서비스</b><br/>Kratos 요청 검사"]
+        hydra["<b>Hydra</b><br/>OAuth 2.0 · 토큰"]
     end
     subgraph external["외부 서비스"]
-        direction LR
-        turnstile{{"<b>Turnstile</b><br/>siteverify · 선택"}}
-        hook{{"<b>메일 제출 훅</b><br/>메일 발송 알림 · 선택"}}
+        turnstile{{"<b>Turnstile</b><br/>선택"}}
+        hook{{"<b>메일 제출 훅</b><br/>선택"}}
+        db[("<b>데이터베이스</b>")]
+        smtp[/"<b>SMTP 서버</b>"/]
     end
 
     client --> envoy
-    envoy <-->|"ext_proc gRPC"| policy
+    kratos --> smtp
     envoy -->|"/consent"| consent
-    envoy -->|"/identity/ 하위 경로"| kratos
-    envoy -->|"나머지 경로"| hydra
-    policy -->|"세션 조회"| kratos
-    consent -->|"세션 조회, 계정 조회"| kratos
-    consent -->|"승인 요청 조회, 수락, 거부"| hydra
-    kratos -->|"로그인 요청 수락"| hydra
-    hydra -->|"토큰 갱신 훅"| consent
-    policy -.-> turnstile
     policy -.-> hook
+    hydra --> db
+    policy -.-> turnstile
+    kratos --> db
+    envoy -->|"/identity/"| kratos
+    envoy -->|"나머지 경로"| hydra
+    envoy <-->|"검사<br/>ext_proc"| policy
 
     classDef proxy fill:transparent,stroke:#AC6199,stroke-width:2px
     classDef go fill:transparent,stroke:#00ADD8,stroke-width:2px
@@ -57,16 +50,57 @@ flowchart TB
     class envoy proxy
     class policy,consent go
     class kratos,hydra ory
+    class db,smtp infra
     class turnstile,hook opt
-    style instance fill:transparent,stroke:#2496ED,stroke-width:2px,stroke-dasharray:6 4
-    style own fill:transparent,stroke:#00ADD8,stroke-width:1px,stroke-dasharray:3 3
-    style ory fill:transparent,stroke:#5528FF,stroke-width:1px,stroke-dasharray:3 3
+    style ns fill:transparent,stroke:#2496ED,stroke-width:2px,stroke-dasharray:6 4
     style external fill:transparent,stroke:#B0BEC5,stroke-width:1px,stroke-dasharray:3 3
 ```
 
-요청은 위에서 아래로 전달됩니다. Envoy가 모든 요청을 받고, auth의 두 서비스가 그 요청을 검사하거나 처리하며, 계정과 토큰은 Kratos와 Hydra가 관리합니다. Kratos, Hydra, 승인 서비스가 서로 주고받는 호출은 [Kratos와 Hydra](kratos-hydra.md)에 있습니다.
+점선은 게스트 기능을 활성화했거나 `MAIL_SUBMIT_HOOK_URL`을 설정했을 때만 발생하는 호출입니다([외부 호출](../reference/outbound.md)).
 
-점선은 게스트 기능을 활성화했거나 `MAIL_SUBMIT_HOOK_URL`을 설정했을 때만 발생하는 호출입니다. 자세한 내용은 [외부 호출](../reference/outbound.md)을 참고하세요.
+## 서비스 사이의 호출
+
+네임스페이스 안에서 서비스끼리 주고받는 호출입니다. Envoy를 거치지 않습니다.
+
+```mermaid
+flowchart TB
+    kratos["<b>Kratos</b><br/>공개 API :4433<br/>관리 API :4434"]
+    policy["<b>policy 서비스</b>"]
+    hydra["<b>Hydra</b><br/>공개 API :4444<br/>관리 API :4445"]
+    consent["<b>승인 서비스</b>"]
+
+    consent -->|"승인 요청 조회, 수락, 거부<br/>관리 API"| hydra
+    policy -->|"세션 조회<br/>공개 API"| kratos
+    kratos -->|"로그인 요청 조회, 수락<br/>관리 API"| hydra
+    hydra -->|"토큰 갱신 훅"| consent
+    consent -->|"세션 조회 · 공개 API<br/>계정 조회 · 관리 API"| kratos
+
+    classDef proxy fill:transparent,stroke:#AC6199,stroke-width:2px
+    classDef go fill:transparent,stroke:#00ADD8,stroke-width:2px
+    classDef ory fill:transparent,stroke:#5528FF,stroke-width:2px
+    classDef infra fill:transparent,stroke:#607D8B,stroke-width:2px
+    classDef opt fill:transparent,stroke:#F38020,stroke-width:2px,stroke-dasharray:5 4
+    class policy,consent go
+    class kratos,hydra ory
+```
+
+각 호출의 시점과 주고받는 값은 [Kratos와 Hydra](kratos-hydra.md)에 있습니다.
+
+## 구간별 인증 수단
+
+| 구간 | 인증 수단 |
+| --- | --- |
+| 화면 → Kratos(`/identity/`) | Kratos 세션 쿠키. 제출에는 플로우의 `csrf_token`을 함께 보냅니다 |
+| 화면 → 승인 서비스(`/consent`) | Kratos 세션 쿠키 |
+| 앱 → Hydra(`/oauth2/token`) | 인가 코드와 PKCE의 `code_verifier`, 또는 리프레시 토큰. 비밀 값이 있는 클라이언트는 클라이언트 비밀 값 |
+| 앱 → 애플리케이션 서버 | Hydra가 발급한 액세스 토큰(JWT). 애플리케이션 서버가 JWKS로 검증합니다 |
+| 애플리케이션 서버 → 관리 경로(`/identity/admin/`) | 관리 토큰(JWT). Envoy가 검증합니다([관리 API](../features/admin-api.md)) |
+| policy 서비스 → Kratos 공개 API | 요청에 실려 온 세션 쿠키나 `X-Session-Token` |
+| 승인 서비스 → Kratos 공개 API | 요청에 실려 온 세션 쿠키나 `X-Session-Token` |
+| 승인 서비스 → Kratos, Hydra 관리 API | 없음. 관리 API는 네임스페이스 안에서만 접근할 수 있습니다 |
+| Kratos → Hydra 관리 API | 없음. 관리 API는 네임스페이스 안에서만 접근할 수 있습니다 |
+| Hydra → 승인 서비스(토큰 갱신 훅) | 없음. 훅 경로는 네임스페이스 안에서만 접근할 수 있습니다 |
+| Kratos → 애플리케이션 훅 | `KRATOS_HOOK_AUTHORIZATION`의 값을 `Authorization` 헤더로 보냅니다 |
 
 ## 경로 구분
 

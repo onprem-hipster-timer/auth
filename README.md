@@ -11,40 +11,30 @@
 ```mermaid
 flowchart TB
     client(["클라이언트"])
-    subgraph compose["Docker Compose"]
+    subgraph ns["네트워크 네임스페이스"]
         envoy["<b>Envoy</b><br/>요청 수신과 전달<br/>요청 제한 · 접근 로그"]
-        subgraph own["auth의 서비스 · Go"]
-            direction LR
-            policy["<b>policy 서비스</b><br/>Kratos 요청 검사"]
-            consent["<b>승인 서비스</b><br/>승인 처리 · 토큰 클레임"]
-        end
-        subgraph ory["Ory"]
-            direction LR
-            kratos["<b>Kratos</b><br/>회원 가입 · 로그인<br/>세션 · 메일 발송"]
-            hydra["<b>Hydra</b><br/>OAuth 2.0 · OpenID Connect"]
-        end
+        kratos["<b>Kratos</b><br/>계정 · 로그인 · 세션"]
+        consent["<b>승인 서비스</b><br/>클라이언트 승인"]
+        policy["<b>policy 서비스</b><br/>Kratos 요청 검사"]
+        hydra["<b>Hydra</b><br/>OAuth 2.0 · 토큰"]
     end
     subgraph external["외부 서비스"]
-        direction LR
-        turnstile{{"<b>Turnstile</b><br/>게스트 검증 · 선택"}}
-        hook{{"<b>메일 제출 훅</b><br/>메일 발송 알림 · 선택"}}
-        smtp[/"<b>SMTP 서버</b><br/>인증 · 복구 메일"/]
-        db[("<b>데이터베이스</b><br/>계정 · 세션 · 토큰")]
+        turnstile{{"<b>Turnstile</b><br/>선택"}}
+        hook{{"<b>메일 제출 훅</b><br/>선택"}}
+        db[("<b>데이터베이스</b>")]
+        smtp[/"<b>SMTP 서버</b>"/]
     end
 
-    client -->|"요청"| envoy
-    envoy <-->|"검사(ext_proc)"| policy
+    client --> envoy
+    kratos --> smtp
     envoy -->|"/consent"| consent
+    policy -.-> hook
+    hydra --> db
+    policy -.-> turnstile
+    kratos --> db
     envoy -->|"/identity/"| kratos
     envoy -->|"나머지 경로"| hydra
-    policy -->|"세션 조회"| kratos
-    consent -->|"계정 조회"| kratos
-    consent -->|"승인 요청 처리"| hydra
-    policy -.-> turnstile
-    policy -.-> hook
-    kratos --> smtp
-    kratos --> db
-    hydra --> db
+    envoy <-->|"검사<br/>ext_proc"| policy
 
     classDef proxy fill:transparent,stroke:#AC6199,stroke-width:2px
     classDef go fill:transparent,stroke:#00ADD8,stroke-width:2px
@@ -56,9 +46,7 @@ flowchart TB
     class kratos,hydra ory
     class db,smtp infra
     class turnstile,hook opt
-    style compose fill:transparent,stroke:#2496ED,stroke-width:2px,stroke-dasharray:6 4
-    style own fill:transparent,stroke:#00ADD8,stroke-width:1px,stroke-dasharray:3 3
-    style ory fill:transparent,stroke:#5528FF,stroke-width:1px,stroke-dasharray:3 3
+    style ns fill:transparent,stroke:#2496ED,stroke-width:2px,stroke-dasharray:6 4
     style external fill:transparent,stroke:#B0BEC5,stroke-width:1px,stroke-dasharray:3 3
 ```
 
