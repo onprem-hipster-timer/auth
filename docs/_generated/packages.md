@@ -95,6 +95,7 @@
 
 | 패키지 |
 | --- |
+| `tools/screenstest` |
 | `tools/structcheck` |
 
 <!-- packages:tools:end -->
