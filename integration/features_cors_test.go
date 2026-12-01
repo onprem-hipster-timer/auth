@@ -83,6 +83,15 @@ func TestEnvoyWithFeaturesPolicyCORSResponses(t *testing.T) {
 		require.NotEmpty(t, resp.header.Get("Retry-After"), "응답 %v", resp.header)
 		assertCORS(t, resp)
 	})
+
+	t.Run("IP별 요청 제한으로 Envoy가 거부한 429 응답에도 CORS 헤더가 있다", func(t *testing.T) {
+		_, resp := untilLimited(t, "/identity/self-service/login/api", func(int) http.Header {
+			return withOrigin(allowedOrigin, http.Header{"X-Client-Ip": {"203.0.113.91"}})
+		})
+		env.kratos.take()
+		requireRateLimited(t, resp)
+		assertCORS(t, resp)
+	})
 }
 
 func TestEnvoyWithFeaturesPolicyCORSErrors(t *testing.T) {

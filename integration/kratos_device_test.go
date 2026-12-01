@@ -18,6 +18,7 @@ var clientAddressHeaders = http.Header{
 	"X-Forwarded-For":  {"198.51.100.13"},
 	"Cf-Ipcity":        {"c"},
 	"Cf-Ipcountry":     {"k"},
+	"X-Client-Ip":      nil,
 }
 
 // deviceAddress는 header로 email의 API 플로우 비밀번호 로그인을 제출해 받은 세션의 기기 주소와 위치를 돌려준다.

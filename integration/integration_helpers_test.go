@@ -10,6 +10,7 @@
 package integration
 
 import (
+	"hash/fnv"
 	"io"
 	"net"
 	"net/http"
@@ -117,16 +118,35 @@ func doQuietly(t *testing.T, method, path, contentType, body string) reply {
 var originHeader = envvar.OriginHeaderName.Value()
 
 // send는 header를 붙여 t의 컨텍스트로 Envoy에 요청한다. originHeader가 있고 header에 그 헤더가 없으면
-// ORIGIN_HEADER_VALUE 값으로 붙인다.
+// ORIGIN_HEADER_VALUE 값으로 붙이고, header에 X-Client-Ip 키가 없으면 testAddress로 붙인다.
 func send(t *testing.T, method, path string, header http.Header, body string) reply {
+	header = withTestAddress(t, header)
 	if originHeader != "" && header.Values(originHeader) == nil {
-		header = header.Clone()
-		if header == nil {
-			header = http.Header{}
-		}
 		header.Set(originHeader, envvar.OriginHeaderValue.Value())
 	}
 	return sendRaw(t, method, path, header, body)
+}
+
+// withTestAddress는 header의 복사본이다. X-Client-Ip 키가 없으면 testAddress(t)를 넣는다. 키가 있고 값이 없으면 헤더를 보내지
+// 않아 Envoy에 연결한 쪽 주소(127.0.0.1)로 센다.
+func withTestAddress(t *testing.T, header http.Header) http.Header {
+	header = header.Clone()
+	if header == nil {
+		header = http.Header{}
+	}
+	if _, ok := header["X-Client-Ip"]; !ok {
+		header.Set("X-Client-Ip", testAddress(t))
+	}
+	return header
+}
+
+// testAddress는 최상위 테스트마다 다른 클라이언트 주소다. Envoy의 요청 제한은 통합 테스트 실행 내내 주소마다 세므로, 테스트끼리
+// 같은 주소를 나누지 않게 한다.
+func testAddress(t *testing.T) string {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(strings.SplitN(t.Name(), "/", 2)[0]))
+	n := h.Sum32()
+	return "10." + strconv.Itoa(int(n>>16&255)) + "." + strconv.Itoa(int(n>>8&255)) + "." + strconv.Itoa(int(n&255))
 }
 
 // sendRaw는 header만 붙여 t의 컨텍스트로 Envoy에 요청한다.

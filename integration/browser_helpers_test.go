@@ -41,15 +41,13 @@ func newBrowser(t *testing.T) *browser {
 	return &browser{client: &http.Client{Jar: secureJar{jar}, CheckRedirect: client.CheckRedirect}}
 }
 
-// do는 address(Envoy 주소로 시작)로 header를 붙여 요청한다. send와 같이 originHeader를 붙인다.
+// do는 address(Envoy 주소로 시작)로 header를 붙여 요청한다. send와 같이 originHeader와 X-Client-Ip를 붙인다.
 func (b *browser) do(t *testing.T, method, address string, header http.Header, body string) reply {
 	t.Helper()
 	require.True(t, strings.HasPrefix(address, envoyURL+"/"), "Envoy 주소가 아님: %s", address)
 	req, err := http.NewRequestWithContext(t.Context(), method, address, strings.NewReader(body))
 	require.NoError(t, err)
-	if header != nil {
-		req.Header = header.Clone()
-	}
+	req.Header = withTestAddress(t, header)
 	if originHeader != "" {
 		req.Header.Set(originHeader, envvar.OriginHeaderValue.Value())
 	}

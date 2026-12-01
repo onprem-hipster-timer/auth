@@ -72,6 +72,7 @@ func TestEnvoyWithPolicyHydraHeaders(t *testing.T) {
 	t.Run("Hydra로 가는 요청은 클라이언트 주소 헤더만 지우고 True-Client-Ip에 연결한 쪽 주소를 넣어 넘긴다", func(t *testing.T) {
 		send(t, "POST", "/oauth2/token", http.Header{
 			"Cookie": {"c=1"}, "Authorization": {"Basic YTpi"}, "X-Real-Ip": {"203.0.113.11"}, "True-Client-Ip": {"203.0.113.10"},
+			"X-Client-Ip": nil,
 		}, "grant_type=x")
 		got := env.hydra.take()
 		t.Logf("Hydra가 받은 요청: %+v", got)
