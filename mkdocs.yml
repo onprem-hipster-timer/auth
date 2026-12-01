@@ -72,18 +72,18 @@ nav:
     - 클라이언트 등록: integrate/registration.md
     - 클라이언트 앱: integrate/client.md
     - 애플리케이션 서버: integrate/server.md
-  - 화면:
-    - integrate/screens/index.md
-    - 공통 요구 사항: integrate/screens/common.md
-    - 메시지와 오류: integrate/screens/messages.md
-    - 화면별 요구 사항:
-      - 로그인: integrate/screens/login.md
-      - 회원 가입: integrate/screens/registration.md
-      - 이메일 인증: integrate/screens/verification.md
-      - 계정 복구: integrate/screens/recovery.md
-      - 설정 변경: integrate/screens/settings.md
-      - 인가: integrate/screens/consent.md
-      - 오류: integrate/screens/error.md
+    - 화면:
+      - integrate/screens/index.md
+      - 공통 요구 사항: integrate/screens/common.md
+      - 메시지와 오류: integrate/screens/messages.md
+      - 화면별 요구 사항:
+        - 로그인: integrate/screens/login.md
+        - 회원 가입: integrate/screens/registration.md
+        - 이메일 인증: integrate/screens/verification.md
+        - 계정 복구: integrate/screens/recovery.md
+        - 설정 변경: integrate/screens/settings.md
+        - 인가: integrate/screens/consent.md
+        - 오류: integrate/screens/error.md
   - 기능:
     - 앞단 프록시와 CORS: features/proxy.md
     - 요청 제한: features/rate-limits.md
