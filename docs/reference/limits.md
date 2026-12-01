@@ -10,6 +10,6 @@
 
 {% include-markdown "../_generated/envoy.md" %}
 
-본문 크기 제한은 Kratos, Hydra, 승인 서비스로 가는 요청에 적용되며, 넘는 요청에는 Envoy가 413으로 응답합니다. 공개 리스너의 관리 경로(`/identity/admin/`)에는 적용되지 않습니다.
+본문 크기 제한은 Kratos, Hydra, 인가 서비스로 가는 요청에 적용되며, 넘는 요청에는 Envoy가 413으로 응답합니다. 공개 리스너의 관리 경로(`/identity/admin/`)에는 적용되지 않습니다.
 
 policy 서비스에 연결할 수 없을 때의 응답은 [policy 서비스 장애](../flow/request.md#policy-서비스-장애)를 참고하세요.

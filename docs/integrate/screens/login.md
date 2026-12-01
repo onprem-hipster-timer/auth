@@ -53,7 +53,7 @@
 
 | 조건 | 이동 |
 | --- | --- |
-| 로그인 성공 | `redirect_browser_to`(Hydra). 승인이 필요한 클라이언트이면 [승인 화면](consent.md)으로 이어집니다 |
+| 로그인 성공 | `redirect_browser_to`(Hydra). 인가 화면이 필요한 클라이언트이면 [인가 화면](consent.md)으로 이어집니다 |
 | 이메일 인증 전 계정 | [이메일 인증 화면](verification.md). `flow`와 `login_challenge`를 넘김 |
 | 회원 가입 링크 | [회원 가입 화면](registration.md) |
 | 계정 복구 링크 | [계정 복구 화면](recovery.md) |

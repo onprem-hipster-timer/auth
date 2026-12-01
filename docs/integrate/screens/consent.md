@@ -1,16 +1,16 @@
-# 승인 화면
+# 인가 화면
 
-<img src="../../../assets/screens/consent.png" alt="클라이언트 이름과 허용하면 클라이언트가 할 수 있는 일의 목록, 허용하기와 거부하기 버튼이 있는 승인 화면" class="screen">
+<img src="../../../assets/screens/consent.png" alt="클라이언트 이름과 허용하면 클라이언트가 할 수 있는 일의 목록, 허용하기와 거부하기 버튼이 있는 인가 화면" class="screen">
 
 ## 목적
 
-클라이언트가 사용자의 계정으로 토큰을 받아도 되는지 사용자에게 묻고, 결정을 승인 서비스에 전달합니다([클라이언트 승인](../../features/consent.md)).
+클라이언트가 사용자의 계정으로 토큰을 받아도 되는지 사용자에게 묻고, 결정을 인가 서비스에 전달합니다([인가](../../features/consent.md)).
 
 ## 진입
 
 | 진입 경로 | 주소에 붙는 값 |
 | --- | --- |
-| 승인 서비스가 승인이 필요한 클라이언트의 인가 요청에서 보냄 | `consent_challenge` |
+| 인가 서비스가 인가 화면이 필요한 클라이언트의 인가 요청에서 보냄 | `consent_challenge` |
 
 ## 화면 요소
 
@@ -24,7 +24,7 @@
 
 ## 처리 순서
 
-1. 주소의 `consent_challenge`로 승인 요청의 내용을 읽습니다.
+1. 주소의 `consent_challenge`로 인가 요청의 내용을 읽습니다.
 2. 클라이언트 이름과 허용하면 클라이언트가 받는 것을 표시합니다.
 3. 사용자의 결정을 제출합니다.
 4. 응답의 `redirect_to`로 이동합니다.
@@ -33,7 +33,7 @@
 
 | 용도 | 요청 |
 | --- | --- |
-| 승인 요청 읽기 | `GET /consent/request?consent_challenge=<값>` |
+| 인가 요청 읽기 | `GET /consent/request?consent_challenge=<값>` |
 | 결정 제출 | `POST /consent` `{"consent_challenge":"<값>","accept":true}` |
 
 ## 응답 처리
@@ -42,10 +42,10 @@
 
 | 응답 | 의미 | 처리 |
 | --- | --- | --- |
-| `GET /consent/request` 200 | 승인 요청의 내용(`client_id`, `client_name`, `requested_scope`, `requested_access_token_audience`) | 표시합니다 |
+| `GET /consent/request` 200 | 인가 요청의 내용(`client_id`, `client_name`, `requested_scope`, `requested_access_token_audience`) | 표시합니다 |
 | `POST /consent` 200 | 결정이 전달됨 | `redirect_to`로 이동합니다 |
-| 403 `consent_forbidden` | 세션이 없거나 승인 요청의 사용자와 다른 계정 | 클라이언트에서 로그인을 다시 시작하게 합니다 |
-| `invalid_consent_challenge` | 승인 요청이 없거나 만료됨 | 클라이언트에서 로그인을 다시 시작하게 합니다 |
+| 403 `consent_forbidden` | 세션이 없거나 인가 요청의 사용자와 다른 계정 | 클라이언트에서 로그인을 다시 시작하게 합니다 |
+| `invalid_consent_challenge` | 인가 요청이 없거나 만료됨 | 클라이언트에서 로그인을 다시 시작하게 합니다 |
 
 ## 화면 전환
 
@@ -75,16 +75,16 @@
     허용과 거부를 모두 제공하고, 사용자가 버튼을 누르기 전에는 결정을 제출하지 않습니다. 화면을 여는 것만으로 허용되지 않아야 합니다.
 
 ??? note "계정 확인"
-    승인 서비스는 요청의 세션이 승인 요청의 사용자와 같은 계정인지 확인하고, 다르면 403 `consent_forbidden`으로 응답합니다. 화면은 계정을 직접 비교하지 않습니다.
+    인가 서비스는 요청의 세션이 인가 요청의 사용자와 같은 계정인지 확인하고, 다르면 403 `consent_forbidden`으로 응답합니다. 화면은 계정을 직접 비교하지 않습니다.
 
 ??? note "프레임"
-    승인 화면은 버튼 한 번으로 결정이 전달되므로 [프레임 요구 사항](common.md#보안)을 반드시 적용합니다.
+    인가 화면은 버튼 한 번으로 결정이 전달되므로 [프레임 요구 사항](common.md#보안)을 반드시 적용합니다.
 
 ## 참조
 
 | 자료 | 다루는 내용 |
 | --- | --- |
-| [Custom login and consent flow](https://www.ory.com/docs/oauth2-oidc/custom-login-consent/flow) | 승인 요청의 조회, 수락, 거부, 화면 없는 수락 |
-| [OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html) §3.1.2.4, §11 | 승인에서 사용자에게 알릴 것, `offline_access`의 승인 |
-| [OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS/tree/v5.0.0_release/5.0/en) V10.7 | 승인 관리 |
+| [Custom login and consent flow](https://www.ory.com/docs/oauth2-oidc/custom-login-consent/flow) | 인가 요청의 조회, 수락, 거부, 화면 없는 수락 |
+| [OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html) §3.1.2.4, §11 | 인가에서 사용자에게 알릴 것, `offline_access`의 인가 |
+| [OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS/tree/v5.0.0_release/5.0/en) V10.7 | 인가 관리 |
 | [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700) §4.16 | 프레임 방지 |

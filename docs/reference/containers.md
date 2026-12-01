@@ -15,7 +15,7 @@ policy 서비스 이미지는 ko로 빌드합니다. 저장소 루트에서 실�
 | 명령 | 용도 |
 | --- | --- |
 | (기본) | policy 서비스. Envoy의 ext_proc 호출을 받습니다 |
-| `consent` | 승인 서비스. Hydra의 승인 요청을 처리합니다 |
+| `consent` | 인가 서비스. Hydra의 인가 요청을 처리합니다 |
 | `config` | 환경 변수와 `kratos.env`, `hydra.env`를 검사하고, Envoy 설정과 Kratos, Hydra 추가 설정을 생성한 뒤 종료합니다 |
 
 !!! tip "설정 값 검증"
@@ -61,7 +61,7 @@ policy 서비스 이미지는 ko로 빌드합니다. 저장소 루트에서 실�
 
 ## 네트워크 구성
 
-Envoy를 제외한 컨테이너는 Envoy의 네트워크 네임스페이스를 공유하고(`network_mode: service:envoy`) `127.0.0.1`로 통신합니다. policy 서비스, 승인 서비스, Kratos, Hydra는 `127.0.0.1`에서만 연결을 받으며 이 주소는 바꿀 수 없습니다. 네임스페이스 안의 통신은 평문 HTTP와 gRPC입니다.
+Envoy를 제외한 컨테이너는 Envoy의 네트워크 네임스페이스를 공유하고(`network_mode: service:envoy`) `127.0.0.1`로 통신합니다. policy 서비스, 인가 서비스, Kratos, Hydra는 `127.0.0.1`에서만 연결을 받으며 이 주소는 바꿀 수 없습니다. 네임스페이스 안의 통신은 평문 HTTP와 gRPC입니다.
 
 ### 전제 조건
 
@@ -70,7 +70,7 @@ Envoy를 제외한 컨테이너는 Envoy의 네트워크 네임스페이스를 �
 | 조건 | 내용 |
 | --- | --- |
 | 네임스페이스를 공유하는 컨테이너 | `deploy/compose.yaml`의 컨테이너만 둡니다. 다른 컨테이너에 `network_mode: service:envoy`를 지정하지 않습니다 |
-| 호스트에 여는 포트 | Envoy의 포트(`AUTH_LISTEN`, 설정했다면 `AUTH_ADMIN_LISTEN`)만 엽니다. Kratos, Hydra, policy 서비스, 승인 서비스의 포트는 열지 않습니다 |
+| 호스트에 여는 포트 | Envoy의 포트(`AUTH_LISTEN`, 설정했다면 `AUTH_ADMIN_LISTEN`)만 엽니다. Kratos, Hydra, policy 서비스, 인가 서비스의 포트는 열지 않습니다 |
 | Envoy가 연결된 네트워크 | 이 배포의 기본 네트워크에 다른 컨테이너를 연결하지 않습니다 |
 | 호스트 네트워크 | 컨테이너에 `network_mode: host`를 지정하지 않습니다 |
 

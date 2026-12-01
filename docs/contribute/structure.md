@@ -18,9 +18,9 @@ flowchart TD
         extproc --> policy --> submission
     end
 
-    subgraph approve["클라이언트 승인"]
+    subgraph approve["인가"]
         direction TB
-        consent["consent<br/>승인 서비스"]
+        consent["consent<br/>인가 서비스"]
         admin["hydra, kratosadmin<br/>관리 API 호출"]
         consent --> admin
     end
@@ -83,7 +83,7 @@ flowchart TD
 
 ??? abstract "cmd/ | 실행 파일과 생성 명령"
 
-    `policy`는 서비스의 실행 파일이며 ext_proc gRPC 서버, 승인 서비스(`consent`), 설정 생성(`config`)을 하위 명령으로 실행합니다. 나머지는 저장소에 두는 파일을 생성하는 명령입니다. `envoyconfig`는 기본 Envoy 설정(`deploy/envoy.json`)을, `docgen`은 문서의 표(`docs/_generated/`)를, `apispec`은 타입 생성에 쓰는 Kratos, Hydra API 명세를 만듭니다. `docgen`의 표 생성 코드는 문서 영역별 안쪽 패키지에 있습니다.
+    `policy`는 서비스의 실행 파일이며 ext_proc gRPC 서버, 인가 서비스(`consent`), 설정 생성(`config`)을 하위 명령으로 실행합니다. 나머지는 저장소에 두는 파일을 생성하는 명령입니다. `envoyconfig`는 기본 Envoy 설정(`deploy/envoy.json`)을, `docgen`은 문서의 표(`docs/_generated/`)를, `apispec`은 타입 생성에 쓰는 Kratos, Hydra API 명세를 만듭니다. `docgen`의 표 생성 코드는 문서 영역별 안쪽 패키지에 있습니다.
 
     {% include-markdown "../_generated/packages.md" start="<!-- packages:cmd:start -->" end="<!-- packages:cmd:end -->" %}
 
@@ -97,9 +97,9 @@ flowchart TD
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/policy:start -->" end="<!-- packages:internal/policy:end -->" %}
 
-    ??? note "consent | 승인 서비스"
+    ??? note "consent | 인가 서비스"
 
-        Hydra가 로그인 뒤 브라우저를 보내는 클라이언트 승인 요청을 처리하고, 토큰에 넣을 클레임을 만듭니다. 요청 읽기는 `handler.go`, 판정은 `service.go`, 주고받는 값은 `dto.go`에 있습니다. 안쪽의 두 패키지는 Hydra와 Kratos의 관리 API를 호출합니다.
+        Hydra가 로그인 뒤 브라우저를 보내는 인가 요청을 처리하고, 토큰에 넣을 클레임을 만듭니다. 요청 읽기는 `handler.go`, 판정은 `service.go`, 주고받는 값은 `dto.go`에 있습니다. 안쪽의 두 패키지는 Hydra와 Kratos의 관리 API를 호출합니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/consent:start -->" end="<!-- packages:internal/consent:end -->" %}
 
@@ -129,7 +129,7 @@ flowchart TD
 
     ??? note "apierror | 거절 응답의 형식과 목록"
 
-        policy 서비스와 승인 서비스가 반환하는 오류 응답을 한 곳에서 정의합니다.
+        policy 서비스와 인가 서비스가 반환하는 오류 응답을 한 곳에서 정의합니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/apierror:start -->" end="<!-- packages:internal/apierror:end -->" %}
 

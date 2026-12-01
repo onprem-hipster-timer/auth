@@ -1,6 +1,6 @@
 # 화면 배포
 
-로그인, 회원 가입, 이메일 인증, 계정 복구, 설정 변경, 오류, 승인 화면을 웹 서버에 올리고 auth에 연결합니다. 저장소의 `examples/screens/`에 있는 예시 화면을 그대로 올리는 순서이며, 직접 만든 화면도 3단계부터 같습니다.
+로그인, 회원 가입, 이메일 인증, 계정 복구, 설정 변경, 오류, 인가 화면을 웹 서버에 올리고 auth에 연결합니다. 저장소의 `examples/screens/`에 있는 예시 화면을 그대로 올리는 순서이며, 직접 만든 화면도 3단계부터 같습니다.
 
 ## 준비 사항
 
@@ -101,11 +101,11 @@ curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' "$LOGIN"
 | 로그인 | 브라우저가 `redirect_uri`로 이동하고 주소에 `code`가 붙어 있습니다 |
 | 로그인 화면의 비밀번호 찾기 | 복구 코드 메일이 오고, 코드를 입력하면 새 비밀번호를 입력하는 화면이 열립니다 |
 
-승인 화면은 `--skip-consent` 없이 등록한 클라이언트로 확인합니다. 출력의 `client_id`를 `CLIENT_ID`에 넣어 위와 같은 주소를 만들고 브라우저에서 엽니다. 로그인하면 승인 화면이 열리고, 허용하면 주소에 `code`가 붙어 돌아옵니다.
+인가 화면은 `--skip-consent` 없이 등록한 클라이언트로 확인합니다. 출력의 `client_id`를 `CLIENT_ID`에 넣어 위와 같은 주소를 만들고 브라우저에서 엽니다. 로그인하면 인가 화면이 열리고, 허용하면 주소에 `code`가 붙어 돌아옵니다.
 
 ```bash
 docker compose -f "$DEPLOY/compose.yaml" exec hydra hydra create client -e http://127.0.0.1:4445 \
-  --name "승인 확인" --grant-type authorization_code,refresh_token --response-type code \
+  --name "인가 화면 확인" --grant-type authorization_code,refresh_token --response-type code \
   --scope openid,offline_access --redirect-uri https://app.example.com/callback \
   --token-endpoint-auth-method client_secret_basic --format json
 ```
@@ -143,7 +143,7 @@ docker compose -f examples/screens/try/compose.yaml exec hydra hydra perform aut
   --scope openid,offline_access --no-open
 ```
 
-두 번째 명령은 토큰을 받을 때까지 종료하지 않고 기다립니다. `<client_id>`와 `<client_secret>`에는 첫 번째 명령이 출력한 값을 입력합니다. 브라우저에서 `http://127.0.0.1:4446/`을 열어 인가를 시작하는 링크를 누르면 로그인 화면으로 이동합니다. 회원 가입 링크로 계정을 만들고, 메일의 인증 코드를 입력한 뒤 로그인하면 승인 화면을 거쳐 토큰이 표시됩니다.
+두 번째 명령은 토큰을 받을 때까지 종료하지 않고 기다립니다. `<client_id>`와 `<client_secret>`에는 첫 번째 명령이 출력한 값을 입력합니다. 브라우저에서 `http://127.0.0.1:4446/`을 열어 인가를 시작하는 링크를 누르면 로그인 화면으로 이동합니다. 회원 가입 링크로 계정을 만들고, 메일의 인증 코드를 입력한 뒤 로그인하면 인가 화면을 거쳐 토큰이 표시됩니다.
 
 ```bash
 docker compose -f examples/screens/try/compose.yaml down --volumes

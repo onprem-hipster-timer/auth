@@ -6,7 +6,7 @@ Kratos와 Hydra의 설정은 네 곳에서 정해지며, 위에 있는 것이 �
 | --- | --- | --- |
 | `deploy/compose.yaml` | 데이터베이스, 비밀 값, 주소, 토큰 유효 시간 | `.env`의 [설정 항목](env.md#설정-항목) |
 | `kratos.env`, `hydra.env` | 운영자가 바꾸는 설정 | [설정 변경](#설정-변경) |
-| `config`가 만드는 추가 설정 | policy 서비스와 승인 서비스가 기대는 설정 | 바꿀 수 없습니다([고정된 설정](#고정된-설정)) |
+| `config`가 만드는 추가 설정 | policy 서비스와 인가 서비스가 기대는 설정 | 바꿀 수 없습니다([고정된 설정](#고정된-설정)) |
 | `kratos.yml`, `hydra.yml` | 그 밖의 기본값 | 파일을 수정하거나 `kratos.env`, `hydra.env`로 바꿉니다 |
 
 ## 설정 변경
@@ -57,7 +57,7 @@ cp "$DEPLOY/hydra/hydra.env.example" "$DEPLOY/hydra/hydra.env"
 
 ## 고정된 설정
 
-policy 서비스와 승인 서비스가 기대는 설정은 `config`가 코드에서 만들어 Kratos와 Hydra에 넘깁니다. `kratos.yml`이나 `hydra.yml`에서 같은 키를 수정해도 적용되지 않으며, `kratos.env`와 `hydra.env`에는 쓸 수 없습니다.
+policy 서비스와 인가 서비스가 기대는 설정은 `config`가 코드에서 만들어 Kratos와 Hydra에 넘깁니다. `kratos.yml`이나 `hydra.yml`에서 같은 키를 수정해도 적용되지 않으며, `kratos.env`와 `hydra.env`에는 쓸 수 없습니다.
 
 ### Kratos
 

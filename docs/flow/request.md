@@ -6,9 +6,9 @@ auth는 프로세스 다섯 개로 구성됩니다. 다섯 프로세스는 네�
 
 | 컨테이너 | 이미지 | 역할 |
 | --- | --- | --- |
-| Envoy | 공식 이미지 `envoyproxy/envoy` | 모든 요청을 받아 Kratos, Hydra, 승인 서비스로 전달합니다. Kratos로 가는 요청 중 검사가 필요한 요청은 policy 서비스의 검사를 거칩니다 |
+| Envoy | 공식 이미지 `envoyproxy/envoy` | 모든 요청을 받아 Kratos, Hydra, 인가 서비스로 전달합니다. Kratos로 가는 요청 중 검사가 필요한 요청은 policy 서비스의 검사를 거칩니다 |
 | policy 서비스 | 이 저장소의 `cmd/policy`를 ko로 빌드한 이미지 | Envoy의 ext_proc 호출을 받아 Kratos로 가는 요청을 검사합니다 |
-| 승인 서비스 | policy 서비스와 같은 이미지(`consent` 명령) | Hydra의 승인 요청을 처리합니다([클라이언트 승인](../features/consent.md)) |
+| 인가 서비스 | policy 서비스와 같은 이미지(`consent` 명령) | Hydra의 인가 요청을 처리합니다([인가](../features/consent.md)) |
 | Kratos | `oryd/kratos` | 회원 가입, 로그인, 이메일 인증, 계정 복구, 설정 변경, 세션을 처리합니다 |
 | Hydra | `oryd/hydra` | OAuth 2.0과 OpenID Connect를 처리합니다 |
 
@@ -20,7 +20,7 @@ flowchart TB
     subgraph ns["네트워크 네임스페이스"]
         envoy["<b>Envoy</b><br/>요청 수신과 전달<br/>요청 제한 · 접근 로그"]
         kratos["<b>Kratos</b><br/>계정 · 로그인 · 세션"]
-        consent["<b>승인 서비스</b><br/>클라이언트 승인"]
+        consent["<b>인가 서비스</b><br/>인가"]
         policy["<b>policy 서비스</b><br/>Kratos 요청 검사"]
         hydra["<b>Hydra</b><br/>OAuth 2.0 · 토큰"]
     end
@@ -65,9 +65,9 @@ flowchart TB
     kratos["<b>Kratos</b>"]
     policy["<b>policy 서비스</b>"]
     hydra["<b>Hydra</b>"]
-    consent["<b>승인 서비스</b>"]
+    consent["<b>인가 서비스</b>"]
 
-    consent -->|"승인 요청 조회, 수락, 거부<br/>관리 API"| hydra
+    consent -->|"인가 요청 조회, 수락, 거부<br/>관리 API"| hydra
     policy -->|"세션 조회<br/>공개 API"| kratos
     kratos -->|"로그인 요청 조회, 수락<br/>관리 API"| hydra
     hydra -->|"토큰 갱신 훅"| consent
@@ -89,20 +89,20 @@ flowchart TB
 | 구간 | 인증 수단 |
 | --- | --- |
 | 화면 → Kratos(`/identity/`) | Kratos 세션 쿠키. 제출에는 플로우의 `csrf_token`을 함께 보냅니다 |
-| 화면 → 승인 서비스(`/consent`) | Kratos 세션 쿠키 |
+| 화면 → 인가 서비스(`/consent`) | Kratos 세션 쿠키 |
 | 앱 → Hydra(`/oauth2/token`) | 인가 코드와 PKCE의 `code_verifier`, 또는 리프레시 토큰. 비밀 값이 있는 클라이언트는 클라이언트 비밀 값 |
 | 앱 → 애플리케이션 서버 | Hydra가 발급한 액세스 토큰(JWT). 애플리케이션 서버가 JWKS로 검증합니다 |
 | 애플리케이션 서버 → 관리 경로(`/identity/admin/`) | 관리 토큰(JWT). Envoy가 검증합니다([관리 API](../features/admin-api.md)) |
 | policy 서비스 → Kratos 공개 API | 요청에 실려 온 세션 쿠키나 `X-Session-Token` |
-| 승인 서비스 → Kratos 공개 API | 요청에 실려 온 세션 쿠키나 `X-Session-Token` |
-| 승인 서비스 → Kratos, Hydra 관리 API | 없음. 관리 API는 네임스페이스 안에서만 접근할 수 있습니다 |
+| 인가 서비스 → Kratos 공개 API | 요청에 실려 온 세션 쿠키나 `X-Session-Token` |
+| 인가 서비스 → Kratos, Hydra 관리 API | 없음. 관리 API는 네임스페이스 안에서만 접근할 수 있습니다 |
 | Kratos → Hydra 관리 API | 없음. 관리 API는 네임스페이스 안에서만 접근할 수 있습니다 |
-| Hydra → 승인 서비스(토큰 갱신 훅) | 없음. 훅 경로는 네임스페이스 안에서만 접근할 수 있습니다 |
+| Hydra → 인가 서비스(토큰 갱신 훅) | 없음. 훅 경로는 네임스페이스 안에서만 접근할 수 있습니다 |
 | Kratos → 애플리케이션 훅 | `KRATOS_HOOK_AUTHORIZATION`의 값을 `Authorization` 헤더로 보냅니다 |
 
 ## 경로 구분
 
-Envoy는 경로를 정규화한 다음 `/identity/`로 시작하는지 확인합니다. 대소문자를 구분합니다. `/identity/`로 시작하면 접두사를 제거한 경로를 Kratos로 전달합니다. `/consent`와 `/consent/`로 시작하는 경로는 승인 서비스로, 그 밖의 경로는 Hydra로 경로를 그대로 전달합니다.
+Envoy는 경로를 정규화한 다음 `/identity/`로 시작하는지 확인합니다. 대소문자를 구분합니다. `/identity/`로 시작하면 접두사를 제거한 경로를 Kratos로 전달합니다. `/consent`와 `/consent/`로 시작하는 경로는 인가 서비스로, 그 밖의 경로는 Hydra로 경로를 그대로 전달합니다.
 
 {% include-markdown "../_generated/paths.md" %}
 
@@ -113,7 +113,7 @@ Envoy는 경로를 정규화한 다음 `/identity/`로 시작하는지 확인합
 
 ## 요청 처리 흐름
 
-Envoy는 Kratos로 가는 요청 중 메서드가 POST, PUT, PATCH, DELETE이거나 경로가 [셀프서비스 제출 경로](checks.md)인 요청만 전달하기 전에 policy 서비스를 호출합니다. 세션 조회(`/sessions/whoami`)나 플로우 생성·조회 같은 나머지 Kratos 요청과 Hydra, 승인 서비스로 가는 요청은 policy 서비스를 거치지 않습니다. Kratos 셀프서비스 플로우의 제출 요청은 다음과 같이 처리됩니다.
+Envoy는 Kratos로 가는 요청 중 메서드가 POST, PUT, PATCH, DELETE이거나 경로가 [셀프서비스 제출 경로](checks.md)인 요청만 전달하기 전에 policy 서비스를 호출합니다. 세션 조회(`/sessions/whoami`)나 플로우 생성·조회 같은 나머지 Kratos 요청과 Hydra, 인가 서비스로 가는 요청은 policy 서비스를 거치지 않습니다. Kratos 셀프서비스 플로우의 제출 요청은 다음과 같이 처리됩니다.
 
 ```mermaid
 sequenceDiagram
@@ -173,11 +173,11 @@ Hydra로 가는 요청은 policy 서비스를 거치지 않습니다. 본문은 
 ### policy 서비스 장애
 
 !!! danger "policy 서비스 중단 시 검사 대상 요청 실패"
-    Envoy는 policy 서비스에 연결할 수 없으면 policy 서비스가 검사하는 Kratos 요청을 전달하지 않고 500으로 응답합니다. 로그인, 회원 가입, 이메일 인증, 계정 복구, 설정 변경을 할 수 없습니다. 나머지 Kratos 요청과 Hydra, 승인 서비스로 가는 요청은 그대로 전달합니다. `/healthz`는 503으로 응답합니다.
+    Envoy는 policy 서비스에 연결할 수 없으면 policy 서비스가 검사하는 Kratos 요청을 전달하지 않고 500으로 응답합니다. 로그인, 회원 가입, 이메일 인증, 계정 복구, 설정 변경을 할 수 없습니다. 나머지 Kratos 요청과 Hydra, 인가 서비스로 가는 요청은 그대로 전달합니다. `/healthz`는 503으로 응답합니다.
 
 ## 상태 확인
 
-`/healthz`는 Envoy가 직접 응답합니다. Envoy, policy 서비스, 승인 서비스, Kratos, Hydra가 모두 정상이면 200, 하나라도 비정상이면 503입니다. policy 서비스의 검사와 요청 제한, 앞단 프록시 확인은 적용되지 않습니다.
+`/healthz`는 Envoy가 직접 응답합니다. Envoy, policy 서비스, 인가 서비스, Kratos, Hydra가 모두 정상이면 200, 하나라도 비정상이면 503입니다. policy 서비스의 검사와 요청 제한, 앞단 프록시 확인은 적용되지 않습니다.
 
 Envoy는 네 서비스의 상태를 다음과 같이 주기적으로 확인합니다.
 

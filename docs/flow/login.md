@@ -7,7 +7,7 @@ flowchart LR
     client["클라이언트<br/>(앱, 외부 클라이언트)"] -- "1. 인가 요청" --> hydra["Hydra<br/>/oauth2/"]
     hydra -- "2. 로그인" --> ui[로그인 화면]
     ui -- "3. 브라우저 플로우" --> kratos["Kratos<br/>/identity/"]
-    hydra -- "4. 클라이언트 승인" --> consent["승인 서비스<br/>/consent"]
+    hydra -- "4. 인가" --> consent["인가 서비스<br/>/consent"]
     client -- "5. 토큰" --> server[애플리케이션 서버]
 ```
 
@@ -16,7 +16,7 @@ flowchart LR
 | Hydra | auth(`/oauth2/` 등) | 인가 요청을 받고 토큰을 발급합니다 |
 | 로그인 화면 | 운영자가 만드는 웹 페이지(`KRATOS_LOGIN_UI_URL`) | 사용자를 Kratos로 로그인시킵니다 |
 | Kratos | auth(`/identity/`) | 계정과 세션을 관리하고, 로그인 결과를 Hydra에 알립니다 |
-| 승인 서비스 | auth(`/consent`) | 클라이언트에 줄 권한을 확정하고 토큰에 넣을 클레임을 정합니다 |
+| 인가 서비스 | auth(`/consent`) | 클라이언트에 줄 권한을 확정하고 토큰에 넣을 클레임을 정합니다 |
 
 ## 인가 코드 Flow
 
@@ -40,18 +40,18 @@ sequenceDiagram
     U->>B: 그 주소로 이동
 ```
 
-클라이언트 승인과 토큰 발급의 순서입니다.
+인가과 토큰 발급의 순서입니다.
 
 ```mermaid
 sequenceDiagram
     participant C as 클라이언트
     participant B as 브라우저
     participant H as Hydra
-    participant S as 승인 서비스
+    participant S as 인가 서비스
     B->>H: GET /oauth2/auth<br/>(login_verifier)
     H-->>B: 302 /consent<br/>(consent_challenge)
     B->>S: GET /consent
-    S->>H: 승인 요청 수락<br/>(scope, audience, 클레임)
+    S->>H: 인가 요청 수락<br/>(scope, audience, 클레임)
     S-->>B: 303 Hydra
     B->>H: GET /oauth2/auth<br/>(consent_verifier)
     H-->>B: 302 redirect_uri (code)
@@ -64,7 +64,7 @@ sequenceDiagram
 2. Hydra가 브라우저를 로그인 화면으로 보냅니다. 주소에 `login_challenge`가 붙습니다.
 3. 로그인 화면이 `login_challenge`로 Kratos의 브라우저 플로우를 만들고 로그인을 제출합니다([로그인 화면의 요청](#로그인-화면의-요청)).
 4. Kratos가 Hydra에 로그인 수락을 보내고, 로그인 화면에는 다음에 이동할 주소(`redirect_browser_to`)를 422로 응답합니다.
-5. Hydra가 브라우저를 승인 서비스로 보냅니다. 승인 서비스는 클라이언트 설정에 따라 바로 수락하거나 승인 화면으로 보냅니다([클라이언트 승인](../features/consent.md)).
+5. Hydra가 브라우저를 인가 서비스로 보냅니다. 인가 서비스는 클라이언트 설정에 따라 바로 수락하거나 인가 화면으로 보냅니다([인가](../features/consent.md)).
 6. Hydra가 브라우저를 클라이언트의 `redirect_uri`로 보냅니다. 주소에 `code`가 붙습니다.
 7. 클라이언트가 `code`와 `code_verifier`를 토큰 엔드포인트에 보내 토큰을 받습니다([클라이언트와 토큰](../features/clients.md)).
 

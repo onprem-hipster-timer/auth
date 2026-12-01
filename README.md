@@ -14,7 +14,7 @@ flowchart TB
     subgraph ns["네트워크 네임스페이스"]
         envoy["<b>Envoy</b><br/>요청 수신과 전달<br/>요청 제한 · 접근 로그"]
         kratos["<b>Kratos</b><br/>계정 · 로그인 · 세션"]
-        consent["<b>승인 서비스</b><br/>클라이언트 승인"]
+        consent["<b>인가 서비스</b><br/>인가"]
         policy["<b>policy 서비스</b><br/>Kratos 요청 검사"]
         hydra["<b>Hydra</b><br/>OAuth 2.0 · 토큰"]
     end
@@ -60,13 +60,13 @@ flowchart TB
 | --- | --- |
 | `cmd/` | 실행 파일(`policy`)과 생성 명령(`envoyconfig`, `docgen`, `apispec`) |
 | `internal/policy/` | 요청 검사 규칙 |
-| `internal/consent/` | 승인 서비스 |
+| `internal/consent/` | 인가 서비스 |
 | `internal/extproc/` | Envoy와 주고받는 ext_proc gRPC 서버 |
 | `internal/ory/` | Kratos, Hydra API 타입과 세션 조회 |
 | `internal/adapter/` | Turnstile, 메일 제출 훅, HTTP 클라이언트 |
 | `internal/config/` | 환경 변수, 주소와 제한 값, Envoy·Kratos·Hydra 설정 생성 |
 | `tools/` | 저장소 구조 검사, 예시 화면 검사 |
-| `examples/` | 예시 화면(로그인, 회원 가입, 승인 등)과 로컬 실행 구성 |
+| `examples/` | 예시 화면(로그인, 회원 가입, 인가 등)과 로컬 실행 구성 |
 | `internal/apierror/` | 거절 응답의 형식과 목록 |
 | `deploy/` | 배포 파일(Compose, Kratos와 Hydra 설정, 생성된 Envoy 설정) |
 | `integration/` | 실제 Envoy, Kratos, Hydra로 확인하는 통합 테스트 |

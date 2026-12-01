@@ -1,6 +1,6 @@
 # 화면
 
-로그인, 회원 가입, 이메일 인증, 계정 복구, 설정 변경, 오류, 승인 화면은 운영자가 만들어 제공하는 웹 페이지입니다. Kratos와 Hydra가 브라우저를 화면의 주소로 보내고, 화면은 auth에 요청해 사용자의 입력을 처리합니다.
+로그인, 회원 가입, 이메일 인증, 계정 복구, 설정 변경, 오류, 인가 화면은 운영자가 만들어 제공하는 웹 페이지입니다. Kratos와 Hydra가 브라우저를 화면의 주소로 보내고, 화면은 auth에 요청해 사용자의 입력을 처리합니다.
 
 ## 화면 목록
 
@@ -8,9 +8,9 @@
 | :---: | :---: | :---: | :---: |
 | <a href="login/"><img src="../../assets/screens/login.png" alt="이메일과 비밀번호 입력란, 로그인하기 버튼, 회원 가입과 비밀번호 찾기 링크가 있는 로그인 화면" class="screen screen--small"></a> | <a href="registration/"><img src="../../assets/screens/registration.png" alt="이메일과 비밀번호가 입력된 회원 가입 화면" class="screen screen--small"></a> | <a href="verification/"><img src="../../assets/screens/verification.png" alt="인증 코드를 보냈다는 안내와 인증 코드 입력란, 인증하기와 코드 다시 받기 버튼이 있는 이메일 인증 화면" class="screen screen--small"></a> | <a href="recovery/"><img src="../../assets/screens/recovery.png" alt="복구 코드를 보냈다는 안내와 복구 코드 입력란이 있는 비밀번호 찾기 화면" class="screen screen--small"></a> |
 
-| [설정 변경](settings.md) | [승인](consent.md) | [오류](error.md) |
+| [설정 변경](settings.md) | [인가](consent.md) | [오류](error.md) |
 | :---: | :---: | :---: |
-| <a href="settings/"><img src="../../assets/screens/settings.png" alt="본인 확인을 마쳤다는 안내와 새 비밀번호 입력란이 있는 비밀번호 변경 화면" class="screen screen--small"></a> | <a href="consent/"><img src="../../assets/screens/consent.png" alt="클라이언트 이름과 허용하면 클라이언트가 할 수 있는 일의 목록, 허용하기와 거부하기 버튼이 있는 승인 화면" class="screen screen--small"></a> | <a href="error/"><img src="../../assets/screens/error.png" alt="요청을 처리하지 못했다는 안내와 오류 ID, 영어 오류 설명이 표시된 오류 화면" class="screen screen--small"></a> |
+| <a href="settings/"><img src="../../assets/screens/settings.png" alt="본인 확인을 마쳤다는 안내와 새 비밀번호 입력란이 있는 비밀번호 변경 화면" class="screen screen--small"></a> | <a href="consent/"><img src="../../assets/screens/consent.png" alt="클라이언트 이름과 허용하면 클라이언트가 할 수 있는 일의 목록, 허용하기와 거부하기 버튼이 있는 인가 화면" class="screen screen--small"></a> | <a href="error/"><img src="../../assets/screens/error.png" alt="요청을 처리하지 못했다는 안내와 오류 ID, 영어 오류 설명이 표시된 오류 화면" class="screen screen--small"></a> |
 
 ## 화면과 설정
 
@@ -24,10 +24,10 @@
 | [계정 복구](recovery.md) | `KRATOS_RECOVERY_UI_URL` | 로그인 화면의 계정 복구 링크 | 화면이 정함 |
 | [설정 변경](settings.md) | `KRATOS_SETTINGS_UI_URL` | 계정 복구 코드를 제출한 뒤 | `flow` |
 | [오류](error.md) | `KRATOS_ERROR_UI_URL` | Kratos가 플로우를 진행할 수 없을 때 | `id` |
-| [승인](consent.md) | `CONSENT_UI_URL` | 사용자의 승인이 필요한 클라이언트의 인가 요청 | `consent_challenge` |
+| [인가](consent.md) | `CONSENT_UI_URL` | 인가 화면이 필요한 클라이언트의 인가 요청 | `consent_challenge` |
 
 - 비워 둔 Kratos 화면 주소는 `AUTH_PUBLIC_URL/`이 됩니다. 그 주소에는 화면이 없으므로 브라우저는 404를 받습니다.
-- `CONSENT_UI_URL`을 비워 두면 승인이 필요한 클라이언트의 인가 요청이 거부됩니다([승인 화면](../../features/consent.md#승인-화면)).
+- `CONSENT_UI_URL`을 비워 두면 인가 화면이 필요한 클라이언트의 인가 요청이 거부됩니다([인가 화면](../../features/consent.md#인가-화면)).
 - 한 페이지가 여러 화면을 맡아도 됩니다. 그 경우 여러 설정에 같은 주소를 지정하고 페이지가 쿼리 문자열로 구분합니다.
 
 ## 화면 전환
@@ -40,7 +40,7 @@ flowchart TD
     verification["이메일 인증"]
     recovery["계정 복구"]
     settings["설정 변경"]
-    consent["승인"]
+    consent["인가"]
     done(["클라이언트로 복귀"])
 
     client --> login
@@ -51,7 +51,7 @@ flowchart TD
     login -- "비밀번호 찾기 링크" --> recovery
     recovery -- "코드 확인" --> settings
     settings -- "변경 완료" --> login
-    login -- "로그인 성공, 승인 필요" --> consent
+    login -- "로그인 성공, 인가 화면 필요" --> consent
     login -- "로그인 성공" --> done
     consent --> done
 ```

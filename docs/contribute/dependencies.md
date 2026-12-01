@@ -29,10 +29,10 @@ policy 서비스와 Envoy 설정은 Kratos의 다음 동작에 의존합니다. 
 - 로그인, 회원 가입 성공을 알리는 info 수준 로그 줄과 그 줄의 `identity_id`, `session_id`, `http_request.headers.x-request-id`([로그](../reference/logs.md#로그인과-회원-가입))
 - `oauth2_provider.url` 설정(Kratos가 Hydra의 로그인 요청을 수락하는 주소)
 
-승인 서비스는 Hydra와 Kratos의 다음 동작에 의존합니다.
+인가 서비스는 Hydra와 Kratos의 다음 동작에 의존합니다.
 
-- Hydra 관리 API의 승인 요청 조회, 수락, 거부(`/admin/oauth2/auth/requests/consent`)와 응답의 `subject`, `skip`, `client.skip_consent`, `requested_scope`, `requested_access_token_audience`, `redirect_to`
-- 승인 요청 수락의 `session.access_token`, `session.id_token`과 Hydra의 `oauth2.allowed_top_level_claims`
+- Hydra 관리 API의 인가 요청 조회, 수락, 거부(`/admin/oauth2/auth/requests/consent`)와 응답의 `subject`, `skip`, `client.skip_consent`, `requested_scope`, `requested_access_token_audience`, `redirect_to`
+- 인가 요청 수락의 `session.access_token`, `session.id_token`과 Hydra의 `oauth2.allowed_top_level_claims`
 - Kratos 관리 API의 계정 조회 응답(`schema_id`, `traits`, `verifiable_addresses`)
 
 ## 수동 갱신 항목

@@ -35,7 +35,7 @@ Kratos가 플로우에 담는 메시지입니다. 화면은 `id`로 표시할 �
 | `session_already_available` | Kratos | 브라우저에 세션이 있음 |
 | `session_inactive` | Kratos | 세션이 없음 |
 | `security_csrf_violation` | Kratos | `csrf_token`이 맞지 않음. 화면을 새로 고치게 합니다 |
-| `consent_forbidden`, `invalid_consent_challenge` | 승인 서비스 | [승인 화면](consent.md) |
+| `consent_forbidden`, `invalid_consent_challenge` | 인가 서비스 | [인가 화면](consent.md) |
 
 ```js
 {% include "../../../examples/screens/auth.js" start="// docs:errors:start" end="// docs:errors:end" %}

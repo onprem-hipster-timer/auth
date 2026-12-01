@@ -91,7 +91,7 @@ docker compose -f "$DEPLOY/compose.yaml" up -d
 
 1. `config`가 `.env`의 값과 `kratos.env`, `hydra.env`를 검사하고, Envoy 설정과 Kratos, Hydra 추가 설정을 생성한 뒤 종료합니다.
 2. `kratos-migrate`와 `hydra-migrate`가 데이터베이스 스키마를 생성하거나 갱신하고 종료합니다.
-3. policy 서비스, 승인 서비스, Kratos, Hydra가 시작됩니다.
+3. policy 서비스, 인가 서비스, Kratos, Hydra가 시작됩니다.
 4. Envoy는 policy 서비스가 연결을 받기 시작한 뒤에 요청을 받습니다.
 
 !!! warning "설정 값 오류"
@@ -140,7 +140,7 @@ show_verification_ui
 
 1. 로그인, 회원 가입, 이메일 인증, 계정 복구, 설정 변경, 오류 화면을 웹 서버에 올리고 각 주소를 `KRATOS_*_UI_URL`에, 화면의 출처를 `CORS_ALLOWED_ORIGINS`에 지정합니다. 순서는 [화면 배포](screens.md)에 있습니다.
 2. 클라이언트를 등록합니다([클라이언트 등록](../features/clients.md#클라이언트-등록)).
-3. 사용자의 승인이 필요한 클라이언트가 있다면 승인 화면도 올리고 그 주소를 `CONSENT_UI_URL`에 지정합니다([승인 화면](../features/consent.md#승인-화면)).
+3. 사용자의 인가 화면이 필요한 클라이언트가 있다면 인가 화면도 올리고 그 주소를 `CONSENT_UI_URL`에 지정합니다([인가 화면](../features/consent.md#인가-화면)).
 
 ## 설정 변경
 
