@@ -1,0 +1,108 @@
+<!-- go run ./cmd/docgen docs/_generated 가 만든다. 손으로 고치지 않는다 -->
+
+<!-- packages:cmd:start -->
+
+| 패키지 |
+| --- |
+| `cmd/apispec` |
+| `cmd/docgen` |
+| `cmd/envoyconfig` |
+| `cmd/policy` |
+
+<!-- packages:cmd:end -->
+
+<!-- packages:internal/adapter:start -->
+
+| 패키지 |
+| --- |
+| `internal/adapter/accesslog` |
+| `internal/adapter/mailhook` |
+| `internal/adapter/outbound` |
+| `internal/adapter/ratelimit` |
+| `internal/adapter/turnstile` |
+
+<!-- packages:internal/adapter:end -->
+
+<!-- packages:internal/apierror:start -->
+
+| 패키지 |
+| --- |
+| `internal/apierror` |
+
+<!-- packages:internal/apierror:end -->
+
+<!-- packages:internal/config:start -->
+
+| 패키지 |
+| --- |
+| `internal/config/envoyconfig` |
+| `internal/config/envvar` |
+| `internal/config/hydraconfig` |
+| `internal/config/kratosconfig` |
+| `internal/config/layout` |
+| `internal/config/operatorenv` |
+
+<!-- packages:internal/config:end -->
+
+<!-- packages:internal/consent:start -->
+
+| 패키지 |
+| --- |
+| `internal/consent` |
+| `internal/consent/internal/hydra` |
+| `internal/consent/internal/kratosadmin` |
+
+<!-- packages:internal/consent:end -->
+
+<!-- packages:internal/extproc:start -->
+
+| 패키지 |
+| --- |
+| `internal/extproc` |
+| `internal/extproc/extproctest` |
+
+<!-- packages:internal/extproc:end -->
+
+<!-- packages:internal/ory:start -->
+
+| 패키지 |
+| --- |
+| `internal/ory/hydraapi` |
+| `internal/ory/kratosapi` |
+| `internal/ory/whoami` |
+
+<!-- packages:internal/ory:end -->
+
+<!-- packages:internal/policy:start -->
+
+| 패키지 |
+| --- |
+| `internal/policy` |
+| `internal/policy/internal/submission` |
+
+<!-- packages:internal/policy:end -->
+
+<!-- packages:tools:start -->
+
+| 패키지 |
+| --- |
+| `tools/structcheck` |
+
+<!-- packages:tools:end -->
+
+<!-- packages:usage:start -->
+
+| 사용하는 쪽 | `internal/apierror` | `internal/ory/` | `internal/adapter/` | `internal/config/` |
+| --- | :---: | :---: | :---: | :---: |
+| `cmd/policy` |  | ● |  | ● |
+| `internal/extproc` |  |  | ● | ● |
+| `internal/policy` | ● | ● |  | ● |
+| `internal/consent` | ● | ● | ● | ● |
+
+<!-- packages:usage:end -->
+
+<!-- packages:shared-imports:start -->
+
+- `internal/ory/whoami` → `internal/adapter/outbound`
+
+<!-- packages:shared-imports:end -->

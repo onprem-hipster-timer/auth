@@ -5,6 +5,7 @@
 package main
 
 import (
+	"context"
 	"io/fs"
 	"log"
 	"os"
@@ -83,5 +84,14 @@ func render(root fs.FS) (map[string][]byte, error) {
 	out["checks-flow.md"] = []byte(header + checksFlow(policy.CheckSteps))
 	out["submit-fields.md"] = []byte(header + submitFields())
 	out["hook-points.md"] = []byte(header + hookPoints(kratosconfig.HookPoints))
+	pkgs, err := goList(context.Background(), root)
+	if err != nil {
+		return nil, err
+	}
+	packages, err := packagesDoc(pkgs)
+	if err != nil {
+		return nil, err
+	}
+	out["packages.md"] = []byte(header + packages)
 	return out, nil
 }
