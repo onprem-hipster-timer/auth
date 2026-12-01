@@ -26,12 +26,6 @@ var (
 		Name:   "MAIL_SUBMIT_HOOK_HEADER",
 		Effect: "메일 제출 훅 요청에 추가할 헤더(`이름: 값` 형식). 설정하지 않으면 추가하지 않는다. 형식이 잘못되면 실행되지 않는다",
 	}
-	ClientIPHeader = Var{
-		Name: "CLIENT_IP_HEADER",
-		Effect: "클라이언트 주소가 담긴 요청 헤더의 이름. 요청 제한과 접근 기록에서 이 헤더의 값을 클라이언트 주소로 사용한다. " +
-			"값이 쉼표로 구분되어 있으면 마지막 항목을 사용한다. 설정하지 않으면 요청 헤더를 신뢰하지 않고 Envoy에 연결한 상대의 주소를 사용한다. " +
-			"요청에 해당 헤더가 없거나 마지막 항목이 비어 있는 경우에도 마찬가지다. 헤더 이름으로 사용할 수 없는 값이면 실행되지 않는다",
-	}
 	RateLimitEnabled = Var{
 		Name:    "RATE_LIMIT_ENABLED",
 		Default: "true",
@@ -131,6 +125,14 @@ var (
 		Effect: "훅 요청의 Authorization 헤더 값(예: `Bearer <키>`). Kratos는 로그에 이 헤더의 값을 남기지 않는다. " +
 			"헤더 값으로 사용할 수 없는 값이면 실행되지 않는다",
 	}
+	ClientIPHeader = Var{
+		Name: "CLIENT_IP_HEADER",
+		Effect: "앞단 프록시가 클라이언트 주소를 담아 보내는 요청 헤더의 이름. 설정하면 Envoy가 이 헤더의 첫 값이 IP 하나일 때 그 IP를 " +
+			"클라이언트 주소로 사용한다(요청 제한, Kratos와 Hydra로 보내는 클라이언트 주소). 헤더가 없거나 값이 IP 하나가 아니면(쉼표로 " +
+			"이은 목록, 포트가 붙은 값 등) Envoy에 연결한 상대의 주소를 사용한다. 앞단 프록시는 클라이언트가 보낸 같은 이름의 헤더를 " +
+			"덧붙이지 않고 바꿔야 한다. 설정하지 않으면 요청 헤더를 신뢰하지 않고 Envoy에 연결한 상대의 주소를 사용한다. " +
+			"헤더 이름으로 사용할 수 없는 값이면 실행되지 않는다",
+	}
 	CORSAllowedOrigins = Var{
 		Name: "CORS_ALLOWED_ORIGINS",
 		Effect: "교차 출처 요청을 허용할 출처(쉼표로 구분, 예: `https://app.example.com`). 설정하면 Envoy가 허용한 출처의 " +
@@ -154,7 +156,6 @@ var Consent = []Var{ConsentUIURL}
 var Policy = []Var{
 	MailSubmitHookURL,
 	MailSubmitHookHeader,
-	ClientIPHeader,
 	RateLimitEnabled,
 	RateLimitPerIP,
 	RateLimitPerIdentifier,
@@ -168,6 +169,7 @@ var Policy = []Var{
 
 // Config는 policy 이미지가 Envoy 설정과 Kratos 추가 설정을 생성할 때(cmd/policy config) 읽는 환경 변수 전부다.
 var Config = []Var{
+	ClientIPHeader,
 	OriginHeaderName,
 	OriginHeaderValue,
 	CORSAllowedOrigins,

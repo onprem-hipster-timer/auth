@@ -20,12 +20,12 @@ func loginFrom(t *testing.T, stream func() extprocv3.ExternalProcessor_ProcessCl
 	return exchange(t, s, requestBody(body))
 }
 
-// newIdentifierLimitStreams는 testClientIPHeader로 클라이언트 주소를 읽고 제출을 세는 Server를 띄우고, 그 Counter의 시계를
+// newIdentifierLimitStreams는 source.address로 제출을 세는 Server를 띄우고, 그 Counter의 시계를
 // 돌려준다.
 func newIdentifierLimitStreams(t *testing.T) (func() extprocv3.ExternalProcessor_ProcessClient, *clock) {
 	t.Helper()
 	l, c := newTestLimiter()
-	return streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: *l, ClientIPHeader: testClientIPHeader}), c
+	return streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: *l}), c
 }
 
 // passedBody는 본문 단계에서 거절하지 않고 넘겼는지 답한다.

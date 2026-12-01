@@ -46,9 +46,6 @@ func ServerFromEnv() (*Server, error) {
 		return nil, fmt.Errorf("%s를 읽을 수 없음: %w", envvar.MailSubmitHookHeader.Name, err)
 	}
 	s.Courier = hook
-	if s.ClientIPHeader, err = ParseClientIPHeader(envvar.ClientIPHeader.Value()); err != nil {
-		return nil, fmt.Errorf("%s를 읽을 수 없음: %w", envvar.ClientIPHeader.Name, err)
-	}
 	return s, nil
 }
 

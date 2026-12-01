@@ -13,8 +13,8 @@ import (
 func TestEnvoyWithPolicyRateLimit(t *testing.T) {
 	env := startPolicy(t)
 
-	t.Run("X-Client-Ip 마지막 값이 같은 POST는 X-Forwarded-For가 달라도 60번까지 Kratos에 닿고 61번째는 Envoy가 429로 답한다", func(t *testing.T) {
-		from := http.Header{"X-Client-Ip": {"10.0.0.1, 203.0.113.50"}}
+	t.Run("X-Client-Ip가 같은 POST는 X-Forwarded-For가 달라도 60번까지 Kratos에 닿고 61번째는 Envoy가 429로 답한다", func(t *testing.T) {
+		from := http.Header{"X-Client-Ip": {"203.0.113.50"}}
 		for i := range 60 {
 			from.Set("X-Forwarded-For", "198.51.100."+strconv.Itoa(i))
 			resp := send(t, "POST", "/identity/self-service/login/api", from, "")
@@ -45,11 +45,14 @@ func TestEnvoyWithPolicyRateLimit(t *testing.T) {
 }
 
 func TestEnvoyWithPolicyRateLimitPeerAddress(t *testing.T) {
-	env := startPolicyWithClientIPHeader(t, "")
+	env := startPolicy(t)
 
-	t.Run("클라이언트 주소 헤더를 정하지 않으면 X-Forwarded-For와 X-Client-Ip가 달라도 같은 연결 쪽 주소로 세어 61번째는 429로 답한다", func(t *testing.T) {
+	t.Run("X-Client-Ip가 없거나 IP 하나가 아니면 X-Forwarded-For 등이 달라도 같은 연결 쪽 주소로 세어 61번째는 429로 답한다", func(t *testing.T) {
 		for i := range 60 {
-			from := http.Header{"X-Forwarded-For": {"198.51.100." + strconv.Itoa(i)}, "X-Client-Ip": {"203.0.113." + strconv.Itoa(i)}}
+			from := http.Header{"X-Forwarded-For": {"198.51.100." + strconv.Itoa(i)}, "True-Client-Ip": {"198.51.101." + strconv.Itoa(i)}}
+			if i%2 == 1 {
+				from.Set("X-Client-Ip", "203.0.113."+strconv.Itoa(i)+", 203.0.114.1")
+			}
 			resp := send(t, "POST", "/identity/self-service/login/api", from, "")
 			require.NoError(t, resp.err, "%d번째 응답: %+v", i+1, resp)
 			require.Equal(t, 200, resp.status, "%d번째 응답: %+v", i+1, resp)

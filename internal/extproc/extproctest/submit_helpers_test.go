@@ -43,10 +43,10 @@ func submitForm(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, 
 // submitWith는 extra 헤더(이름, 값 쌍)를 붙여 203.0.113.1에서 제출 하나를 보내고 그 답을 돌려준다.
 func submitWith(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, method, path, contentType, body string, extra ...string) *extprocv3.ProcessingResponse {
 	t.Helper()
-	pairs := append([]string{":method", method, ":path", path, "content-type", contentType, "x-forwarded-for", "203.0.113.1"}, extra...)
+	pairs := append([]string{":method", method, ":path", path, "content-type", contentType}, extra...)
 	resp := exchange(t, stream, &extprocv3.ProcessingRequest{
 		Request:    &extprocv3.ProcessingRequest_RequestHeaders{RequestHeaders: &extprocv3.HttpHeaders{Headers: headerMap(pairs...)}},
-		Attributes: sourceAddress("127.0.0.1:40000"),
+		Attributes: sourceAddress("203.0.113.1:40000"),
 	})
 	if resp.GetRequestHeaders() == nil {
 		return resp

@@ -35,7 +35,9 @@ var variants = map[string]envoyconfig.Settings{
 		OriginHeader: "x-origin-verify", OriginValue: "variant-origin-value",
 		CORSOrigins: []string{"https://app.example.com"},
 	},
-	"admin-listener": {AdminListener: true},
+	"admin-listener":         {AdminListener: true},
+	"client-ip-header":       {ClientIPHeader: "x-client-ip"},
+	"client-ip-header-envoy": {ClientIPHeader: "x-envoy-external-address"},
 	"admin-jwt-http": {AdminJWT: &envoyconfig.AdminJWT{
 		Issuer: "https://issuer.example.com", JWKSURI: "http://127.0.0.1:9100/jwks.json", Audience: "auth-admin", Subjects: []string{"a", "b"},
 	}},
@@ -45,8 +47,9 @@ var variants = map[string]envoyconfig.Settings{
 	}},
 	"all": {
 		OriginHeader: "x-origin-verify", OriginValue: "variant-origin-value",
-		CORSOrigins:   []string{"https://app.example.com"},
-		AdminListener: true,
+		CORSOrigins:    []string{"https://app.example.com"},
+		ClientIPHeader: "x-client-ip",
+		AdminListener:  true,
 		AdminJWT: &envoyconfig.AdminJWT{
 			Issuer: "https://issuer.example.com", JWKSURI: "https://issuer.example.com:8443/jwks", Audience: "auth-admin", Subjects: []string{"a"},
 		},

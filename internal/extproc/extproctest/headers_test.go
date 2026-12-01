@@ -6,8 +6,6 @@ import (
 	extprocconfigv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 	"github.com/stretchr/testify/require"
-
-	"github.com/onprem-hipster-timer/auth/internal/extproc"
 )
 
 // sentHeaders는 path로 가는 GET의 요청 헤더다. 클라이언트 주소 헤더와 그 밖의 헤더, 겹친 헤더와 대소문자가 다른 헤더를 담는다.
@@ -75,25 +73,4 @@ func TestProcessHeadersPrefix(t *testing.T) {
 		require.Equal(t, extprocconfigv3.ProcessingMode_BUFFERED, resp.GetModeOverride().GetRequestBodyMode(), "응답 %v", resp)
 		require.Nil(t, resp.GetRequestHeaders().GetResponse(), "응답 %v", resp)
 	})
-}
-
-func TestParseClientIPHeader(t *testing.T) {
-	cases := []struct{ value, want string }{
-		{"", ""},
-		{"X-Client-IP", "x-client-ip"},
-		{" x-forwarded-for ", "x-forwarded-for"},
-	}
-	for _, c := range cases {
-		t.Run(`"`+c.value+`"은 `+`"`+c.want+`"`+"이다", func(t *testing.T) {
-			got, err := extproc.ParseClientIPHeader(c.value)
-			require.NoError(t, err)
-			require.Equal(t, c.want, got)
-		})
-	}
-	for _, value := range []string{":authority", "x client ip", "x-a,x-b"} {
-		t.Run(value+"은 오류다", func(t *testing.T) {
-			_, err := extproc.ParseClientIPHeader(value)
-			require.Error(t, err)
-		})
-	}
 }

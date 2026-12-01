@@ -28,6 +28,10 @@ func FromEnv() (Settings, error) {
 	default:
 		s.OriginHeader, s.OriginValue = name, value
 	}
+	s.ClientIPHeader = strings.ToLower(strings.TrimSpace(envvar.ClientIPHeader.Value()))
+	if s.ClientIPHeader != "" && !httpguts.ValidHeaderFieldName(s.ClientIPHeader) {
+		return Settings{}, fmt.Errorf("%s가 헤더 이름이 아님: %q", envvar.ClientIPHeader.Name, s.ClientIPHeader)
+	}
 	origins, err := corsOrigins(envvar.CORSAllowedOrigins.Value())
 	if err != nil {
 		return Settings{}, fmt.Errorf("%s를 읽을 수 없음: %w", envvar.CORSAllowedOrigins.Name, err)

@@ -8,6 +8,9 @@ type Settings struct {
 	OriginHeader, OriginValue string
 	// CORSOrigins가 비어 있지 않으면 이 출처의 교차 출처 요청을 허용한다(corsPolicy). 비어 있으면 CORS 응답 헤더를 붙이지 않는다
 	CORSOrigins []string
+	// ClientIPHeader가 비어 있지 않으면 공개 리스너는 이 헤더의 값(IP 하나)을 클라이언트 주소로 쓴다(clientAddress). 비어 있으면
+	// Envoy에 연결한 쪽 주소를 쓴다. 소문자다
+	ClientIPHeader string
 	// AdminListener가 true이면 관리 리스너(adminListener)를 둔다
 	AdminListener bool
 	// AdminJWT가 nil이 아니면 공개 리스너에 토큰을 확인하는 관리 경로(tokenAdminRoutes)를 둔다

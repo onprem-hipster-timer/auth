@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	corev3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	routev3 "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
 	bufferv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/buffer/v3"
 	matcherv3 "github.com/envoyproxy/go-control-plane/envoy/type/matcher/v3"
@@ -39,9 +40,14 @@ func routes(s Settings) *routev3.RouteConfiguration {
 		Domains: []string{"*"},
 		Routes:  list,
 	}
+	host.RequestHeadersToRemove = slices.Clone(layout.ClientAddressHeaders)
 	if s.OriginHeader != "" {
-		host.RequestHeadersToRemove = []string{s.OriginHeader}
+		host.RequestHeadersToRemove = append(host.RequestHeadersToRemove, s.OriginHeader)
 	}
+	host.RequestHeadersToAdd = []*corev3.HeaderValueOption{{
+		Header:       &corev3.HeaderValue{Key: layout.ClientAddressHeader, Value: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"},
+		AppendAction: corev3.HeaderValueOption_OVERWRITE_IF_EXISTS_OR_ADD,
+	}}
 	if len(s.CORSOrigins) > 0 {
 		host.TypedPerFilterConfig = map[string]*anypb.Any{corsFilter: mustAny(corsPolicy(s.CORSOrigins))}
 	}

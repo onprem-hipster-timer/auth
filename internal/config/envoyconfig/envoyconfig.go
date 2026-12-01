@@ -6,9 +6,10 @@
 // 공개 API로 전달하지 않고 404로 응답한다(토큰을 확인하는 관리 경로를 설정하면 그 경로의 요청은 제외). Kratos로 가는 요청 중
 // policy 서비스가 검사하는 요청(kratosUncheckedRoute 밖의 요청)은 전달하기 전에 ext_proc로 policy 서비스를 호출하고, policy
 // 서비스에 연결할 수 없으면 전달하지 않는다. 그 밖의 Kratos 요청과 Hydra, 승인 서비스로 가는 요청은 policy 서비스를 호출하지 않는다.
-// policy 서비스에는 source.address(Envoy에 연결한 쪽 주소)도 보낸다. 공개 리스너는 요청을 모두 외부 요청으로 보고
-// X-Forwarded-Proto를 Envoy가 받은 연결의 스킴(http)으로, X-Request-Id를 새 값으로 바꾸며, 받은 x-envoy-* 헤더를 지우고
-// X-Envoy-External-Address에 연결한 쪽 주소를 넣는다. X-Forwarded-For는 바꾸지 않는다. router는 x-envoy-* 헤더를 추가하지 않는다.
+// 공개 리스너는 클라이언트 주소를 Envoy에 연결한 쪽 주소나 Settings.ClientIPHeader 헤더의 값으로 정하고(clientAddress), policy
+// 서비스에 source.address로 보낸다. 요청을 모두 외부 요청으로 보고 X-Forwarded-Proto를 Envoy가 받은 연결의 스킴(http)으로,
+// X-Request-Id를 새 값으로 바꾸며, 받은 x-envoy-* 헤더를 지운다. router는 x-envoy-* 헤더를 추가하지 않는다. 모든 요청에서
+// layout.ClientAddressHeaders를 제거하고 layout.ClientAddressHeader에 클라이언트 주소를 넣는다.
 //
 // Kratos로 가는 요청은 Host를 Kratos 주소로 바꾸고, 설정 변경의 GET 이외 요청은 layout.SettingsSubmitRemovedHeaders를
 // 제거한다. 연결은 3초, 응답은 15초까지 기다린다.
@@ -112,10 +113,8 @@ func listener(s Settings) *listenerv3.Listener {
 		RequestTimeout: durationpb.New(layout.RequestTimeout),
 		RouteSpecifier: &hcmv3.HttpConnectionManager_RouteConfig{RouteConfig: routes(s)},
 		HttpFilters:    filters,
-		// 클라이언트 주소(source.address)는 Envoy에 연결한 쪽 주소다. X-Forwarded-For는 바꾸지 않고 넘긴다
-		UseRemoteAddress: wrapperspb.Bool(true),
-		SkipXffAppend:    true,
 	}
+	clientAddress(manager, s.ClientIPHeader)
 	return httpListener(ingressName, socketAddress(layout.ListenHost, layout.ListenPort), manager)
 }
 

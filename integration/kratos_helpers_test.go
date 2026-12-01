@@ -51,10 +51,9 @@ func startKratosPolicy(t *testing.T) (*lines, *siteverify) {
 	access := &lines{}
 	turnstile, verifyURL := newSiteverify(t)
 	policyServer := extproc.NewGRPCServer(&extproc.Server{
-		Courier:        &mailhook.Hook{},
-		Rules:          policyRules(verifyURL),
-		AccessLog:      access,
-		ClientIPHeader: "x-client-ip",
+		Courier:   &mailhook.Hook{},
+		Rules:     policyRules(verifyURL),
+		AccessLog: access,
 	})
 	policyListener := listen(t, layout.PolicyPort)
 	go func() { _ = policyServer.Serve(policyListener) }()

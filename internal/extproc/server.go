@@ -46,8 +46,6 @@ type Server struct {
 	Courier Courier
 	// AccessLog는 접근 기록을 쓰는 곳이다. nil이면 표준 출력이다
 	AccessLog io.Writer
-	// ClientIPHeader는 클라이언트 주소를 담은 요청 헤더의 소문자 이름이다(ParseClientIPHeader). 비어 있으면 연결한 쪽 주소를 쓴다
-	ClientIPHeader string
 }
 
 // Process는 HTTP 요청 하나의 ext_proc 스트림을 처리한다.
@@ -107,7 +105,7 @@ func (s *Server) onRequestHeadersMessage(
 		Method:         method,
 		Path:           path,
 		ContentType:    header(headers, contentTypeHeader),
-		ClientIP:       clientIP(headers, attributes, s.ClientIPHeader),
+		ClientIP:       clientIP(attributes),
 		SessionToken:   header(headers, "x-session-token"),
 		Cookie:         header(headers, "cookie"),
 		TurnstileToken: header(headers, turnstileTokenHeader),

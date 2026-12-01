@@ -42,7 +42,7 @@ func newHandOffServer(t *testing.T, kratos http.Handler, out *syncBuffer) extpro
 	t.Helper()
 	httpServer := httptest.NewServer(kratos)
 	t.Cleanup(httpServer.Close)
-	return streams(t, &extproc.Server{Courier: &fakeCourier{}, AccessLog: out, ClientIPHeader: testClientIPHeader, Rules: policy.Rules{Sessions: whoami.New(httpServer.URL)}})()
+	return streams(t, &extproc.Server{Courier: &fakeCourier{}, AccessLog: out, Rules: policy.Rules{Sessions: whoami.New(httpServer.URL)}})()
 }
 
 func TestProcessAccessRecordHandOff(t *testing.T) {

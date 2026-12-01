@@ -80,3 +80,26 @@ func TestFromEnvCORS(t *testing.T) {
 		})
 	}
 }
+
+func TestFromEnvClientIPHeader(t *testing.T) {
+	t.Run("설정하지 않으면 헤더 이름이 비어 있다", func(t *testing.T) {
+		setEnv(t, nil)
+		s, err := envoyconfig.FromEnv()
+		require.NoError(t, err)
+		require.Empty(t, s.ClientIPHeader)
+	})
+	t.Run("헤더 이름은 앞뒤 공백을 빼고 소문자로 바꾼다", func(t *testing.T) {
+		setEnv(t, map[string]string{"CLIENT_IP_HEADER": " X-Client-IP "})
+		s, err := envoyconfig.FromEnv()
+		require.NoError(t, err)
+		require.Equal(t, "x-client-ip", s.ClientIPHeader)
+	})
+	for _, value := range []string{"x client", ":authority", "x-a,x-b"} {
+		t.Run(value+"는 헤더 이름이 아니므로 변수 이름이 담긴 오류를 반환한다", func(t *testing.T) {
+			setEnv(t, map[string]string{"CLIENT_IP_HEADER": value})
+			_, err := envoyconfig.FromEnv()
+			require.Error(t, err)
+			require.Contains(t, err.Error(), "CLIENT_IP_HEADER가 헤더 이름이 아님")
+		})
+	}
+}

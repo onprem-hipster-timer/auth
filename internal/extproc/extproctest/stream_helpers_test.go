@@ -123,16 +123,13 @@ func sourceAddress(address string) map[string]*structpb.Struct {
 	}}}
 }
 
-// 단위 테스트가 클라이언트 주소를 담는 헤더.
-const testClientIPHeader = "x-client-ip"
-
-// fromIP는 ip를 testClientIPHeader에 담은 요청 헤더다.
+// fromIP는 ip를 source.address(Envoy가 정한 클라이언트 주소)로 담은 요청 헤더다.
 func fromIP(method, path, contentType, ip string, endOfStream bool) *extprocv3.ProcessingRequest {
 	return &extprocv3.ProcessingRequest{
 		Request: &extprocv3.ProcessingRequest_RequestHeaders{RequestHeaders: &extprocv3.HttpHeaders{
-			Headers:     headerMap(":method", method, ":path", path, "content-type", contentType, testClientIPHeader, ip),
+			Headers:     headerMap(":method", method, ":path", path, "content-type", contentType),
 			EndOfStream: endOfStream,
 		}},
-		Attributes: sourceAddress("127.0.0.1:40000"),
+		Attributes: sourceAddress(net.JoinHostPort(ip, "40000")),
 	}
 }

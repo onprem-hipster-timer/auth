@@ -73,10 +73,10 @@ func exhaust(t *testing.T, stream func() extprocv3.ExternalProcessor_ProcessClie
 	}
 }
 
-// newLimitedServer는 testClientIPHeader로 클라이언트 주소를 읽고 제출을 세는 Server다.
+// newLimitedServer는 source.address로 제출을 세는 Server다.
 func newLimitedServer() *extproc.Server {
 	l, _ := newTestLimiter()
-	return &extproc.Server{Courier: &fakeCourier{}, Rules: *l, ClientIPHeader: testClientIPHeader}
+	return &extproc.Server{Courier: &fakeCourier{}, Rules: *l}
 }
 
 // failingStore는 fails가 참인 키에 오류를 돌려주고, 아니면 받는 Counter다.

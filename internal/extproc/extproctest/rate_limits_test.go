@@ -1,7 +1,6 @@
 package extproctest
 
 import (
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -32,26 +31,13 @@ func TestProcessLimit(t *testing.T) {
 			require.NotNil(t, resp.GetRequestHeaders(), "거절함: %v", resp)
 		})
 	}
-	t.Run("클라이언트 주소 헤더의 앞쪽 값이 달라도 마지막 값이 같으면 같은 IP로 센다", func(t *testing.T) {
-		stream := streams(t, newLimitedServer())
-		exhaust(t, stream, "203.0.113.1")
-		assertRateLimited(t, exchange(t, stream(), fromIP("POST", "/identity/x", "", "10.0.0.9, 203.0.113.1", true)))
-	})
-	t.Run("클라이언트 주소 헤더를 정하면 X-Forwarded-For가 달라도 같은 IP로 센다", func(t *testing.T) {
+	t.Run("X-Forwarded-For 등 요청 헤더가 달라도 source.address가 같으면 같은 IP로 센다", func(t *testing.T) {
 		stream := streams(t, newLimitedServer())
 		exhaust(t, stream, "203.0.113.1")
 		req := fromIP("POST", "/identity/x", "", "203.0.113.1", true)
-		req.GetRequestHeaders().Headers.Headers = append(req.GetRequestHeaders().Headers.Headers, headerMap("x-forwarded-for", "198.51.100.77").Headers...)
+		req.GetRequestHeaders().Headers.Headers = append(req.GetRequestHeaders().Headers.Headers,
+			headerMap("x-forwarded-for", "198.51.100.77", "x-client-ip", "198.51.100.78").Headers...)
 		assertRateLimited(t, exchange(t, stream(), req))
-	})
-	t.Run("클라이언트 주소 헤더를 정하지 않으면 헤더 값과 상관없이 연결한 쪽 주소로 센다", func(t *testing.T) {
-		l, _ := newTestLimiter()
-		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: *l})
-		for i := range policy.DefaultLimits.PerIP {
-			resp := exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113."+strconv.Itoa(i), true))
-			require.NotNil(t, resp.GetRequestHeaders(), "%d번째를 거절함: %v", i+1, resp)
-		}
-		assertRateLimited(t, exchange(t, stream(), fromIP("POST", "/identity/x", "", "198.51.100.1", true)))
 	})
 	t.Run("한 IP가 한도에 닿아도 다른 IP의 제출은 넘긴다", func(t *testing.T) {
 		stream := streams(t, newLimitedServer())
@@ -125,7 +111,7 @@ func TestProcessLimitBodyAndWindow(t *testing.T) {
 func TestProcessConfiguredLimits(t *testing.T) {
 	s, _ := newTestStore()
 	limits := policy.Limits{PerIP: 2, PerIdentifier: 1, PerIdentity: 1, Window: 10 * time.Second}
-	stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: policy.Rules{Counter: s, Limits: limits}, ClientIPHeader: testClientIPHeader})
+	stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: policy.Rules{Counter: s, Limits: limits}})
 	t.Run("IP별 허용 횟수를 2로 설정하면 세 번째 POST는 집계 기간과 허용 횟수를 담은 429로 답한다", func(t *testing.T) {
 		for i := range 2 {
 			resp := exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113.1", true))
