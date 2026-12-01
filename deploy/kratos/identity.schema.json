@@ -10,6 +10,7 @@
         "email": {
           "type": "string",
           "format": "email",
+          "pattern": "^[\\x00-\\x7F]*$",
           "title": "E-Mail",
           "minLength": 3,
           "maxLength": 320,

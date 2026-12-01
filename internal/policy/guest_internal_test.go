@@ -33,7 +33,7 @@ func TestGuestSchemaHandlePattern(t *testing.T) {
 	require.NoError(t, json.Unmarshal(data, &schema))
 	pattern := schema.Properties.Traits.Properties.Handle.Pattern
 	t.Run("guest.schema.json의 traits.handle pattern은 guestHandleDomain 주소만 허용한다", func(t *testing.T) {
-		require.Equal(t, `^[^@\s]+@`+regexp.QuoteMeta(guestHandleDomain)+`$`, pattern, "guestHandleDomain으로 만든 pattern")
+		require.Equal(t, `^[^@\s\x80-\x{10FFFF}]+@`+regexp.QuoteMeta(guestHandleDomain)+`$`, pattern, "guestHandleDomain으로 만든 pattern")
 		re := regexp.MustCompile(pattern)
 		require.True(t, re.MatchString("a1@"+guestHandleDomain), "pattern %q", pattern)
 		require.False(t, re.MatchString("a1@example.com"), "pattern %q", pattern)
