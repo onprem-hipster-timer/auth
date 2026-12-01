@@ -81,8 +81,6 @@ flowchart TD
 
 ## 디렉터리별 내용
 
-항목을 펼치면 그 안의 패키지를 볼 수 있습니다.
-
 ??? abstract "cmd/ | 실행 파일과 생성 명령"
 
     `policy`는 서비스의 실행 파일이며 ext_proc gRPC 서버, 승인 서비스(`consent`), 설정 생성(`config`)을 하위 명령으로 실행합니다. 나머지는 저장소에 두는 파일을 생성하는 명령입니다. `envoyconfig`는 기본 Envoy 설정(`deploy/envoy.json`)을, `docgen`은 문서의 표(`docs/_generated/`)를, `apispec`은 타입 생성에 쓰는 Kratos, Hydra API 명세를 만듭니다. `docgen`의 표 생성 코드는 문서 영역별 안쪽 패키지에 있습니다.
