@@ -84,7 +84,7 @@ Envoy를 제외한 컨테이너는 Envoy의 네트워크 네임스페이스를 �
 | --- | --- | --- |
 | 앞단 프록시 → Envoy | `AUTH_LISTEN` | Envoy는 평문 HTTP로 받습니다. 프록시가 다른 호스트에 있으면 프록시와 Envoy 사이를 TLS를 종료하는 프록시나 암호화된 터널로 연결하고, `AUTH_LISTEN`은 그 연결만 닿는 주소로 지정합니다. `ORIGIN_HEADER_VALUE`는 요청의 출처를 확인하는 값이며 통신을 암호화하지 않습니다 |
 | Kratos, Hydra → PostgreSQL | `DATABASE_OPTIONS` | `sslmode=verify-full`. 서버 인증서를 검증할 수 없으면 `sslmode=require` |
-| Kratos → SMTP 서버 | `KRATOS_SMTP_URI` | `smtps://` 주소, 또는 STARTTLS를 지원하는 서버의 `smtp://` 주소 |
+| Kratos → SMTP 서버 | `KRATOS_SMTP_URI` | `smtps://` 주소, 또는 STARTTLS를 지원하는 서버의 `smtp://` 주소. `smtp://` 주소의 서버가 STARTTLS를 지원하지 않으면 Kratos는 메일을 보내지 않습니다 |
 | Kratos → 애플리케이션 훅 | `KRATOS_HOOK_URL` | `https://` 주소 |
 | policy 서비스 → 메일 제출 훅 | `MAIL_SUBMIT_HOOK_URL` | `https://` 주소 |
 | Envoy → 관리 토큰의 JWKS | `ADMIN_JWT_JWKS_URI` | `https://` 주소 |

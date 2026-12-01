@@ -88,7 +88,7 @@ flowchart TB
 
 ## 문서
 
-- [설치](docs/start/install.md)
+- [설치](docs/start/install.md), [화면 배포](docs/start/screens.md)
 - [연동](docs/integrate/client.md) (클라이언트 앱, 로그인 화면, 애플리케이션 서버)
 - [참조](docs/reference/env.md) (환경 변수, 포트, 응답, 로그, 설정 파일)
 - [기여 가이드](docs/contribute/structure.md) (저장소 구조, 검사 실행, 규칙 추가)

@@ -5,14 +5,25 @@
 ## 준비 사항
 
 - Docker와 Docker Compose
-- Go(policy 이미지 빌드에 사용)
-- 데이터베이스 서버 하나와 그 안의 데이터베이스 둘(Kratos용, Hydra용). 두 서비스는 같은 데이터베이스를 함께 쓸 수 없습니다
-- Kratos가 메일을 보낼 SMTP 서버
-- TLS를 처리할 앞단 프록시. Envoy는 평문 HTTP만 받습니다.
+- Go(policy 이미지 빌드에 사용). `go.mod`에 적힌 버전 이상이어야 합니다
+- PostgreSQL 서버 하나와 그 안의 데이터베이스 둘(Kratos용, Hydra용). 두 서비스는 같은 데이터베이스를 함께 쓸 수 없습니다. 데이터베이스는 미리 만들어 둡니다
+
+    ```sql
+    CREATE DATABASE kratos;
+    CREATE DATABASE hydra;
+    ```
+
+- Kratos가 메일을 보낼 SMTP 서버. `smtps://` 주소이거나, `smtp://` 주소라면 STARTTLS를 지원해야 합니다
+- TLS를 처리할 앞단 프록시. Envoy는 평문 HTTP만 받습니다. 프록시는 `AUTH_PUBLIC_URL`의 호스트로 온 요청을 `AUTH_LISTEN`의 주소로 전달합니다([앞단 프록시 요구 사항](../features/proxy.md#앞단-프록시-요구-사항))
 - 게스트 기능이나 메일 제출 훅을 사용한다면 해당 주소로 나가는 네트워크 연결([외부 호출](../reference/outbound.md))
 
 !!! warning "데이터베이스와 SMTP 서버 주소"
     모든 컨테이너는 Envoy 컨테이너의 네트워크 네임스페이스를 공유합니다. `DATABASE_URL`이나 SMTP 주소에 `127.0.0.1`을 쓰면 호스트가 아니라 이 네임스페이스를 가리키므로, 컨테이너에서 접근할 수 있는 호스트 이름이나 주소를 지정해야 합니다.
+
+    | 서버의 위치 | 지정할 주소 |
+    | --- | --- |
+    | 다른 호스트 | 그 호스트의 이름이나 주소 |
+    | 같은 호스트 | 서버의 포트를 호스트에 열고, 호스트의 주소를 지정합니다. Docker Desktop에서는 `host.docker.internal`을 쓸 수 있습니다 |
 
 ## 1. 배포 파일 복사
 
@@ -31,6 +42,10 @@ cp "$DEPLOY/env.example" "$DEPLOY/.env"
 데이터베이스는 서버 주소(`DATABASE_URL`)를 한 번 적고, 데이터베이스 이름은 Kratos와 Hydra에 따로 지정합니다. 이름의 기본값은 `kratos`와 `hydra`입니다.
 
 Kratos와 Hydra에 서로 다른 데이터베이스 계정을 지정하려면 `KRATOS_DATABASE_USER`, `KRATOS_DATABASE_PASSWORD`, `HYDRA_DATABASE_USER`, `HYDRA_DATABASE_PASSWORD` 네 항목을 모두 입력하고 `DATABASE_URL`에는 계정을 넣지 않습니다([데이터베이스 계정](../reference/env.md#데이터베이스-계정)).
+
+앞단 프록시가 `X-Forwarded-For`에 클라이언트 주소를 덧붙인다면 `TRUSTED_PROXY_HOPS`에 그런 프록시의 수를 입력합니다. 프록시가 하나이면 1입니다([클라이언트 주소](../features/proxy.md#클라이언트-주소)).
+
+`KRATOS_SMTP_URI`가 `smtp://` 주소이면 Kratos는 STARTTLS로 연결하며, 서버가 지원하지 않으면 메일을 보내지 않습니다. TLS 없이 받는 시험용 서버에는 주소 끝에 `?disable_starttls=true`를 붙입니다.
 
 데이터베이스, 메일 서버, 앞단 프록시와의 연결에 대한 조건은 [네트워크 구성](../reference/containers.md#네트워크-구성)을 참고하세요.
 
@@ -84,7 +99,7 @@ docker compose -f "$DEPLOY/compose.yaml" up -d
 
 ## 5. 동작 확인
 
-`URL`에는 `AUTH_LISTEN`에 설정한 주소를 입력합니다. `ORIGIN_HEADER_NAME`을 설정했다면 두 번째 명령부터 `-H '<이름>: <값>'`을 추가해야 합니다.
+`URL`에는 `http://` 뒤에 `AUTH_LISTEN`의 주소를 입력합니다(`0.0.0.0`으로 설정했다면 `127.0.0.1`). `ORIGIN_HEADER_NAME`을 설정했다면 두 번째 명령부터 `-H '<이름>: <값>'`을 추가해야 합니다.
 
 ```bash
 URL=http://127.0.0.1:8080
@@ -105,10 +120,10 @@ https://auth.example.com/
 show_verification_ui
 ```
 
-이 명령은 Kratos의 API 플로우로 계정 생성까지만 확인합니다. 회원 가입 직후에는 로그인되지 않으며, 메일로 받은 인증 코드를 제출한 뒤에 로그인할 수 있습니다.
+이 명령은 Kratos의 API 플로우로 계정 생성까지만 확인합니다. 메일이 실제로 발송되었는지는 확인하지 않습니다. `$EMAIL` 주소로 인증 코드 메일이 오지 않으면 `docker compose -f "$DEPLOY/compose.yaml" logs kratos`에서 `Unable to dispatch message`를 찾아 원인을 확인하세요. 회원 가입 직후에는 로그인되지 않으며, 메일로 받은 인증 코드를 제출한 뒤에 로그인할 수 있습니다.
 
 ??? note "인증 코드 제출과 로그인 확인"
-    `CODE`에는 `$EMAIL` 주소로 받은 인증 코드를 입력합니다.
+    위 명령을 실행한 셸에서 이어서 실행합니다. `CODE`에는 `$EMAIL` 주소로 받은 메일의 인증 코드 여섯 자리를 입력합니다.
 
     ```bash
     VERIFICATION_FLOW=$(echo "$REGISTRATION" | python3 -c 'import json,sys; print(json.load(sys.stdin)["continue_with"][0]["flow"]["id"])')
@@ -136,7 +151,7 @@ docker compose -f "$DEPLOY/compose.yaml" run --rm config
 docker compose -f "$DEPLOY/compose.yaml" up -d
 ```
 
-첫 명령은 `.env`의 값이 올바른지 미리 확인합니다. 실행 중인 서비스에는 영향을 주지 않으며, 값이 잘못되어 있으면 원인을 출력하고 종료 코드 1로 종료합니다. 데이터베이스나 SMTP 서버에 연결할 수 있는지는 확인하지 않습니다.
+첫 명령은 `.env`의 값이 올바른지 미리 확인합니다. 값이 올바르면 아무것도 출력하지 않고 종료 코드 0으로 종료합니다. 실행 중인 서비스에는 영향을 주지 않으며, 값이 잘못되어 있으면 원인을 출력하고 종료 코드 1로 종료합니다. 데이터베이스나 SMTP 서버에 연결할 수 있는지는 확인하지 않습니다.
 
 !!! danger "잘못된 값으로 실행"
     값이 잘못된 상태에서 `up -d`를 실행하면 `config`가 실패하고, 이미 중지된 Envoy, policy 서비스, Kratos, Hydra가 다시 시작되지 않습니다. 값을 고쳐 다시 실행할 때까지 서비스가 중단됩니다.
