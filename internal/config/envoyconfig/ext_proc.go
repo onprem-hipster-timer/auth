@@ -26,7 +26,6 @@ func extProc(limitIdentifiers bool) *extprocv3.ExternalProcessor {
 		},
 		AllowModeOverride: true,
 		MessageTimeout:    durationpb.New(layout.MessageTimeout),
-		RequestAttributes: []string{"source.address"},
 	}
 	if limitIdentifiers {
 		p.MetadataOptions = &extprocv3.MetadataOptions{ReceivingNamespaces: &extprocv3.MetadataOptions_MetadataNamespaces{

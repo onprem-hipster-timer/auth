@@ -202,8 +202,10 @@ func adminListener() *listenerv3.Listener {
 			VirtualHosts: []*routev3.VirtualHost{{Name: adminName, Domains: []string{"*"}, Routes: routes}},
 		}},
 		HttpFilters: []*hcmv3.HttpFilter{
+			pathRecorder(),
 			{Name: "envoy.filters.http.router", ConfigType: typed(&routerv3.Router{SuppressEnvoyHeaders: true})},
 		},
+		AccessLog: accessLog(adminName),
 	}
 	return httpListener(adminName, socketAddress(layout.AdminListenHost, layout.AdminListenPort), manager)
 }

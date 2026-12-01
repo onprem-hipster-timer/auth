@@ -38,7 +38,6 @@ func settingsSubmit(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClie
 			":method", method, ":path", path, "content-type", contentType, "x-session-token", token,
 			"authorization", "Bearer other", "x-forwarded-for", "203.0.113.1",
 		)}},
-		Attributes: sourceAddress("127.0.0.1:40000"),
 	}
 	resp := exchange(t, stream, req)
 	if resp.GetRequestHeaders() == nil {

@@ -17,7 +17,7 @@ var receivedHeaders = []string{
 	"x-envoy-decorator-operation", "x-envoy-downstream-service-cluster", "x-envoy-downstream-service-node",
 }
 
-// clientAddress는 공개 리스너가 클라이언트 주소(source.address, %DOWNSTREAM_REMOTE_ADDRESS%)를 정하는 방법을 manager에 넣는다.
+// clientAddress는 공개 리스너가 클라이언트 주소(%DOWNSTREAM_REMOTE_ADDRESS%)를 정하는 방법을 manager에 넣는다.
 //
 // header가 비어 있으면 Envoy에 연결한 쪽 주소이고 X-Forwarded-For는 바꾸지 않는다. header가 있으면 그 헤더의 첫 값이 IP 하나일
 // 때 그 IP이고, 헤더가 없거나 IP 하나가 아니면(쉼표로 이은 목록, 포트가 붙은 값 등) 연결한 쪽 주소다. 이 방법은 Envoy가

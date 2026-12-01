@@ -64,13 +64,6 @@ func continueResponseHeaders() *extprocv3.ProcessingResponse {
 	}}
 }
 
-// continueResponseBody는 응답 본문을 바꾸지 않고 계속 진행하는 메시지다.
-func continueResponseBody() *extprocv3.ProcessingResponse {
-	return &extprocv3.ProcessingResponse{Response: &extprocv3.ProcessingResponse_ResponseBody{
-		ResponseBody: &extprocv3.BodyResponse{},
-	}}
-}
-
 // replacingBody는 본문을 body로 바꾸고 Content-Length를 그 길이로 설정하는 변경이다. Envoy는 Content-Length가 바꾼 본문의
 // 길이와 다르면 전달하지 않는다.
 func replacingBody(body []byte) *extprocv3.CommonResponse {

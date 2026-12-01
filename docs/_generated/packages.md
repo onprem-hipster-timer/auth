@@ -15,7 +15,6 @@
 
 | 패키지 |
 | --- |
-| `internal/adapter/accesslog` |
 | `internal/adapter/mailhook` |
 | `internal/adapter/outbound` |
 | `internal/adapter/turnstile` |

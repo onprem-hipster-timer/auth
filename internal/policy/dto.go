@@ -11,8 +11,6 @@ type Request struct {
 	// Method와 Path는 요청의 메서드와 layout.IdentityPrefix를 뗀 경로(쿼리 문자열 포함)다
 	Method, Path string
 	ContentType  string
-	// ClientIP는 접근 기록에 남기는 클라이언트 주소다
-	ClientIP string
 	// SessionToken, Cookie, TurnstileToken은 X-Session-Token, Cookie, X-Turnstile-Token 헤더 값이다
 	SessionToken, Cookie, TurnstileToken string
 }

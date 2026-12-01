@@ -121,7 +121,7 @@ const ClientAddressHeader = "true-client-ip"
 
 // MessageTimeout은 Envoy가 policy 서비스의 한 메시지 답을 기다리는 시간이다. policy 서비스가 한 메시지에 답하기까지 걸리는 가장 긴 시간보다 길게 둔다:
 // 게스트 세션의 설정 제출은 whoami(연결 3초 + 응답 15초) 다음에 Turnstile 확인(연결 3초 + 응답 5초)을 한다.
-// 응답 단계의 메일 제출 훅 요청은 최대 10초, 접근 기록을 위한 whoami는 최대 18초다.
+// 응답 단계의 메일 제출 훅 요청은 최대 10초다.
 const MessageTimeout = 27 * time.Second
 
 // Envoy가 Kratos에 연결하는 시간과 응답을 기다리는 시간.

@@ -29,24 +29,21 @@ func validForm(path string) string {
 	return "identifier=a%40example.com&method=password&password=x"
 }
 
-// submitForm은 ip가 path에 method로 폼 본문 validForm(path)을 보내고 요청 헤더 단계의 답을 돌려준다. 본문 단계에서 넘기지
-// 않으면 실패한다.
-func submitForm(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, method, path, ip string) *extprocv3.ProcessingResponse {
+// submitForm은 path에 method로 폼 본문 validForm(path)을 보낸다. 요청 헤더나 본문 단계에서 넘기지 않으면 실패한다.
+func submitForm(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, method, path string) {
 	t.Helper()
-	resp := exchange(t, stream, fromIP(method, path, formType, ip, false))
+	resp := exchange(t, stream, requestHeaders(method, path, formType, false))
 	require.NotNil(t, resp.GetRequestHeaders(), "넘기지 않음: %v", resp)
 	body := exchange(t, stream, requestBody(validForm(path)))
 	require.NotNil(t, body.GetRequestBody(), "본문을 넘기지 않음: %v", body)
-	return resp
 }
 
-// submitWith는 extra 헤더(이름, 값 쌍)를 붙여 203.0.113.1에서 제출 하나를 보내고 그 답을 돌려준다.
+// submitWith는 extra 헤더(이름, 값 쌍)를 붙여 제출 하나를 보내고 그 답을 돌려준다.
 func submitWith(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, method, path, contentType, body string, extra ...string) *extprocv3.ProcessingResponse {
 	t.Helper()
 	pairs := append([]string{":method", method, ":path", path, "content-type", contentType}, extra...)
 	resp := exchange(t, stream, &extprocv3.ProcessingRequest{
-		Request:    &extprocv3.ProcessingRequest_RequestHeaders{RequestHeaders: &extprocv3.HttpHeaders{Headers: headerMap(pairs...)}},
-		Attributes: sourceAddress("203.0.113.1:40000"),
+		Request: &extprocv3.ProcessingRequest_RequestHeaders{RequestHeaders: &extprocv3.HttpHeaders{Headers: headerMap(pairs...)}},
 	})
 	if resp.GetRequestHeaders() == nil {
 		return resp

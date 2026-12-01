@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig"
 	"net"
 	"strconv"
 	"strings"
@@ -75,6 +76,16 @@ func admin() [][]string {
 		query := map[bool]string{true: "허용", false: "거부"}[op.Query]
 		external := strings.TrimSuffix(layout.IdentityPrefix, "/") + op.Path
 		rows = append(rows, []string{op.Method, code(external), code(op.Path), query, op.Description})
+	}
+	return rows
+}
+
+func accessLog() [][]string {
+	rows := [][]string{{"필드", "값", "Envoy 형식"}}
+	listener := "리스너 이름(공개 리스너 " + code("ingress") + ", 관리 리스너 " + code("admin") + ")"
+	rows = append(rows, []string{code("listener"), listener, "고정 값"})
+	for _, f := range envoyconfig.AccessLogFields {
+		rows = append(rows, []string{code(f.Name), f.Description, code(f.Format)})
 	}
 	return rows
 }

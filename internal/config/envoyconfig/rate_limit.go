@@ -27,6 +27,8 @@ const (
 	// limitMetadata는 요청 제한이 세는 경로에 붙이는 경로 메타데이터의 이름공간과 키다. 값은 제한의 이름이다.
 	limitMetadata = "auth"
 	limitKey      = "limit"
+	// methodKey는 클라이언트 주소마다 세는 키에서 메서드 항목의 이름이다.
+	methodKey = "method"
 )
 
 // AddressLimitRequests는 Envoy가 클라이언트 주소마다 세는 요청이다. 문서의 요청 제한 표가 쓴다.
@@ -53,7 +55,7 @@ func addressLimit(rl *RateLimit) *hcmv3.HttpFilter {
 	for _, method := range addressLimitMethods {
 		descriptors = append(descriptors, &ratelimitv3.LocalRateLimitDescriptor{
 			Entries: []*ratelimitv3.RateLimitDescriptor_Entry{
-				{Key: limitKey, Value: addressLimitFilter}, {Key: "method", Value: method}, {Key: "remote_address"},
+				{Key: limitKey, Value: addressLimitFilter}, {Key: methodKey, Value: method}, {Key: "remote_address"},
 			},
 			TokenBucket: bucket,
 		})
@@ -61,7 +63,7 @@ func addressLimit(rl *RateLimit) *hcmv3.HttpFilter {
 	return localRateLimit(addressLimitFilter, layout.AddressLimitAddresses, descriptors,
 		metadataAction(routev3.RateLimit_Action_MetaData_ROUTE_ENTRY, limitMetadata, limitKey, limitKey),
 		&routev3.RateLimit_Action{ActionSpecifier: &routev3.RateLimit_Action_RequestHeaders_{
-			RequestHeaders: &routev3.RateLimit_Action_RequestHeaders{HeaderName: ":method", DescriptorKey: "method"},
+			RequestHeaders: &routev3.RateLimit_Action_RequestHeaders{HeaderName: ":method", DescriptorKey: methodKey},
 		}},
 		&routev3.RateLimit_Action{ActionSpecifier: &routev3.RateLimit_Action_RemoteAddress_{
 			RemoteAddress: &routev3.RateLimit_Action_RemoteAddress{},

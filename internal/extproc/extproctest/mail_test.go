@@ -49,7 +49,7 @@ func TestProcessCourierRefused(t *testing.T) {
 	t.Run("응답 헤더를 받지 않은 로그인 POST에 응답 헤더가 와도 courier를 부르지 않는다", func(t *testing.T) {
 		courier := &fakeCourier{}
 		stream := open(t, courier)
-		submitForm(t, stream, "POST", "/identity/self-service/login?flow=a", "203.0.113.1")
+		submitForm(t, stream, "POST", "/identity/self-service/login?flow=a")
 		resp := exchange(t, stream, responseHeaders("200"))
 		require.NotNil(t, resp.GetResponseHeaders(), "응답을 내보내지 않음: %v", resp)
 		require.Zero(t, courier.count(), "courier 호출 횟수")
@@ -83,7 +83,7 @@ func TestProcessCourierFailure(t *testing.T) {
 	t.Run("courier가 실패해도 응답은 그대로 내보낸다", func(t *testing.T) {
 		courier := &fakeCourier{err: errors.New("실패")}
 		stream := open(t, courier)
-		submitForm(t, stream, "POST", "/identity/self-service/verification", "203.0.113.1")
+		submitForm(t, stream, "POST", "/identity/self-service/verification")
 		resp := exchange(t, stream, responseHeaders("200"))
 		require.NotNil(t, resp.GetResponseHeaders(), "응답을 바꿈: %v", resp)
 		require.Nil(t, resp.GetResponseHeaders().GetResponse(), "응답을 바꿈: %v", resp)
@@ -92,7 +92,7 @@ func TestProcessCourierFailure(t *testing.T) {
 	t.Run("courier가 늦으면 끝날 때까지 응답을 내보내지 않는다", func(t *testing.T) {
 		courier := &fakeCourier{release: make(chan struct{})}
 		stream := open(t, courier)
-		submitForm(t, stream, "POST", "/identity/self-service/verification?flow=a", "203.0.113.1")
+		submitForm(t, stream, "POST", "/identity/self-service/verification?flow=a")
 		require.NoError(t, stream.Send(responseHeaders("200")))
 		got := make(chan *extprocv3.ProcessingResponse, 1)
 		go func() {

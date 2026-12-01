@@ -5,9 +5,6 @@
 //     본문이 다 온 뒤에 한 번 읽어(internal/submission) 검사하고, 읽은 값으로 다시 만든 본문을 넘긴다. 소셜 로그인 제출은 traits.email을 뺀다
 //   - 메일 제출: 메일을 큐에 넣는 POST(Request.MailSubmit)에 Kratos가 200이나 303으로 답하면(MailSubmitAccepted) 응답을 내보내기 전에
 //     메일 제출 훅을 부른다
-//   - 접근 기록: 로그인·가입 POST(Request.AccessEvent)에 Kratos가 200으로 답하면 응답 본문의 identity id로 남긴다.
-//     422 browser_location_change_required(브라우저 로그인 뒤 Hydra로 이동)로 답하면 응답이 설정한 쿠키로 whoami를 물어
-//     세션의 identity id로 남긴다(Rules.AccessIdentity)
 package policy
 
 import (
@@ -22,7 +19,7 @@ import (
 type Rules struct {
 	// LimitIdentifiers가 true이면 Check가 식별자별 요청 제한의 키를 돌려준다(RATE_LIMIT_ENABLED)
 	LimitIdentifiers bool
-	// Sessions는 설정 제출과 접근 기록의 세션을 찾는다
+	// Sessions는 설정 제출의 세션을 찾는다
 	Sessions SessionFinder
 	// Guest가 nil이면 게스트 규칙이 꺼져 있다
 	Guest *Guest

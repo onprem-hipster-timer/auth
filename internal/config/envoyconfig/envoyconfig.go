@@ -6,8 +6,8 @@
 // 공개 API로 전달하지 않고 404로 응답한다(토큰을 확인하는 관리 경로를 설정하면 그 경로의 요청은 제외). Kratos로 가는 요청 중
 // policy 서비스가 검사하는 요청(kratosUncheckedRoute 밖의 요청)은 전달하기 전에 ext_proc로 policy 서비스를 호출하고, policy
 // 서비스에 연결할 수 없으면 전달하지 않는다. 그 밖의 Kratos 요청과 Hydra, 승인 서비스로 가는 요청은 policy 서비스를 호출하지 않는다.
-// 공개 리스너는 클라이언트 주소를 Envoy에 연결한 쪽 주소나 Settings.ClientIPHeader 헤더의 값으로 정하고(clientAddress), policy
-// 서비스에 source.address로 보낸다. 요청을 모두 외부 요청으로 보고 X-Forwarded-Proto를 Envoy가 받은 연결의 스킴(http)으로,
+// 공개 리스너는 클라이언트 주소를 Envoy에 연결한 쪽 주소나 Settings.ClientIPHeader 헤더의 값으로 정한다(clientAddress).
+// 요청을 모두 외부 요청으로 보고 X-Forwarded-Proto를 Envoy가 받은 연결의 스킴(http)으로,
 // X-Request-Id를 새 값으로 바꾸며, 받은 x-envoy-* 헤더를 지운다. router는 x-envoy-* 헤더를 추가하지 않는다. 모든 요청에서
 // layout.ClientAddressHeaders를 제거하고 layout.ClientAddressHeader에 클라이언트 주소를 넣는다.
 //
@@ -89,7 +89,9 @@ func bootstrap(s Settings) *bootstrapv3.Bootstrap {
 
 func listener(s Settings) *listenerv3.Listener {
 	// policy 서비스에 묻는 ext_proc보다 앞에서 응답한다
-	filters := []*hcmv3.HttpFilter{{Name: "envoy.filters.http.health_check", ConfigType: typed(healthEndpoint())}}
+	filters := []*hcmv3.HttpFilter{
+		pathRecorder(), {Name: "envoy.filters.http.health_check", ConfigType: typed(healthEndpoint())},
+	}
 	if s.OriginHeader != "" {
 		filters = append(filters, originFilter(s.OriginHeader, s.OriginValue))
 	}
@@ -123,6 +125,7 @@ func listener(s Settings) *listenerv3.Listener {
 		RequestTimeout: durationpb.New(layout.RequestTimeout),
 		RouteSpecifier: &hcmv3.HttpConnectionManager_RouteConfig{RouteConfig: routes(s)},
 		HttpFilters:    filters,
+		AccessLog:      accessLog(ingressName),
 	}
 	clientAddress(manager, s.ClientIPHeader)
 	if s.RateLimit != nil {

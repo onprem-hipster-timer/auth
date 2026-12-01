@@ -47,9 +47,6 @@ func outbound() [][]string {
 	return [][]string{
 		{"호출", "호출 시점", "제한 시간", "실패 시 처리"},
 		{whoamiCall + "(X-Session-Token, Cookie)", "설정 변경의 GET 이외 요청", whoamiLimit, "요청을 전달하지 않음"},
-		{whoamiCall + "(Kratos 응답의 Set-Cookie로 만든 Cookie)",
-			"로그인, 회원 가입 POST 요청에 Kratos가 Set-Cookie와 함께 422(" + code("browser_location_change_required") + ")로 응답했을 때",
-			whoamiLimit, "로그를 남기고 접근 기록 없이 응답을 그대로 전달"},
 		{consentName + "의 " + code(upstreams.HydraAdmin+"/admin/oauth2/auth/requests/consent") + "(조회, 수락, 거부), " +
 			code("GET "+upstreams.KratosAdmin+"/admin/identities/<subject>") + ", " + whoamiCall + "(X-Session-Token, Cookie)",
 			code(layout.ConsentPath) + " 요청",

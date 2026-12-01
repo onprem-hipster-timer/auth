@@ -12,7 +12,6 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/test/bufconn"
-	"google.golang.org/protobuf/types/known/structpb"
 
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
 )
@@ -115,21 +114,4 @@ func exchange(t *testing.T, stream extprocv3.ExternalProcessor_ProcessClient, re
 	resp, err := stream.Recv()
 	require.NoError(t, err)
 	return resp
-}
-
-func sourceAddress(address string) map[string]*structpb.Struct {
-	return map[string]*structpb.Struct{"envoy.filters.http.ext_proc": {Fields: map[string]*structpb.Value{
-		"source.address": structpb.NewStringValue(address),
-	}}}
-}
-
-// fromIP는 ip를 source.address(Envoy가 정한 클라이언트 주소)로 담은 요청 헤더다.
-func fromIP(method, path, contentType, ip string, endOfStream bool) *extprocv3.ProcessingRequest {
-	return &extprocv3.ProcessingRequest{
-		Request: &extprocv3.ProcessingRequest_RequestHeaders{RequestHeaders: &extprocv3.HttpHeaders{
-			Headers:     headerMap(":method", method, ":path", path, "content-type", contentType),
-			EndOfStream: endOfStream,
-		}},
-		Attributes: sourceAddress(net.JoinHostPort(ip, "40000")),
-	}
 }

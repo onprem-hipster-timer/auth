@@ -61,6 +61,7 @@ func render(root fs.FS) (map[string][]byte, error) {
 		"checks.md":       checks(),
 		"admin.md":        admin(),
 		"responses.md":    responses(),
+		"access-log.md":   accessLog(),
 	}
 	out := map[string][]byte{}
 	for name, rows := range files {

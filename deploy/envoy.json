@@ -213,6 +213,27 @@
                   },
                   "httpFilters": [
                     {
+                      "name": "envoy.filters.http.header_to_metadata",
+                      "typedConfig": {
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.header_to_metadata.v3.Config",
+                        "requestRules": [
+                          {
+                            "header": ":path",
+                            "onHeaderPresent": {
+                              "metadataNamespace": "auth.access_log",
+                              "key": "path",
+                              "regexValueRewrite": {
+                                "pattern": {
+                                  "regex": "^([^?]*).*$"
+                                },
+                                "substitution": "\\1"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
                       "name": "envoy.filters.http.health_check",
                       "typedConfig": {
                         "@type": "type.googleapis.com/envoy.extensions.filters.http.health_check.v3.HealthCheck",
@@ -413,9 +434,6 @@
                           "requestTrailerMode": "SKIP",
                           "responseTrailerMode": "SKIP"
                         },
-                        "requestAttributes": [
-                          "source.address"
-                        ],
                         "messageTimeout": "27s",
                         "allowModeOverride": true,
                         "metadataOptions": {
@@ -488,6 +506,31 @@
                     }
                   ],
                   "requestTimeout": "60s",
+                  "accessLog": [
+                    {
+                      "name": "envoy.access_loggers.stdout",
+                      "filter": {
+                        "notHealthCheckFilter": {}
+                      },
+                      "typedConfig": {
+                        "@type": "type.googleapis.com/envoy.extensions.access_loggers.stream.v3.StdoutAccessLog",
+                        "logFormat": {
+                          "jsonFormat": {
+                            "client": "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%",
+                            "duration_ms": "%DURATION%",
+                            "listener": "ingress",
+                            "method": "%REQ(:METHOD)%",
+                            "path": "%DYNAMIC_METADATA(auth.access_log:path)%",
+                            "request_id": "%REQ(X-REQUEST-ID)%",
+                            "response_flags": "%RESPONSE_FLAGS%",
+                            "status": "%RESPONSE_CODE%",
+                            "time": "%START_TIME(%Y-%m-%dT%H:%M:%S.%3fZ)%",
+                            "upstream_cluster": "%UPSTREAM_CLUSTER%"
+                          }
+                        }
+                      }
+                    }
+                  ],
                   "useRemoteAddress": true,
                   "skipXffAppend": true,
                   "normalizePath": true,

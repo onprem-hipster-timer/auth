@@ -20,11 +20,11 @@ func keyStreams(t *testing.T) func() extprocv3.ExternalProcessor_ProcessClient {
 	return streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: policy.Rules{LimitIdentifiers: true}})
 }
 
-// submitFrom은 ip에서 contentType 본문 body로 method path 제출 하나를 보내고 마지막 답을 돌려준다.
-func submitFrom(t *testing.T, stream func() extprocv3.ExternalProcessor_ProcessClient, method, path, ip, contentType, body string) *extprocv3.ProcessingResponse {
+// submitFrom은 contentType 본문 body로 method path 제출 하나를 보내고 마지막 답을 돌려준다.
+func submitFrom(t *testing.T, stream func() extprocv3.ExternalProcessor_ProcessClient, method, path, contentType, body string) *extprocv3.ProcessingResponse {
 	t.Helper()
 	s := stream()
-	if resp := exchange(t, s, fromIP(method, path, contentType, ip, false)); resp.GetRequestHeaders() == nil {
+	if resp := exchange(t, s, requestHeaders(method, path, contentType, false)); resp.GetRequestHeaders() == nil {
 		return resp
 	}
 	return exchange(t, s, requestBody(body))
@@ -41,7 +41,7 @@ var hexKey = regexp.MustCompile(`^[0-9a-f]{64}$`)
 func TestProcessIdentifierKey(t *testing.T) {
 	stream := keyStreams(t)
 	login := "/identity/self-service/login?flow=a"
-	plain := submitFrom(t, stream, "POST", login, "203.0.113.1", jsonType, memberLogin)
+	plain := submitFrom(t, stream, "POST", login, jsonType, memberLogin)
 	key := limitKey(plain)
 	t.Run("넘기는 로그인 제출에는 식별자가 드러나지 않는 SHA-256 키를 붙인다", func(t *testing.T) {
 		require.NotNil(t, plain.GetRequestBody(), "거절함: %v", plain)
@@ -49,16 +49,15 @@ func TestProcessIdentifierKey(t *testing.T) {
 		require.NotContains(t, plain.GetDynamicMetadata().String(), "member")
 		require.Len(t, plain.GetDynamicMetadata().GetFields(), 1)
 	})
-	same := []struct{ name, path, ip, contentType, body string }{
-		{"다른 IP", login, "198.51.100.9", jsonType, memberLogin},
-		{"대문자와 앞뒤 공백이 있는 식별자", login, "203.0.113.1", jsonType, `{"method":"password","identifier":" MEMBER@Example.com\t"}`},
-		{"password_identifier", login, "203.0.113.1", jsonType, `{"method":"password","password_identifier":"member@example.com"}`},
-		{"폼 본문", login, "203.0.113.1", formType, "method=password&identifier=Member%40example.com&password=x"},
-		{"대소문자와 끝 슬래시가 다른 경로", "/identity/Self-Service/Login/?flow=b", "203.0.113.2", jsonType, memberLogin},
+	same := []struct{ name, path, contentType, body string }{
+		{"대문자와 앞뒤 공백이 있는 식별자", login, jsonType, `{"method":"password","identifier":" MEMBER@Example.com\t"}`},
+		{"password_identifier", login, jsonType, `{"method":"password","password_identifier":"member@example.com"}`},
+		{"폼 본문", login, formType, "method=password&identifier=Member%40example.com&password=x"},
+		{"대소문자와 끝 슬래시가 다른 경로", "/identity/Self-Service/Login/?flow=b", jsonType, memberLogin},
 	}
 	for _, c := range same {
 		t.Run(c.name+"의 같은 식별자 제출은 같은 키다", func(t *testing.T) {
-			require.Equal(t, key, limitKey(submitFrom(t, stream, "POST", c.path, c.ip, c.contentType, c.body)))
+			require.Equal(t, key, limitKey(submitFrom(t, stream, "POST", c.path, c.contentType, c.body)))
 		})
 	}
 	different := []struct{ name, method, path, body string }{
@@ -68,7 +67,7 @@ func TestProcessIdentifierKey(t *testing.T) {
 	}
 	for _, c := range different {
 		t.Run(c.name+"의 제출은 다른 키다", func(t *testing.T) {
-			got := limitKey(submitFrom(t, stream, c.method, c.path, "203.0.113.1", jsonType, c.body))
+			got := limitKey(submitFrom(t, stream, c.method, c.path, jsonType, c.body))
 			require.Regexp(t, hexKey, got)
 			require.NotEqual(t, key, got)
 		})
@@ -78,7 +77,7 @@ func TestProcessIdentifierKey(t *testing.T) {
 		"/identity/self-service/verification?flow=a": `{"method":"code","email":"member@example.com"}`,
 	} {
 		t.Run(path+" 제출에도 키를 붙인다", func(t *testing.T) {
-			require.Regexp(t, hexKey, limitKey(submitFrom(t, stream, "POST", path, "203.0.113.1", jsonType, body)))
+			require.Regexp(t, hexKey, limitKey(submitFrom(t, stream, "POST", path, jsonType, body)))
 		})
 	}
 }
@@ -93,24 +92,24 @@ func TestProcessIdentifierKeyAbsent(t *testing.T) {
 	}
 	for _, c := range refused {
 		t.Run(c.name+" 제출은 거절하고 키를 붙이지 않는다", func(t *testing.T) {
-			resp := submitFrom(t, stream, "POST", c.path, "203.0.113.1", jsonType, c.body)
+			resp := submitFrom(t, stream, "POST", c.path, jsonType, c.body)
 			require.NotNil(t, resp.GetImmediateResponse(), "넘김: %v", resp)
 			require.Nil(t, resp.GetDynamicMetadata())
 		})
 	}
 	t.Run("식별자가 없는 가입 제출에는 키를 붙이지 않는다", func(t *testing.T) {
-		resp := submitFrom(t, stream, "POST", "/identity/self-service/registration?flow=a", "203.0.113.1", jsonType, `{"method":"oidc","provider":"example"}`)
+		resp := submitFrom(t, stream, "POST", "/identity/self-service/registration?flow=a", jsonType, `{"method":"oidc","provider":"example"}`)
 		require.NotNil(t, resp.GetRequestBody(), "거절함: %v", resp)
 		require.Nil(t, resp.GetDynamicMetadata())
 	})
 	t.Run("본문 없는 제출의 요청 헤더 답에는 키를 붙이지 않는다", func(t *testing.T) {
-		resp := exchange(t, stream(), fromIP("POST", "/identity/self-service/login/api", "", "203.0.113.1", true))
+		resp := exchange(t, stream(), requestHeaders("POST", "/identity/self-service/login/api", "", true))
 		require.NotNil(t, resp.GetRequestHeaders(), "거절함: %v", resp)
 		require.Nil(t, resp.GetDynamicMetadata())
 	})
 	t.Run("요청 제한을 끈 Server는 키를 붙이지 않는다", func(t *testing.T) {
 		off := streams(t, &extproc.Server{Courier: &fakeCourier{}})
-		resp := submitFrom(t, off, "POST", "/identity/self-service/login?flow=a", "203.0.113.1", jsonType, memberLogin)
+		resp := submitFrom(t, off, "POST", "/identity/self-service/login?flow=a", jsonType, memberLogin)
 		require.NotNil(t, resp.GetRequestBody(), "거절함: %v", resp)
 		require.Nil(t, resp.GetDynamicMetadata())
 	})
