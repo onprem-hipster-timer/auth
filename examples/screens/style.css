@@ -40,11 +40,17 @@ input {
   border: 1px solid GrayText;
 }
 
+/* 누르는 곳은 높이를 44px 이상으로 둔다 */
 button {
+  min-height: 2.75rem;
   border: none;
   background: #0b6e63;
   color: #fff;
   cursor: pointer;
+}
+
+form button[type="submit"] {
+  margin-top: 0.5rem;
 }
 
 button.secondary {
@@ -70,7 +76,13 @@ a:focus-visible {
 nav {
   display: flex;
   gap: 1rem;
-  margin-top: 1.5rem;
+  margin-top: 1rem;
+}
+
+nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
 }
 
 #notice {
