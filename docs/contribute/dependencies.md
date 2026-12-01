@@ -9,7 +9,7 @@ Go 모듈, Compose 파일의 이미지, GitHub Actions는 Dependabot이 갱신�
 | 대상 | 범위 |
 | --- | --- |
 | Go 모듈 | `go.mod`의 모듈. `go` 지시문(Go 버전)은 갱신하지 않습니다 |
-| Docker Compose | `deploy/compose.yaml`의 Envoy, Kratos, Hydra 이미지와 `integration/`의 golang, mailpit 이미지. 태그와 digest를 함께 갱신합니다. policy 이미지는 변수(`POLICY_IMAGE`)로 지정하므로 대상이 아닙니다 |
+| Docker Compose | `deploy/compose.yaml`의 Envoy, Kratos, Hydra 이미지, `integration/`의 golang, mailpit 이미지, `examples/screens/serve/compose.yaml`의 nginx 이미지. 태그와 digest를 함께 갱신합니다. policy 이미지는 변수(`POLICY_IMAGE`)로 지정하므로 대상이 아닙니다 |
 | GitHub Actions | 워크플로에서 사용하는 action |
 
 ## PR 확인 항목

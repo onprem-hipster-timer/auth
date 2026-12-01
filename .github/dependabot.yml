@@ -1,6 +1,7 @@
 version: 2
 
-# deploy/compose.yaml과 deploy/kubernetes에 함께 적힌 이미지는 한 PR에서 같은 버전으로 올린다(cmd/policy의 TestKubernetesImages가 비교한다)
+# Compose 파일과 Kubernetes 구성에 함께 적힌 이미지는 한 PR에서 같은 버전으로 올린다
+# (deploy/는 cmd/policy의 TestKubernetesImages가, examples/screens/serve는 tools/screenstest의 TestServeImage가 비교한다)
 multi-ecosystem-groups:
   images:
     schedule:
@@ -34,18 +35,19 @@ updates:
           - "minor"
           - "patch"
 
-  # deploy/compose.yaml의 이미지(envoy, kratos, hydra)와 integration/compose.yaml·compose.override.yaml의 이미지(golang, mailpit). 태그와 digest를 함께 올린다.
-  # policy 이미지는 POLICY_IMAGE 변수라 올리지 않는다
+  # deploy/compose.yaml의 이미지(envoy, kratos, hydra), integration/compose.yaml·compose.override.yaml의 이미지(golang, mailpit),
+  # examples/screens/serve/compose.yaml의 이미지(nginx). 태그와 digest를 함께 올린다. policy 이미지는 POLICY_IMAGE 변수라 올리지 않는다
   - package-ecosystem: "docker-compose"
     directories:
       - "/deploy"
       - "/integration"
+      - "/examples/screens/serve"
     patterns: ["*"]
     multi-ecosystem-group: "images"
     cooldown:
       default-days: 7
 
-  # deploy/kubernetes와 정리 CronJob(deploy/kubernetes/cleanup)의 이미지(envoy, kratos, hydra)와 examples/screens/serve의 Compose,
+  # deploy/kubernetes와 정리 CronJob(deploy/kubernetes/cleanup)의 이미지(envoy, kratos, hydra)와 examples/screens/serve의
   # Kubernetes 구성의 이미지(nginx). 태그와 digest를 함께 올린다. policy 이미지는 운영자가 deploy/kustomization.yaml의 images로 정한다
   - package-ecosystem: "docker"
     directories:
