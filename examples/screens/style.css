@@ -93,10 +93,20 @@ nav a {
   color: #b3261e;
 }
 
+code,
 .detail {
   font-family: ui-monospace, monospace;
   font-size: 0.875rem;
   overflow-wrap: anywhere;
+}
+
+/* 한 번 눌러 오류 ID 전체를 고른다 */
+#error-id {
+  user-select: all;
+}
+
+.detail {
+  color: #555;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -106,5 +116,9 @@ nav a {
 
   #notice.error {
     color: #f2b8b5;
+  }
+
+  .detail {
+    color: #b0b0b0;
   }
 }
