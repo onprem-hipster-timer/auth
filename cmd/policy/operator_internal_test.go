@@ -93,7 +93,7 @@ func TestWriteConfigOperatorExamples(t *testing.T) {
 	t.Run("deploy의 kratos.env.example, hydra.env.example의 주석을 지운 설정은 통과한다", func(t *testing.T) {
 		clearConfigEnv(t)
 		kratos := uncomment(t, "../../deploy/kratos/kratos.env.example")
-		require.Equal(t, 9, strings.Count(kratos, "\n"), "kratos.env.example의 설정 수")
+		require.Equal(t, 11, strings.Count(kratos, "\n"), "kratos.env.example의 설정 수")
 		setOperatorFiles(t, kratos, uncomment(t, "../../deploy/hydra/hydra.env.example"))
 		require.NoError(t, writeConfig(t.TempDir()))
 	})

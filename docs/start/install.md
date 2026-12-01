@@ -47,6 +47,8 @@ Kratos와 Hydra에 서로 다른 데이터베이스 계정을 지정하려면 `K
 
 `KRATOS_SMTP_URI`가 `smtp://` 주소이면 Kratos는 STARTTLS로 연결하며, 서버가 지원하지 않으면 메일을 보내지 않습니다. TLS 없이 받는 시험용 서버에는 주소 끝에 `?disable_starttls=true`를 붙입니다.
 
+메일의 발신 주소와 이름은 `$DEPLOY/kratos/kratos.env`의 `COURIER_SMTP_FROM_ADDRESS`, `COURIER_SMTP_FROM_NAME`에 입력합니다. 입력하지 않으면 Kratos의 기본 주소(`no-reply@ory.kratos.sh`)로 발송합니다.
+
 데이터베이스, 메일 서버, 앞단 프록시와의 연결에 대한 조건은 [네트워크 구성](../reference/containers.md#네트워크-구성)을 참고하세요.
 
 세션이나 플로우의 유효 시간처럼 Kratos, Hydra의 설정을 바꾸려면 [설정 변경](../reference/ory.md#설정-변경)을 참고하세요.
