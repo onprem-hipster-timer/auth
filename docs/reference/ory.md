@@ -41,7 +41,7 @@ cp "$DEPLOY/hydra/hydra.env.example" "$DEPLOY/hydra/hydra.env"
 
 `SELFSERVICE_FLOWS_RECOVERY_LIFESPAN`과 `SELFSERVICE_METHODS_CODE_CONFIG_LIFESPAN`은 함께, 같은 값으로 설정해야 합니다. 액세스 토큰과 리프레시 토큰의 유효 시간은 `.env`의 `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_TTL`로 바꿉니다.
 
-### 쓸 수 없는 변수
+### 사용 불가 변수
 
 `config`는 시작할 때 두 파일을 검사합니다. 아래에 해당하는 줄이 있으면 파일과 변수 이름, 이유를 한 줄 출력하고 종료하며 서비스는 시작되지 않습니다.
 
@@ -105,7 +105,7 @@ policy 서비스는 요청 본문의 정해진 필드에서 식별자를 읽습�
 
 `KRATOS_LOGIN_UI_URL` 등 여섯 항목은 Kratos가 브라우저를 보낼 화면의 주소입니다. `KRATOS_LOGIN_UI_URL`은 Hydra가 인가 요청에서 브라우저를 보내는 로그인 화면의 주소(`urls.login`)로도 사용됩니다([로그인](../flow/login.md#인가-코드-flow)).
 
-### config가 추가하는 설정
+### config의 추가 설정
 
 `config`는 `kratos.yml` 뒤에 읽는 추가 설정(`/config/kratos.json`)을 만듭니다. [고정된 설정](#고정된-설정)이 여기에 들어 있으며, `KRATOS_HOOK_URL`을 설정하면 애플리케이션 훅도 훅 목록에 들어갑니다. Jsonnet은 base64로 들어가며, 아래 상자에서 원문을 확인할 수 있습니다.
 

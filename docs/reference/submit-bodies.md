@@ -39,7 +39,7 @@ policy 서비스는 [셀프서비스 제출 경로](../flow/checks.md)로 오는
 
 객체 필드는 점으로 이은 키로 보냅니다(`traits.email=a@example.com`). 객체 필드를 점 없이 보내면 `invalid_field_type`으로, 객체가 아닌 필드에 점을 붙이면 `undefined_field`로 거부합니다.
 
-## 전달되는 본문
+## 전달 본문
 
 | 항목 | 전달 형태 |
 | --- | --- |

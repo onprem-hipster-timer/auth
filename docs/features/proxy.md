@@ -41,7 +41,7 @@ X-Forwarded-For: 1.1.1.1, 203.0.113.7    →  TRUSTED_PROXY_HOPS=1이면 203.0.1
     - 실제보다 작게 지정하면 프록시의 주소가 클라이언트 주소가 되어, 전체 클라이언트가 [요청 제한](rate-limits.md) 하나를 나눠 쓰게 됩니다.
     - 프록시가 `X-Forwarded-For`를 덧붙이지 않고 바꿔 쓰는 경우에도 그 프록시를 하나로 셉니다.
 
-Envoy는 받은 `X-Forwarded-For`에 자신에게 연결한 쪽의 주소를 덧붙여 Kratos와 Hydra로 전달합니다([Kratos와 Hydra로 전달하는 헤더](../flow/request.md#kratos와-hydra로-전달하는-헤더)).
+Envoy는 받은 `X-Forwarded-For`에 자신에게 연결한 쪽의 주소를 덧붙여 Kratos와 Hydra로 전달합니다([Kratos와 Hydra로 전달하는 헤더](../flow/request.md#kratos와-hydra-전달-헤더)).
 
 ## 교차 출처 요청(CORS)
 

@@ -33,7 +33,7 @@ Kratos는 로그인과 회원 가입이 성공하면 JSON 한 줄을 남깁니�
 
 각 줄의 `http_request.headers`에 있는 `x-request-id`는 그 요청의 접근 로그 `request_id`와 같은 값입니다. Envoy가 요청마다 새로 만들며, 클라이언트가 보낸 값은 사용하지 않습니다. 이 값으로 로그인 한 건의 계정(`identity_id`)과 클라이언트 주소(`client`)를 연결합니다.
 
-Kratos 관리 API의 세션 조회(`devices`)에도 세션마다의 접속 주소와 User-Agent가 있습니다. 이 주소는 Kratos가 요청 헤더에서 직접 읽은 값이라 접근 로그의 `client`와 다를 수 있으며([Kratos 세션의 기기 주소](../flow/request.md#kratos와-hydra로-전달하는-헤더)), 세션을 삭제하면 함께 삭제됩니다.
+Kratos 관리 API의 세션 조회(`devices`)에도 세션마다의 접속 주소와 User-Agent가 있습니다. 이 주소는 Kratos가 요청 헤더에서 직접 읽은 값이라 접근 로그의 `client`와 다를 수 있으며([Kratos 세션의 기기 주소](../flow/request.md#kratos와-hydra-전달-헤더)), 세션을 삭제하면 함께 삭제됩니다.
 
 !!! warning "Kratos 로그에 남는 값"
     Kratos는 info 수준에서 Hydra 관리 API를 호출한 주소와 로그인 응답의 이동 주소를 로그에 남기며, 여기에 `login_challenge`와 `login_verifier`가 들어 있습니다. 두 값은 한 번만 사용할 수 있고 로그인 요청의 유효 시간이 지나면 만료됩니다. 로그를 읽을 수 있는 대상을 제한하고 보관 기간을 정하세요.
