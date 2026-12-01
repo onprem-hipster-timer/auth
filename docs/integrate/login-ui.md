@@ -47,6 +47,16 @@ Kratos의 세션 쿠키는 `Secure`, `HttpOnly`, `SameSite=Lax`이고 auth 호�
 
 게스트 로그인은 애플리케이션 서버와 Turnstile이 필요해 예시에 없습니다([게스트 로그인](#게스트-로그인)).
 
+휴대폰 크기(390 × 844)에서 본 예시 화면입니다.
+
+| 로그인 | 로그인 오류 | 회원 가입 | 이메일 인증 |
+| :---: | :---: | :---: | :---: |
+| <img src="../../assets/screens/login.png" alt="이메일과 비밀번호 입력란, 로그인하기 버튼, 회원 가입과 비밀번호 찾기 링크가 있는 로그인 화면" width="190"> | <img src="../../assets/screens/login-error.png" alt="이메일 또는 비밀번호가 맞지 않습니다라는 안내가 표시된 로그인 화면" width="190"> | <img src="../../assets/screens/registration.png" alt="이메일과 비밀번호가 입력된 회원 가입 화면" width="190"> | <img src="../../assets/screens/verification.png" alt="인증 코드 입력란과 인증하기, 코드 다시 받기 버튼이 있는 이메일 인증 화면" width="190"> |
+
+| 계정 복구 | 비밀번호 변경 | 승인 | 오류 |
+| :---: | :---: | :---: | :---: |
+| <img src="../../assets/screens/recovery.png" alt="복구 코드를 보냈다는 안내와 복구 코드 입력란이 있는 비밀번호 찾기 화면" width="190"> | <img src="../../assets/screens/settings.png" alt="본인 확인을 마쳤다는 안내와 새 비밀번호 입력란이 있는 비밀번호 변경 화면" width="190"> | <img src="../../assets/screens/consent.png" alt="클라이언트 이름과 요청한 권한 목록, 허용하기와 거부하기 버튼이 있는 승인 화면" width="190"> | <img src="../../assets/screens/error.png" alt="요청을 처리하지 못했다는 안내와 오류 내용이 표시된 오류 화면" width="190"> |
+
 ### 로컬에서 실행
 
 예시 화면을 실제 Kratos, Hydra와 함께 실행해 인가 요청부터 토큰 발급까지 확인할 수 있습니다. 저장소 루트에서 실행합니다.
