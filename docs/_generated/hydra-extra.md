@@ -11,6 +11,9 @@
           "email_verified",
           "name"
         ],
+        "pkce": {
+          "enforced_for_public_clients": true
+        },
         "refresh_token_hook": "http://127.0.0.1:9001/hooks/refresh-token"
       },
       "serve": {

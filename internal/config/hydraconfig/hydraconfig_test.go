@@ -32,8 +32,9 @@ func TestRender(t *testing.T) {
 			AccessToken string `json:"access_token"`
 		} `json:"strategies"`
 		OAuth2 struct {
-			AllowedTopLevelClaims []string `json:"allowed_top_level_claims"`
-			RefreshTokenHook      string   `json:"refresh_token_hook"`
+			AllowedTopLevelClaims []string        `json:"allowed_top_level_claims"`
+			RefreshTokenHook      string          `json:"refresh_token_hook"`
+			PKCE                  map[string]bool `json:"pkce"`
 		} `json:"oauth2"`
 	}
 	require.NoError(t, json.Unmarshal(out, &config))
@@ -58,6 +59,9 @@ func TestRender(t *testing.T) {
 	t.Run("리프레시 토큰 훅은 승인 서비스의 RefreshHookPath다", func(t *testing.T) {
 		want := "http://" + net.JoinHostPort(layout.ConsentHost, strconv.Itoa(layout.ConsentPort)) + layout.RefreshHookPath
 		require.Equal(t, want, config.OAuth2.RefreshTokenHook)
+	})
+	t.Run("PKCE는 공개 클라이언트에만 요구한다", func(t *testing.T) {
+		require.Equal(t, map[string]bool{"enforced_for_public_clients": true}, config.OAuth2.PKCE)
 	})
 }
 

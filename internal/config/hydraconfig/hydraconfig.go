@@ -50,6 +50,8 @@ func Render(claims []string) ([]byte, error) {
 			"allowed_top_level_claims": claims,
 			// 리프레시 토큰으로 토큰을 갱신할 때마다 승인 서비스에 POST한다. 승인 서비스는 identity가 없으면 갱신을 거부한다
 			"refresh_token_hook": refreshHookURL,
+			// 공개 클라이언트(token_endpoint_auth_method none)의 인가 요청은 PKCE가 있어야 받는다
+			"pkce": map[string]any{"enforced_for_public_clients": true},
 		},
 	}
 	out, err := json.MarshalIndent(config, "", "  ")

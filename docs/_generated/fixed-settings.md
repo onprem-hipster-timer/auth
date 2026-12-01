@@ -44,6 +44,7 @@
 | 설정 키 | 값 |
 | --- | --- |
 | `oauth2.allowed_top_level_claims` | config가 만드는 목록 |
+| `oauth2.pkce.enforced_for_public_clients` | `true` |
 | `oauth2.refresh_token_hook` | `http://127.0.0.1:9001/hooks/refresh-token` |
 | `serve.admin.host` | `127.0.0.1` |
 | `serve.admin.port` | `4445` |
