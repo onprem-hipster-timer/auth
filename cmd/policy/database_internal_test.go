@@ -16,6 +16,7 @@ func setDatabaseEnv(t *testing.T, change map[string]string) {
 	t.Helper()
 	for k, v := range map[string]string{
 		"DATABASE_URL": secretURL, "DATABASE_OPTIONS": "", "KRATOS_DATABASE": "kratos", "HYDRA_DATABASE": "hydra",
+		"KRATOS_DATABASE_USER": "", "KRATOS_DATABASE_PASSWORD": "", "HYDRA_DATABASE_USER": "", "HYDRA_DATABASE_PASSWORD": "",
 	} {
 		t.Setenv(k, v)
 	}
