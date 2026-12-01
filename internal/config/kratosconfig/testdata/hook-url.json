@@ -1,0 +1,198 @@
+{
+  "feature_flags": {
+    "use_continue_with_transitions": true
+  },
+  "identity": {
+    "default_schema_id": "default",
+    "schemas": [
+      {
+        "id": "default",
+        "url": "file:///etc/config/kratos/identity.schema.json"
+      },
+      {
+        "id": "guest",
+        "url": "file:///etc/config/kratos/guest.schema.json"
+      }
+    ]
+  },
+  "oauth2_provider": {
+    "url": "http://127.0.0.1:4445"
+  },
+  "selfservice": {
+    "flows": {
+      "login": {
+        "after": {
+          "hooks": [],
+          "password": {
+            "hooks": [
+              {
+                "config": {
+                  "auth": {
+                    "config": {
+                      "in": "header",
+                      "name": "Authorization",
+                      "value": "Bearer hook-secret-1"
+                    },
+                    "type": "api_key"
+                  },
+                  "body": "base64://ZnVuY3Rpb24oY3R4KSBpZiBjdHguaWRlbnRpdHkuc2NoZW1hX2lkICE9ICJndWVzdCIgdGhlbiBlcnJvciAnY2FuY2VsJyBlbHNlIHsKICBpZGVudGl0eV9pZDogY3R4LmlkZW50aXR5LmlkLAogIHNjaGVtYV9pZDogY3R4LmlkZW50aXR5LnNjaGVtYV9pZCwKfQo=",
+                  "method": "POST",
+                  "response": {
+                    "parse": true
+                  },
+                  "url": "http://app:8000/internal/kratos/hooks/login"
+                },
+                "hook": "web_hook"
+              },
+              {
+                "hook": "require_verified_address"
+              }
+            ]
+          }
+        }
+      },
+      "recovery": {
+        "after": {
+          "hooks": [
+            {
+              "hook": "revoke_active_sessions"
+            }
+          ]
+        },
+        "use": "code"
+      },
+      "registration": {
+        "after": {
+          "hooks": [],
+          "oidc": {
+            "hooks": [
+              {
+                "hook": "session"
+              }
+            ]
+          },
+          "password": {
+            "hooks": [
+              {
+                "hook": "show_verification_ui"
+              }
+            ]
+          }
+        }
+      },
+      "settings": {
+        "after": {
+          "hooks": [],
+          "oidc": {
+            "hooks": [
+              {
+                "config": {
+                  "auth": {
+                    "config": {
+                      "in": "header",
+                      "name": "Authorization",
+                      "value": "Bearer hook-secret-1"
+                    },
+                    "type": "api_key"
+                  },
+                  "body": "base64://ZnVuY3Rpb24oY3R4KSBpZiBjdHguaWRlbnRpdHkuc2NoZW1hX2lkICE9ICJndWVzdCIgdGhlbiBlcnJvciAnY2FuY2VsJyBlbHNlIHsKICBpZGVudGl0eV9pZDogY3R4LmlkZW50aXR5LmlkLAogIHNjaGVtYV9pZDogY3R4LmlkZW50aXR5LnNjaGVtYV9pZCwKICB0cmFpdHM6IGN0eC5pZGVudGl0eS50cmFpdHMsCn0K",
+                  "method": "POST",
+                  "response": {
+                    "parse": true
+                  },
+                  "url": "http://app:8000/internal/kratos/hooks/settings/oidc"
+                },
+                "hook": "web_hook"
+              }
+            ]
+          },
+          "password": {
+            "hooks": [
+              {
+                "config": {
+                  "auth": {
+                    "config": {
+                      "in": "header",
+                      "name": "Authorization",
+                      "value": "Bearer hook-secret-1"
+                    },
+                    "type": "api_key"
+                  },
+                  "body": "base64://ZnVuY3Rpb24oY3R4KSBpZiBjdHguaWRlbnRpdHkuc2NoZW1hX2lkICE9ICJndWVzdCIgdGhlbiBlcnJvciAnY2FuY2VsJyBlbHNlIHsKICBpZGVudGl0eV9pZDogY3R4LmlkZW50aXR5LmlkLAogIHNjaGVtYV9pZDogY3R4LmlkZW50aXR5LnNjaGVtYV9pZCwKICB0cmFpdHM6IGN0eC5pZGVudGl0eS50cmFpdHMsCn0K",
+                  "method": "POST",
+                  "response": {
+                    "parse": true
+                  },
+                  "url": "http://app:8000/internal/kratos/hooks/settings/password"
+                },
+                "hook": "web_hook"
+              },
+              {
+                "hook": "revoke_active_sessions"
+              }
+            ]
+          },
+          "profile": {
+            "hooks": [
+              {
+                "config": {
+                  "auth": {
+                    "config": {
+                      "in": "header",
+                      "name": "Authorization",
+                      "value": "Bearer hook-secret-1"
+                    },
+                    "type": "api_key"
+                  },
+                  "body": "base64://ZnVuY3Rpb24oY3R4KSBpZiBjdHguaWRlbnRpdHkuc2NoZW1hX2lkICE9ICJndWVzdCIgdGhlbiBlcnJvciAnY2FuY2VsJyBlbHNlIHsKICBpZGVudGl0eV9pZDogY3R4LmlkZW50aXR5LmlkLAogIHNjaGVtYV9pZDogY3R4LmlkZW50aXR5LnNjaGVtYV9pZCwKICB0cmFpdHM6IGN0eC5pZGVudGl0eS50cmFpdHMsCn0K",
+                  "method": "POST",
+                  "response": {
+                    "parse": true
+                  },
+                  "url": "http://app:8000/internal/kratos/hooks/settings/profile"
+                },
+                "hook": "web_hook"
+              }
+            ]
+          }
+        }
+      },
+      "verification": {
+        "after": {
+          "hooks": []
+        },
+        "use": "code"
+      }
+    }
+  },
+  "serve": {
+    "admin": {
+      "host": "127.0.0.1",
+      "port": 4434,
+      "tls": {
+        "cert": {
+          "base64": "",
+          "path": ""
+        },
+        "key": {
+          "base64": "",
+          "path": ""
+        }
+      }
+    },
+    "public": {
+      "host": "127.0.0.1",
+      "port": 4433,
+      "tls": {
+        "cert": {
+          "base64": "",
+          "path": ""
+        },
+        "key": {
+          "base64": "",
+          "path": ""
+        }
+      }
+    }
+  }
+}
