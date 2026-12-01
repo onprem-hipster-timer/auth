@@ -49,12 +49,12 @@ policy 서비스 이미지는 ko로 빌드합니다. 저장소 루트에서 실�
     {% include "../../deploy/compose.yaml" start="# docs:consent:start" end="# docs:consent:end" %}
     ```
 
-??? note "kratos-migrate, kratos"
+??? note "kratos-migrate, kratos, kratos-cleanup"
     ```yaml
     {% include "../../deploy/compose.yaml" start="# docs:kratos:start" end="# docs:kratos:end" %}
     ```
 
-??? note "hydra-migrate, hydra"
+??? note "hydra-migrate, hydra, hydra-janitor"
     ```yaml
     {% include "../../deploy/compose.yaml" start="# docs:hydra:start" end="# docs:hydra:end" %}
     ```

@@ -76,7 +76,7 @@ Kratos 설정 파일은 `deploy/kratos/kratos.yml`입니다. 각 항목의 주�
     {% include "../../deploy/kratos/kratos.yml" %}
     ```
 
-??? note "deploy/compose.yaml의 kratos-migrate, kratos"
+??? note "deploy/compose.yaml의 kratos-migrate, kratos, kratos-cleanup"
     ```yaml
     {% include "../../deploy/compose.yaml" start="# docs:kratos:start" end="# docs:kratos:end" %}
     ```
@@ -122,7 +122,7 @@ Hydra 설정 파일은 `deploy/hydra/hydra.yml`입니다. issuer는 `AUTH_PUBLIC
     {% include "../../deploy/hydra/hydra.yml" %}
     ```
 
-??? note "deploy/compose.yaml의 hydra-migrate, hydra"
+??? note "deploy/compose.yaml의 hydra-migrate, hydra, hydra-janitor"
     ```yaml
     {% include "../../deploy/compose.yaml" start="# docs:hydra:start" end="# docs:hydra:end" %}
     ```
