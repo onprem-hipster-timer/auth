@@ -160,6 +160,16 @@ CI의 `integration` 작업입니다. Docker와 Docker Compose가 필요하며, �
     docker compose -p auth-skel -f integration/compose.yaml run --rm test go test -tags integration -count=1 -v -run '^TestEnvoyWithPolicyEnvoyTimeouts$/27초' ./integration/
     ```
 
+## 취약점 검사
+
+`.github/workflows/vulncheck.yml`이 매주 월요일 09:00(한국 시간)에 Go 모듈과 표준 라이브러리의 알려진 취약점을 검사합니다.
+
+```yaml
+{% include "../../.github/workflows/vulncheck.yml" start="# docs:vulncheck:start" end="# docs:vulncheck:end" %}
+```
+
+Go 모듈이나 Go 버전을 바꿨다면 PR을 올리기 전에 같은 명령을 실행합니다.
+
 ## Kubernetes 매니페스트
 
 CI의 `kubernetes` 작업입니다. `kubectl`이 필요하며 클러스터는 사용하지 않습니다. `deploy/`를 복사해 예시 설정 파일로 렌더링한 결과를 Kubernetes 스키마로 검사하고, 모든 객체에 공통 레이블이 있는지 확인합니다. 기본 구성과 선택 구성을 넣은 구성을 각각 검사합니다.

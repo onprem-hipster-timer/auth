@@ -30,9 +30,6 @@ jobs:
       - name: golangci-lint
         run: go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run --build-tags integration ./...
 
-      - name: govulncheck
-        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./... && go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 -tags integration ./...
-
       - name: go test
         run: go test -count=1 -shuffle=on ./...
 
