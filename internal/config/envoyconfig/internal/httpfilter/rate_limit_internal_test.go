@@ -30,36 +30,32 @@ func localRateLimitConfig(t *testing.T, f *hcmv3.HttpFilter) *localratelimitv3.L
 
 func TestAddressLimit(t *testing.T) {
 	f := AddressLimit(7, 30*time.Second)
-	t.Run("주소와 메서드마다 limit개를 모아 두고 window마다 limit개를 채우며 Retry-After만 붙인다", func(t *testing.T) {
+	t.Run("주소마다 limit개를 모아 두고 window마다 limit개를 채우며 Retry-After만 붙인다", func(t *testing.T) {
 		require.Equal(t, AddressLimitName, f.GetName())
 		c := localRateLimitConfig(t, f)
 		require.Equal(t, uint32(layout.AddressLimitAddresses), c.GetMaxDynamicDescriptors().GetValue())
-		var methods []string
-		for _, d := range c.GetDescriptors() {
-			entries := d.GetEntries()
-			require.Len(t, entries, 3)
-			require.Equal(t, limitKey, entries[0].GetKey())
-			require.Equal(t, AddressLimitName, entries[0].GetValue())
-			require.Equal(t, "method", entries[1].GetKey())
-			require.Equal(t, "remote_address", entries[2].GetKey())
-			require.Empty(t, entries[2].GetValue(), "주소마다 따로 센다")
-			methods = append(methods, entries[1].GetValue())
-			require.Equal(t, uint32(7), d.GetTokenBucket().GetMaxTokens())
-			require.Equal(t, uint32(7), d.GetTokenBucket().GetTokensPerFill().GetValue())
-			require.Equal(t, 30*time.Second, d.GetTokenBucket().GetFillInterval().AsDuration())
-		}
-		require.ElementsMatch(t, []string{"GET", "POST", "PUT", "PATCH", "DELETE"}, methods)
+		require.Len(t, c.GetDescriptors(), 1)
+		d := c.GetDescriptors()[0]
+		entries := d.GetEntries()
+		require.Len(t, entries, 2)
+		require.Equal(t, limitKey, entries[0].GetKey())
+		require.Equal(t, AddressLimitName, entries[0].GetValue())
+		require.Equal(t, "remote_address", entries[1].GetKey())
+		require.Empty(t, entries[1].GetValue(), "주소마다 따로 센다")
+		require.Equal(t, uint32(7), d.GetTokenBucket().GetMaxTokens())
+		require.Equal(t, uint32(7), d.GetTokenBucket().GetTokensPerFill().GetValue())
+		require.Equal(t, 30*time.Second, d.GetTokenBucket().GetFillInterval().AsDuration())
 	})
-	t.Run("경로 표시(AddressLimitRoute)가 있는 경로의 요청만 메서드와 주소로 센다", func(t *testing.T) {
+	t.Run("경로 표시(AddressLimitRoute)가 있는 경로의 요청은 메서드와 상관없이 주소로만 센다", func(t *testing.T) {
 		actions := localRateLimitConfig(t, f).GetRateLimits()[0].GetActions()
-		require.Len(t, actions, 3)
+		require.Len(t, actions, 2, "요청 헤더(:method 등)로 키를 만들지 않는다")
 		m := actions[0].GetMetadata()
 		require.Equal(t, routev3.RateLimit_Action_MetaData_ROUTE_ENTRY, m.GetSource())
+		require.Equal(t, limitKey, m.GetDescriptorKey())
 		require.False(t, m.GetSkipIfAbsent(), "표시가 없는 경로는 세지 않는다")
 		mark := AddressLimitRoute().GetFilterMetadata()[m.GetMetadataKey().GetKey()]
 		require.Equal(t, AddressLimitName, mark.GetFields()[m.GetMetadataKey().GetPath()[0].GetKey()].GetStringValue())
-		require.Equal(t, ":method", actions[1].GetRequestHeaders().GetHeaderName())
-		require.NotNil(t, actions[2].GetRemoteAddress())
+		require.NotNil(t, actions[1].GetRemoteAddress())
 	})
 }
 

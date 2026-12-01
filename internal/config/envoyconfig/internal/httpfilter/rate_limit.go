@@ -24,16 +24,12 @@ const (
 	// limitMetadata는 요청 제한이 세는 경로에 붙이는 경로 메타데이터의 이름공간과 키다. 값은 제한의 이름이다.
 	limitMetadata = "auth"
 	limitKey      = "limit"
-	// methodKey는 클라이언트 주소마다 세는 키에서 메서드 항목의 이름이다.
-	methodKey = "method"
 )
 
 // AddressLimitRequests는 Envoy가 클라이언트 주소마다 세는 요청이다. 문서의 요청 제한 표가 쓴다.
 const AddressLimitRequests = "`" + layout.IdentityPrefix + "` 하위 요청 중 셀프서비스 제출 경로(대소문자 구분 없음, 끝 슬래시 허용)의 " +
-	"GET 요청과 모든 경로의 POST·PUT·PATCH·DELETE 요청(설정 변경 포함), ASCII 밖의 문자가 있는 경로의 GET 요청. 관리 경로는 세지 않는다. policy 서비스에 묻기 전에 센다"
-
-// addressLimitMethods는 클라이언트 주소마다 따로 세는 메서드다. 경로 표시(AddressLimitRoute)가 있는 경로에서 이 밖의 메서드는 세지 않는다.
-var addressLimitMethods = []string{"GET", "POST", "PUT", "PATCH", "DELETE"}
+	"모든 요청, 다른 경로의 POST·PUT·PATCH·DELETE 요청, ASCII 밖의 문자가 있는 경로의 모든 요청. 관리 경로는 세지 않는다. " +
+	"메서드와 상관없이 같은 주소의 요청은 함께 센다. policy 서비스에 묻기 전에 센다"
 
 // AddressLimitRoute는 클라이언트 주소마다 세는 경로에 붙이는 표시(경로 메타데이터)다.
 func AddressLimitRoute() *corev3.Metadata {
@@ -42,25 +38,18 @@ func AddressLimitRoute() *corev3.Metadata {
 	}}
 }
 
-// AddressLimit는 표시(AddressLimitRoute)가 있는 경로의 요청을 메서드(addressLimitMethods)와 클라이언트 주소마다 세는 필터다. 각 주소는
+// AddressLimit는 표시(AddressLimitRoute)가 있는 경로의 요청을 메서드와 상관없이 클라이언트 주소마다 세는 필터다. 각 주소는
 // window마다 limit개씩 고르게 채워지는 토큰을 limit개까지 모아 두고, 요청마다 하나를 쓴다. 토큰이 없으면 429와
 // 다음 토큰까지 남은 초(Retry-After)로 답한다. 표시가 없는 경로의 요청은 세지 않는다.
 func AddressLimit(limit int, window time.Duration) *hcmv3.HttpFilter {
-	bucket := tokenBucket(limit, window)
-	var descriptors []*ratelimitv3.LocalRateLimitDescriptor
-	for _, method := range addressLimitMethods {
-		descriptors = append(descriptors, &ratelimitv3.LocalRateLimitDescriptor{
+	return localRateLimit(AddressLimitName, layout.AddressLimitAddresses,
+		[]*ratelimitv3.LocalRateLimitDescriptor{{
 			Entries: []*ratelimitv3.RateLimitDescriptor_Entry{
-				{Key: limitKey, Value: AddressLimitName}, {Key: methodKey, Value: method}, {Key: "remote_address"},
+				{Key: limitKey, Value: AddressLimitName}, {Key: "remote_address"},
 			},
-			TokenBucket: bucket,
-		})
-	}
-	return localRateLimit(AddressLimitName, layout.AddressLimitAddresses, descriptors,
-		metadataAction(routev3.RateLimit_Action_MetaData_ROUTE_ENTRY, limitMetadata, limitKey, limitKey),
-		&routev3.RateLimit_Action{ActionSpecifier: &routev3.RateLimit_Action_RequestHeaders_{
-			RequestHeaders: &routev3.RateLimit_Action_RequestHeaders{HeaderName: ":method", DescriptorKey: methodKey},
+			TokenBucket: tokenBucket(limit, window),
 		}},
+		metadataAction(routev3.RateLimit_Action_MetaData_ROUTE_ENTRY, limitMetadata, limitKey, limitKey),
 		&routev3.RateLimit_Action{ActionSpecifier: &routev3.RateLimit_Action_RemoteAddress_{
 			RemoteAddress: &routev3.RateLimit_Action_RemoteAddress{},
 		}},

@@ -35,7 +35,7 @@ var (
 	RateLimitPerIP = Var{
 		Name:    "RATE_LIMIT_PER_IP",
 		Default: "60",
-		Effect: "Envoy가 메서드, 클라이언트 IP 단위로 세는 요청 제한의 허용 횟수. IP마다 이 횟수까지 연달아 받고, " +
+		Effect: "Envoy가 클라이언트 IP 단위로 세는 요청 제한의 허용 횟수. 메서드와 상관없이 IP마다 이 횟수까지 연달아 받고, " +
 			"집계 기간마다 이 횟수만큼 고르게 다시 채운다. " + positiveIntEffect,
 	}
 	RateLimitPerIdentifier = Var{

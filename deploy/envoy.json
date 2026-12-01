@@ -275,90 +275,6 @@
                                 "value": "address_limit"
                               },
                               {
-                                "key": "method",
-                                "value": "GET"
-                              },
-                              {
-                                "key": "remote_address"
-                              }
-                            ],
-                            "tokenBucket": {
-                              "maxTokens": 60,
-                              "tokensPerFill": 60,
-                              "fillInterval": "60s"
-                            }
-                          },
-                          {
-                            "entries": [
-                              {
-                                "key": "limit",
-                                "value": "address_limit"
-                              },
-                              {
-                                "key": "method",
-                                "value": "POST"
-                              },
-                              {
-                                "key": "remote_address"
-                              }
-                            ],
-                            "tokenBucket": {
-                              "maxTokens": 60,
-                              "tokensPerFill": 60,
-                              "fillInterval": "60s"
-                            }
-                          },
-                          {
-                            "entries": [
-                              {
-                                "key": "limit",
-                                "value": "address_limit"
-                              },
-                              {
-                                "key": "method",
-                                "value": "PUT"
-                              },
-                              {
-                                "key": "remote_address"
-                              }
-                            ],
-                            "tokenBucket": {
-                              "maxTokens": 60,
-                              "tokensPerFill": 60,
-                              "fillInterval": "60s"
-                            }
-                          },
-                          {
-                            "entries": [
-                              {
-                                "key": "limit",
-                                "value": "address_limit"
-                              },
-                              {
-                                "key": "method",
-                                "value": "PATCH"
-                              },
-                              {
-                                "key": "remote_address"
-                              }
-                            ],
-                            "tokenBucket": {
-                              "maxTokens": 60,
-                              "tokensPerFill": 60,
-                              "fillInterval": "60s"
-                            }
-                          },
-                          {
-                            "entries": [
-                              {
-                                "key": "limit",
-                                "value": "address_limit"
-                              },
-                              {
-                                "key": "method",
-                                "value": "DELETE"
-                              },
-                              {
                                 "key": "remote_address"
                               }
                             ],
@@ -384,12 +300,6 @@
                                     ]
                                   },
                                   "source": "ROUTE_ENTRY"
-                                }
-                              },
-                              {
-                                "requestHeaders": {
-                                  "headerName": ":method",
-                                  "descriptorKey": "method"
                                 }
                               },
                               {

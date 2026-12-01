@@ -24,7 +24,7 @@ func RateLimits() [][]string {
 	}
 	return [][]string{
 		{"집계 단위", "대상 요청", "기본 허용 횟수", "환경 변수"},
-		{"메서드, 클라이언트 IP", envoyconfig.AddressLimitRequests, "IP마다 " + refill(l.PerAddress), setting(envvar.RateLimitPerIP)},
+		{"클라이언트 IP", envoyconfig.AddressLimitRequests, "IP마다 " + refill(l.PerAddress), setting(envvar.RateLimitPerIP)},
 		{"메서드, 제출 경로, 식별자", envoyconfig.IdentifierLimitRequests, "식별자마다 " + refill(l.PerIdentifier),
 			setting(envvar.RateLimitPerIdentifier)},
 	}
