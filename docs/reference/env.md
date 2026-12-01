@@ -14,5 +14,16 @@
 
 {% include-markdown "../_generated/env.md" %}
 
+### 데이터베이스 계정
+
+데이터베이스 계정은 두 가지 방법 중 하나로 지정합니다. 두 방법을 함께 쓰면 `config`가 해당 변수 이름을 출력하고 종료합니다.
+
+| 방법 | `DATABASE_URL` | 서비스별 계정 항목 |
+| --- | --- | --- |
+| 한 계정을 함께 사용 | 계정 포함(`postgres://user:password@host:5432`) | 네 항목 모두 비움 |
+| 서비스별 계정 | 계정 없음(`postgres://host:5432`) | `KRATOS_DATABASE_USER`, `KRATOS_DATABASE_PASSWORD`, `HYDRA_DATABASE_USER`, `HYDRA_DATABASE_PASSWORD` 네 항목 모두 입력 |
+
+서비스별 계정 항목의 값은 접속 주소의 쿼리 문자열에 들어갑니다. `&`, `#`, `+`, `;`, 공백은 `%26`, `%23`, `%2B`, `%3B`, `%20`으로 적어야 하며, 그대로 적으면 `config`가 종료합니다. 서비스별 계정을 사용할 때는 `DATABASE_OPTIONS`에 `user`, `password`를 넣을 수 없습니다.
+
 !!! warning "잘못된 값과 실행 실패"
     표에서 "실행되지 않는다"고 표시한 값이 잘못되어 있으면 `config`나 policy 서비스가 원인을 한 줄 출력하고 종료 코드 1로 종료합니다. policy 서비스만 종료된 경우 Envoy는 policy 서비스가 검사하는 Kratos 요청에 500으로 응답합니다([policy 서비스 장애](../flow/request.md#policy-서비스-장애)).

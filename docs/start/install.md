@@ -30,6 +30,10 @@ cp "$DEPLOY/env.example" "$DEPLOY/.env"
 
 데이터베이스는 서버 주소(`DATABASE_URL`)를 한 번 적고, 데이터베이스 이름은 Kratos와 Hydra에 따로 지정합니다. 이름의 기본값은 `kratos`와 `hydra`입니다.
 
+Kratos와 Hydra에 서로 다른 데이터베이스 계정을 지정하려면 `KRATOS_DATABASE_USER`, `KRATOS_DATABASE_PASSWORD`, `HYDRA_DATABASE_USER`, `HYDRA_DATABASE_PASSWORD` 네 항목을 모두 입력하고 `DATABASE_URL`에는 계정을 넣지 않습니다([데이터베이스 계정](../reference/env.md#데이터베이스-계정)).
+
+데이터베이스, 메일 서버, 앞단 프록시와의 연결에 대한 조건은 [네트워크 구성](../reference/containers.md#네트워크-구성)을 참고하세요.
+
 세션이나 플로우의 유효 시간처럼 Kratos, Hydra의 설정을 바꾸려면 [설정 변경](../reference/ory.md#설정-변경)을 참고하세요.
 
 ??? note "deploy/env.example"
