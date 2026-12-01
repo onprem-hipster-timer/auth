@@ -32,33 +32,32 @@ const emailRecoveryMethod = kratosapi.SessionAuthenticationMethodMethodCodeRecov
 //   - Kratos에 닿지 않거나 시간 안에 답하지 않으면 502
 func (rules *Rules) settingsRefusal(
 	ctx context.Context, r *request,
-) (refusal *Refusal, identityID string, guest bool) {
+) (refusal *Refusal, guest bool) {
 	method := r.submission.Method()
 	guestProfile := method == submission.MethodProfile && rules.Guest != nil
 	if method != submission.MethodPassword && !guestProfile || r.sessionToken == "" && r.cookie == "" {
-		return errorResponse(settingsForbidden), "", false
+		return errorResponse(settingsForbidden), false
 	}
 	session, err := rules.Sessions.Session(ctx, r.sessionToken, r.cookie)
 	if err != nil {
 		log.Printf("Kratos 공개 API에 닿지 않음: %v", err)
-		return errorResponse(sessionUnavailable), "", false
+		return errorResponse(sessionUnavailable), false
 	}
 	if guestProfile {
-		id := sessionIdentityID(session)
 		current, hasHandle := sessionHandle(session)
 		switch {
-		case id == "" || !rules.guestSession(session) || !hasHandle:
-			return errorResponse(settingsForbidden), "", false
+		case sessionIdentityID(session) == "" || !rules.guestSession(session) || !hasHandle:
+			return errorResponse(settingsForbidden), false
 		case !sameHandle(current, r.submission):
-			return errorResponse(guestHandleImmutable), "", false
+			return errorResponse(guestHandleImmutable), false
 		}
-		return nil, id, true
+		return nil, true
 	}
 	if lastAuthenticationMethod(session) != emailRecoveryMethod {
 		log.Printf("메일 복구 세션이 아닌 설정 제출을 거절함")
-		return errorResponse(settingsForbidden), "", false
+		return errorResponse(settingsForbidden), false
 	}
-	return nil, sessionIdentityID(session), rules.Guest != nil && rules.guestSession(session)
+	return nil, rules.Guest != nil && rules.guestSession(session)
 }
 
 // guestSession은 whoami 세션의 identity.schema_id가 Guest.SchemaID인지 답한다.

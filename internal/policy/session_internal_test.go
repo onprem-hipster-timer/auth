@@ -76,7 +76,7 @@ func TestSettingsRefusal(t *testing.T) {
 		r := &request{method: http.MethodPost, submitPath: layout.SettingsSubmitPath, contentType: jsonType, sessionToken: "st", submission: sub}
 		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 		defer cancel()
-		resp, _, _ := rules.settingsRefusal(ctx, r)
+		resp, _ := rules.settingsRefusal(ctx, r)
 		require.NotNil(t, resp)
 		require.Equal(t, 502, resp.Status)
 	})

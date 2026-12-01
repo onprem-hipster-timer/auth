@@ -26,13 +26,6 @@ func TestProcessSubmissionMethod(t *testing.T) {
 			})
 		}
 	}
-	t.Run("method가 없는 로그인 제출도 IP별 요청 제한에 세어 61번째는 429로 답한다", func(t *testing.T) {
-		stream, _ := newIdentifierLimitStreams(t)
-		for range 60 {
-			assertInvalidMethod(t, loginFrom(t, stream, "/identity/self-service/login", "203.0.113.1", `{"identifier":"a@example.com"}`))
-		}
-		assertRateLimited(t, loginFrom(t, stream, "/identity/self-service/login", "203.0.113.1", memberLogin))
-	})
 	t.Run("method가 없는 로그인 제출은 식별자로 세지 않는다", func(t *testing.T) {
 		stream, _ := newIdentifierLimitStreams(t)
 		for range 5 {

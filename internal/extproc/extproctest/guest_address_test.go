@@ -1,7 +1,6 @@
 package extproctest
 
 import (
-	"strconv"
 	"testing"
 
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
@@ -109,14 +108,6 @@ func TestProcessGuestAddressRuleOrder(t *testing.T) {
 		assertUnreadableBody(t, submitBody(t, open(t, &fakeCourier{}), "POST", "/identity/self-service/verification?flow=a&x=1", jsonType,
 			`{"method":"code","email":"x@guest.invalid"}`))
 	})
-	t.Run("IP별 허용 횟수를 초과한 게스트 주소 복구 제출은 429로 응답한다", func(t *testing.T) {
-		l, _ := newTestLimiter()
-		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: *l})
-		for range 60 {
-			exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113.1", true))
-		}
-		assertRateLimited(t, loginFrom(t, stream, "/identity/self-service/recovery?flow=a", "203.0.113.1", `{"method":"code","email":"x@guest.invalid"}`))
-	})
 	t.Run("게스트 주소로 거절한 제출도 같은 식별자로 세어 6번째는 허용 횟수 5의 429로 응답한다", func(t *testing.T) {
 		l, _ := newTestLimiter()
 		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: *l})
@@ -126,14 +117,5 @@ func TestProcessGuestAddressRuleOrder(t *testing.T) {
 		resp := loginFrom(t, stream, "/identity/self-service/recovery?flow=a", "203.0.113.1", `{"method":"code","email":" X@guest.invalid"}`)
 		require.Equal(t, 429, int(resp.GetImmediateResponse().GetStatus().GetCode()), "6번째: %v", resp)
 		require.Equal(t, "5", rateLimitLimit(resp), "6번째: %v", resp)
-	})
-	t.Run("게스트 주소로 거절한 제출도 IP로 세어 60번 거절한 뒤 61번째는 허용 횟수 60의 429로 응답한다", func(t *testing.T) {
-		l, _ := newTestLimiter()
-		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: *l})
-		for i := range 60 {
-			// 같은 식별자의 허용 횟수를 초과하지 않게 주소를 바꾼다
-			assertAddressNotAccepted(t, loginFrom(t, stream, "/identity/self-service/recovery?flow=a", "203.0.113.1", `{"method":"code","email":"x`+strconv.Itoa(i)+`@guest.invalid"}`))
-		}
-		assertRateLimited(t, loginFrom(t, stream, "/identity/self-service/recovery?flow=a", "203.0.113.1", `{"method":"code","email":"m@example.com"}`))
 	})
 }

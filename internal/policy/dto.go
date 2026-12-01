@@ -55,13 +55,11 @@ type Guest struct {
 	Turnstile TokenVerifier
 }
 
-// Limits는 요청 제한의 허용 횟수와 집계 기간이다. 제출은 키마다 지난 Window 안에 허용 횟수만큼 받는다. 키는 셋이다
-//   - 메서드와 클라이언트 IP: PerIP번
-//   - 메서드, 클라이언트 IP, 제출 경로, 식별자(normalizeIdentifier): PerIdentifier번
-//   - 메서드와 설정 제출 세션의 identity(identity id가 없으면 클라이언트 IP): PerIdentity번
+// Limits는 식별자별 요청 제한의 허용 횟수와 집계 기간이다. 메서드, 클라이언트 IP, 제출 경로, 식별자(normalizeIdentifier)가
+// 같은 제출은 지난 Window 안에 PerIdentifier번까지 받는다.
 type Limits struct {
-	PerIP, PerIdentifier, PerIdentity int
-	Window                            time.Duration
+	PerIdentifier int
+	Window        time.Duration
 }
 
 // SubmitMethod는 제출 경로가 받는 method 하나와 그 method가 정의한 최상위 필드다.

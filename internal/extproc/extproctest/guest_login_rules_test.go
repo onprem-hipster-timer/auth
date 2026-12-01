@@ -62,16 +62,6 @@ func TestProcessGuestLoginRuleOrder(t *testing.T) {
 }
 
 func TestProcessGuestLoginLimit(t *testing.T) {
-	t.Run("IP 한도를 넘은 게스트 handle 로그인은 siteverify를 부르지 않고 429로 답한다", func(t *testing.T) {
-		l, _ := newTestLimiter()
-		sv := &siteverify{}
-		stream := newGuestStreams(t, sv, l)
-		for range 60 {
-			exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113.1", true))
-		}
-		assertRateLimited(t, submitWith(t, stream(), "POST", loginPath, jsonType, guestPassword(guestHandle), "x-turnstile-token", "t"))
-		assertNoSiteverify(t, sv)
-	})
 	t.Run("Turnstile로 거절한 게스트 handle 로그인도 같은 식별자로 세어 6번째는 siteverify를 부르지 않고 한도 5의 429로 답한다", func(t *testing.T) {
 		l, _ := newTestLimiter()
 		sv := &siteverify{body: `{"success":false}`}
@@ -83,15 +73,6 @@ func TestProcessGuestLoginLimit(t *testing.T) {
 		require.Equal(t, 429, int(resp.GetImmediateResponse().GetStatus().GetCode()), "6번째: %v", resp)
 		require.Equal(t, "5", rateLimitLimit(resp), "6번째: %v", resp)
 		require.Len(t, sv.calls(), 5, "siteverify 요청")
-	})
-	t.Run("토큰 없이 거절한 게스트 handle 로그인도 IP로 세어 61번째는 한도 60의 429로 답한다", func(t *testing.T) {
-		l, _ := newTestLimiter()
-		stream := newGuestStreams(t, &siteverify{}, l)
-		for i := range 60 {
-			// 같은 식별자의 한도에 닿지 않게 handle을 바꾼다
-			assertGuestVerificationFailed(t, submitWith(t, stream(), "POST", loginPath, jsonType, guestPassword("g"+strconv.Itoa(i)+"@guest.invalid")))
-		}
-		assertRateLimited(t, submitWith(t, stream(), "POST", loginPath, jsonType, guestPassword(guestHandle)))
 	})
 	t.Run("요청 한도로 거절한 로그인의 토큰은 쓰지 않아 창이 지난 뒤 같은 토큰으로 넘긴다", func(t *testing.T) {
 		l, c := newTestLimiter()

@@ -1,6 +1,8 @@
 package envoyconfig
 
-// Settings는 배포마다 다른 Envoy 설정 값이다. 빈 값이면 deploy/envoy.json과 같은 설정을 만든다.
+import "time"
+
+// Settings는 배포마다 다른 Envoy 설정 값이다. RateLimit만 DefaultRateLimit인 값이면 deploy/envoy.json과 같은 설정을 만든다.
 type Settings struct {
 	// OriginHeader가 비어 있지 않으면 공개 리스너는 OriginHeader 헤더의 값이 OriginValue인 요청만 처리하고, 그 밖의
 	// 요청에는 403으로 응답한다(layout.HealthPath 제외). Kratos와 Hydra로 전달하기 전에 이 헤더를 제거한다.
@@ -11,6 +13,8 @@ type Settings struct {
 	// ClientIPHeader가 비어 있지 않으면 공개 리스너는 이 헤더의 값(IP 하나)을 클라이언트 주소로 쓴다(clientAddress). 비어 있으면
 	// Envoy에 연결한 쪽 주소를 쓴다. 소문자다
 	ClientIPHeader string
+	// RateLimit이 nil이 아니면 Kratos로 가는 제출을 클라이언트 주소마다 센다(addressLimit). nil이면 세지 않는다
+	RateLimit *RateLimit
 	// AdminListener가 true이면 관리 리스너(adminListener)를 둔다
 	AdminListener bool
 	// AdminJWT가 nil이 아니면 공개 리스너에 토큰을 확인하는 관리 경로(tokenAdminRoutes)를 둔다
@@ -22,4 +26,10 @@ type Settings struct {
 type AdminJWT struct {
 	Issuer, JWKSURI, Audience string
 	Subjects                  []string
+}
+
+// RateLimit은 요청 제한 값이다. 클라이언트 주소와 메서드마다 Window 동안 PerAddress번까지 받는다.
+type RateLimit struct {
+	PerAddress int
+	Window     time.Duration
 }

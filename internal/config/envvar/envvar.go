@@ -31,26 +31,22 @@ var (
 		Default: "true",
 		Effect:  "요청 제한 사용 여부. `true`, `false`, `1`, `0` 등을 지정한다. 해석할 수 없는 값이면 실행되지 않는다",
 	}
-	// 요청 제한 횟수와 집계 기간의 Default는 policy.DefaultLimits와 같다.
+	// 요청 제한 횟수와 집계 기간의 Default는 policy.DefaultLimits, envoyconfig.DefaultRateLimit과 같다.
 	RateLimitPerIP = Var{
 		Name:    "RATE_LIMIT_PER_IP",
 		Default: "60",
-		Effect:  "메서드, 클라이언트 IP 단위 요청 제한의 집계 기간당 허용 횟수. " + positiveIntEffect,
+		Effect: "Envoy가 메서드, 클라이언트 IP 단위로 세는 요청 제한의 허용 횟수. IP마다 이 횟수까지 연달아 받고, " +
+			"집계 기간마다 이 횟수만큼 고르게 다시 채운다. " + positiveIntEffect,
 	}
 	RateLimitPerIdentifier = Var{
 		Name:    "RATE_LIMIT_PER_IDENTIFIER",
 		Default: "5",
 		Effect:  "메서드, 클라이언트 IP, 제출 경로, 식별자 단위 요청 제한의 집계 기간당 허용 횟수. " + positiveIntEffect,
 	}
-	RateLimitPerIdentity = Var{
-		Name:    "RATE_LIMIT_PER_IDENTITY",
-		Default: "10",
-		Effect:  "메서드, 설정 변경 세션의 identity 단위 요청 제한의 집계 기간당 허용 횟수. " + positiveIntEffect,
-	}
 	RateLimitWindow = Var{
 		Name:    "RATE_LIMIT_WINDOW_SECONDS",
 		Default: "60",
-		Effect:  "요청 제한의 집계 기간(초). 세 요청 제한에 함께 적용한다. " + positiveIntEffect,
+		Effect:  "요청 제한의 집계 기간(초). 두 요청 제한에 함께 적용한다. " + positiveIntEffect,
 	}
 	GuestEnabled = Var{
 		Name:    "GUEST_ENABLED",
@@ -157,9 +153,7 @@ var Policy = []Var{
 	MailSubmitHookURL,
 	MailSubmitHookHeader,
 	RateLimitEnabled,
-	RateLimitPerIP,
 	RateLimitPerIdentifier,
-	RateLimitPerIdentity,
 	RateLimitWindow,
 	GuestEnabled,
 	GuestSchemaID,
@@ -170,6 +164,9 @@ var Policy = []Var{
 // Config는 policy 이미지가 Envoy 설정과 Kratos 추가 설정을 생성할 때(cmd/policy config) 읽는 환경 변수 전부다.
 var Config = []Var{
 	ClientIPHeader,
+	RateLimitEnabled,
+	RateLimitPerIP,
+	RateLimitWindow,
 	OriginHeaderName,
 	OriginHeaderValue,
 	CORSAllowedOrigins,

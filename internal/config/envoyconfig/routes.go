@@ -25,8 +25,12 @@ func routes(s Settings) *routev3.RouteConfiguration {
 		extProcFilter: extProcDisabled(),
 		bufferFilter:  mustAny(&bufferv3.BufferPerRoute{Override: &bufferv3.BufferPerRoute_Disabled{Disabled: true}}),
 	}
+	settings, kratos := settingsSubmitRoute(), kratosRoute()
+	if s.RateLimit != nil {
+		settings, kratos = limitedRoute(settings), limitedRoute(kratos)
+	}
 	list := append(
-		[]*routev3.Route{settingsSubmitRoute(), kratosUncheckedRoute(), kratosRoute()},
+		[]*routev3.Route{settings, kratosUncheckedRoute(), kratos},
 		append(consentRoutes(), hydra)...,
 	)
 	// layout.AdminPrefix 하위 요청은 Kratos 공개 API로 전달하지 않는다

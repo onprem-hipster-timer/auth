@@ -43,14 +43,12 @@ type refuseFunc func(rules *Rules, ctx context.Context, r *request) *Refusal
 
 // CheckSteps는 Rules.Check가 보는 순서대로 둔 단계다. Rules.Check는 처음 걸린 단계의 응답으로 답하고, 모두 지나면 본문을 넘긴다.
 var CheckSteps = []CheckStep{
-	ipLimitStep,
 	bodyFormatStep,
 	identifierCharsStep,
 	identifierLimitStep,
 	queryStep,
 	guestLoginStep,
 	settingsSessionStep,
-	settingsLimitStep,
 	turnstileStep,
 	guestAddressStep,
 	socialLoginStep,

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/url"
 	"strings"
+	"time"
 
 	"golang.org/x/net/http/httpguts"
 
@@ -37,6 +38,9 @@ func FromEnv() (Settings, error) {
 		return Settings{}, fmt.Errorf("%s를 읽을 수 없음: %w", envvar.CORSAllowedOrigins.Name, err)
 	}
 	s.CORSOrigins = origins
+	if s.RateLimit, err = rateLimit(); err != nil {
+		return Settings{}, err
+	}
 	s.AdminListener = strings.TrimSpace(envvar.AdminListen.Value()) != ""
 	s.AdminJWT, err = adminJWT()
 	if err != nil {
@@ -98,4 +102,36 @@ func corsOrigins(value string) ([]string, error) {
 		origins = append(origins, origin)
 	}
 	return origins, nil
+}
+
+// DefaultRateLimit은 요청 제한 변수를 설정하지 않았을 때의 RateLimit이다.
+var DefaultRateLimit = RateLimit{PerAddress: 60, Window: 60 * time.Second}
+
+// maxRateLimitValue는 요청 제한 횟수와 집계 기간(초)의 최댓값이다. Envoy의 토큰 수 상한(uint32)보다 작고, 초로는 약 68년이다.
+const maxRateLimitValue = 1 << 31
+
+// rateLimit은 요청 제한 변수를 읽는다. RATE_LIMIT_ENABLED가 거짓이면 nil이다.
+func rateLimit() (*RateLimit, error) {
+	enabled, err := envvar.RateLimitEnabled.Bool()
+	if err != nil {
+		return nil, fmt.Errorf("%s를 읽을 수 없음: %w", envvar.RateLimitEnabled.Name, err)
+	}
+	if !enabled {
+		return nil, nil
+	}
+	var rl RateLimit
+	var seconds int
+	for _, setting := range []struct {
+		v   envvar.Var
+		out *int
+	}{{envvar.RateLimitPerIP, &rl.PerAddress}, {envvar.RateLimitWindow, &seconds}} {
+		if *setting.out, err = setting.v.PositiveInt(); err != nil {
+			return nil, fmt.Errorf("요청 제한 설정을 읽을 수 없음: %s: %w", setting.v.Name, err)
+		}
+		if *setting.out > maxRateLimitValue {
+			return nil, fmt.Errorf("요청 제한 설정을 읽을 수 없음: %s: %d보다 큰 값", setting.v.Name, maxRateLimitValue)
+		}
+	}
+	rl.Window = time.Duration(seconds) * time.Second
+	return &rl, nil
 }

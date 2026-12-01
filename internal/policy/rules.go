@@ -30,12 +30,11 @@ type Rules struct {
 	Guest *Guest
 }
 
-// request는 검사하는 요청이다. submission, identityID, guest는 앞 단계가 채우고 뒤 단계가 읽는다.
+// request는 검사하는 요청이다. submission, guest는 앞 단계가 채우고 뒤 단계가 읽는다.
 type request struct {
 	method, path, contentType string
 	submitPath                string // 쿼리 문자열을 뗀 경로의 검사 경로(submitPath)
 	clientIP                  string
-	identityID                string // 설정 제출 세션의 identity id (없으면 빈 값)
 	sessionToken              string // X-Session-Token
 	cookie                    string // Cookie
 	turnstileToken            string // X-Turnstile-Token

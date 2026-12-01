@@ -16,8 +16,8 @@ var settingsSessionStep = CheckStep{
 		if !r.settingsSubmit() {
 			return nil
 		}
-		refusal, identityID, guest := rules.settingsRefusal(ctx, r)
-		r.identityID, r.guest = identityID, guest
+		refusal, guest := rules.settingsRefusal(ctx, r)
+		r.guest = guest
 		return refusal
 	},
 }

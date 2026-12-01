@@ -10,11 +10,10 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
-	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 // DefaultLimits는 환경 변수를 설정하지 않았을 때의 Limits다.
-var DefaultLimits = Limits{PerIP: 60, PerIdentifier: 5, PerIdentity: 10, Window: 60 * time.Second}
+var DefaultLimits = Limits{PerIdentifier: 5, Window: 60 * time.Second}
 
 // LimitsFromEnv는 요청 제한 환경 변수를 envvar.Var.PositiveInt로 읽는다. 하나라도 읽을 수 없으면 오류를 반환한다.
 func LimitsFromEnv() (Limits, error) {
@@ -24,9 +23,7 @@ func LimitsFromEnv() (Limits, error) {
 		v   envvar.Var
 		out *int
 	}{
-		{envvar.RateLimitPerIP, &l.PerIP},
 		{envvar.RateLimitPerIdentifier, &l.PerIdentifier},
-		{envvar.RateLimitPerIdentity, &l.PerIdentity},
 		{envvar.RateLimitWindow, &seconds},
 	} {
 		n, err := setting.v.PositiveInt()
@@ -39,16 +36,7 @@ func LimitsFromEnv() (Limits, error) {
 	return l, nil
 }
 
-// counted는 클라이언트 IP마다 세는 제출인지 답한다. POST·PUT·PATCH·DELETE는 모든 경로를 세되 설정 제출은 세지 않고,
-// GET은 검사하는 제출 경로(inspectedSubmitPaths)만 센다.
-func counted(r *request) bool {
-	if r.method == http.MethodGet {
-		return inspectedSubmitPaths[r.submitPath]
-	}
-	return submitMethods[r.method] && r.submitPath != layout.SettingsSubmitPath
-}
-
-// 요청 한도가 세는 GET 밖의 메서드.
+// 식별자별 요청 제한이 세는 메서드.
 var submitMethods = map[string]bool{
 	http.MethodPost:   true,
 	http.MethodPut:    true,

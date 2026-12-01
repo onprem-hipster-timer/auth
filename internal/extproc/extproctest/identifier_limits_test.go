@@ -115,11 +115,4 @@ func TestProcessIdentifierLimitNotCounted(t *testing.T) {
 		resp := loginFrom(t, stream, "/identity/self-service/login?flow=a&x=1", "203.0.113.1", memberLogin)
 		require.Equal(t, 429, int(resp.GetImmediateResponse().GetStatus().GetCode()), "6번째: %v", resp)
 	})
-	t.Run("IP 한도에 걸린 로그인 제출은 식별자 한도보다 먼저 한도 60의 429로 답한다", func(t *testing.T) {
-		stream, _ := newIdentifierLimitStreams(t)
-		for range 60 {
-			exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113.1", true))
-		}
-		assertRateLimited(t, loginFrom(t, stream, "/identity/self-service/login", "203.0.113.1", memberLogin))
-	})
 }

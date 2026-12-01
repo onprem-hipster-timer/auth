@@ -32,28 +32,6 @@ func TestProcessGuestSettingsRuleOrder(t *testing.T) {
 			`{"method":"profile","traits.name":"x"}`, "x-session-token", "st", "x-turnstile-token", "t"))
 		require.Empty(t, kratos.calls(), "whoami 요청")
 	})
-	t.Run("같은 게스트 identity의 profile 제출은 10번까지 Turnstile을 확인하고 11번째는 siteverify를 부르지 않고 한도 10의 429로 답한다", func(t *testing.T) {
-		l, _ := newTestLimiter()
-		kratos, sv := &fakeWhoami{sessions: map[string]string{"st": guestSession}}, &siteverify{}
-		stream := newGuestSettingsStreams(t, kratos, sv, l, "guest")
-		for i := range 10 {
-			assertForwarded(t, submitWith(t, stream(), "POST", settingsPath, jsonType, guestRename, "x-session-token", "st", "x-turnstile-token", "t"+strconv.Itoa(i)))
-		}
-		resp := submitWith(t, stream(), "POST", settingsPath, jsonType, guestRename, "x-session-token", "st", "x-turnstile-token", "t10")
-		require.Equal(t, 429, int(resp.GetImmediateResponse().GetStatus().GetCode()), "11번째: %v", resp)
-		require.Equal(t, "10", rateLimitLimit(resp), "11번째: %v", resp)
-		require.Len(t, sv.calls(), 10, "siteverify 요청")
-	})
-	t.Run("Turnstile로 거절한 profile 제출도 identity로 세어 10번 거절한 뒤 11번째는 429로 답한다", func(t *testing.T) {
-		l, _ := newTestLimiter()
-		kratos := &fakeWhoami{sessions: map[string]string{"st": guestSession}}
-		stream := newGuestSettingsStreams(t, kratos, &siteverify{}, l, "guest")
-		for range 10 {
-			assertGuestVerificationFailed(t, submitWith(t, stream(), "POST", settingsPath, jsonType, guestRename, "x-session-token", "st"))
-		}
-		resp := submitWith(t, stream(), "POST", settingsPath, jsonType, guestRename, "x-session-token", "st", "x-turnstile-token", "t")
-		require.Equal(t, 429, int(resp.GetImmediateResponse().GetStatus().GetCode()), "11번째: %v", resp)
-	})
 }
 
 func TestProcessGuestSettingsHandle(t *testing.T) {

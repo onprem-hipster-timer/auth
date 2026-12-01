@@ -29,10 +29,9 @@
 | `CONSENT_UI_URL` | 아니요 | 없음 | 사용자 승인이 필요한 클라이언트의 승인 화면 주소. 비워 두면 그런 클라이언트의 인가 요청은 거부된다 |
 | `CLIENT_IP_HEADER` | 아니요 | 없음 | 앞단 프록시가 클라이언트 주소(IP 하나)를 담아 보내는 헤더 이름. 프록시는 클라이언트가 보낸 같은 이름의 헤더를 바꿔 보내야 한다. 비워 두면 Envoy에 연결한 상대의 주소를 사용한다 |
 | `RATE_LIMIT_ENABLED` | 아니요 | `true` | 요청 제한 사용 여부 |
-| `RATE_LIMIT_PER_IP` | 아니요 | `60` | 클라이언트 IP별 요청 제한의 허용 횟수 |
+| `RATE_LIMIT_PER_IP` | 아니요 | `60` | Envoy가 세는 클라이언트 IP별 요청 제한의 허용 횟수 |
 | `RATE_LIMIT_PER_IDENTIFIER` | 아니요 | `5` | 클라이언트 IP, 제출 경로, 식별자별 요청 제한의 허용 횟수 |
-| `RATE_LIMIT_PER_IDENTITY` | 아니요 | `10` | 설정 변경 세션의 identity별 요청 제한의 허용 횟수 |
-| `RATE_LIMIT_WINDOW_SECONDS` | 아니요 | `60` | 요청 제한의 집계 기간(초). 세 요청 제한에 함께 적용한다 |
+| `RATE_LIMIT_WINDOW_SECONDS` | 아니요 | `60` | 요청 제한의 집계 기간(초). 두 요청 제한에 함께 적용한다 |
 | `MAIL_SUBMIT_HOOK_URL` | 아니요 | 없음 | 메일 발송이 필요한 요청이 성공했을 때 호출할 URL |
 | `MAIL_SUBMIT_HOOK_HEADER` | 아니요 | 없음 | 메일 제출 훅 요청에 추가할 헤더("이름: 값" 형식) |
 | `GUEST_ENABLED` | 아니요 | `false` | 게스트 기능 사용 여부. true로 설정하면 TURNSTILE_SECRET_KEY가 필요하다 |

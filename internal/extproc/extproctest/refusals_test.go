@@ -49,10 +49,13 @@ var bodyRefusals = []refusal{
 
 // sessionRefusals는 요청 한도, 세션, Turnstile을 보고 답하는 오류다.
 var sessionRefusals = []refusal{
-	{"RateLimited", "IP별 허용 횟수를 넘은 61번째 제출", func(t *testing.T) *extprocv3.ProcessingResponse {
+	{"RateLimited", "같은 식별자의 6번째 로그인 제출", func(t *testing.T) *extprocv3.ProcessingResponse {
 		stream := streams(t, newLimitedServer())
-		exhaust(t, stream, "203.0.113.1")
-		return exchange(t, stream(), fromIP("POST", "/identity/self-service/login/api", "", "203.0.113.1", true))
+		body := `{"method":"password","identifier":"a@example.com"}`
+		for range 5 {
+			submitBody(t, stream(), "POST", "/identity/self-service/login?flow=a", jsonType, body)
+		}
+		return submitBody(t, stream(), "POST", "/identity/self-service/login?flow=a", jsonType, body)
 	}, policy.Response{Status: http.StatusTooManyRequests,
 		Body: `{"detail":"요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요.","retry_after":61}`}},
 	{"Unavailable", "Kratos에 닿지 않을 때의 설정 제출", func(t *testing.T) *extprocv3.ProcessingResponse {

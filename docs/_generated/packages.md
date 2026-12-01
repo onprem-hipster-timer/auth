@@ -103,6 +103,7 @@
 
 <!-- packages:shared-imports:start -->
 
+- `internal/config/envoyconfig` → `internal/apierror`
 - `internal/ory/whoami` → `internal/adapter/outbound`
 
 <!-- packages:shared-imports:end -->

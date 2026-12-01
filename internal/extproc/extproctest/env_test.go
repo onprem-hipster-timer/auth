@@ -28,8 +28,8 @@ func TestServerFromEnvError(t *testing.T) {
 	}{
 		{"RATE_LIMIT_ENABLED를 읽을 수 없으면", map[string]string{"RATE_LIMIT_ENABLED": "yes"},
 			`RATE_LIMIT_ENABLED를 읽을 수 없음: strconv.ParseBool: parsing "yes": invalid syntax`},
-		{"요청 제한 횟수를 읽을 수 없으면", map[string]string{"RATE_LIMIT_PER_IP": "abc"},
-			`요청 제한 설정을 읽을 수 없음: RATE_LIMIT_PER_IP: strconv.Atoi: parsing "abc": invalid syntax`},
+		{"요청 제한 횟수를 읽을 수 없으면", map[string]string{"RATE_LIMIT_PER_IDENTIFIER": "abc"},
+			`요청 제한 설정을 읽을 수 없음: RATE_LIMIT_PER_IDENTIFIER: strconv.Atoi: parsing "abc": invalid syntax`},
 		{"집계 기간이 0이면", map[string]string{"RATE_LIMIT_WINDOW_SECONDS": "0"},
 			`요청 제한 설정을 읽을 수 없음: RATE_LIMIT_WINDOW_SECONDS: 1보다 작은 값: 0`},
 		{"GUEST_ENABLED를 읽을 수 없으면", map[string]string{"GUEST_ENABLED": "on"},
@@ -67,7 +67,7 @@ func TestServerFromEnv(t *testing.T) {
 	t.Run("RATE_LIMIT_ENABLED=false면 요청 제한 횟수를 읽지 않는다", func(t *testing.T) {
 		clearServerEnv(t)
 		t.Setenv(envvar.RateLimitEnabled.Name, "false")
-		t.Setenv(envvar.RateLimitPerIP.Name, "abc")
+		t.Setenv(envvar.RateLimitPerIdentifier.Name, "abc")
 		s, err := extproc.ServerFromEnv()
 		require.NoError(t, err)
 		require.Nil(t, s.Rules.Counter, "설정 %+v", s)

@@ -138,6 +138,10 @@ const ConsentResponseTimeout = 15 * time.Second
 // 본문을 policy 서비스에 묻기 전에 다 받아 두므로, policy 서비스가 요청 헤더에 답하기 전에 한도를 넘는 본문이 와도 413으로 끝난다.
 const KratosMaxRequestBytes = 1 << 20
 
+// AddressLimitAddresses는 Envoy가 클라이언트 주소마다 요청을 세는 제한에서 메서드마다 기억하는 주소의 최대 개수다
+// (local_ratelimit의 max_dynamic_descriptors). 넘으면 가장 오래 쓰지 않은 주소의 기록을 지우고, 그 주소의 다음 요청은 새로 센다.
+const AddressLimitAddresses = 10000
+
 // RequestTimeout은 Envoy가 요청을 다 받아 넘기기까지 기다리는 시간이다: policy 서비스의 한 메시지(MessageTimeout)에 본문을 보내는 시간의 여유를 더한다.
 const RequestTimeout = 60 * time.Second
 

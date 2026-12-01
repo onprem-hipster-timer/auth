@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -16,7 +17,7 @@ func TestRenderMatchesDeploy(t *testing.T) {
 	t.Run("생성한 설정이 저장소의 deploy/envoy.json과 같다", func(t *testing.T) {
 		want, err := os.ReadFile("../../../deploy/envoy.json")
 		require.NoError(t, err)
-		got, err := envoyconfig.Render(envoyconfig.Settings{})
+		got, err := envoyconfig.Render(envoyconfig.Settings{RateLimit: &envoyconfig.DefaultRateLimit})
 		require.NoError(t, err)
 		require.Equal(t, want, got, "deploy/envoy.json이 생성 결과와 다르다. go run ./cmd/envoyconfig deploy/envoy.json으로 다시 만든다")
 	})
@@ -37,6 +38,7 @@ var variants = map[string]envoyconfig.Settings{
 	},
 	"admin-listener":         {AdminListener: true},
 	"client-ip-header":       {ClientIPHeader: "x-client-ip"},
+	"rate-limit":             {RateLimit: &envoyconfig.RateLimit{PerAddress: 3, Window: 10 * time.Second}},
 	"client-ip-header-envoy": {ClientIPHeader: "x-envoy-external-address"},
 	"admin-jwt-http": {AdminJWT: &envoyconfig.AdminJWT{
 		Issuer: "https://issuer.example.com", JWKSURI: "http://127.0.0.1:9100/jwks.json", Audience: "auth-admin", Subjects: []string{"a", "b"},
@@ -49,6 +51,7 @@ var variants = map[string]envoyconfig.Settings{
 		OriginHeader: "x-origin-verify", OriginValue: "variant-origin-value",
 		CORSOrigins:    []string{"https://app.example.com"},
 		ClientIPHeader: "x-client-ip",
+		RateLimit:      &envoyconfig.DefaultRateLimit,
 		AdminListener:  true,
 		AdminJWT: &envoyconfig.AdminJWT{
 			Issuer: "https://issuer.example.com", JWKSURI: "https://issuer.example.com:8443/jwks", Audience: "auth-admin", Subjects: []string{"a"},

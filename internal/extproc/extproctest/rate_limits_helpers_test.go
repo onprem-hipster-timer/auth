@@ -35,44 +35,6 @@ func newTestLimiter() (*policy.Rules, *clock) {
 	return &policy.Rules{Counter: s, Limits: policy.DefaultLimits}, c
 }
 
-func assertRateLimited(t *testing.T, resp *extprocv3.ProcessingResponse) {
-	t.Helper()
-	immediate := resp.GetImmediateResponse()
-	require.Equal(t, 429, int(immediate.GetStatus().GetCode()), "429로 답하지 않음: %v", resp)
-	want := `{"detail":"요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요.","retry_after":61}`
-	require.Equal(t, want, string(immediate.GetBody()))
-	got := map[string]string{}
-	for _, h := range immediate.GetHeaders().GetSetHeaders() {
-		got[h.GetHeader().GetKey()] = string(h.GetHeader().GetRawValue())
-	}
-	wantHeaders := map[string]string{
-		"content-type": "application/json", "retry-after": "61", "x-ratelimit-limit": "60",
-		"x-ratelimit-remaining": "0", "x-ratelimit-reset": "61",
-	}
-	require.Len(t, got, len(wantHeaders), "헤더 %v", got)
-	for k, v := range wantHeaders {
-		require.Equal(t, v, got[k], "헤더 %v", got)
-	}
-}
-
-func requestHeadersFrom(method, path, address string) *extprocv3.ProcessingRequest {
-	return &extprocv3.ProcessingRequest{
-		Request: &extprocv3.ProcessingRequest_RequestHeaders{RequestHeaders: &extprocv3.HttpHeaders{
-			Headers: headerMap(":method", method, ":path", path), EndOfStream: true,
-		}},
-		Attributes: sourceAddress(address),
-	}
-}
-
-// exhaust는 ip로 POST /self-service/login/api를 60번 보내 한도를 채운다.
-func exhaust(t *testing.T, stream func() extprocv3.ExternalProcessor_ProcessClient, ip string) {
-	t.Helper()
-	for i := range 60 {
-		resp := exchange(t, stream(), fromIP("POST", "/identity/self-service/login/api", "", ip, true))
-		require.NotNil(t, resp.GetRequestHeaders(), "%d번째 제출을 거절함: %v", i+1, resp)
-	}
-}
-
 // newLimitedServer는 source.address로 제출을 세는 Server다.
 func newLimitedServer() *extproc.Server {
 	l, _ := newTestLimiter()

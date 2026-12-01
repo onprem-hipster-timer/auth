@@ -104,6 +104,12 @@ func listener(s Settings) *listenerv3.Listener {
 		&hcmv3.HttpFilter{Name: bufferFilter, ConfigType: typed(&bufferv3.Buffer{
 			MaxRequestBytes: wrapperspb.UInt32(layout.KratosMaxRequestBytes),
 		})},
+	)
+	if s.RateLimit != nil {
+		// 본문을 다 받은 뒤, policy 서비스에 묻기 전에 센다
+		filters = append(filters, addressLimit(s.RateLimit))
+	}
+	filters = append(filters,
 		&hcmv3.HttpFilter{Name: extProcFilter, ConfigType: typed(extProc())},
 		&hcmv3.HttpFilter{Name: "envoy.filters.http.router", ConfigType: typed(&routerv3.Router{SuppressEnvoyHeaders: true})},
 	)
@@ -115,6 +121,9 @@ func listener(s Settings) *listenerv3.Listener {
 		HttpFilters:    filters,
 	}
 	clientAddress(manager, s.ClientIPHeader)
+	if s.RateLimit != nil {
+		manager.LocalReplyConfig = rateLimitedReply()
+	}
 	return httpListener(ingressName, socketAddress(layout.ListenHost, layout.ListenPort), manager)
 }
 

@@ -1,4 +1,4 @@
-// envoyconfig는 기본 Envoy 부트스트랩 설정(envoyconfig.Settings{})을 만들어 인자로 받은 파일에 쓴다.
+// envoyconfig는 기본 Envoy 부트스트랩 설정(요청 제한만 기본값으로 켠 envoyconfig.Settings)을 만들어 인자로 받은 파일에 쓴다.
 //
 //	go run ./cmd/envoyconfig deploy/envoy.json
 //
@@ -16,7 +16,7 @@ func main() {
 	if len(os.Args) != 2 {
 		log.Fatal("사용법: envoyconfig <출력 파일>")
 	}
-	out, err := envoyconfig.Render(envoyconfig.Settings{})
+	out, err := envoyconfig.Render(envoyconfig.Settings{RateLimit: &envoyconfig.DefaultRateLimit})
 	if err != nil {
 		log.Fatal(err)
 	}

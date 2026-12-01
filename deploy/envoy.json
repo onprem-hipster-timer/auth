@@ -68,6 +68,13 @@
                               "hostRewriteLiteral": "127.0.0.1:4433",
                               "timeout": "15s"
                             },
+                            "metadata": {
+                              "filterMetadata": {
+                                "auth": {
+                                  "limit": "address_limit"
+                                }
+                              }
+                            },
                             "requestHeadersToRemove": [
                               "authorization"
                             ]
@@ -126,6 +133,13 @@
                               "prefixRewrite": "/",
                               "hostRewriteLiteral": "127.0.0.1:4433",
                               "timeout": "15s"
+                            },
+                            "metadata": {
+                              "filterMetadata": {
+                                "auth": {
+                                  "limit": "address_limit"
+                                }
+                              }
                             }
                           },
                           {
@@ -235,6 +249,156 @@
                       }
                     },
                     {
+                      "name": "address_limit",
+                      "typedConfig": {
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit",
+                        "statPrefix": "address_limit",
+                        "filterEnabled": {
+                          "defaultValue": {
+                            "numerator": 100
+                          }
+                        },
+                        "filterEnforced": {
+                          "defaultValue": {
+                            "numerator": 100
+                          }
+                        },
+                        "descriptors": [
+                          {
+                            "entries": [
+                              {
+                                "key": "limit",
+                                "value": "address_limit"
+                              },
+                              {
+                                "key": "method",
+                                "value": "GET"
+                              },
+                              {
+                                "key": "remote_address"
+                              }
+                            ],
+                            "tokenBucket": {
+                              "maxTokens": 60,
+                              "tokensPerFill": 60,
+                              "fillInterval": "60s"
+                            }
+                          },
+                          {
+                            "entries": [
+                              {
+                                "key": "limit",
+                                "value": "address_limit"
+                              },
+                              {
+                                "key": "method",
+                                "value": "POST"
+                              },
+                              {
+                                "key": "remote_address"
+                              }
+                            ],
+                            "tokenBucket": {
+                              "maxTokens": 60,
+                              "tokensPerFill": 60,
+                              "fillInterval": "60s"
+                            }
+                          },
+                          {
+                            "entries": [
+                              {
+                                "key": "limit",
+                                "value": "address_limit"
+                              },
+                              {
+                                "key": "method",
+                                "value": "PUT"
+                              },
+                              {
+                                "key": "remote_address"
+                              }
+                            ],
+                            "tokenBucket": {
+                              "maxTokens": 60,
+                              "tokensPerFill": 60,
+                              "fillInterval": "60s"
+                            }
+                          },
+                          {
+                            "entries": [
+                              {
+                                "key": "limit",
+                                "value": "address_limit"
+                              },
+                              {
+                                "key": "method",
+                                "value": "PATCH"
+                              },
+                              {
+                                "key": "remote_address"
+                              }
+                            ],
+                            "tokenBucket": {
+                              "maxTokens": 60,
+                              "tokensPerFill": 60,
+                              "fillInterval": "60s"
+                            }
+                          },
+                          {
+                            "entries": [
+                              {
+                                "key": "limit",
+                                "value": "address_limit"
+                              },
+                              {
+                                "key": "method",
+                                "value": "DELETE"
+                              },
+                              {
+                                "key": "remote_address"
+                              }
+                            ],
+                            "tokenBucket": {
+                              "maxTokens": 60,
+                              "tokensPerFill": 60,
+                              "fillInterval": "60s"
+                            }
+                          }
+                        ],
+                        "rateLimits": [
+                          {
+                            "actions": [
+                              {
+                                "metadata": {
+                                  "descriptorKey": "limit",
+                                  "metadataKey": {
+                                    "key": "auth",
+                                    "path": [
+                                      {
+                                        "key": "limit"
+                                      }
+                                    ]
+                                  },
+                                  "source": "ROUTE_ENTRY"
+                                }
+                              },
+                              {
+                                "requestHeaders": {
+                                  "headerName": ":method",
+                                  "descriptorKey": "method"
+                                }
+                              },
+                              {
+                                "remoteAddress": {}
+                              }
+                            ]
+                          }
+                        ],
+                        "maxDynamicDescriptors": 10000,
+                        "enableRetryAfterHeader": true
+                      }
+                    },
+                    {
                       "name": "envoy.filters.http.ext_proc",
                       "typedConfig": {
                         "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExternalProcessor",
@@ -267,7 +431,28 @@
                   "requestTimeout": "60s",
                   "useRemoteAddress": true,
                   "skipXffAppend": true,
-                  "normalizePath": true
+                  "normalizePath": true,
+                  "localReplyConfig": {
+                    "mappers": [
+                      {
+                        "filter": {
+                          "extensionFilter": {
+                            "name": "envoy.access_loggers.extension_filters.cel",
+                            "typedConfig": {
+                              "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter",
+                              "expression": "response.code_details == 'local_rate_limited'"
+                            }
+                          }
+                        },
+                        "bodyFormatOverride": {
+                          "textFormatSource": {
+                            "inlineString": "{\"detail\":\"요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요.\",\"retry_after\":%RESP(RETRY-AFTER)%}"
+                          },
+                          "contentType": "application/json"
+                        }
+                      }
+                    ]
+                  }
                 }
               }
             ]
