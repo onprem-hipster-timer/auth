@@ -68,7 +68,7 @@
 
 ## 참조
 
-| 자료 | 다루는 내용 | 기준 |
-| --- | --- | --- |
-| [Self-service flows](https://www.ory.com/docs/kratos/self-service) | 셀프서비스 플로우의 공통 동작 | Ory 문서 최신판 |
-| [Kratos API 명세](https://github.com/ory/kratos/blob/v26.2.0/spec/api.json) | `updateSettingsFlow`의 요청과 응답 | Kratos v26.2.0 |
+| 자료 | 다루는 내용 |
+| --- | --- |
+| [Self-service flows](https://www.ory.com/docs/kratos/self-service) | 셀프서비스 플로우의 공통 동작 |
+| [Kratos API 명세](https://github.com/ory/kratos/blob/v26.2.0/spec/api.json) | `updateSettingsFlow`의 요청과 응답 |

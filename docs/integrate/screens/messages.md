@@ -43,8 +43,8 @@ Kratos가 플로우에 담는 메시지입니다. 화면은 `id`로 표시할 �
 
 ## 참조
 
-| 자료 | 다루는 내용 | 기준 |
-| --- | --- | --- |
-| [UI messages](https://www.ory.com/docs/kratos/concepts/ui-messages) | 메시지 id와 문구의 목록 | Ory 문서 최신판 |
-| [Kratos 메시지 정의](https://github.com/ory/kratos/tree/v26.2.0/text) | 메시지 id와 문구의 원본 | Kratos v26.2.0 |
-| [Kratos 오류 id 정의](https://github.com/ory/kratos/blob/v26.2.0/text/message_error.go) | `error.id`의 목록 | Kratos v26.2.0 |
+| 자료 | 다루는 내용 |
+| --- | --- |
+| [UI messages](https://www.ory.com/docs/kratos/concepts/ui-messages) | 메시지 id와 문구의 목록 |
+| [Kratos 메시지 정의](https://github.com/ory/kratos/tree/v26.2.0/text) | 메시지 id와 문구의 원본 |
+| [Kratos 오류 id 정의](https://github.com/ory/kratos/blob/v26.2.0/text/message_error.go) | `error.id`의 목록 |

@@ -79,7 +79,7 @@
 
 ## 참조
 
-| 자료 | 다루는 내용 | 기준 |
-| --- | --- | --- |
-| [Custom UI basic integration](https://www.ory.com/docs/kratos/bring-your-own-ui/custom-ui-basic-integration) | 코드로 하는 이메일 인증 | Ory 문서 최신판 |
-| [Kratos API 명세](https://github.com/ory/kratos/blob/v26.2.0/spec/api.json) | `updateVerificationFlow`의 요청과 응답 | Kratos v26.2.0 |
+| 자료 | 다루는 내용 |
+| --- | --- |
+| [Custom UI basic integration](https://www.ory.com/docs/kratos/bring-your-own-ui/custom-ui-basic-integration) | 코드로 하는 이메일 인증 |
+| [Kratos API 명세](https://github.com/ory/kratos/blob/v26.2.0/spec/api.json) | `updateVerificationFlow`의 요청과 응답 |

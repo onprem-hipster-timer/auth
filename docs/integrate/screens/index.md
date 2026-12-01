@@ -71,8 +71,8 @@ flowchart TD
 
 ## 참조
 
-| 자료 | 다루는 내용 | 기준 |
-| --- | --- | --- |
-| [Bring your own UI](https://www.ory.com/docs/kratos/bring-your-own-ui/custom-ui-basic-integration) | Kratos 화면을 직접 만드는 방법 | Ory 문서 최신판 |
-| [ory/elements](https://github.com/ory/elements) | Ory의 화면 구성 요소 라이브러리(React) | 저장소 |
-| [ory/kratos-selfservice-ui-node](https://github.com/ory/kratos-selfservice-ui-node) | Ory의 참조 구현(Node.js) | 저장소 |
+| 자료 | 다루는 내용 |
+| --- | --- |
+| [Bring your own UI](https://www.ory.com/docs/kratos/bring-your-own-ui/custom-ui-basic-integration) | Kratos 화면을 직접 만드는 방법 |
+| [ory/elements](https://github.com/ory/elements) | Ory의 화면 구성 요소 라이브러리(React) |
+| [ory/kratos-selfservice-ui-node](https://github.com/ory/kratos-selfservice-ui-node) | Ory의 참조 구현(Node.js) |

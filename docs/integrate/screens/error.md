@@ -57,7 +57,7 @@ Kratos가 플로우를 진행할 수 없을 때 사용자에게 알리고 처음
 
 ## 참조
 
-| 자료 | 다루는 내용 | 기준 |
-| --- | --- | --- |
-| [User-facing errors](https://www.ory.com/docs/kratos/self-service/flows/user-facing-errors) | 오류 화면과 오류 조회 | Ory 문서 최신판 |
-| [Kratos API 명세](https://github.com/ory/kratos/blob/v26.2.0/spec/api.json) | `getFlowError`의 응답 | Kratos v26.2.0 |
+| 자료 | 다루는 내용 |
+| --- | --- |
+| [User-facing errors](https://www.ory.com/docs/kratos/self-service/flows/user-facing-errors) | 오류 화면과 오류 조회 |
+| [Kratos API 명세](https://github.com/ory/kratos/blob/v26.2.0/spec/api.json) | `getFlowError`의 응답 |

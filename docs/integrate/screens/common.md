@@ -112,17 +112,17 @@ Kratos의 세션 쿠키는 `Secure`, `HttpOnly`, `SameSite=Lax`이고 auth 호�
 
 ## 참조
 
-Ory 문서는 최신판만 제공되며 Ory Network를 기준으로 쓰여 있습니다. 이 문서와 다른 부분은 이 문서를 따릅니다.
+Ory 문서와 이 문서의 내용이 다르면 이 문서를 따릅니다.
 
-| 자료 | 다루는 내용 | 기준 |
-| --- | --- | --- |
-| [Custom UI basic integration](https://www.ory.com/docs/kratos/bring-your-own-ui/custom-ui-basic-integration) | 플로우의 생성, 조회, 제출, `csrf_token` | Ory 문서 최신판 |
-| [Custom UI advanced integration](https://www.ory.com/docs/kratos/bring-your-own-ui/custom-ui-advanced-integration) | `refresh=true`, 422 응답의 처리 | Ory 문서 최신판 |
-| [UI 구성 요소](https://www.ory.com/docs/kratos/concepts/ui-user-interface) | `ui.nodes`와 메시지의 구조 | Ory 문서 최신판 |
-| [Kratos API 명세](https://github.com/ory/kratos/blob/v26.2.0/spec/api.json) | 요청과 응답의 형식, `continue_with`의 종류 | Kratos v26.2.0 |
-| [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700) §4.16, §4.11.2 | 프레임 방지, 이동할 주소의 검증 | 2025-01 |
-| [OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS/tree/v5.0.0_release/5.0/en) V3.4.3, V3.4.6, V3.7.2 | `Content-Security-Policy`, `frame-ancestors`, 이동할 주소 | 5.0.0 |
-| [CSP Level 3](https://www.w3.org/TR/CSP3/) §3.3 | `<meta>`로 지정할 수 없는 지시문 | W3C 초안 |
-| [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html) §3.1.1.2 | 비밀번호 입력(붙여넣기, 비밀번호 관리자 허용) | 800-63B-4 |
-| [WCAG 2.2](https://www.w3.org/TR/WCAG22/) 3.3.8, 1.3.5 | 인증 화면의 접근성, 입력 목적 표시 | 2.2 |
-| [autocomplete 속성](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/autocomplete) | `username`, `current-password`, `new-password`, `one-time-code` | MDN |
+| 자료 | 다루는 내용 |
+| --- | --- |
+| [Custom UI basic integration](https://www.ory.com/docs/kratos/bring-your-own-ui/custom-ui-basic-integration) | 플로우의 생성, 조회, 제출, `csrf_token` |
+| [Custom UI advanced integration](https://www.ory.com/docs/kratos/bring-your-own-ui/custom-ui-advanced-integration) | `refresh=true`, 422 응답의 처리 |
+| [UI 구성 요소](https://www.ory.com/docs/kratos/concepts/ui-user-interface) | `ui.nodes`와 메시지의 구조 |
+| [Kratos API 명세](https://github.com/ory/kratos/blob/v26.2.0/spec/api.json) | 요청과 응답의 형식, `continue_with`의 종류 |
+| [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700) §4.16, §4.11.2 | 프레임 방지, 이동할 주소의 검증 |
+| [OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS/tree/v5.0.0_release/5.0/en) V3.4.3, V3.4.6, V3.7.2 | `Content-Security-Policy`, `frame-ancestors`, 이동할 주소 |
+| [CSP Level 3](https://www.w3.org/TR/CSP3/) §3.3 | `<meta>`로 지정할 수 없는 지시문 |
+| [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html) §3.1.1.2 | 비밀번호 입력(붙여넣기, 비밀번호 관리자 허용) |
+| [WCAG 2.2](https://www.w3.org/TR/WCAG22/) 3.3.8, 1.3.5 | 인증 화면의 접근성, 입력 목적 표시 |
+| [autocomplete 속성](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/autocomplete) | `username`, `current-password`, `new-password`, `one-time-code` |

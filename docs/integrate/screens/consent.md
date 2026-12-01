@@ -82,9 +82,9 @@
 
 ## 참조
 
-| 자료 | 다루는 내용 | 기준 |
-| --- | --- | --- |
-| [Custom login and consent flow](https://www.ory.com/docs/oauth2-oidc/custom-login-consent/flow) | 승인 요청의 조회, 수락, 거부, 화면 없는 수락 | Ory 문서 최신판 |
-| [OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html) §3.1.2.4, §11 | 승인에서 사용자에게 알릴 것, `offline_access`의 승인 | errata 2 |
-| [OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS/tree/v5.0.0_release/5.0/en) V10.7 | 승인 관리 | 5.0.0 |
-| [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700) §4.16 | 프레임 방지 | 2025-01 |
+| 자료 | 다루는 내용 |
+| --- | --- |
+| [Custom login and consent flow](https://www.ory.com/docs/oauth2-oidc/custom-login-consent/flow) | 승인 요청의 조회, 수락, 거부, 화면 없는 수락 |
+| [OpenID Connect Core 1.0](https://openid.net/specs/openid-connect-core-1_0.html) §3.1.2.4, §11 | 승인에서 사용자에게 알릴 것, `offline_access`의 승인 |
+| [OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS/tree/v5.0.0_release/5.0/en) V10.7 | 승인 관리 |
+| [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700) §4.16 | 프레임 방지 |

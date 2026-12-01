@@ -110,8 +110,8 @@ const response = await fetch(flow.ui.action, {
 
 ## 참조
 
-| 자료 | 다루는 내용 | 기준 |
-| --- | --- | --- |
-| [User login](https://www.ory.com/docs/kratos/self-service/flows/user-login) | 로그인 플로우 | Ory 문서 최신판 |
-| [Custom UI advanced integration](https://www.ory.com/docs/kratos/bring-your-own-ui/custom-ui-advanced-integration) | `refresh=true`, 422 응답의 처리 | Ory 문서 최신판 |
-| [Kratos API 명세](https://github.com/ory/kratos/blob/v26.2.0/spec/api.json) | `updateLoginFlow`의 요청과 응답 | Kratos v26.2.0 |
+| 자료 | 다루는 내용 |
+| --- | --- |
+| [User login](https://www.ory.com/docs/kratos/self-service/flows/user-login) | 로그인 플로우 |
+| [Custom UI advanced integration](https://www.ory.com/docs/kratos/bring-your-own-ui/custom-ui-advanced-integration) | `refresh=true`, 422 응답의 처리 |
+| [Kratos API 명세](https://github.com/ory/kratos/blob/v26.2.0/spec/api.json) | `updateLoginFlow`의 요청과 응답 |
