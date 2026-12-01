@@ -4,9 +4,11 @@
 
 policy 서비스 이미지는 ko로 빌드합니다. 저장소 루트에서 실행합니다.
 
-```yaml
-{% include "../../.github/workflows/ci.yml" start="# docs:image:start" end="# docs:image:end" %}
+<!-- docs:ko-build:start -->
+```bash
+go run github.com/google/ko@v0.19.1 build --local --base-import-paths ./cmd/policy
 ```
+<!-- docs:ko-build:end -->
 
 `--local` 옵션을 사용하면 이미지가 로컬 Docker에 `ko.local/policy:<digest>`와 `ko.local/policy:latest`로 등록됩니다.
 

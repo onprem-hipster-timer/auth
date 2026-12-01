@@ -1,6 +1,6 @@
 # 검사 실행
 
-CI(`.github/workflows/ci.yml`)는 main 브랜치에 푸시할 때와 PR마다 다섯 가지 작업을 실행합니다. 각 단계의 명령은 저장소 루트에서 그대로 실행할 수 있습니다. 로컬의 Go 버전은 `go.mod`의 `go` 지시문과 일치해야 합니다.
+CI(`.github/workflows/ci.yml`)는 main 브랜치에 푸시할 때와 PR마다 정적 검사와 단위 테스트, 통합 테스트, Kubernetes 매니페스트 검사, 문서 빌드를 실행합니다. 각 단계의 명령은 저장소 루트에서 그대로 실행할 수 있습니다. 로컬의 Go 버전은 `go.mod`의 `go` 지시문과 일치해야 합니다.
 
 ## 정적 검사와 단위 테스트
 
@@ -182,11 +182,7 @@ CI의 `kubernetes` 작업입니다. `kubectl`이 필요하며 클러스터는 �
 
 ## 이미지
 
-CI의 `image` 작업입니다. 레지스트리에 푸시하지 않고 로컬 Docker에만 등록합니다.
-
-```yaml
-{% include "../../.github/workflows/ci.yml" start="# docs:image:start" end="# docs:image:end" %}
-```
+CI는 policy 이미지를 빌드하지 않습니다. 빌드 방법을 바꿨다면 [policy 이미지](../reference/containers.md#policy-이미지)의 명령으로 빌드해 확인합니다.
 
 ## 문서
 

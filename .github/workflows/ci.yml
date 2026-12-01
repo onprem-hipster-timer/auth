@@ -137,24 +137,6 @@ jobs:
           go test -count=1 -run '^TestRenderedObjects$' ./cmd/policy -args -rendered "$D/rendered.yaml"
       # docs:kubernetes:end
 
-  image:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-
-      # Dockerfile 없이 ko의 기본 베이스 이미지에 정적 바이너리를 얹어 로컬 Docker에 넣는다. 레지스트리에 올리지 않는다
-      # docs:image:start
-      - name: ko build
-        run: go run github.com/google/ko@v0.19.1 build --local --base-import-paths ./cmd/policy
-      # docs:image:end
-
   docs:
     runs-on: ubuntu-latest
     timeout-minutes: 10

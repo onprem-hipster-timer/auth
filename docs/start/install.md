@@ -104,11 +104,9 @@ sed -i "s|^HYDRA_SECRETS_SYSTEM=.*|HYDRA_SECRETS_SYSTEM=$(openssl rand -hex 32)|
 !!! warning "policy 이미지 직접 빌드"
     policy 이미지는 공개 레지스트리에 배포되어 있지 않습니다. 아래 명령으로 빌드한 뒤 이미지 이름을 지정합니다.
 
-저장소 루트에서 아래 CI 단계의 `run` 명령을 실행합니다.
+저장소 루트에서 실행합니다.
 
-```yaml
-{% include "../../.github/workflows/ci.yml" start="# docs:image:start" end="# docs:image:end" %}
-```
+{% include-markdown "../reference/containers.md" start="<!-- docs:ko-build:start -->" end="<!-- docs:ko-build:end -->" %}
 
 빌드한 이미지는 로컬 Docker에 `ko.local/policy:latest`로 등록됩니다.
 
