@@ -62,20 +62,12 @@ func settings(h Hooks) (map[string]any, error) {
 		// policy 서비스는 복구 코드로 만든 세션(code_recovery)의 비밀번호 변경만 넘기고, 이메일 인증 링크의 쿼리 문자열은 code만 넘긴다
 		"selfservice.flows.recovery.use":     "code",
 		"selfservice.flows.verification.use": "code",
-		// 가입은 세션을 발급하지 않고 이메일 인증 플로우를 응답에 담는다. 소셜 로그인 가입은 바로 세션을 발급한다
-		"selfservice.flows.registration.after.password.hooks": []map[string]any{{hookKey: "show_verification_ui"}},
-		"selfservice.flows.registration.after.oidc.hooks":     []map[string]any{{hookKey: "session"}},
-		// 계정을 복구하면 identity의 다른 세션을 모두 만료한다
-		"selfservice.flows.recovery.after.hooks": []map[string]any{revokeActiveSessions},
 		// API 플로우 계정 복구 응답의 continue_with에 세션 토큰과 설정 플로우를 담는다. 끄면 복구 코드 제출이 422로 실패한다
 		"feature_flags.use_continue_with_transitions": true,
 	}
+	// 훅 목록은 HookPoints가 정한다
 	for key, list := range hooks {
-		flat[key+".hooks"] = list
-	}
-	// 메서드별 훅 목록이 비었을 때 대신 쓰는 목록. 비워 두어 위의 메서드별 훅과 Kratos의 기본 동작만 적용한다
-	for _, flow := range []string{"login", "registration", "settings", "verification"} {
-		flat["selfservice.flows."+flow+".after.hooks"] = []map[string]any{}
+		flat[key] = list
 	}
 	// Envoy, policy 서비스, 승인 서비스는 두 API를 평문 HTTP로 부른다. Kratos는 인증서와 키가 있으면 TLS로 받으므로 비워 둔다
 	for _, listener := range []string{"public", "admin"} {

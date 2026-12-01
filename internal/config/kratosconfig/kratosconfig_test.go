@@ -91,7 +91,11 @@ func TestRender(t *testing.T) {
 	require.NoError(t, err)
 	var config map[string]any
 	require.NoError(t, json.Unmarshal(out, &config))
-	for key, path := range kratosconfig.HookPaths {
+	for _, p := range kratosconfig.HookPoints {
+		if p.WebHook == nil {
+			continue
+		}
+		key, path := strings.TrimSuffix(p.Key(), ".hooks"), p.WebHook.Path
 		t.Run(key+"의 첫 훅은 "+path+"로 Authorization 헤더를 붙여 호출하는 web hook이다", func(t *testing.T) {
 			list := hookList(t, config, key)
 			require.NotEmpty(t, list)
