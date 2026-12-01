@@ -11,6 +11,7 @@
 | --- | --- |
 | 주소 | https 주소 |
 | 사이트 | `AUTH_PUBLIC_URL`과 같은 사이트(등록 도메인이 같은 주소). 예를 들어 auth가 `auth.example.com`이면 화면은 `app.example.com` |
+| 파일 형식 | `.js` 파일을 `text/javascript`로 제공합니다. 화면의 스크립트는 JavaScript 모듈입니다 |
 
 Kratos의 세션 쿠키는 `Secure`, `HttpOnly`, `SameSite=Lax`이고 auth 호스트에 설정되므로, 사이트가 다른 화면은 쿠키를 주고받을 수 없습니다.
 
@@ -61,7 +62,7 @@ docker compose -f "$DEPLOY/compose.yaml" run --rm config
 docker compose -f "$DEPLOY/compose.yaml" up -d
 ```
 
-첫 명령은 값이 올바른지 미리 확인하며, 올바르면 아무것도 출력하지 않습니다([설정 변경](install.md#설정-변경)).
+첫 명령은 값이 올바른지 미리 확인하며, 올바르면 오류 메시지 없이 종료 코드 0으로 종료합니다([설정 변경](install.md#설정-변경)).
 
 ## 5. 동작 확인
 
@@ -85,7 +86,7 @@ LOGIN="$AUTH/oauth2/auth?client_id=$CLIENT_ID&redirect_uri=$ORIGIN/callback&resp
 curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' "$LOGIN"
 ```
 
-정상이라면 로그인 화면 주소에 `login_challenge`가 붙어 출력됩니다.
+이 명령은 `AUTH_PUBLIC_URL`에 접속할 수 있는 곳에서 실행합니다. 정상이라면 로그인 화면 주소에 `login_challenge`가 붙어 출력됩니다.
 
 ```text
 302 https://app.example.com/auth/login.html?login_challenge=...
@@ -99,7 +100,14 @@ curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' "$LOGIN"
 | 로그인 | 브라우저가 `redirect_uri`로 이동하고 주소에 `code`가 붙어 있습니다 |
 | 로그인 화면의 비밀번호 찾기 | 복구 코드 메일이 오고, 코드를 입력하면 새 비밀번호를 입력하는 화면이 열립니다 |
 
-승인 화면은 `--skip-consent`를 빼고 등록한 클라이언트([외부 클라이언트](../features/clients.md#클라이언트-등록))의 `client_id`로 같은 주소를 만들어 확인합니다. 로그인하면 승인 화면이 열리고, 허용하면 주소에 `code`가 붙어 돌아옵니다.
+승인 화면은 `--skip-consent` 없이 등록한 클라이언트로 확인합니다. 출력의 `client_id`를 `CLIENT_ID`에 넣어 위와 같은 주소를 만들고 브라우저에서 엽니다. 로그인하면 승인 화면이 열리고, 허용하면 주소에 `code`가 붙어 돌아옵니다.
+
+```bash
+docker compose -f "$DEPLOY/compose.yaml" exec hydra hydra create client -e http://127.0.0.1:4445 \
+  --name "승인 확인" --grant-type authorization_code,refresh_token --response-type code \
+  --scope openid,offline_access --redirect-uri https://app.example.com/callback \
+  --token-endpoint-auth-method client_secret_basic --format json
+```
 
 화면에 "요청을 처리하지 못했습니다"만 표시되거나 요청이 실패하면 브라우저의 개발자 도구에서 차단된 요청을 확인합니다. CORS 오류는 3단계의 `CORS_ALLOWED_ORIGINS`를, `Content-Security-Policy` 오류는 2단계의 주소를 확인하세요.
 
@@ -134,7 +142,7 @@ docker compose -f examples/screens/try/compose.yaml exec hydra hydra perform aut
   --scope openid,offline_access --no-open
 ```
 
-두 번째 명령은 토큰을 받을 때까지 종료하지 않고 기다립니다. `<client_id>`와 `<client_secret>`에는 첫 번째 명령이 출력한 값을 입력합니다. 브라우저에서 `http://127.0.0.1:4446/`을 열어 "Authorize Application"을 누르면 로그인 화면으로 이동합니다. 회원 가입 링크로 계정을 만들고, 메일의 인증 코드를 입력한 뒤 로그인하면 승인 화면을 거쳐 토큰이 표시됩니다.
+두 번째 명령은 토큰을 받을 때까지 종료하지 않고 기다립니다. `<client_id>`와 `<client_secret>`에는 첫 번째 명령이 출력한 값을 입력합니다. 브라우저에서 `http://127.0.0.1:4446/`을 열어 인가를 시작하는 링크를 누르면 로그인 화면으로 이동합니다. 회원 가입 링크로 계정을 만들고, 메일의 인증 코드를 입력한 뒤 로그인하면 승인 화면을 거쳐 토큰이 표시됩니다.
 
 ```bash
 docker compose -f examples/screens/try/compose.yaml down --volumes
