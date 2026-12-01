@@ -45,7 +45,6 @@ services:
       TURNSTILE_VERIFY_URL: ${TURNSTILE_VERIFY_URL:-https://challenges.cloudflare.com/turnstile/v0/siteverify}
       # 승인 서비스가 읽는 값. 승인 서비스의 시작과 같은 방법으로 검사한다
       CONSENT_UI_URL: ${CONSENT_UI_URL:-}
-  # docs:consent:end
       # Kratos와 Hydra가 읽는 값. 길이와 형식이 맞지 않아 Kratos, Hydra가 실행되지 않는 값인지 검사한다
       KRATOS_SECRETS_DEFAULT: ${KRATOS_SECRETS_DEFAULT:-}
       KRATOS_SECRETS_COOKIE: ${KRATOS_SECRETS_COOKIE:-}
