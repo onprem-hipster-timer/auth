@@ -11,8 +11,8 @@ Kratos는 계정과 세션을, Hydra는 클라이언트와 토큰을 관리합�
 | 관리하는 데이터 | 계정(identity), 자격 증명, 세션, 셀프서비스 플로우 | 클라이언트, 로그인 요청과 승인 요청, 인가 코드, 토큰, 서명 키 |
 | 데이터베이스 | `KRATOS_DATABASE` | `HYDRA_DATABASE` |
 | 사용자 확인 결과 | 세션 쿠키(`ory_kratos_session`) 또는 세션 토큰 | 액세스 토큰, ID 토큰, 리프레시 토큰 |
-| 공개 API | `127.0.0.1:4433`(Envoy의 `/identity/`) | `127.0.0.1:4444`(Envoy의 `/oauth2/` 등) |
-| 관리 API | `127.0.0.1:4434` | `127.0.0.1:4445` |
+| 공개 API | Envoy의 `/identity/` | Envoy의 `/oauth2/` 등 |
+| 관리 API | 네임스페이스 안에서만 접근 | 네임스페이스 안에서만 접근 |
 
 Hydra는 인가 요청을 받으면 로그인과 클라이언트 승인을 외부에 맡기고, 결과를 관리 API로 받습니다. 로그인은 Kratos가, 클라이언트 승인은 승인 서비스가 처리합니다.
 
@@ -23,12 +23,12 @@ Hydra는 인가 요청을 받으면 로그인과 클라이언트 승인을 외�
 ```mermaid
 flowchart TB
     subgraph own["auth의 서비스"]
-        consent["<b>승인 서비스</b><br/>:9001"]
+        consent["<b>승인 서비스</b>"]
     end
     subgraph ory["Ory"]
         direction LR
-        kratos["<b>Kratos</b><br/>공개 API :4433 · 관리 API :4434"]
-        hydra["<b>Hydra</b><br/>관리 API :4445"]
+        kratos["<b>Kratos</b>"]
+        hydra["<b>Hydra</b>"]
     end
 
     kratos -- "① 로그인 요청 조회, 수락" --> hydra

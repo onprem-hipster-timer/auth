@@ -64,9 +64,9 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-    kratos["<b>Kratos</b><br/>공개 API :4433<br/>관리 API :4434"]
+    kratos["<b>Kratos</b>"]
     policy["<b>policy 서비스</b>"]
-    hydra["<b>Hydra</b><br/>공개 API :4444<br/>관리 API :4445"]
+    hydra["<b>Hydra</b>"]
     consent["<b>승인 서비스</b>"]
 
     consent -->|"승인 요청 조회, 수락, 거부<br/>관리 API"| hydra
