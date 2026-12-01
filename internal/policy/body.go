@@ -3,6 +3,7 @@ package policy
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"net/http"
 	"strings"
 	"unicode/utf8"
 
@@ -35,9 +36,9 @@ func submittedIdentifiers(submitPath string, sub *submission.Submission) (found 
 	return nil, false
 }
 
-// identifierKey는 같은 IP·제출 경로·식별자로 세는 한도의 키다. 식별자가 없거나 null이면 세지 않는다(ok가 false).
-// 문자열 식별자는 normalizeIdentifier로 맞추고, 둘 이상인 식별자와 문자열이 아닌 식별자는 IP·경로마다 한 칸으로 센다.
-// 키에는 식별자 대신 SHA-256 해시를 둔다.
+// identifierKey는 Envoy가 식별자별 요청 제한에서 세는 키다. 메서드, 제출 경로, 식별자가 같은 제출은 클라이언트 주소와 상관없이
+// 같은 키다. 식별자가 없거나 null이면 세지 않는다(ok가 false). 문자열 식별자는 normalizeIdentifier로 맞추고, 둘 이상인 식별자와
+// 문자열이 아닌 식별자는 경로마다 한 칸으로 센다. 식별자가 Envoy의 메타데이터, 로그, 통계에 남지 않도록 키는 SHA-256 해시다.
 func identifierKey(r *request) (string, bool) {
 	found, ok := submittedIdentifiers(r.submitPath, r.submission)
 	if !ok || len(found) == 0 || len(found) == 1 && found[0] == nil {
@@ -47,15 +48,21 @@ func identifierKey(r *request) (string, bool) {
 	if identifier, isString := found[0].(string); len(found) == 1 && isString {
 		normalized = normalizeIdentifier(identifier)
 	}
-	digest := sha256.Sum256([]byte(r.submitPath + "\n" + normalized))
-	return r.method + " " + r.clientIP + " identifier " + hex.EncodeToString(digest[:]), true
+	digest := sha256.Sum256([]byte(r.method + "\n" + r.submitPath + "\n" + normalized))
+	return hex.EncodeToString(digest[:]), true
 }
 
-// normalizeIdentifier는 Kratos가 같은 식별자로 찾는 표기를 같은 값으로 맞춘다. Kratos는 식별자를
-// strings.ToLower(strings.TrimSpace(v))로 찾고, 식별자는 ASCII 문자만 받으므로(identifierRefused) 앞뒤의 ASCII 공백
-// (\t \n \v \f \r, 스페이스)을 떼고 소문자로 바꾸면 같다.
+// normalizeIdentifier는 Kratos가 비밀번호·코드 식별자를 찾을 때와 같이 맞춘다(Kratos의 strings.ToLower(strings.TrimSpace(v))).
 func normalizeIdentifier(value string) string {
-	return strings.ToLower(strings.Trim(value, " \t\n\v\f\r"))
+	return strings.ToLower(strings.TrimSpace(value))
+}
+
+// 식별자별 요청 제한이 세는 메서드.
+var submitMethods = map[string]bool{
+	http.MethodPost:   true,
+	http.MethodPut:    true,
+	http.MethodPatch:  true,
+	http.MethodDelete: true,
 }
 
 func isASCII(s string) bool {

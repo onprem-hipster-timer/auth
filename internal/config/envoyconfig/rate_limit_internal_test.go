@@ -121,6 +121,7 @@ func TestRateLimitedReply(t *testing.T) {
 		require.Nil(t, mappers[0].GetStatusCode(), "상태는 필터의 429를 그대로 쓴다")
 	})
 	t.Run("본문은 retry_after 자리에 Retry-After 값을 넣은 apierror.RateLimited이고 형식은 JSON이다", func(t *testing.T) {
+		require.Equal(t, []string{"RateLimited"}, apierror.Envoy)
 		format := mappers[0].GetBodyFormatOverride()
 		require.Equal(t, "application/json", format.GetContentType())
 		body := format.GetTextFormatSource().GetInlineString()

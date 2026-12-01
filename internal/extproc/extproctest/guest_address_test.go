@@ -5,8 +5,6 @@ import (
 
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 	"github.com/stretchr/testify/require"
-
-	"github.com/onprem-hipster-timer/auth/internal/extproc"
 )
 
 func assertAddressNotAccepted(t *testing.T, resp *extprocv3.ProcessingResponse) {
@@ -107,15 +105,5 @@ func TestProcessGuestAddressRuleOrder(t *testing.T) {
 	t.Run("쿼리 문자열 규칙에서도 거부되는 게스트 주소 인증 제출은 400 invalid_request_body로 응답한다", func(t *testing.T) {
 		assertUnreadableBody(t, submitBody(t, open(t, &fakeCourier{}), "POST", "/identity/self-service/verification?flow=a&x=1", jsonType,
 			`{"method":"code","email":"x@guest.invalid"}`))
-	})
-	t.Run("게스트 주소로 거절한 제출도 같은 식별자로 세어 6번째는 허용 횟수 5의 429로 응답한다", func(t *testing.T) {
-		l, _ := newTestLimiter()
-		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: *l})
-		for range 5 {
-			assertAddressNotAccepted(t, loginFrom(t, stream, "/identity/self-service/recovery?flow=a", "203.0.113.1", `{"method":"code","email":"x@guest.invalid"}`))
-		}
-		resp := loginFrom(t, stream, "/identity/self-service/recovery?flow=a", "203.0.113.1", `{"method":"code","email":" X@guest.invalid"}`)
-		require.Equal(t, 429, int(resp.GetImmediateResponse().GetStatus().GetCode()), "6번째: %v", resp)
-		require.Equal(t, "5", rateLimitLimit(resp), "6번째: %v", resp)
 	})
 }

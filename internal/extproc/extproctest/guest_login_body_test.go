@@ -26,7 +26,7 @@ func TestProcessGuestLoginBodyRefused(t *testing.T) {
 	for _, r := range refused {
 		t.Run(r.name, func(t *testing.T) {
 			sv := &siteverify{}
-			assertResponse(t, r.send(t, newGuestStreams(t, sv, nil)()), r.want)
+			assertResponse(t, r.send(t, newGuestStreams(t, sv)()), r.want)
 			require.Empty(t, sv.calls(), "siteverify 요청")
 		})
 	}
@@ -48,7 +48,7 @@ func TestProcessGuestLoginTwoIdentifiers(t *testing.T) {
 	for _, d := range doubled {
 		t.Run("식별자가 둘인 로그인 "+d.body+"은 siteverify를 부르지 않고 400 invalid_request_body로 답한다", func(t *testing.T) {
 			sv := &siteverify{}
-			assertUnreadableBody(t, submitWith(t, newGuestStreams(t, sv, nil)(), "POST", loginPath, d.contentType, d.body, "x-turnstile-token", "t"))
+			assertUnreadableBody(t, submitWith(t, newGuestStreams(t, sv)(), "POST", loginPath, d.contentType, d.body, "x-turnstile-token", "t"))
 			require.Empty(t, sv.calls(), "siteverify 요청")
 		})
 		t.Run("게스트 규칙이 꺼져 있으면 식별자가 둘인 로그인 "+d.body+"도 넘긴다", func(t *testing.T) {

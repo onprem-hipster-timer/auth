@@ -15,7 +15,7 @@ import (
 func TestProcessSettingsMethod(t *testing.T) {
 	t.Run("메일 복구 세션의 JSON 비밀번호 변경은 X-Session-Token과 Accept로 whoami를 물은 뒤 넘긴다", func(t *testing.T) {
 		kratos := &fakeWhoami{sessions: map[string]string{"st": recoverySession}}
-		assertPassed(t, settingsSubmit(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, "st", passwordChange))
+		assertPassed(t, settingsSubmit(t, newSettingsServer(t, kratos)(), "POST", settingsPath, jsonType, "st", passwordChange))
 		calls := kratos.calls()
 		require.Len(t, calls, 1, "whoami 요청 %+v", calls)
 		require.Equal(t, "GET", calls[0].Method)
@@ -26,12 +26,12 @@ func TestProcessSettingsMethod(t *testing.T) {
 	})
 	t.Run("메일 복구 세션의 폼 비밀번호 변경은 넘긴다", func(t *testing.T) {
 		kratos := &fakeWhoami{sessions: map[string]string{"st": recoverySession}}
-		assertPassed(t, settingsSubmit(t, newSettingsServer(t, kratos, nil)(), "PUT", settingsPath, formType, "st", "method=password&password=New-Pass-123"))
+		assertPassed(t, settingsSubmit(t, newSettingsServer(t, kratos)(), "PUT", settingsPath, formType, "st", "method=password&password=New-Pass-123"))
 	})
 	for name, session := range map[string]string{"비밀번호 로그인 세션": passwordSession, "복구한 뒤 비밀번호로 다시 인증한 세션": refreshedRecoverySession} {
 		t.Run(name+"의 비밀번호 변경은 403 settings_require_email_recovery로 답한다", func(t *testing.T) {
 			kratos := &fakeWhoami{sessions: map[string]string{"st": session}}
-			assertForbidden(t, settingsSubmit(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, "st", passwordChange))
+			assertForbidden(t, settingsSubmit(t, newSettingsServer(t, kratos)(), "POST", settingsPath, jsonType, "st", passwordChange))
 		})
 	}
 	otherMethods := []string{
@@ -51,7 +51,7 @@ func TestProcessSettingsMethod(t *testing.T) {
 	}
 	t.Run("메일 복구 세션의 Method 키 비밀번호 변경은 method 키로 바꾼 본문을 넘긴다", func(t *testing.T) {
 		kratos := &fakeWhoami{sessions: map[string]string{"st": recoverySession}}
-		resp := settingsSubmit(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, "st", `{"Method":"password","password":"x"}`)
+		resp := settingsSubmit(t, newSettingsServer(t, kratos)(), "POST", settingsPath, jsonType, "st", `{"Method":"password","password":"x"}`)
 		require.Equal(t, `{"method":"password","password":"x"}`, string(resp.GetRequestBody().GetResponse().GetBodyMutation().GetBody()), "응답 %v", resp)
 		require.Len(t, kratos.calls(), 1, "whoami 요청")
 	})
@@ -68,7 +68,7 @@ func TestProcessSettingsMethod(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			kratos := &fakeWhoami{sessions: map[string]string{"st": recoverySession}}
-			assertResponse(t, settingsSubmit(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, "st", c.body), c.want)
+			assertResponse(t, settingsSubmit(t, newSettingsServer(t, kratos)(), "POST", settingsPath, jsonType, "st", c.body), c.want)
 			require.Empty(t, kratos.calls(), "whoami 요청")
 		})
 	}
@@ -77,14 +77,14 @@ func TestProcessSettingsMethod(t *testing.T) {
 func TestProcessSettingsToken(t *testing.T) {
 	t.Run("폼 method가 두 번 오면 본문의 표현 규칙으로 400 invalid_request_body로 답한다", func(t *testing.T) {
 		kratos := &fakeWhoami{sessions: map[string]string{"st": recoverySession}}
-		assertUnreadableBody(t, settingsSubmit(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, formType, "st", "method=password&method=password"))
+		assertUnreadableBody(t, settingsSubmit(t, newSettingsServer(t, kratos)(), "POST", settingsPath, formType, "st", "method=password&method=password"))
 	})
 	t.Run("X-Session-Token이 비면 whoami를 묻지 않고 403으로 답한다", func(t *testing.T) {
 		assertRefusedBeforeWhoami(t, map[string]string{"": recoverySession}, "", passwordChange)
 	})
 	t.Run("X-Session-Token 헤더가 없으면 whoami를 묻지 않고 403으로 답한다", func(t *testing.T) {
 		kratos := &fakeWhoami{sessions: map[string]string{"": recoverySession}}
-		stream := newSettingsServer(t, kratos, nil)()
+		stream := newSettingsServer(t, kratos)()
 		exchange(t, stream, requestHeaders("POST", settingsPath, jsonType, false))
 		assertForbidden(t, exchange(t, stream, requestBody(passwordChange)))
 		require.Empty(t, kratos.calls(), "whoami 요청")
@@ -95,7 +95,7 @@ func TestProcessSettingsCookie(t *testing.T) {
 	const cookie = "csrf_token_a=c; ory_kratos_session=s"
 	t.Run("Cookie만 있는 메일 복구 세션의 비밀번호 변경은 Cookie 그대로 whoami를 물은 뒤 넘긴다", func(t *testing.T) {
 		kratos := &fakeWhoami{sessions: map[string]string{cookie: recoverySession}}
-		assertPassed(t, submitWith(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, passwordChange, "cookie", cookie))
+		assertPassed(t, submitWith(t, newSettingsServer(t, kratos)(), "POST", settingsPath, jsonType, passwordChange, "cookie", cookie))
 		calls := kratos.calls()
 		require.Len(t, calls, 1, "whoami 요청 %+v", calls)
 		require.Equal(t, cookie, calls[0].Header.Get("Cookie"))
@@ -103,11 +103,11 @@ func TestProcessSettingsCookie(t *testing.T) {
 	})
 	t.Run("Cookie만 있는 비밀번호 로그인 세션의 비밀번호 변경은 403 settings_require_email_recovery로 답한다", func(t *testing.T) {
 		kratos := &fakeWhoami{sessions: map[string]string{cookie: passwordSession}}
-		assertForbidden(t, submitWith(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, passwordChange, "cookie", cookie))
+		assertForbidden(t, submitWith(t, newSettingsServer(t, kratos)(), "POST", settingsPath, jsonType, passwordChange, "cookie", cookie))
 	})
 	t.Run("X-Session-Token과 Cookie가 함께 오면 둘 다 whoami에 보내고 X-Session-Token의 세션으로 판단한다", func(t *testing.T) {
 		kratos := &fakeWhoami{sessions: map[string]string{"st": recoverySession, cookie: passwordSession}}
-		assertPassed(t, submitWith(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, passwordChange,
+		assertPassed(t, submitWith(t, newSettingsServer(t, kratos)(), "POST", settingsPath, jsonType, passwordChange,
 			"x-session-token", "st", "cookie", cookie))
 		calls := kratos.calls()
 		require.Len(t, calls, 1, "whoami 요청 %+v", calls)
@@ -116,7 +116,7 @@ func TestProcessSettingsCookie(t *testing.T) {
 	})
 	t.Run("Cookie가 빈 값이고 X-Session-Token도 없으면 whoami를 묻지 않고 403으로 답한다", func(t *testing.T) {
 		kratos := &fakeWhoami{sessions: map[string]string{"": recoverySession}}
-		assertForbidden(t, submitWith(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, passwordChange, "cookie", ""))
+		assertForbidden(t, submitWith(t, newSettingsServer(t, kratos)(), "POST", settingsPath, jsonType, passwordChange, "cookie", ""))
 		require.Empty(t, kratos.calls(), "whoami 요청")
 	})
 }
@@ -139,7 +139,7 @@ func TestProcessSettingsWhoami(t *testing.T) {
 	for _, u := range unexpected {
 		t.Run("whoami가 "+u.name+"으로 답하면 403으로 답한다", func(t *testing.T) {
 			kratos := &fakeWhoami{sessions: map[string]string{"st": u.body}, status: u.status}
-			assertForbidden(t, settingsSubmit(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, "st", passwordChange))
+			assertForbidden(t, settingsSubmit(t, newSettingsServer(t, kratos)(), "POST", settingsPath, jsonType, "st", passwordChange))
 			require.Len(t, kratos.calls(), 1, "whoami 요청")
 		})
 	}
@@ -157,12 +157,12 @@ func TestProcessSettingsRequests(t *testing.T) {
 	for _, path := range []string{"/identity/self-service/settings/?flow=a", "/identity/self-service/Settings?flow=a", "/identity/Self-Service/SETTINGS"} {
 		t.Run("표기가 다른 "+path+"도 설정 제출로 보고 비밀번호 로그인 세션이면 403으로 답한다", func(t *testing.T) {
 			kratos := &fakeWhoami{sessions: map[string]string{"st": passwordSession}}
-			assertForbidden(t, settingsSubmit(t, newSettingsServer(t, kratos, nil)(), "POST", path, jsonType, "st", passwordChange))
+			assertForbidden(t, settingsSubmit(t, newSettingsServer(t, kratos)(), "POST", path, jsonType, "st", passwordChange))
 		})
 	}
 	t.Run("설정 플로우를 만드는 GET과 설정 GET 제출은 whoami를 묻지 않고 넘긴다", func(t *testing.T) {
 		kratos := &fakeWhoami{}
-		stream := newSettingsServer(t, kratos, nil)
+		stream := newSettingsServer(t, kratos)
 		for _, path := range []string{"/identity/self-service/settings/api", "/identity/self-service/settings?flow=a"} {
 			resp := exchange(t, stream(), requestHeaders("GET", path, "", true))
 			require.NotNil(t, resp.GetRequestHeaders(), "%s 거절함: %v", path, resp)
@@ -185,21 +185,13 @@ func TestProcessSettingsRuleOrder(t *testing.T) {
 	t.Run("읽을 수 없는 본문의 설정 제출은 whoami를 묻지 않고 400 invalid_request_body로 답한다", func(t *testing.T) {
 		for _, body := range []string{`{not json`, `{"method":"password","method":"profile"}`, `{"method":"password","Method":"profile"}`} {
 			kratos := &fakeWhoami{sessions: map[string]string{"st": recoverySession}}
-			assertUnreadableBody(t, settingsSubmit(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, "st", body))
+			assertUnreadableBody(t, settingsSubmit(t, newSettingsServer(t, kratos)(), "POST", settingsPath, jsonType, "st", body))
 			require.Empty(t, kratos.calls(), "%s: whoami 요청", body)
 		}
 	})
 	t.Run("쿼리 문자열에 flow 밖의 키가 있는 설정 제출은 whoami를 묻지 않고 400 invalid_request_body로 답한다", func(t *testing.T) {
 		kratos := &fakeWhoami{sessions: map[string]string{"st": recoverySession}}
-		assertUnreadableBody(t, settingsSubmit(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath+"&method=password", jsonType, "st", passwordChange))
+		assertUnreadableBody(t, settingsSubmit(t, newSettingsServer(t, kratos)(), "POST", settingsPath+"&method=password", jsonType, "st", passwordChange))
 		require.Empty(t, kratos.calls(), "whoami 요청")
-	})
-	t.Run("IP 한도에 닿은 IP의 설정 제출도 IP로 세지 않아 넘긴다", func(t *testing.T) {
-		l, _ := newTestLimiter()
-		stream := newSettingsServer(t, &fakeWhoami{sessions: map[string]string{"st": recoverySession}}, l)
-		for range 60 {
-			exchange(t, stream(), fromIP("POST", "/identity/x", "", "203.0.113.1", true))
-		}
-		assertPassed(t, settingsSubmit(t, stream(), "POST", settingsPath, jsonType, "st", passwordChange))
 	})
 }

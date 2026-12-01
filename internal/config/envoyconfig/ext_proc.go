@@ -10,8 +10,9 @@ import (
 )
 
 // 요청 헤더는 항상 보내고, 나머지 단계는 policy 서비스가 요청 헤더에 답하면서 요청마다 켠다(mode_override).
-func extProc() *extprocv3.ExternalProcessor {
-	return &extprocv3.ExternalProcessor{
+// limitIdentifiers가 true이면 policy 서비스가 답에 붙인 식별자 키(layout.IdentifierLimitNamespace)를 동적 메타데이터로 받는다.
+func extProc(limitIdentifiers bool) *extprocv3.ExternalProcessor {
+	p := &extprocv3.ExternalProcessor{
 		GrpcService: &corev3.GrpcService{
 			TargetSpecifier: &corev3.GrpcService_EnvoyGrpc_{EnvoyGrpc: &corev3.GrpcService_EnvoyGrpc{ClusterName: policyName}},
 		},
@@ -27,6 +28,12 @@ func extProc() *extprocv3.ExternalProcessor {
 		MessageTimeout:    durationpb.New(layout.MessageTimeout),
 		RequestAttributes: []string{"source.address"},
 	}
+	if limitIdentifiers {
+		p.MetadataOptions = &extprocv3.MetadataOptions{ReceivingNamespaces: &extprocv3.MetadataOptions_MetadataNamespaces{
+			Untyped: []string{layout.IdentifierLimitNamespace},
+		}}
+	}
+	return p
 }
 
 func extProcDisabled() *anypb.Any {

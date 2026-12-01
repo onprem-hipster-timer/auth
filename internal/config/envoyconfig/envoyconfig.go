@@ -109,8 +109,12 @@ func listener(s Settings) *listenerv3.Listener {
 		// 본문을 다 받은 뒤, policy 서비스에 묻기 전에 센다
 		filters = append(filters, addressLimit(s.RateLimit))
 	}
+	filters = append(filters, &hcmv3.HttpFilter{Name: extProcFilter, ConfigType: typed(extProc(s.RateLimit != nil))})
+	if s.RateLimit != nil {
+		// policy 서비스가 본문을 검사하며 붙인 식별자 키로 센다
+		filters = append(filters, identifierLimit(s.RateLimit))
+	}
 	filters = append(filters,
-		&hcmv3.HttpFilter{Name: extProcFilter, ConfigType: typed(extProc())},
 		&hcmv3.HttpFilter{Name: "envoy.filters.http.router", ConfigType: typed(&routerv3.Router{SuppressEnvoyHeaders: true})},
 	)
 	manager := &hcmv3.HttpConnectionManager{

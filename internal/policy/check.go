@@ -20,10 +20,8 @@ func errorResponse(resp Response) *Refusal {
 	return &Refusal{Response: resp, Headers: []Header{{contentTypeHeader, jsonMediaType}}}
 }
 
-// 제출 검사가 답하는 응답. 요청 한도는 retry_after 값 자리에 %d를 둔 본문이고, 답할 때는 apierror.RateLimited로 값을 채운다.
-// 필드 오류는 필드 이름과 형식 자리에 <필드 이름>, <형식>을 둔 본문이고, 답할 때는 submissionRefusal이 값을 채운다.
+// 제출 검사가 답하는 응답. 필드 오류는 필드 이름과 형식 자리에 <필드 이름>, <형식>을 둔 본문이고, 답할 때는 submissionRefusal이 값을 채운다.
 var (
-	tooManyRequests        = apierror.RateLimited.Template()
 	invalidRequestBody     = apierror.InvalidRequestBody.Response()
 	invalidMethod          = apierror.InvalidMethod.Response()
 	undefinedField         = apierror.UndefinedFieldTemplate()
@@ -33,7 +31,6 @@ var (
 	settingsForbidden      = apierror.SettingsRequireEmailRecovery.Response()
 	guestHandleImmutable   = apierror.GuestHandleImmutable.Response()
 	sessionUnavailable     = apierror.Unavailable.Response()
-	limitStoreUnavailable  = apierror.Unavailable.Response()
 	guestVerifyFailed      = apierror.GuestVerificationFailed.Response()
 	guestVerifyUnavailable = apierror.GuestVerificationUnavailable.Response()
 )
@@ -45,7 +42,6 @@ type refuseFunc func(rules *Rules, ctx context.Context, r *request) *Refusal
 var CheckSteps = []CheckStep{
 	bodyFormatStep,
 	identifierCharsStep,
-	identifierLimitStep,
 	queryStep,
 	guestLoginStep,
 	settingsSessionStep,
@@ -56,22 +52,28 @@ var CheckSteps = []CheckStep{
 
 // Check는 요청을 검사해 넘기지 않을 요청이면 거절 응답을, 넘길 요청이면 넘길 본문을 돌려준다. body는 본문을 읽는 요청
 // (Request.ReadsBody)이면 다 받은 본문이고, 본문 없이 검사하는 요청이면 nil이다(빈 본문으로 본다). 본문을 읽는 요청은
-// 읽은 제출(submission.Submission)로 다시 만든 본문을 넘긴다.
-func (rules *Rules) Check(ctx context.Context, req *Request, body []byte) (refusal *Refusal, forwarded []byte) {
+// 읽은 제출(submission.Submission)로 다시 만든 본문을 넘긴다. Rules.LimitIdentifiers가 true이면 넘기는 식별자 제출의
+// identifierKey를 limitKey로 돌려준다. 거절한 요청과 식별자가 없는 요청은 빈 값이다.
+func (rules *Rules) Check(
+	ctx context.Context, req *Request, body []byte,
+) (refusal *Refusal, forwarded []byte, limitKey string) {
 	r := newRequest(req, body)
 	for _, step := range CheckSteps {
 		if refusal := step.refuse(rules, ctx, r); refusal != nil {
-			return refusal, nil
+			return refusal, nil, ""
 		}
 	}
 	if r.submission == nil {
-		return nil, body
+		return nil, body, ""
 	}
 	forwarded, err := r.submission.Encode()
 	if err != nil {
-		return errorResponse(invalidRequestBody), nil
+		return errorResponse(invalidRequestBody), nil, ""
 	}
-	return nil, forwarded
+	if rules.LimitIdentifiers && submitMethods[r.method] {
+		limitKey, _ = identifierKey(r)
+	}
+	return nil, forwarded, limitKey
 }
 
 // submissionRefusal은 제출 본문을 읽지 못한 오류 err(submission.Read)에 답하는 응답이다.

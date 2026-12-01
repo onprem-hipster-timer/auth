@@ -417,7 +417,66 @@
                           "source.address"
                         ],
                         "messageTimeout": "27s",
-                        "allowModeOverride": true
+                        "allowModeOverride": true,
+                        "metadataOptions": {
+                          "receivingNamespaces": {
+                            "untyped": [
+                              "auth.identifier_limit"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "name": "identifier_limit",
+                      "typedConfig": {
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit",
+                        "statPrefix": "identifier_limit",
+                        "filterEnabled": {
+                          "defaultValue": {
+                            "numerator": 100
+                          }
+                        },
+                        "filterEnforced": {
+                          "defaultValue": {
+                            "numerator": 100
+                          }
+                        },
+                        "descriptors": [
+                          {
+                            "entries": [
+                              {
+                                "key": "identifier_limit"
+                              }
+                            ],
+                            "tokenBucket": {
+                              "maxTokens": 5,
+                              "tokensPerFill": 5,
+                              "fillInterval": "60s"
+                            }
+                          }
+                        ],
+                        "rateLimits": [
+                          {
+                            "actions": [
+                              {
+                                "metadata": {
+                                  "descriptorKey": "identifier_limit",
+                                  "metadataKey": {
+                                    "key": "auth.identifier_limit",
+                                    "path": [
+                                      {
+                                        "key": "key"
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        ],
+                        "maxDynamicDescriptors": 10000,
+                        "enableRetryAfterHeader": true
                       }
                     },
                     {

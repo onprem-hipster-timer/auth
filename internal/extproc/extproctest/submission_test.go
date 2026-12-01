@@ -26,13 +26,6 @@ func TestProcessSubmissionMethod(t *testing.T) {
 			})
 		}
 	}
-	t.Run("method가 없는 로그인 제출은 식별자로 세지 않는다", func(t *testing.T) {
-		stream, _ := newIdentifierLimitStreams(t)
-		for range 5 {
-			assertInvalidMethod(t, loginFrom(t, stream, "/identity/self-service/login", "203.0.113.1", `{"identifier":"member@example.com"}`))
-		}
-		require.True(t, passedBody(loginFrom(t, stream, "/identity/self-service/login", "203.0.113.1", memberLogin)), "거절함")
-	})
 }
 
 func TestProcessSubmissionFields(t *testing.T) {

@@ -47,17 +47,8 @@ var bodyRefusals = []refusal{
 			`"reason":"이 주소로는 인증·복구를 요청할 수 없습니다."}}`}},
 }
 
-// sessionRefusals는 요청 한도, 세션, Turnstile을 보고 답하는 오류다.
+// sessionRefusals는 세션, Turnstile을 보고 답하는 오류다.
 var sessionRefusals = []refusal{
-	{"RateLimited", "같은 식별자의 6번째 로그인 제출", func(t *testing.T) *extprocv3.ProcessingResponse {
-		stream := streams(t, newLimitedServer())
-		body := `{"method":"password","identifier":"a@example.com"}`
-		for range 5 {
-			submitBody(t, stream(), "POST", "/identity/self-service/login?flow=a", jsonType, body)
-		}
-		return submitBody(t, stream(), "POST", "/identity/self-service/login?flow=a", jsonType, body)
-	}, policy.Response{Status: http.StatusTooManyRequests,
-		Body: `{"detail":"요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요.","retry_after":61}`}},
 	{"Unavailable", "Kratos에 닿지 않을 때의 설정 제출", func(t *testing.T) *extprocv3.ProcessingResponse {
 		closed := httptest.NewServer(http.NotFoundHandler())
 		closed.Close()
@@ -66,21 +57,21 @@ var sessionRefusals = []refusal{
 	}, policy.Response{Status: http.StatusBadGateway, Body: `{"detail":"Authentication service unavailable"}`}},
 	{"SettingsRequireEmailRecovery", "비밀번호로 로그인한 세션의 비밀번호 변경", func(t *testing.T) *extprocv3.ProcessingResponse {
 		kratos := &fakeWhoami{sessions: map[string]string{"st": passwordSession}}
-		return settingsSubmit(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, "st", passwordChange)
+		return settingsSubmit(t, newSettingsServer(t, kratos)(), "POST", settingsPath, jsonType, "st", passwordChange)
 	}, policy.Response{Status: http.StatusForbidden, Body: `{"error":{"id":"settings_require_email_recovery","code":403,"status":"Forbidden",` +
 		`"reason":"비밀번호는 메일로 받은 코드로 본인 확인을 마친 뒤에만 바꿀 수 있습니다."}}`}},
 	{"GuestHandleImmutable", "게스트 세션의 다른 handle로 바꾸는 profile 변경", func(t *testing.T) *extprocv3.ProcessingResponse {
 		kratos := &fakeWhoami{sessions: map[string]string{"st": guestSession}}
-		return sessionSubmit(t, newGuestSettingsStreams(t, kratos, &siteverify{}, nil, "guest"), jsonType,
+		return sessionSubmit(t, newGuestSettingsStreams(t, kratos, &siteverify{}, "guest"), jsonType,
 			`{"method":"profile","traits":{"handle":"other@guest.invalid","name":"철수"}}`, "x-turnstile-token", "t")
 	}, policy.Response{Status: http.StatusForbidden, Body: `{"error":{"id":"guest_handle_immutable","code":403,"status":"Forbidden",` +
 		`"reason":"게스트 계정의 handle은 변경할 수 없습니다."}}`}},
 	{"GuestVerificationFailed", "X-Turnstile-Token이 없는 게스트 handle 로그인", func(t *testing.T) *extprocv3.ProcessingResponse {
-		return submitWith(t, newGuestStreams(t, &siteverify{}, nil)(), "POST", loginPath, jsonType, guestPassword(guestHandle))
+		return submitWith(t, newGuestStreams(t, &siteverify{})(), "POST", loginPath, jsonType, guestPassword(guestHandle))
 	}, policy.Response{Status: http.StatusForbidden, Body: `{"error":{"id":"guest_verification_failed","code":403,"status":"Forbidden",` +
 		`"reason":"확인을 통과하지 못했습니다. 다시 시도하세요."}}`}},
 	{"GuestVerificationUnavailable", "siteverify가 500으로 답할 때의 게스트 handle 로그인", func(t *testing.T) *extprocv3.ProcessingResponse {
-		return submitWith(t, newGuestStreams(t, &siteverify{status: 500}, nil)(), "POST", loginPath, jsonType, guestPassword(guestHandle),
+		return submitWith(t, newGuestStreams(t, &siteverify{status: 500})(), "POST", loginPath, jsonType, guestPassword(guestHandle),
 			"x-turnstile-token", "t")
 	}, policy.Response{Status: http.StatusServiceUnavailable, Body: `{"error":{"id":"guest_verification_unavailable","code":503,` +
 		`"status":"Service Unavailable","reason":"확인 서비스에 연결할 수 없습니다."}}`}},

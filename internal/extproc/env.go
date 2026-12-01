@@ -4,7 +4,6 @@ import (
 	"fmt"
 
 	"github.com/onprem-hipster-timer/auth/internal/adapter/mailhook"
-	"github.com/onprem-hipster-timer/auth/internal/adapter/ratelimit"
 	"github.com/onprem-hipster-timer/auth/internal/adapter/turnstile"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
@@ -18,13 +17,7 @@ func ServerFromEnv() (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	if rateLimit {
-		limits, err := policy.LimitsFromEnv()
-		if err != nil {
-			return nil, fmt.Errorf("요청 제한 설정을 읽을 수 없음: %w", err)
-		}
-		s.Rules.Counter, s.Rules.Limits = ratelimit.NewMemoryStore(), limits
-	}
+	s.Rules.LimitIdentifiers = rateLimit
 	guest, err := envFlag(envvar.GuestEnabled)
 	if err != nil {
 		return nil, err

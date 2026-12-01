@@ -142,6 +142,17 @@ const KratosMaxRequestBytes = 1 << 20
 // (local_ratelimit의 max_dynamic_descriptors). 넘으면 가장 오래 쓰지 않은 주소의 기록을 지우고, 그 주소의 다음 요청은 새로 센다.
 const AddressLimitAddresses = 10000
 
+// IdentifierLimitNamespace와 IdentifierLimitKey는 policy 서비스가 넘기는 식별자 제출에 붙이는 동적 메타데이터의 이름공간과 키다.
+// 값은 식별자별 요청 제한의 키(메서드, 제출 경로, 식별자의 해시)이고, Envoy가 policy 서비스 다음 필터에서 이 값마다 센다.
+const (
+	IdentifierLimitNamespace = "auth.identifier_limit"
+	IdentifierLimitKey       = "key"
+)
+
+// IdentifierLimitKeys는 Envoy가 식별자별 요청 제한에서 기억하는 키의 최대 개수다(local_ratelimit의 max_dynamic_descriptors).
+// 넘으면 가장 오래 쓰지 않은 키의 기록을 지우고, 그 키의 다음 요청은 새로 센다.
+const IdentifierLimitKeys = 10000
+
 // RequestTimeout은 Envoy가 요청을 다 받아 넘기기까지 기다리는 시간이다: policy 서비스의 한 메시지(MessageTimeout)에 본문을 보내는 시간의 여유를 더한다.
 const RequestTimeout = 60 * time.Second
 

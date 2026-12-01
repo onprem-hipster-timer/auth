@@ -78,7 +78,7 @@ func TestWriteConfigSettings(t *testing.T) {
 
 func TestWriteConfigServerSettings(t *testing.T) {
 	for name, env := range map[string]map[string]string{
-		"요청 제한 횟수가 숫자가 아니면":                    {"RATE_LIMIT_PER_IDENTIFIER": "abc"},
+		"요청 제한 사용 여부를 읽을 수 없으면":                {"RATE_LIMIT_ENABLED": "yes"},
 		"게스트 기능을 켜고 TURNSTILE_SECRET_KEY가 없으면": {"GUEST_ENABLED": "true"},
 	} {
 		t.Run(name+" policy 서비스와 같은 오류를 반환하고 기존 파일을 바꾸지 않는다", func(t *testing.T) {

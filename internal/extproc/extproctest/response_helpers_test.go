@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"testing"
 
-	corev3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 	"github.com/stretchr/testify/require"
 
@@ -58,24 +57,6 @@ func assertInvalidIdentifier(t *testing.T, resp *extprocv3.ProcessingResponse) {
 	t.Helper()
 	assertResponse(t, resp, policy.Response{Status: http.StatusBadRequest, Body: `{"error":{"id":"invalid_identifier","code":400,` +
 		`"status":"Bad Request","reason":"로그인 식별자와 이메일에는 ASCII 문자만 쓸 수 있습니다."}}`})
-}
-
-func headerValues(resp *extprocv3.ProcessingResponse) []*corev3.HeaderValue {
-	var values []*corev3.HeaderValue
-	for _, h := range resp.GetImmediateResponse().GetHeaders().GetSetHeaders() {
-		values = append(values, h.GetHeader())
-	}
-	return values
-}
-
-// rateLimitLimit은 resp가 담은 x-ratelimit-limit 헤더 값이다.
-func rateLimitLimit(resp *extprocv3.ProcessingResponse) string {
-	for _, h := range headerValues(resp) {
-		if h.GetKey() == "x-ratelimit-limit" {
-			return string(h.GetRawValue())
-		}
-	}
-	return ""
 }
 
 // jsonString은 s를 JSON 문자열로 쓴 것이다.

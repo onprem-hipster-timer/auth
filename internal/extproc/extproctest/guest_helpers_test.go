@@ -17,12 +17,9 @@ import (
 )
 
 // newGuestStreams는 sv를 siteverify로 쓰고 게스트 규칙을 켠 Server를 띄운다.
-func newGuestStreams(t *testing.T, sv *siteverify, limiter *policy.Rules) func() extprocv3.ExternalProcessor_ProcessClient {
+func newGuestStreams(t *testing.T, sv *siteverify) func() extprocv3.ExternalProcessor_ProcessClient {
 	t.Helper()
 	server := &extproc.Server{Courier: &fakeCourier{}}
-	if limiter != nil {
-		server.Rules = *limiter
-	}
 	server.Rules.Guest = &policy.Guest{SchemaID: "guest", Turnstile: newTurnstile(t, sv, testSecret)}
 	return streams(t, server)
 }

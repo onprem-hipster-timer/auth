@@ -1,8 +1,6 @@
 package policy
 
 import (
-	"time"
-
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/policy/internal/submission"
@@ -13,7 +11,7 @@ type Request struct {
 	// Method와 Path는 요청의 메서드와 layout.IdentityPrefix를 뗀 경로(쿼리 문자열 포함)다
 	Method, Path string
 	ContentType  string
-	// ClientIP는 제출을 세고 접근 기록에 남기는 클라이언트 주소다
+	// ClientIP는 접근 기록에 남기는 클라이언트 주소다
 	ClientIP string
 	// SessionToken, Cookie, TurnstileToken은 X-Session-Token, Cookie, X-Turnstile-Token 헤더 값이다
 	SessionToken, Cookie, TurnstileToken string
@@ -53,13 +51,6 @@ type Guest struct {
 	// SchemaID는 Kratos의 게스트 identity schema id다(KRATOS_GUEST_SCHEMA_ID)
 	SchemaID  string
 	Turnstile TokenVerifier
-}
-
-// Limits는 식별자별 요청 제한의 허용 횟수와 집계 기간이다. 메서드, 클라이언트 IP, 제출 경로, 식별자(normalizeIdentifier)가
-// 같은 제출은 지난 Window 안에 PerIdentifier번까지 받는다.
-type Limits struct {
-	PerIdentifier int
-	Window        time.Duration
 }
 
 // SubmitMethod는 제출 경로가 받는 method 하나와 그 method가 정의한 최상위 필드다.

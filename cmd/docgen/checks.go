@@ -6,24 +6,25 @@ import (
 	"strings"
 
 	"github.com/onprem-hipster-timer/auth/internal/adapter/turnstile"
+	"github.com/onprem-hipster-timer/auth/internal/apierror"
 	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
 func rateLimits() [][]string {
-	l, address := policy.DefaultLimits, envoyconfig.DefaultRateLimit
+	l := envoyconfig.DefaultRateLimit
+	refill := func(n int) string {
+		return strconv.Itoa(n) + "회까지 연달아, " + seconds(l.Window) + "마다 " + strconv.Itoa(n) + "회씩 고르게 다시 채움"
+	}
 	setting := func(v envvar.Var) string {
 		return code(v.Name) + ", " + code(envvar.RateLimitWindow.Name)
 	}
 	return [][]string{
-		{"집계 단위", "세는 곳", "대상 요청", "기본 허용 횟수", "환경 변수"},
-		{"메서드, 클라이언트 IP", envoyName, envoyconfig.AddressLimitRequests,
-			"IP마다 " + strconv.Itoa(address.PerAddress) + "회까지 연달아, " + seconds(address.Window) + "마다 " +
-				strconv.Itoa(address.PerAddress) + "회씩 고르게 다시 채움",
-			setting(envvar.RateLimitPerIP)},
-		{"메서드, 클라이언트 IP, 제출 경로, 식별자", policyName, "식별자별 요청 제한 단계(검사 순서 표)",
-			seconds(l.Window) + "당 " + strconv.Itoa(l.PerIdentifier) + "회", setting(envvar.RateLimitPerIdentifier)},
+		{"집계 단위", "대상 요청", "기본 허용 횟수", "환경 변수"},
+		{"메서드, 클라이언트 IP", envoyconfig.AddressLimitRequests, "IP마다 " + refill(l.PerAddress), setting(envvar.RateLimitPerIP)},
+		{"메서드, 제출 경로, 식별자", envoyconfig.IdentifierLimitRequests, "식별자마다 " + refill(l.PerIdentifier),
+			setting(envvar.RateLimitPerIdentifier)},
 	}
 }
 
@@ -130,5 +131,8 @@ func responses() [][]string {
 			rows = append(rows, []string{strconv.Itoa(int(r.Status)), code(body)})
 		}
 	}
-	return rows
+	// Envoy의 요청 제한이 답하는 응답(internal/config/envoyconfig)
+	limited := apierror.RateLimited.Template()
+	body := strings.ReplaceAll(limited.Body, "%d", "<Retry-After 값>")
+	return append(rows, []string{strconv.Itoa(limited.Status), code(body)})
 }

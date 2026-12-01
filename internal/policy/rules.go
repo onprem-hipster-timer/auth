@@ -20,10 +20,8 @@ import (
 
 // Rules는 규칙이 묻는 곳과 설정이다.
 type Rules struct {
-	// Counter가 nil이면 제출을 세지 않는다
-	Counter Counter
-	// Limits는 Counter로 셀 때의 허용 횟수와 집계 기간이다
-	Limits Limits
+	// LimitIdentifiers가 true이면 Check가 식별자별 요청 제한의 키를 돌려준다(RATE_LIMIT_ENABLED)
+	LimitIdentifiers bool
 	// Sessions는 설정 제출과 접근 기록의 세션을 찾는다
 	Sessions SessionFinder
 	// Guest가 nil이면 게스트 규칙이 꺼져 있다
@@ -34,7 +32,6 @@ type Rules struct {
 type request struct {
 	method, path, contentType string
 	submitPath                string // 쿼리 문자열을 뗀 경로의 검사 경로(submitPath)
-	clientIP                  string
 	sessionToken              string // X-Session-Token
 	cookie                    string // Cookie
 	turnstileToken            string // X-Turnstile-Token
@@ -50,7 +47,6 @@ func newRequest(req *Request, body []byte) *request {
 		path:           req.Path,
 		contentType:    req.ContentType,
 		submitPath:     submitPath(pathOnly(req.Path)),
-		clientIP:       req.ClientIP,
 		sessionToken:   req.SessionToken,
 		cookie:         req.Cookie,
 		turnstileToken: req.TurnstileToken,

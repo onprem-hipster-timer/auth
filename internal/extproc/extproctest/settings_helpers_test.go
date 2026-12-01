@@ -21,14 +21,11 @@ const (
 )
 
 // newSettingsServer는 whoami를 Kratos로 쓰는 Server를 띄워 스트림을 여는 함수를 돌려준다.
-func newSettingsServer(t *testing.T, kratos *fakeWhoami, limiter *policy.Rules) func() extprocv3.ExternalProcessor_ProcessClient {
+func newSettingsServer(t *testing.T, kratos *fakeWhoami) func() extprocv3.ExternalProcessor_ProcessClient {
 	t.Helper()
 	httpServer := httptest.NewServer(kratos)
 	t.Cleanup(httpServer.Close)
 	server := &extproc.Server{Courier: &fakeCourier{}}
-	if limiter != nil {
-		server.Rules = *limiter
-	}
 	server.Rules.Sessions = whoami.New(httpServer.URL)
 	return streams(t, server)
 }
@@ -61,7 +58,7 @@ func assertForbidden(t *testing.T, resp *extprocv3.ProcessingResponse) {
 func assertRefusedBeforeWhoami(t *testing.T, sessions map[string]string, token, body string) {
 	t.Helper()
 	kratos := &fakeWhoami{sessions: sessions}
-	assertForbidden(t, settingsSubmit(t, newSettingsServer(t, kratos, nil)(), "POST", settingsPath, jsonType, token, body))
+	assertForbidden(t, settingsSubmit(t, newSettingsServer(t, kratos)(), "POST", settingsPath, jsonType, token, body))
 	require.Empty(t, kratos.calls(), "whoami 요청")
 }
 

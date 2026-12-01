@@ -8,7 +8,6 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
-	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
 // clearServerEnv는 policy 서비스 환경 변수를 모두 제거한다(테스트가 끝나면 되돌린다).
@@ -28,10 +27,6 @@ func TestServerFromEnvError(t *testing.T) {
 	}{
 		{"RATE_LIMIT_ENABLED를 읽을 수 없으면", map[string]string{"RATE_LIMIT_ENABLED": "yes"},
 			`RATE_LIMIT_ENABLED를 읽을 수 없음: strconv.ParseBool: parsing "yes": invalid syntax`},
-		{"요청 제한 횟수를 읽을 수 없으면", map[string]string{"RATE_LIMIT_PER_IDENTIFIER": "abc"},
-			`요청 제한 설정을 읽을 수 없음: RATE_LIMIT_PER_IDENTIFIER: strconv.Atoi: parsing "abc": invalid syntax`},
-		{"집계 기간이 0이면", map[string]string{"RATE_LIMIT_WINDOW_SECONDS": "0"},
-			`요청 제한 설정을 읽을 수 없음: RATE_LIMIT_WINDOW_SECONDS: 1보다 작은 값: 0`},
 		{"GUEST_ENABLED를 읽을 수 없으면", map[string]string{"GUEST_ENABLED": "on"},
 			`GUEST_ENABLED를 읽을 수 없음: strconv.ParseBool: parsing "on": invalid syntax`},
 		{"게스트 기능을 켜고 TURNSTILE_SECRET_KEY가 없으면", map[string]string{"GUEST_ENABLED": "true"},
@@ -55,22 +50,20 @@ func TestServerFromEnvError(t *testing.T) {
 }
 
 func TestServerFromEnv(t *testing.T) {
-	t.Run("변수가 없으면 요청 제한은 DefaultLimits로 켜고 게스트 규칙은 끈다", func(t *testing.T) {
+	t.Run("변수가 없으면 식별자 키를 넘기고 게스트 규칙은 끈다", func(t *testing.T) {
 		clearServerEnv(t)
 		s, err := extproc.ServerFromEnv()
 		require.NoError(t, err)
-		require.NotNil(t, s.Rules.Counter, "설정 %+v", s)
-		require.Equal(t, policy.DefaultLimits, s.Rules.Limits)
+		require.True(t, s.Rules.LimitIdentifiers, "설정 %+v", s)
 		require.Nil(t, s.Rules.Guest, "설정 %+v", s)
 		require.NotNil(t, s.Courier, "설정 %+v", s)
 	})
-	t.Run("RATE_LIMIT_ENABLED=false면 요청 제한 횟수를 읽지 않는다", func(t *testing.T) {
+	t.Run("RATE_LIMIT_ENABLED=false면 식별자 키를 넘기지 않는다", func(t *testing.T) {
 		clearServerEnv(t)
 		t.Setenv(envvar.RateLimitEnabled.Name, "false")
-		t.Setenv(envvar.RateLimitPerIdentifier.Name, "abc")
 		s, err := extproc.ServerFromEnv()
 		require.NoError(t, err)
-		require.Nil(t, s.Rules.Counter, "설정 %+v", s)
+		require.False(t, s.Rules.LimitIdentifiers, "설정 %+v", s)
 	})
 	t.Run("GUEST_ENABLED=true와 TURNSTILE_SECRET_KEY를 설정하면 게스트 규칙을 켠다", func(t *testing.T) {
 		clearServerEnv(t)

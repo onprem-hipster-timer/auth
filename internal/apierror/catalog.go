@@ -6,14 +6,15 @@ import "net/http"
 var (
 	// InvalidRequestBody는 읽을 수 없거나 받지 않는 요청 본문이다.
 	InvalidRequestBody = Error{"invalid_request_body", http.StatusBadRequest, "요청 본문을 읽을 수 없습니다."}
-	// Unavailable은 Kratos, Hydra, 요청 한도 저장소를 쓸 수 없을 때다.
+	// Unavailable은 Kratos, Hydra를 쓸 수 없을 때다.
 	Unavailable = Detail{http.StatusBadGateway, "Authentication service unavailable"}
 )
 
+// Envoy가 요청 제한으로 답하는 오류. retry_after는 Envoy가 붙인 Retry-After 값이다.
+var RateLimited = RetryDetail{http.StatusTooManyRequests, "요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요."}
+
 // policy 서비스가 답하는 오류.
 var (
-	// RateLimited는 요청 한도를 넘은 제출이다.
-	RateLimited = RetryDetail{http.StatusTooManyRequests, "요청 한도를 초과했습니다. 잠시 후 다시 시도해주세요."}
 	// InvalidIdentifier는 ASCII가 아닌 문자가 있는 식별자다.
 	InvalidIdentifier = Error{"invalid_identifier", http.StatusBadRequest,
 		"로그인 식별자와 이메일에는 ASCII 문자만 쓸 수 있습니다."}
@@ -69,15 +70,16 @@ func InvalidConsentChallenge(status int) Error {
 	return Error{"invalid_consent_challenge", status, "승인 요청을 찾을 수 없습니다."}
 }
 
-// 서비스마다 답하는 오류의 이름(이 파일의 변수, 함수 이름). 두 목록을 합치면 이 파일의 오류 전체다(catalog_test.go).
-// 서비스의 테스트는 목록의 이름마다 그 오류를 받는 요청을 하나씩 보낸다(internal/extproc/extproctest/refusals_test.go,
-// internal/consent/handler_refusals_test.go).
+// 서비스마다 답하는 오류의 이름(이 파일의 변수, 함수 이름). 세 목록을 합치면 이 파일의 오류 전체다(catalog_test.go).
+// policy 서비스와 승인 서비스의 테스트는 목록의 이름마다 그 오류를 받는 요청을 하나씩 보낸다(internal/extproc/extproctest/refusals_test.go,
+// internal/consent/handler_refusals_test.go). Envoy의 오류는 internal/config/envoyconfig가 설정에 넣는다.
 var (
 	Policy = []string{
-		"InvalidRequestBody", "Unavailable", "RateLimited", "InvalidIdentifier", "InvalidMethod", "UndefinedField",
+		"InvalidRequestBody", "Unavailable", "InvalidIdentifier", "InvalidMethod", "UndefinedField",
 		"InvalidFieldType", "AddressNotAccepted", "SettingsRequireEmailRecovery", "GuestHandleImmutable",
 		"GuestVerificationFailed", "GuestVerificationUnavailable",
 	}
+	Envoy   = []string{"RateLimited"}
 	Consent = []string{
 		"InvalidRequestBody", "Unavailable", "ConsentForbidden", "IdentityNotFound", "IdentityInactive",
 		"InvalidConsentChallenge",

@@ -2,6 +2,7 @@ package envoyconfig
 
 import (
 	"strings"
+	"time"
 
 	accesslogv3 "github.com/envoyproxy/go-control-plane/envoy/config/accesslog/v3"
 	corev3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
@@ -47,12 +48,7 @@ func limitedRoute(r *routev3.Route) *routev3.Route {
 // rl.Window마다 rl.PerAddress개씩 고르게 채워지는 토큰을 rl.PerAddress개까지 모아 두고, 요청마다 하나를 쓴다. 토큰이 없으면 429와
 // 다음 토큰까지 남은 초(Retry-After)로 답한다. 표시가 없는 경로의 요청은 세지 않는다.
 func addressLimit(rl *RateLimit) *hcmv3.HttpFilter {
-	tokens := uint32(rl.PerAddress) //nolint:gosec // FromEnv가 maxRateLimitValue(uint32 범위) 이하만 받는다
-	bucket := &typev3.TokenBucket{
-		MaxTokens:     tokens,
-		TokensPerFill: wrapperspb.UInt32(tokens),
-		FillInterval:  durationpb.New(rl.Window),
-	}
+	bucket := tokenBucket(rl.PerAddress, rl.Window)
 	var descriptors []*ratelimitv3.LocalRateLimitDescriptor
 	for _, method := range addressLimitMethods {
 		descriptors = append(descriptors, &ratelimitv3.LocalRateLimitDescriptor{
@@ -62,32 +58,56 @@ func addressLimit(rl *RateLimit) *hcmv3.HttpFilter {
 			TokenBucket: bucket,
 		})
 	}
+	return localRateLimit(addressLimitFilter, layout.AddressLimitAddresses, descriptors,
+		metadataAction(routev3.RateLimit_Action_MetaData_ROUTE_ENTRY, limitMetadata, limitKey, limitKey),
+		&routev3.RateLimit_Action{ActionSpecifier: &routev3.RateLimit_Action_RequestHeaders_{
+			RequestHeaders: &routev3.RateLimit_Action_RequestHeaders{HeaderName: ":method", DescriptorKey: "method"},
+		}},
+		&routev3.RateLimit_Action{ActionSpecifier: &routev3.RateLimit_Action_RemoteAddress_{
+			RemoteAddress: &routev3.RateLimit_Action_RemoteAddress{},
+		}},
+	)
+}
+
+// tokenBucket은 window마다 limit개씩 고르게 채워지는 토큰을 limit개까지 모아 두는 버킷이다.
+func tokenBucket(limit int, window time.Duration) *typev3.TokenBucket {
+	tokens := uint32(limit) //nolint:gosec // FromEnv가 maxRateLimitValue(uint32 범위) 이하만 받는다
+	return &typev3.TokenBucket{
+		MaxTokens: tokens, TokensPerFill: wrapperspb.UInt32(tokens), FillInterval: durationpb.New(window),
+	}
+}
+
+// localRateLimit은 actions로 만든 키가 descriptors 중 하나와 맞는 요청만 세는 local_ratelimit 필터다. 값을 비운 항목은 값마다
+// 따로 세고, 그 값을 maxKeys개까지 기억한다. 맞는 것이 없는 요청은 세지 않는다. 거절하면 429와 Retry-After로 답하고
+// x-ratelimit-* 헤더는 붙이지 않는다.
+func localRateLimit(
+	name string, maxKeys uint32, descriptors []*ratelimitv3.LocalRateLimitDescriptor, actions ...*routev3.RateLimit_Action,
+) *hcmv3.HttpFilter {
 	all := &corev3.RuntimeFractionalPercent{DefaultValue: &typev3.FractionalPercent{Numerator: 100}}
-	return &hcmv3.HttpFilter{Name: addressLimitFilter, ConfigType: typed(&localratelimitv3.LocalRateLimit{
-		StatPrefix:             addressLimitFilter,
+	return &hcmv3.HttpFilter{Name: name, ConfigType: typed(&localratelimitv3.LocalRateLimit{
+		StatPrefix:             name,
 		FilterEnabled:          all,
 		FilterEnforced:         all,
 		EnableRetryAfterHeader: true,
-		MaxDynamicDescriptors:  wrapperspb.UInt32(layout.AddressLimitAddresses),
+		MaxDynamicDescriptors:  wrapperspb.UInt32(maxKeys),
 		Descriptors:            descriptors,
-		RateLimits: []*routev3.RateLimit{{Actions: []*routev3.RateLimit_Action{
-			{ActionSpecifier: &routev3.RateLimit_Action_Metadata{Metadata: &routev3.RateLimit_Action_MetaData{
-				DescriptorKey: limitKey,
-				MetadataKey: &metadatav3.MetadataKey{
-					Key: limitMetadata, Path: []*metadatav3.MetadataKey_PathSegment{{
-						Segment: &metadatav3.MetadataKey_PathSegment_Key{Key: limitKey},
-					}},
-				},
-				Source: routev3.RateLimit_Action_MetaData_ROUTE_ENTRY,
-			}}},
-			{ActionSpecifier: &routev3.RateLimit_Action_RequestHeaders_{RequestHeaders: &routev3.RateLimit_Action_RequestHeaders{
-				HeaderName: ":method", DescriptorKey: "method",
-			}}},
-			{ActionSpecifier: &routev3.RateLimit_Action_RemoteAddress_{
-				RemoteAddress: &routev3.RateLimit_Action_RemoteAddress{},
-			}},
-		}}},
+		RateLimits:             []*routev3.RateLimit{{Actions: actions}},
 	})}
+}
+
+// metadataAction은 source 메타데이터의 namespace.key 값을 descriptorKey 항목으로 넣는 동작이다. 값이 없으면 키를 만들지 않아
+// 세지 않는다.
+func metadataAction(
+	source routev3.RateLimit_Action_MetaData_Source, namespace, key, descriptorKey string,
+) *routev3.RateLimit_Action {
+	metadata := &routev3.RateLimit_Action_MetaData{
+		DescriptorKey: descriptorKey,
+		MetadataKey: &metadatav3.MetadataKey{Key: namespace, Path: []*metadatav3.MetadataKey_PathSegment{{
+			Segment: &metadatav3.MetadataKey_PathSegment_Key{Key: key},
+		}}},
+		Source: source,
+	}
+	return &routev3.RateLimit_Action{ActionSpecifier: &routev3.RateLimit_Action_Metadata{Metadata: metadata}}
 }
 
 // rateLimitedDetails는 local_ratelimit 필터가 거절한 응답의 응답 코드 상세(%RESPONSE_CODE_DETAILS%)다.

@@ -13,7 +13,8 @@ type Settings struct {
 	// ClientIPHeader가 비어 있지 않으면 공개 리스너는 이 헤더의 값(IP 하나)을 클라이언트 주소로 쓴다(clientAddress). 비어 있으면
 	// Envoy에 연결한 쪽 주소를 쓴다. 소문자다
 	ClientIPHeader string
-	// RateLimit이 nil이 아니면 Kratos로 가는 제출을 클라이언트 주소마다 센다(addressLimit). nil이면 세지 않는다
+	// RateLimit이 nil이 아니면 Kratos로 가는 제출을 클라이언트 주소마다(addressLimit), 식별자 키마다(identifierLimit) 센다.
+	// nil이면 세지 않는다
 	RateLimit *RateLimit
 	// AdminListener가 true이면 관리 리스너(adminListener)를 둔다
 	AdminListener bool
@@ -28,8 +29,8 @@ type AdminJWT struct {
 	Subjects                  []string
 }
 
-// RateLimit은 요청 제한 값이다. 클라이언트 주소와 메서드마다 Window 동안 PerAddress번까지 받는다.
+// RateLimit은 요청 제한 값이다. 클라이언트 주소와 메서드마다 Window 동안 PerAddress번, 식별자 키마다 PerIdentifier번까지 받는다.
 type RateLimit struct {
-	PerAddress int
-	Window     time.Duration
+	PerAddress, PerIdentifier int
+	Window                    time.Duration
 }

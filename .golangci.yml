@@ -83,8 +83,6 @@ linters:
               desc: Envoy 메시지는 internal/extproc가 다룬다
             - pkg: github.com/onprem-hipster-timer/auth/internal/extproc
               desc: internal/extproc가 규칙을 쓴다
-            - pkg: github.com/onprem-hipster-timer/auth/internal/adapter/ratelimit
-              desc: 제출은 policy.Counter로 센다
             - pkg: github.com/onprem-hipster-timer/auth/internal/adapter/turnstile
               desc: 토큰은 policy.TokenVerifier로 확인한다
             - pkg: github.com/onprem-hipster-timer/auth/internal/adapter/mailhook

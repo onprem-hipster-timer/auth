@@ -180,12 +180,12 @@ func typeName(expr ast.Expr) string {
 
 func TestServiceLists(t *testing.T) {
 	t.Run("서비스마다 답하는 오류 이름을 합치면 목록의 오류 전체다", func(t *testing.T) {
-		union := slices.Compact(slices.Sorted(slices.Values(append(slices.Clone(apierror.Policy), apierror.Consent...))))
+		union := slices.Compact(slices.Sorted(slices.Values(slices.Concat(apierror.Policy, apierror.Envoy, apierror.Consent))))
 		names := catalogNames(t)
 		assert.Equal(t, slices.Sorted(slices.Values(names)), union)
 	})
 	t.Run("서비스마다 답하는 오류 이름은 한 번씩만 적는다", func(t *testing.T) {
-		for _, list := range [][]string{apierror.Policy, apierror.Consent} {
+		for _, list := range [][]string{apierror.Policy, apierror.Envoy, apierror.Consent} {
 			assert.Len(t, slices.Compact(slices.Sorted(slices.Values(list))), len(list), "%v", list)
 		}
 	})

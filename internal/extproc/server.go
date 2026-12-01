@@ -3,7 +3,8 @@
 // 않고 넘긴다(Envoy는 policy 서비스에 물은 뒤에 접두사를 뗀다).
 //
 //   - 요청 헤더: 바꾸지 않는다. 설정 변경의 Authorization은 Envoy가 제거한다(internal/config/envoyconfig)
-//   - 제출 검사: 거절 응답은 Kratos로 전달하지 않고 바로 답한다. 규칙이 본문을 바꾸면 바꾼 본문과 그 길이의 Content-Length로 넘긴다
+//   - 제출 검사: 거절 응답은 Kratos로 전달하지 않고 바로 답한다. 규칙이 본문을 바꾸면 바꾼 본문과 그 길이의 Content-Length로 넘긴다.
+//     넘기는 식별자 제출에는 식별자별 요청 제한의 키를 동적 메타데이터로 붙인다(identifierLimitMetadata). Envoy가 이 키로 센다
 //   - 메일 제출: 규칙이 가린 메일 제출이 성공하면 응답을 내보내기 전에 Courier.Start를 부른다. 실패는 로그로만 남기고 응답은
 //     그대로 내보낸다
 //   - 접근 기록: 로그인·가입 응답에서 규칙이 찾은 identity id와 클라이언트 IP로 JSON 한 줄을 남긴다(internal/adapter/accesslog).
@@ -147,7 +148,7 @@ func (s *Server) onRequestHeaders(ctx context.Context, r *request, endOfStream b
 	mode := &extprocconfigv3.ProcessingMode{}
 	if r.ReadsBody() && !endOfStream {
 		mode.RequestBodyMode = extprocconfigv3.ProcessingMode_BUFFERED
-	} else if refusal, _ := s.Rules.Check(ctx, &r.Request, nil); refusal != nil {
+	} else if refusal, _, _ := s.Rules.Check(ctx, &r.Request, nil); refusal != nil {
 		// 본문이 없는 제출은 빈 본문으로 본다
 		return refusalResponse(refusal)
 	}
@@ -162,14 +163,27 @@ func (s *Server) onRequestHeaders(ctx context.Context, r *request, endOfStream b
 }
 
 func (s *Server) onRequestBody(ctx context.Context, r *request, body []byte) *extprocv3.ProcessingResponse {
-	refusal, cleaned := s.Rules.Check(ctx, &r.Request, body)
+	refusal, cleaned, limitKey := s.Rules.Check(ctx, &r.Request, body)
 	if refusal != nil {
 		return refusalResponse(refusal)
 	}
+	resp := continueRequestBody(&extprocv3.CommonResponse{})
 	if !bytes.Equal(cleaned, body) {
-		return continueRequestBody(replacingBody(cleaned))
+		resp = continueRequestBody(replacingBody(cleaned))
 	}
-	return continueRequestBody(&extprocv3.CommonResponse{})
+	if limitKey != "" {
+		resp.DynamicMetadata = identifierLimitMetadata(limitKey)
+	}
+	return resp
+}
+
+// identifierLimitMetadata는 Envoy의 식별자별 요청 제한이 읽는 동적 메타데이터다(layout.IdentifierLimitNamespace).
+func identifierLimitMetadata(key string) *structpb.Struct {
+	return &structpb.Struct{Fields: map[string]*structpb.Value{
+		layout.IdentifierLimitNamespace: structpb.NewStructValue(&structpb.Struct{Fields: map[string]*structpb.Value{
+			layout.IdentifierLimitKey: structpb.NewStringValue(key),
+		}}),
+	}}
 }
 
 // recordAccess는 로그인·가입 응답에서 규칙이 찾은 identity id(policy.Rules.AccessIdentity)로 접근 기록을 남긴다.

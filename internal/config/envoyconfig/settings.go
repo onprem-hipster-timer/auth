@@ -105,7 +105,7 @@ func corsOrigins(value string) ([]string, error) {
 }
 
 // DefaultRateLimit은 요청 제한 변수를 설정하지 않았을 때의 RateLimit이다.
-var DefaultRateLimit = RateLimit{PerAddress: 60, Window: 60 * time.Second}
+var DefaultRateLimit = RateLimit{PerAddress: 60, PerIdentifier: 5, Window: 60 * time.Second}
 
 // maxRateLimitValue는 요청 제한 횟수와 집계 기간(초)의 최댓값이다. Envoy의 토큰 수 상한(uint32)보다 작고, 초로는 약 68년이다.
 const maxRateLimitValue = 1 << 31
@@ -124,7 +124,10 @@ func rateLimit() (*RateLimit, error) {
 	for _, setting := range []struct {
 		v   envvar.Var
 		out *int
-	}{{envvar.RateLimitPerIP, &rl.PerAddress}, {envvar.RateLimitWindow, &seconds}} {
+	}{
+		{envvar.RateLimitPerIP, &rl.PerAddress}, {envvar.RateLimitPerIdentifier, &rl.PerIdentifier},
+		{envvar.RateLimitWindow, &seconds},
+	} {
 		if *setting.out, err = setting.v.PositiveInt(); err != nil {
 			return nil, fmt.Errorf("요청 제한 설정을 읽을 수 없음: %s: %w", setting.v.Name, err)
 		}

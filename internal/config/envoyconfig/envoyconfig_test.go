@@ -38,7 +38,7 @@ var variants = map[string]envoyconfig.Settings{
 	},
 	"admin-listener":         {AdminListener: true},
 	"client-ip-header":       {ClientIPHeader: "x-client-ip"},
-	"rate-limit":             {RateLimit: &envoyconfig.RateLimit{PerAddress: 3, Window: 10 * time.Second}},
+	"rate-limit":             {RateLimit: &envoyconfig.RateLimit{PerAddress: 3, PerIdentifier: 2, Window: 10 * time.Second}},
 	"client-ip-header-envoy": {ClientIPHeader: "x-envoy-external-address"},
 	"admin-jwt-http": {AdminJWT: &envoyconfig.AdminJWT{
 		Issuer: "https://issuer.example.com", JWKSURI: "http://127.0.0.1:9100/jwks.json", Audience: "auth-admin", Subjects: []string{"a", "b"},

@@ -1,7 +1,6 @@
 package policy
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -10,18 +9,16 @@ import (
 )
 
 func TestIdentifierKey(t *testing.T) {
-	key := func(method, path, ip, contentType, body string) (string, bool) {
+	key := func(method, path, contentType, body string) (string, bool) {
 		sub := read(t, path, contentType, body)
-		return identifierKey(&request{method: method, submitPath: path, contentType: contentType, clientIP: ip, submission: sub})
+		return identifierKey(&request{method: method, submitPath: path, contentType: contentType, submission: sub})
 	}
 	login := func(contentType, body string) (string, bool) {
-		return key("POST", layout.LoginSubmitPath, "203.0.113.1", contentType, body)
+		return key("POST", layout.LoginSubmitPath, contentType, body)
 	}
 	plain, _ := login(jsonType, `{"method":"password","identifier":"info@mail.test"}`)
-	t.Run("키에는 식별자 대신 해시가 들어간다", func(t *testing.T) {
-		require.NotContains(t, plain, "info")
-		require.NotContains(t, plain, "mail.test")
-		require.True(t, strings.HasPrefix(plain, "POST 203.0.113.1 "), "키: %q", plain)
+	t.Run("키는 식별자 대신 SHA-256 해시의 16진수다", func(t *testing.T) {
+		require.Regexp(t, `^[0-9a-f]{64}$`, plain)
 	})
 	same := []struct{ name, contentType, body string }{
 		{"대문자 식별자", jsonType, `{"method":"password","identifier":"INFO@MAIL.TEST"}`},
@@ -53,17 +50,17 @@ func TestIdentifierKey(t *testing.T) {
 }
 
 func TestIdentifierKeyNotCounted(t *testing.T) {
-	key := func(method, path, ip, contentType, body string) (string, bool) {
+	key := func(method, path, contentType, body string) (string, bool) {
 		sub := read(t, path, contentType, body)
-		return identifierKey(&request{method: method, submitPath: path, contentType: contentType, clientIP: ip, submission: sub})
+		return identifierKey(&request{method: method, submitPath: path, contentType: contentType, submission: sub})
 	}
 	login := func(contentType, body string) (string, bool) {
-		return key("POST", layout.LoginSubmitPath, "203.0.113.1", contentType, body)
+		return key("POST", layout.LoginSubmitPath, contentType, body)
 	}
 	t.Run("가입 traits.email이 문자열이 아니면 빈 식별자와 같은 한 칸으로 센다", func(t *testing.T) {
-		number, ok := key("POST", layout.RegistrationSubmitPath, "203.0.113.1", jsonType, `{"method":"password","traits":{"email":123}}`)
+		number, ok := key("POST", layout.RegistrationSubmitPath, jsonType, `{"method":"password","traits":{"email":123}}`)
 		require.True(t, ok)
-		empty, _ := key("POST", layout.RegistrationSubmitPath, "203.0.113.1", jsonType, `{"method":"password","traits":{"email":""}}`)
+		empty, _ := key("POST", layout.RegistrationSubmitPath, jsonType, `{"method":"password","traits":{"email":""}}`)
 		require.Equal(t, empty, number)
 	})
 	for _, body := range []string{`{"method":"password"}`, `{"method":"password","password":"x"}`} {
@@ -73,27 +70,25 @@ func TestIdentifierKeyNotCounted(t *testing.T) {
 		})
 	}
 	t.Run("가입 traits.email이 null이면 식별자로 세지 않는다", func(t *testing.T) {
-		_, ok := key("POST", layout.RegistrationSubmitPath, "203.0.113.1", jsonType, `{"method":"password","traits":{"email":null}}`)
+		_, ok := key("POST", layout.RegistrationSubmitPath, jsonType, `{"method":"password","traits":{"email":null}}`)
 		require.False(t, ok, "셈")
 	})
 }
 
 func TestIdentifierKeyScope(t *testing.T) {
-	key := func(method, path, ip, contentType, body string) (string, bool) {
+	key := func(method, path, contentType, body string) (string, bool) {
 		sub := read(t, path, contentType, body)
-		return identifierKey(&request{method: method, submitPath: path, contentType: contentType, clientIP: ip, submission: sub})
+		return identifierKey(&request{method: method, submitPath: path, contentType: contentType, submission: sub})
 	}
-	plain, _ := key("POST", layout.LoginSubmitPath, "203.0.113.1", jsonType, `{"method":"password","identifier":"info@mail.test"}`)
-	t.Run("같은 식별자라도 제출 경로·메서드·IP가 다르면 다른 키다", func(t *testing.T) {
-		recovery, _ := key("POST", layout.RecoverySubmitPath, "203.0.113.1", jsonType, `{"method":"code","email":"info@mail.test"}`)
-		put, _ := key("PUT", layout.LoginSubmitPath, "203.0.113.1", jsonType, `{"method":"password","identifier":"info@mail.test"}`)
-		other, _ := key("POST", layout.LoginSubmitPath, "203.0.113.2", jsonType, `{"method":"password","identifier":"info@mail.test"}`)
+	plain, _ := key("POST", layout.LoginSubmitPath, jsonType, `{"method":"password","identifier":"info@mail.test"}`)
+	t.Run("같은 식별자라도 제출 경로·메서드가 다르면 다른 키다", func(t *testing.T) {
+		recovery, _ := key("POST", layout.RecoverySubmitPath, jsonType, `{"method":"code","email":"info@mail.test"}`)
+		put, _ := key("PUT", layout.LoginSubmitPath, jsonType, `{"method":"password","identifier":"info@mail.test"}`)
 		require.NotEqual(t, plain, recovery, "복구 제출")
 		require.NotEqual(t, plain, put, "PUT")
-		require.NotEqual(t, plain, other, "다른 IP")
 	})
 	t.Run("설정 제출은 식별자로 세지 않는다", func(t *testing.T) {
-		_, ok := key("POST", layout.SettingsSubmitPath, "203.0.113.1", jsonType, `{"method":"profile","traits":{"email":"a@b.c"}}`)
+		_, ok := key("POST", layout.SettingsSubmitPath, jsonType, `{"method":"profile","traits":{"email":"a@b.c"}}`)
 		require.False(t, ok, "셈")
 	})
 }

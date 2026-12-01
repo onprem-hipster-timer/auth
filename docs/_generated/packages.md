@@ -18,7 +18,6 @@
 | `internal/adapter/accesslog` |
 | `internal/adapter/mailhook` |
 | `internal/adapter/outbound` |
-| `internal/adapter/ratelimit` |
 | `internal/adapter/turnstile` |
 
 <!-- packages:internal/adapter:end -->

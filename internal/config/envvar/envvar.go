@@ -31,7 +31,7 @@ var (
 		Default: "true",
 		Effect:  "요청 제한 사용 여부. `true`, `false`, `1`, `0` 등을 지정한다. 해석할 수 없는 값이면 실행되지 않는다",
 	}
-	// 요청 제한 횟수와 집계 기간의 Default는 policy.DefaultLimits, envoyconfig.DefaultRateLimit과 같다.
+	// 요청 제한 횟수와 집계 기간의 Default는 envoyconfig.DefaultRateLimit과 같다.
 	RateLimitPerIP = Var{
 		Name:    "RATE_LIMIT_PER_IP",
 		Default: "60",
@@ -41,7 +41,8 @@ var (
 	RateLimitPerIdentifier = Var{
 		Name:    "RATE_LIMIT_PER_IDENTIFIER",
 		Default: "5",
-		Effect:  "메서드, 클라이언트 IP, 제출 경로, 식별자 단위 요청 제한의 집계 기간당 허용 횟수. " + positiveIntEffect,
+		Effect: "Envoy가 메서드, 제출 경로, 식별자 단위로 세는 요청 제한의 허용 횟수. 클라이언트 IP와 상관없이 같은 식별자를 " +
+			"함께 센다. 식별자마다 이 횟수까지 연달아 받고, 집계 기간마다 이 횟수만큼 고르게 다시 채운다. " + positiveIntEffect,
 	}
 	RateLimitWindow = Var{
 		Name:    "RATE_LIMIT_WINDOW_SECONDS",
@@ -153,8 +154,6 @@ var Policy = []Var{
 	MailSubmitHookURL,
 	MailSubmitHookHeader,
 	RateLimitEnabled,
-	RateLimitPerIdentifier,
-	RateLimitWindow,
 	GuestEnabled,
 	GuestSchemaID,
 	TurnstileSecretKey,
@@ -166,6 +165,7 @@ var Config = []Var{
 	ClientIPHeader,
 	RateLimitEnabled,
 	RateLimitPerIP,
+	RateLimitPerIdentifier,
 	RateLimitWindow,
 	OriginHeaderName,
 	OriginHeaderValue,

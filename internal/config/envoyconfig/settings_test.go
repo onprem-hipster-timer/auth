@@ -118,10 +118,12 @@ func TestFromEnvRateLimit(t *testing.T) {
 		require.Equal(t, envoyconfig.DefaultRateLimit, *s.RateLimit)
 	})
 	t.Run("설정한 허용 횟수와 집계 기간(초)을 읽는다", func(t *testing.T) {
-		setEnv(t, map[string]string{"RATE_LIMIT_ENABLED": "true", "RATE_LIMIT_PER_IP": "100", "RATE_LIMIT_WINDOW_SECONDS": "300"})
+		setEnv(t, map[string]string{
+			"RATE_LIMIT_ENABLED": "true", "RATE_LIMIT_PER_IP": "100", "RATE_LIMIT_PER_IDENTIFIER": "3", "RATE_LIMIT_WINDOW_SECONDS": "300",
+		})
 		s, err := envoyconfig.FromEnv()
 		require.NoError(t, err)
-		require.Equal(t, envoyconfig.RateLimit{PerAddress: 100, Window: 300 * time.Second}, *s.RateLimit)
+		require.Equal(t, envoyconfig.RateLimit{PerAddress: 100, PerIdentifier: 3, Window: 300 * time.Second}, *s.RateLimit)
 	})
 	t.Run("RATE_LIMIT_ENABLED가 false이면 횟수를 읽지 않고 끈다", func(t *testing.T) {
 		setEnv(t, map[string]string{"RATE_LIMIT_ENABLED": "false", "RATE_LIMIT_PER_IP": "abc"})
@@ -131,7 +133,8 @@ func TestFromEnvRateLimit(t *testing.T) {
 	})
 	for _, c := range []struct{ name, value string }{
 		{"RATE_LIMIT_ENABLED", "yes"}, {"RATE_LIMIT_PER_IP", "0"}, {"RATE_LIMIT_PER_IP", "abc"},
-		{"RATE_LIMIT_PER_IP", "2147483649"}, {"RATE_LIMIT_WINDOW_SECONDS", "0"}, {"RATE_LIMIT_WINDOW_SECONDS", "2147483649"},
+		{"RATE_LIMIT_PER_IP", "2147483649"}, {"RATE_LIMIT_PER_IDENTIFIER", "0"}, {"RATE_LIMIT_PER_IDENTIFIER", "2147483649"},
+		{"RATE_LIMIT_WINDOW_SECONDS", "0"}, {"RATE_LIMIT_WINDOW_SECONDS", "2147483649"},
 	} {
 		t.Run(c.name+"="+c.value+"이면 변수 이름이 담긴 오류를 반환한다", func(t *testing.T) {
 			setEnv(t, map[string]string{"RATE_LIMIT_ENABLED": "true", c.name: c.value})
