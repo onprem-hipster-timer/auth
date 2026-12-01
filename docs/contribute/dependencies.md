@@ -45,6 +45,8 @@ Go 버전을 올릴 때는 `go.mod`의 `go` 지시문과 `integration/compose.ya
 
 golangci-lint, govulncheck, actionlint, ko의 버전은 `.github/workflows/ci.yml`의 `go run ...@<버전>`에 지정되어 있습니다. 갱신하려면 이 버전을 변경하세요.
 
+golangci-lint의 버전은 [golangci-lint 설정](checks.md#golangci-lint-설정)의 `config verify` 명령에도 있으므로 함께 변경합니다.
+
 ### Kratos, Hydra API 타입
 
 `internal/ory/kratosapi`, `internal/ory/hydraapi`의 타입은 `deploy/compose.yaml`에 고정한 Kratos, Hydra 버전의 OpenAPI 명세에서 생성합니다. 각 패키지의 `api.json`은 `cmd/apispec`으로 원본 명세에서 사용하는 스키마만 남기고 스키마의 `description`, `title`을 뺀 명세이고, `*.gen.go`는 `api.json`에서 oapi-codegen으로 생성한 파일입니다. 두 파일 모두 직접 수정하지 않습니다.

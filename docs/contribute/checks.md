@@ -85,6 +85,14 @@ internal/policy/: 코드가 750줄로 기준 465.5줄을 넘는다(패키지 26�
 
 ### golangci-lint 설정
 
+`.golangci.yml`을 고쳤다면 설정 파일이 golangci-lint의 스키마에 맞는지 확인합니다.
+
+```bash
+go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 config verify
+```
+
+CI는 이 명령을 실행하지 않습니다.
+
 #### 허용된 import
 
 `depguard`는 아래 목록에 없는 패키지를 import하면 오류를 냅니다. `$gostd`는 표준 라이브러리를 뜻하며, 나머지는 import 경로의 접두사입니다.
