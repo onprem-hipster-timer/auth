@@ -248,6 +248,8 @@
                     }
                   ],
                   "requestTimeout": "60s",
+                  "useRemoteAddress": true,
+                  "skipXffAppend": true,
                   "normalizePath": true
                 }
               }
