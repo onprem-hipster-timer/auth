@@ -13,7 +13,7 @@ import (
 func TestEnvoyWithPolicyHeaders(t *testing.T) {
 	env := startPolicy(t)
 
-	t.Run("Kratos로 가는 요청은 X-Turnstile-Token, 클라이언트 주소 헤더를 제거하고 나머지는 Kratos 주소의 Host로 전달한다", func(t *testing.T) {
+	t.Run("Kratos로 가는 요청은 헤더를 그대로 Kratos 주소의 Host로 전달한다", func(t *testing.T) {
 		resp := send(t, "GET", "/identity/sessions/whoami", http.Header{
 			"X-Session-Token":       {"ory_st_abc"},
 			"Authorization":         {"Bearer ory_st_abc"},
@@ -24,7 +24,6 @@ func TestEnvoyWithPolicyHeaders(t *testing.T) {
 			"Cookie":                {"ory_kratos_session=s1"},
 			"X-Origin-Verify":       {"secret"},
 			"X-Turnstile-Token":     {"t1"},
-			"X-Forwarded-For":       {"203.0.113.9"},
 			"True-Client-Ip":        {"203.0.113.10"},
 			"X-Real-Ip":             {"203.0.113.11"},
 			"Cf-Connecting-Ip":      {"203.0.113.12"},
@@ -38,13 +37,12 @@ func TestEnvoyWithPolicyHeaders(t *testing.T) {
 		require.Equal(t, 200, resp.status, "Kratos가 받은 요청: %+v", got)
 		require.Len(t, got, 1, "Kratos가 받은 요청")
 		require.Equal(t, "127.0.0.1:4433", got[0].host, "Kratos가 받은 요청: %+v", got)
-		for _, name := range []string{"X-Turnstile-Token", "X-Forwarded-For", "True-Client-Ip", "X-Real-Ip", "Cf-Connecting-Ip", "Cf-Ipcity", "Cf-Ipcountry"} {
-			assert.NotContains(t, got[0].header, name, "%s가 전달됨", name)
-		}
 		for name, want := range map[string]string{
 			"X-Session-Token": "ory_st_abc", "Authorization": "Bearer ory_st_abc", "Accept": "application/json", "X-Forwarded-Host": "api.example.com",
 			"X-Forwarded-Proto": "https", "X-Client-Ip": "203.0.113.7", "X-Origin-Verify": "secret",
 			"User-Agent": "test", "X-Envoy-Original-Path": "/x", "Cookie": "ory_kratos_session=s1",
+			"X-Turnstile-Token": "t1", "True-Client-Ip": "203.0.113.10", "X-Real-Ip": "203.0.113.11", "Cf-Connecting-Ip": "203.0.113.12",
+			"Cf-Ipcity": "c", "Cf-Ipcountry": "k",
 		} {
 			if v := got[0].header.Values(name); assert.Len(t, v, 1, name) {
 				assert.Equal(t, want, v[0], name)

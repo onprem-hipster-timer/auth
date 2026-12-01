@@ -69,13 +69,6 @@
                               "timeout": "15s"
                             },
                             "requestHeadersToRemove": [
-                              "x-turnstile-token",
-                              "x-forwarded-for",
-                              "true-client-ip",
-                              "x-real-ip",
-                              "cf-connecting-ip",
-                              "cf-ipcity",
-                              "cf-ipcountry",
                               "authorization"
                             ]
                           },
@@ -122,16 +115,7 @@
                                 "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExtProcPerRoute",
                                 "disabled": true
                               }
-                            },
-                            "requestHeadersToRemove": [
-                              "x-turnstile-token",
-                              "x-forwarded-for",
-                              "true-client-ip",
-                              "x-real-ip",
-                              "cf-connecting-ip",
-                              "cf-ipcity",
-                              "cf-ipcountry"
-                            ]
+                            }
                           },
                           {
                             "match": {
@@ -142,16 +126,7 @@
                               "prefixRewrite": "/",
                               "hostRewriteLiteral": "127.0.0.1:4433",
                               "timeout": "15s"
-                            },
-                            "requestHeadersToRemove": [
-                              "x-turnstile-token",
-                              "x-forwarded-for",
-                              "true-client-ip",
-                              "x-real-ip",
-                              "cf-connecting-ip",
-                              "cf-ipcity",
-                              "cf-ipcountry"
-                            ]
+                            }
                           },
                           {
                             "match": {

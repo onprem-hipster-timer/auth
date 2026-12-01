@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
@@ -57,15 +56,8 @@ func paths() [][]string {
 
 func headers() [][]string {
 	rows := [][]string{{"Kratos로 전달하지 않는 요청 헤더", "제거하는 곳", "대상 요청"}}
-	for _, name := range layout.KratosRemovedHeaders {
-		rows = append(rows, []string{code(name), envoyName, code(layout.IdentityPrefix) + "로 시작하는 모든 요청"})
-	}
 	for _, name := range layout.SettingsSubmitRemovedHeaders {
 		rows = append(rows, []string{code(name), envoyName, "설정 변경의 GET 이외 요청"})
-	}
-	for _, name := range layout.ClientAddressHeaders {
-		rows = append(rows, []string{code(name), envoyName,
-			code(layout.IdentityPrefix) + "로 시작하는 모든 요청(" + code(envvar.KratosForwardHeaders.Name) + "에 지정한 헤더 제외)"})
 	}
 	return rows
 }

@@ -24,9 +24,8 @@ func routes(s Settings) *routev3.RouteConfiguration {
 		extProcFilter: extProcDisabled(),
 		bufferFilter:  mustAny(&bufferv3.BufferPerRoute{Override: &bufferv3.BufferPerRoute_Disabled{Disabled: true}}),
 	}
-	removed := kratosRemovedHeaders(s.ForwardHeaders)
 	list := append(
-		[]*routev3.Route{settingsSubmitRoute(removed), kratosUncheckedRoute(removed), kratosRoute(removed)},
+		[]*routev3.Route{settingsSubmitRoute(), kratosUncheckedRoute(), kratosRoute()},
 		append(consentRoutes(), hydra)...,
 	)
 	// layout.AdminPrefix 하위 요청은 Kratos 공개 API로 전달하지 않는다
@@ -61,20 +60,8 @@ func route(match *routev3.RouteMatch, cluster string) *routev3.Route {
 	}
 }
 
-// kratosRemovedHeaders는 Kratos로 가는 요청에서 제거하는 헤더다: layout.KratosRemovedHeaders와 forward에 없는
-// layout.ClientAddressHeaders.
-func kratosRemovedHeaders(forward map[string]bool) []string {
-	removed := slices.Clone(layout.KratosRemovedHeaders)
-	for _, name := range layout.ClientAddressHeaders {
-		if !forward[name] {
-			removed = append(removed, name)
-		}
-	}
-	return removed
-}
-
-// kratosRoute는 layout.IdentityPrefix 하위 요청을 접두사를 뗀 경로로 Kratos에 전달하고 removed 헤더를 제거하는 경로다.
-func kratosRoute(removed []string) *routev3.Route {
+// kratosRoute는 layout.IdentityPrefix 하위 요청을 접두사를 뗀 경로로 Kratos에 전달하는 경로다.
+func kratosRoute() *routev3.Route {
 	r := route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: layout.IdentityPrefix}}, kratosName)
 	action := r.GetRoute()
 	action.PrefixRewrite = "/"
@@ -82,7 +69,6 @@ func kratosRoute(removed []string) *routev3.Route {
 		HostRewriteLiteral: net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort)),
 	}
 	action.Timeout = durationpb.New(layout.KratosResponseTimeout)
-	r.RequestHeadersToRemove = slices.Clone(removed)
 	return r
 }
 
@@ -90,8 +76,8 @@ func kratosRoute(removed []string) *routev3.Route {
 // POST·PUT·PATCH·DELETE가 아니고 경로가 셀프서비스 제출 경로가 아닌 요청이다(세션 조회, 플로우 생성·조회 등). policy 서비스는
 // 제출 경로를 접두사 뒤의 경로를 소문자로 바꾸고 끝 슬래시를 뗀 값으로 비교하므로, 여기서는 대소문자 구분 없이 끝 슬래시를
 // 허용하고, 소문자 변환 결과가 달라질 수 있는 ASCII 밖의 문자가 있는 경로는 policy 서비스로 보낸다.
-func kratosUncheckedRoute(removed []string) *routev3.Route {
-	r := kratosRoute(removed)
+func kratosUncheckedRoute() *routev3.Route {
+	r := kratosRoute()
 	var submits []string
 	for _, p := range []string{
 		layout.SettingsSubmitPath, layout.LoginSubmitPath, layout.RegistrationSubmitPath,
@@ -111,8 +97,8 @@ func kratosUncheckedRoute(removed []string) *routev3.Route {
 
 // settingsSubmitRoute는 설정 변경의 GET 이외 요청을 받는 Kratos 경로다. policy 서비스와 같이 접두사 뒤의 경로를 대소문자 구분 없이,
 // 끝 슬래시를 무시하고 layout.SettingsSubmitPath와 비교한다.
-func settingsSubmitRoute(removed []string) *routev3.Route {
-	r := kratosRoute(removed)
+func settingsSubmitRoute() *routev3.Route {
+	r := kratosRoute()
 	submit := regexp.QuoteMeta(strings.TrimPrefix(layout.SettingsSubmitPath, "/"))
 	settings := regexp.QuoteMeta(layout.IdentityPrefix) + "(?i:" + submit + `)/*(\?.*)?`
 	r.Match.Headers = []*routev3.HeaderMatcher{
@@ -130,7 +116,7 @@ func settingsSubmitRoute(removed []string) *routev3.Route {
 			}},
 		},
 	}
-	r.RequestHeadersToRemove = append(r.RequestHeadersToRemove, layout.SettingsSubmitRemovedHeaders...)
+	r.RequestHeadersToRemove = slices.Clone(layout.SettingsSubmitRemovedHeaders)
 	return r
 }
 

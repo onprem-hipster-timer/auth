@@ -14,7 +14,7 @@ func TestEnvoyWithPolicyGuestLogin(t *testing.T) {
 	env := startPolicy(t)
 
 	guestLogin := `{"method":"password","identifier":"g1@guest.invalid","password":"1234"}`
-	t.Run("통과하는 X-Turnstile-Token을 붙인 게스트 handle 로그인은 그 토큰을 siteverify에 보낸 뒤 X-Turnstile-Token 없이 Kratos로 전달된다", func(t *testing.T) {
+	t.Run("통과하는 X-Turnstile-Token을 붙인 게스트 handle 로그인은 그 토큰을 siteverify에 보낸 뒤 Kratos로 전달된다", func(t *testing.T) {
 		resp := send(t, "POST", "/identity/self-service/login?flow=a", http.Header{
 			"Content-Type": {"application/json"}, "X-Turnstile-Token": {"accept-1"}, "X-Client-Ip": {"203.0.113.80"},
 		}, guestLogin)
@@ -26,7 +26,6 @@ func TestEnvoyWithPolicyGuestLogin(t *testing.T) {
 		require.Equal(t, "accept-1", tokens[0])
 		require.Len(t, got, 1, "Kratos가 받은 요청")
 		require.Equal(t, "/self-service/login?flow=a", got[0].uri, "Kratos가 받은 요청: %+v", got)
-		require.Nil(t, got[0].header.Values("X-Turnstile-Token"), "Kratos가 받은 요청: %+v", got)
 	})
 	t.Run("X-Turnstile-Token 헤더를 두 줄로 보낸 게스트 handle 로그인은 첫 줄의 토큰으로 확인한다", func(t *testing.T) {
 		resp := send(t, "POST", "/identity/self-service/login?flow=a", http.Header{

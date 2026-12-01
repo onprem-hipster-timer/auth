@@ -5,9 +5,6 @@ import (
 	"errors"
 	"os"
 	"strconv"
-	"strings"
-
-	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 const positiveIntEffect = "1 이상의 정수를 지정한다. 해석할 수 없거나 1보다 작은 값이면 실행되지 않는다"
@@ -34,12 +31,6 @@ var (
 		Effect: "클라이언트 주소가 담긴 요청 헤더의 이름. 요청 제한과 접근 기록에서 이 헤더의 값을 클라이언트 주소로 사용한다. " +
 			"값이 쉼표로 구분되어 있으면 마지막 항목을 사용한다. 설정하지 않으면 요청 헤더를 신뢰하지 않고 Envoy에 연결한 상대의 주소를 사용한다. " +
 			"요청에 해당 헤더가 없거나 마지막 항목이 비어 있는 경우에도 마찬가지다. 헤더 이름으로 사용할 수 없는 값이면 실행되지 않는다",
-	}
-	KratosForwardHeaders = Var{
-		Name: "KRATOS_FORWARD_HEADERS",
-		Effect: "Kratos로 전달할 클라이언트 주소 헤더 이름(쉼표로 구분, 대소문자 구분 없음). Envoy는 " +
-			strings.Join(layout.ClientAddressHeaders, ", ") + " 중 지정하지 않은 헤더를 Kratos로 가는 요청에서 제거한다. " +
-			"설정하지 않으면 모두 제거한다. 이 목록에 없는 이름이나 빈 항목이 있으면 실행되지 않는다",
 	}
 	RateLimitEnabled = Var{
 		Name:    "RATE_LIMIT_ENABLED",
@@ -180,7 +171,6 @@ var Config = []Var{
 	OriginHeaderName,
 	OriginHeaderValue,
 	CORSAllowedOrigins,
-	KratosForwardHeaders,
 	AdminListen,
 	AdminJWTIssuer,
 	AdminJWTJWKSURI,

@@ -9,9 +9,8 @@
 // policy 서비스에는 source.address(X-Forwarded-For가 없으면 클라이언트가 연결한 주소)도 보낸다. router는 x-envoy-* 헤더를
 // 추가하지 않는다.
 //
-// Kratos로 가는 요청은 Host를 Kratos 주소로 바꾸고 layout.KratosRemovedHeaders와 Settings.ForwardHeaders에 없는
-// layout.ClientAddressHeaders를 제거하며, 설정 변경의 GET 이외 요청은
-// layout.SettingsSubmitRemovedHeaders도 제거한다. 연결은 3초, 응답은 15초까지 기다린다.
+// Kratos로 가는 요청은 Host를 Kratos 주소로 바꾸고, 설정 변경의 GET 이외 요청은 layout.SettingsSubmitRemovedHeaders를
+// 제거한다. 연결은 3초, 응답은 15초까지 기다린다.
 // 리다이렉트는 따라가지 않고 그대로 반환한다. Kratos로 가는 요청은 본문을 1 MiB까지 모두 받은 뒤에 policy 서비스를 호출하고,
 // 초과하면 413으로 응답한다.
 //

@@ -105,19 +105,9 @@ const (
 	RecoverySubmitPath     = "/self-service/recovery"
 )
 
-// Envoy가 Kratos로 가는 요청에서 제거하는 헤더. SettingsSubmitRemovedHeaders는 설정 변경의 GET 이외 요청에서 추가로
-// 제거한다(설정 변경은 policy 서비스가 검사한 X-Session-Token이나 Cookie의 세션으로만 처리된다). X-Turnstile-Token은 policy
-// 서비스가 확인한 뒤 Envoy가 제거한다.
-var (
-	KratosRemovedHeaders         = []string{"x-turnstile-token"}
-	SettingsSubmitRemovedHeaders = []string{"authorization"}
-)
-
-// ClientAddressHeaders는 Kratos가 세션의 기기 정보(IP 주소, 위치)로 기록하는 요청 헤더의 소문자 이름이다.
-// Envoy는 envvar.KratosForwardHeaders에 지정하지 않은 이 헤더를 Kratos로 가는 요청에서 제거한다(internal/config/envoyconfig).
-var ClientAddressHeaders = []string{
-	"x-forwarded-for", "true-client-ip", "x-real-ip", "cf-connecting-ip", "cf-ipcity", "cf-ipcountry",
-}
+// SettingsSubmitRemovedHeaders는 Envoy가 설정 변경의 GET 이외 요청에서 제거하는 헤더다(설정 변경은 policy 서비스가 검사한
+// X-Session-Token이나 Cookie의 세션으로만 처리된다).
+var SettingsSubmitRemovedHeaders = []string{"authorization"}
 
 // MessageTimeout은 Envoy가 policy 서비스의 한 메시지 답을 기다리는 시간이다. policy 서비스가 한 메시지에 답하기까지 걸리는 가장 긴 시간보다 길게 둔다:
 // 게스트 세션의 설정 제출은 whoami(연결 3초 + 응답 15초) 다음에 Turnstile 확인(연결 3초 + 응답 5초)을 한다.

@@ -4,13 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"slices"
 	"strings"
 
 	"golang.org/x/net/http/httpguts"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
-	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 // FromEnv는 Envoy 설정 환경 변수(envvar.Config)를 읽어 Settings를 반환한다. 값을 사용할 수 없으면 이유를 한 줄로 적은 오류를
@@ -35,9 +33,6 @@ func FromEnv() (Settings, error) {
 		return Settings{}, fmt.Errorf("%s를 읽을 수 없음: %w", envvar.CORSAllowedOrigins.Name, err)
 	}
 	s.CORSOrigins = origins
-	if s.ForwardHeaders, err = parseForwardHeaders(envvar.KratosForwardHeaders.Value()); err != nil {
-		return Settings{}, fmt.Errorf("%s를 읽을 수 없음: %w", envvar.KratosForwardHeaders.Name, err)
-	}
 	s.AdminListener = strings.TrimSpace(envvar.AdminListen.Value()) != ""
 	s.AdminJWT, err = adminJWT()
 	if err != nil {
@@ -99,24 +94,4 @@ func corsOrigins(value string) ([]string, error) {
 		origins = append(origins, origin)
 	}
 	return origins, nil
-}
-
-// parseForwardHeaders는 쉼표로 나눈 헤더 이름 목록을 읽어 소문자 이름의 집합을 반환한다. 비어 있으면 빈 집합이다.
-// layout.ClientAddressHeaders에 없는 이름이나 빈 항목은 오류다.
-func parseForwardHeaders(value string) (map[string]bool, error) {
-	names := map[string]bool{}
-	if strings.TrimSpace(value) == "" {
-		return names, nil
-	}
-	for _, item := range strings.Split(value, ",") {
-		name := strings.ToLower(strings.TrimSpace(item))
-		switch {
-		case name == "":
-			return nil, errors.New("빈 항목이 있음")
-		case !slices.Contains(layout.ClientAddressHeaders, name):
-			return nil, fmt.Errorf("클라이언트 주소 헤더가 아님: %q", item)
-		}
-		names[name] = true
-	}
-	return names, nil
 }

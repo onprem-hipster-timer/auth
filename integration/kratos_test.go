@@ -5,13 +5,10 @@ package integration
 import (
 	"encoding/json"
 	"net/http"
-	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
-
-	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 func TestEnvoyWithKratosPasswordLogin(t *testing.T) {
@@ -126,34 +123,5 @@ func TestEnvoyWithKratosRefusals(t *testing.T) {
 			`{"method":"password","traits":"{\"email\":\"other@example.com\"}","password":"`+password+`"}`)
 		require.Equal(t, 400, resp.status, resp.body)
 		require.Equal(t, unreadableBodyJSON, resp.body)
-	})
-}
-
-func TestEnvoyWithKratosClientAddress(t *testing.T) {
-	startKratosPolicy(t)
-	email := newMember(t, password)
-
-	t.Run("클라이언트 주소 헤더를 붙여 로그인하면 세션 기기 정보에 Envoy가 연결한 주소가 기록되고 위치는 비어 있다", func(t *testing.T) {
-		header := http.Header{"User-Agent": {"client-address-test"}}
-		for i, name := range layout.ClientAddressHeaders {
-			header.Set(name, "198.51.100."+strconv.Itoa(i+1))
-		}
-		resp := submit(t, "/identity/self-service/login?flow="+newFlow(t, "login"), header,
-			`{"method":"password","identifier":"`+email+`","password":"`+password+`"}`)
-		whoami := send(t, "GET", "/identity/sessions/whoami", http.Header{"X-Session-Token": {sessionToken(resp.body)}}, "")
-		var session struct {
-			Devices []struct {
-				IPAddress string `json:"ip_address"`
-				Location  string `json:"location"`
-				UserAgent string `json:"user_agent"`
-			} `json:"devices"`
-		}
-		require.Equal(t, 200, resp.status, "로그인 응답: %s, whoami: %s", resp.body, whoami.body)
-		require.NoError(t, json.Unmarshal([]byte(whoami.body), &session), "whoami: %s", whoami.body)
-		require.Len(t, session.Devices, 1, "whoami: %s", whoami.body)
-		d := session.Devices[0]
-		require.True(t, strings.HasPrefix(d.IPAddress, "127.0.0.1:"), "기기 정보: %+v", d)
-		require.Empty(t, d.Location, "기기 정보: %+v", d)
-		require.Equal(t, "client-address-test", d.UserAgent, "기기 정보: %+v", d)
 	})
 }

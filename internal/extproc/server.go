@@ -2,8 +2,7 @@
 // 바꿔 규칙(policy.Rules)에 묻고, 판정을 Envoy가 읽는 메시지로 돌려준다. layout.IdentityPrefix 밖의 요청(Hydra로 간다)은 보지
 // 않고 넘긴다(Envoy는 policy 서비스에 물은 뒤에 접두사를 뗀다).
 //
-//   - 요청 헤더: 바꾸지 않는다. 클라이언트 주소 헤더(layout.ClientAddressHeaders), X-Turnstile-Token, 설정 변경의 Authorization은
-//     Envoy가 제거한다(internal/config/envoyconfig)
+//   - 요청 헤더: 바꾸지 않는다. 설정 변경의 Authorization은 Envoy가 제거한다(internal/config/envoyconfig)
 //   - 제출 검사: 거절 응답은 Kratos로 전달하지 않고 바로 답한다. 규칙이 본문을 바꾸면 바꾼 본문과 그 길이의 Content-Length로 넘긴다
 //   - 메일 제출: 규칙이 가린 메일 제출이 성공하면 응답을 내보내기 전에 Courier.Start를 부른다. 실패는 로그로만 남기고 응답은
 //     그대로 내보낸다

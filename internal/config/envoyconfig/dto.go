@@ -12,9 +12,6 @@ type Settings struct {
 	AdminListener bool
 	// AdminJWT가 nil이 아니면 공개 리스너에 토큰을 확인하는 관리 경로(tokenAdminRoutes)를 둔다
 	AdminJWT *AdminJWT
-	// ForwardHeaders는 layout.ClientAddressHeaders 중 Kratos로 전달하는 헤더의 소문자 이름이다(parseForwardHeaders).
-	// 나머지는 Kratos로 가는 요청에서 제거한다
-	ForwardHeaders map[string]bool
 }
 
 // AdminJWT는 공개 리스너의 관리 경로가 요구하는 토큰의 조건이다. Authorization: Bearer 토큰의 서명을 JWKSURI의 키로 확인하고
