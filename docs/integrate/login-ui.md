@@ -1,50 +1,142 @@
 # 로그인 화면
 
-로그인 화면은 운영자가 만드는 웹 페이지입니다. Hydra가 인가 요청을 받으면 브라우저를 이 페이지로 보내고, 페이지는 Kratos의 브라우저 플로우로 사용자를 로그인시킵니다.
+로그인, 회원 가입, 이메일 인증, 계정 복구, 설정 변경, 오류, 승인 화면은 운영자가 만들어 제공하는 웹 페이지입니다. auth는 화면을 제공하지 않으며, Kratos와 Hydra가 브라우저를 운영자의 화면 주소로 보냅니다. 저장소의 `examples/screens/`에 그대로 복사해 고칠 수 있는 예시 화면이 있습니다.
 
-## 조건
+## 화면 배치
 
-- 주소를 `KRATOS_LOGIN_UI_URL`에 지정합니다.
-- 출처가 `AUTH_PUBLIC_URL`과 같은 사이트여야 하고, 출처가 다르다면 `CORS_ALLOWED_ORIGINS`에 지정해야 합니다([로그인 화면의 출처](../flow/login.md#로그인-화면의-요청)).
-- 모든 요청에 `Accept: application/json`을 지정하고 쿠키를 포함합니다.
+### 화면을 두는 곳
+
+화면은 정적 파일을 제공할 수 있는 웹 서버나 애플리케이션에 둡니다. 다음 조건을 충족해야 합니다.
+
+| 조건 | 내용 |
+| --- | --- |
+| 주소 | https 주소 |
+| 사이트 | `AUTH_PUBLIC_URL`과 같은 사이트(등록 도메인이 같은 주소). 예를 들어 auth가 `auth.example.com`이면 화면은 `app.example.com` |
+| CORS | 화면의 출처를 `CORS_ALLOWED_ORIGINS`에 지정합니다. 같은 사이트라도 호스트나 포트가 다르면 출처가 다릅니다 |
+
+Kratos의 세션 쿠키는 `Secure`, `HttpOnly`, `SameSite=Lax`이고 auth 호스트에 설정되므로, 사이트가 다른 화면은 쿠키를 주고받을 수 없습니다.
+
+### 화면과 설정
+
+화면마다 주소를 설정 항목에 지정합니다. Kratos와 Hydra는 그 주소 뒤에 쿼리 문자열을 붙여 브라우저를 보냅니다.
+
+| 설정 | 예시 화면 | 브라우저가 오는 경우 | 붙는 쿼리 문자열 |
+| --- | --- | --- | --- |
+| `KRATOS_LOGIN_UI_URL` | `login.html` | Hydra가 인가 요청을 받았을 때 | `login_challenge` |
+| `KRATOS_REGISTRATION_UI_URL` | `registration.html` | 로그인 화면의 회원 가입 링크 | 화면이 정함 |
+| `KRATOS_VERIFICATION_UI_URL` | `verification.html` | 회원 가입 직후, 이메일 인증 전 로그인 | `flow` |
+| `KRATOS_RECOVERY_UI_URL` | `recovery.html` | 로그인 화면의 계정 복구 링크 | 화면이 정함 |
+| `KRATOS_SETTINGS_UI_URL` | `settings.html` | 계정 복구 코드를 제출한 뒤 | `flow` |
+| `KRATOS_ERROR_UI_URL` | `error.html` | Kratos가 플로우를 진행할 수 없을 때 | `id` |
+| `CONSENT_UI_URL` | `consent.html` | 사용자의 승인이 필요한 클라이언트의 인가 요청 | `consent_challenge` |
+
+- 비워 둔 Kratos 화면 주소는 `AUTH_PUBLIC_URL/`이 됩니다. 그 주소에는 화면이 없으므로 브라우저는 404를 받습니다.
+- `CONSENT_UI_URL`을 비워 두면 승인이 필요한 클라이언트의 인가 요청이 거부됩니다([승인 화면](../features/consent.md#승인-화면)).
+- 한 페이지가 여러 화면을 맡아도 됩니다. 그 경우 여러 설정에 같은 주소를 지정하고 페이지가 쿼리 문자열로 구분합니다.
+
+### 예시 화면
+
+`examples/screens/`의 예시는 프레임워크와 빌드 없이 동작하는 HTML, CSS, JavaScript입니다.
+
+| 파일 | 내용 |
+| --- | --- |
+| `config.js` | auth 주소(`AUTH_URL`). 이 값과 각 HTML의 `Content-Security-Policy`에 있는 `connect-src`를 함께 바꿉니다 |
+| `auth.js` | 화면들이 함께 쓰는 요청과 응답 처리, 메시지 문구 |
+| `<화면>.html`, `<화면>.js` | 화면별 페이지 |
+| `style.css` | 모양 |
+
+게스트 로그인은 애플리케이션 서버와 Turnstile이 필요해 예시에 없습니다([게스트 로그인](#게스트-로그인)).
+
+### 로컬에서 실행
+
+예시 화면을 실제 Kratos, Hydra와 함께 실행해 인가 요청부터 토큰 발급까지 확인할 수 있습니다. 저장소 루트에서 실행합니다.
+
+```bash
+docker compose -f examples/screens/try/compose.yaml up -d --wait
+```
+
+| 주소 | 내용 |
+| --- | --- |
+| `http://localhost:8088/` | 예시 화면 |
+| `http://localhost:8080` | auth(`AUTH_PUBLIC_URL`) |
+| `http://localhost:8025` | Kratos가 보낸 메일(인증 코드, 복구 코드) |
+
+클라이언트를 등록하고 인가 요청을 시작합니다.
+
+```bash
+docker compose -f examples/screens/try/compose.yaml exec hydra hydra create client -e http://127.0.0.1:4445 \
+  --name "외부 클라이언트" --grant-type authorization_code,refresh_token --response-type code \
+  --scope openid,offline_access --redirect-uri http://127.0.0.1:4446/callback \
+  --token-endpoint-auth-method client_secret_basic --format json
+
+docker compose -f examples/screens/try/compose.yaml exec hydra hydra perform authorization-code \
+  -e http://localhost:8080 --client-id <client_id> --client-secret <client_secret> \
+  --scope openid,offline_access --no-open
+```
+
+브라우저에서 `http://127.0.0.1:4446/`을 열어 "Authorize application"을 누르면 로그인 화면으로 이동합니다. 회원 가입 링크로 계정을 만들고, 메일의 인증 코드를 입력한 뒤 로그인하면 승인 화면을 거쳐 토큰이 표시됩니다.
+
+```bash
+docker compose -f examples/screens/try/compose.yaml down --volumes
+```
+
+!!! warning "시험용 구성"
+    이 구성은 Hydra를 개발 모드(`--dev`)로 실행하고 Kratos와 Hydra의 데이터를 메모리에 저장합니다. http 주소에서 동작하는 것은 브라우저가 `localhost`를 보안 연결로 취급하기 때문입니다. 운영에는 사용하지 마세요.
+
+## 요청
+
+화면은 Kratos의 브라우저 플로우를 JSON으로 호출합니다. 모든 요청에 `Accept: application/json`을 지정하고 쿠키를 포함합니다.
+
+```js
+{% include "../../examples/screens/auth.js" start="// docs:call:start" end="// docs:call:end" %}
+```
+
+화면이 열리면 주소의 `flow`로 플로우를 읽고, 없으면 새로 만듭니다. 제출할 때는 플로우의 `csrf_token`을 함께 보내며, 응답마다 `csrf_token`이 바뀌므로 다음 제출에는 응답의 값을 사용합니다.
+
+```js
+{% include "../../examples/screens/auth.js" start="// docs:flow:start" end="// docs:flow:end" %}
+```
 
 ## 로그인
 
-페이지는 주소의 `login_challenge`를 읽어 플로우를 만들고, 사용자가 입력한 값을 제출합니다.
+로그인 화면은 주소의 `login_challenge`로 플로우를 만듭니다. `refresh=true`를 함께 지정해 브라우저에 세션 쿠키가 남아 있어도 플로우가 만들어지게 합니다.
 
-```js
-const auth = "https://auth.example.com";
-const challenge = new URLSearchParams(location.search).get("login_challenge");
-
-const flow = await fetch(`${auth}/identity/self-service/login/browser?refresh=true&login_challenge=${encodeURIComponent(challenge)}`, {
-  headers: { Accept: "application/json" },
-  credentials: "include",
-}).then((r) => r.json());
-
-const csrfToken = flow.ui.nodes.find((n) => n.attributes.name === "csrf_token").attributes.value;
-
-const response = await fetch(flow.ui.action, {
-  method: "POST",
-  headers: { Accept: "application/json", "Content-Type": "application/json" },
-  credentials: "include",
-  body: JSON.stringify({ method: "password", identifier: email, password, csrf_token: csrfToken }),
-});
-const body = await response.json();
-
-if (response.status === 422 && body.error?.id === "browser_location_change_required") {
-  location.href = body.redirect_browser_to;
-}
+```
+GET /identity/self-service/login/browser?refresh=true&login_challenge=<값>
+POST <ui.action>  {"method":"password","identifier":"<이메일>","password":"<비밀번호>","csrf_token":"<값>"}
 ```
 
 | 응답 | 의미 | 처리 |
 | --- | --- | --- |
 | 422 `browser_location_change_required` | 로그인 성공 | `redirect_browser_to`로 이동합니다 |
-| 400(플로우 본문) | 입력 값 오류(비밀번호 불일치 등) | 응답의 `ui.messages`와 각 node의 `messages`를 표시합니다. 플로우 id는 그대로이고 `csrf_token`은 바뀌므로, 다시 제출할 때는 응답의 `csrf_token`을 사용합니다 |
-| 403 `session_verified_address_required` | 이메일 인증 전 | 인증 코드 입력 화면으로 이동합니다. Kratos가 인증 코드를 다시 보냅니다 |
+| 400(플로우 본문) | 입력 값 오류(비밀번호 불일치 등) | 응답의 `ui.messages`와 각 node의 `messages`를 표시합니다 |
+| 403 `session_verified_address_required` | 이메일 인증 전 | 응답의 `error.details.continue_with`에서 `action`이 `show_verification_ui`인 항목의 `flow.id`로 인증 화면을 엽니다. Kratos가 인증 코드를 다시 보냅니다 |
+| 410 `self_service_flow_expired` | 플로우 만료 | 플로우를 새로 만들어 다시 제출하게 합니다 |
 | 429 | 요청 제한 초과 | `Retry-After` 헤더의 시간(초)이 지난 뒤 다시 시도하도록 안내합니다 |
 | 400, 403(`error.id`가 있는 본문) | policy 서비스의 거부 | [오류 응답](../reference/responses.md)의 `error.id`에 따라 안내합니다 |
 
-400 `invalid_method`, `undefined_field`, `invalid_field_type`, `invalid_request_body`는 본문의 형식이 맞지 않을 때의 응답입니다. `method`가 없거나, `method`가 정의하지 않은 필드를 보냈거나, 값의 형식이 다른 경우이며 응답의 `reason`에 해당 필드 이름이 들어 있습니다([제출 본문](../reference/submit-bodies.md#거부-조건)). 사용자의 입력으로는 발생하지 않으므로 화면의 요청 코드를 확인하세요.
+```js
+{% include "../../examples/screens/auth.js" start="// docs:settle:start" end="// docs:settle:end" %}
+```
+
+- 이메일 인증 전 로그인에서 연 인증 플로우에 올바른 코드를 제출하면 Kratos가 404로 응답합니다. 인증은 완료된 상태이므로, 화면은 플로우를 다시 읽어 `state`가 `passed_challenge`인지 확인한 뒤 로그인으로 돌아갑니다.
+- 브라우저에 다른 계정의 세션이 남아 있으면 첫 로그인은 422로 응답하지만 Hydra가 브라우저를 새 `login_challenge`와 함께 로그인 화면으로 다시 보냅니다. 한 번 더 로그인하면 새 계정으로 인가 요청이 이어집니다.
+
+400 `invalid_method`, `undefined_field`, `invalid_field_type`, `invalid_request_body`는 본문의 형식이 맞지 않을 때의 응답이며 응답의 `reason`에 해당 필드 이름이 들어 있습니다([제출 본문](../reference/submit-bodies.md#거부-조건)). 사용자의 입력으로는 발생하지 않으므로 화면의 요청 코드를 확인하세요.
+
+## 메시지 표시
+
+Kratos는 입력 오류와 안내를 플로우의 `ui.messages`와 각 node의 `messages`에 담습니다. 문구는 영어이므로, 화면은 메시지의 `id`로 표시할 문구를 정합니다.
+
+```js
+{% include "../../examples/screens/auth.js" start="// docs:messages:start" end="// docs:messages:end" %}
+```
+
+policy 서비스와 승인 서비스의 거부, 요청 제한은 `error.id`와 상태 코드로 구분합니다.
+
+```js
+{% include "../../examples/screens/auth.js" start="// docs:errors:start" end="// docs:errors:end" %}
+```
 
 ## 회원 가입, 이메일 인증, 계정 복구
 
@@ -57,9 +149,25 @@ if (response.status === 422 && body.error?.id === "browser_location_change_requi
 | 계정 복구 | `/identity/self-service/recovery/browser` | `method=code`, `email` 또는 `code`, `csrf_token` |
 | 설정 변경 | `/identity/self-service/settings/browser` | `method=password`, `password`, `csrf_token` |
 
-- 회원 가입 직후에는 로그인되지 않습니다. 인증 코드를 제출한 뒤 로그인 플로우를 다시 진행합니다.
-- 비밀번호 변경은 계정 복구로 만든 세션에서만 허용됩니다. 계정 복구 코드를 제출하면 받은 응답의 `continue_with`에 설정 플로우 id가 들어 있습니다([비밀번호 변경](../flow/login.md#비밀번호-변경)).
-- 회원 가입을 마친 사용자를 인가 요청으로 돌려보내려면, 페이지가 처음 받은 `login_challenge`를 보관해 두었다가 로그인 플로우를 만들 때 사용합니다.
+| 응답 | 의미 | 처리 |
+| --- | --- | --- |
+| 회원 가입 200 | 계정 생성. 로그인되지 않습니다 | `continue_with`에서 `action`이 `show_verification_ui`인 항목을 찾아 그 `flow.id`로 인증 화면을 엽니다. 브라우저 플로우에서는 이 항목이 첫 번째가 아닙니다 |
+| 이메일 인증, 계정 복구 200(`ui.messages`에 오류) | 코드가 틀림 | 메시지를 표시합니다. 상태 코드는 200입니다 |
+| 이메일 인증 200(`state`가 `passed_challenge`) | 인증 완료 | 로그인 화면으로 돌아갑니다 |
+| 계정 복구 200(`continue_with`에 `show_settings_ui`) | 복구 완료 | 그 `flow.id`로 설정 변경 화면을 엽니다 |
+| 회원 가입, 계정 복구의 플로우 생성 400 `session_already_available` | 브라우저에 세션이 있음 | [로그아웃](#로그아웃)한 뒤 다시 만듭니다 |
+| 설정 변경의 플로우 생성 401 `session_inactive` | 세션이 없음 | 계정 복구부터 다시 진행합니다 |
+| 설정 변경 403 `settings_require_email_recovery` | 계정 복구로 만든 세션이 아님 | 계정 복구부터 다시 진행합니다([비밀번호 변경](../flow/login.md#비밀번호-변경)) |
+
+- 회원 가입이나 계정 복구를 마친 사용자를 인가 요청으로 돌려보내려면, 로그인 화면이 처음 받은 `login_challenge`를 다른 화면으로 이동할 때 주소에 함께 넘겼다가 로그인 플로우를 만들 때 사용합니다.
+
+## 승인 화면
+
+승인 화면은 주소의 `consent_challenge`로 승인 요청의 내용을 읽어 보여 주고, 사용자의 결정을 제출합니다([승인 화면](../features/consent.md#승인-화면)).
+
+```js
+{% include "../../examples/screens/consent.js" start="// docs:consent:start" end="// docs:consent:end" %}
+```
 
 ## 게스트 로그인
 

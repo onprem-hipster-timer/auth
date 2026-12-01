@@ -1,6 +1,6 @@
 # 저장소 구조
 
-<!-- structure-reviewed: c29534fc3119 -->
+<!-- structure-reviewed: 69034a709eaa -->
 
 ## 한눈에 보기
 
@@ -73,6 +73,7 @@ flowchart TD
 | `cmd/` | 실행 파일과 생성 명령 |
 | `internal/` | 서비스의 코드 |
 | `tools/` | 저장소를 검사하는 도구 |
+| `examples/` | 운영자가 복사해 쓰는 예시 화면과 로컬 실행 구성 |
 | `deploy/` | 배포 파일(Compose, Kratos와 Hydra 설정, 생성된 Envoy 설정) |
 | `integration/` | 실제 Envoy, Kratos, Hydra로 확인하는 통합 테스트 |
 | `docs/` | 문서. `docs/_generated/`의 표는 코드에서 생성합니다 |
@@ -136,7 +137,7 @@ flowchart TD
 
 ??? abstract "tools/ | 저장소를 검사하는 도구"
 
-    `structcheck`는 [소스 구조](checks.md#소스-구조) 규칙을 `go test`로 확인합니다.
+    `structcheck`는 [소스 구조](checks.md#소스-구조) 규칙을, `screenstest`는 `examples/screens/`의 예시 화면이 보내는 필드와 경로가 저장소의 정의와 맞는지를 `go test`로 확인합니다.
 
     {% include-markdown "../_generated/packages.md" start="<!-- packages:tools:start -->" end="<!-- packages:tools:end -->" %}
 
