@@ -1,6 +1,6 @@
 # 로그인 화면
 
-<img src="../../../assets/screens/login.png" alt="이메일과 비밀번호 입력란, 로그인하기 버튼, 회원 가입과 비밀번호 찾기 링크가 있는 로그인 화면" width="240"> <img src="../../../assets/screens/login-error.png" alt="이메일 또는 비밀번호가 맞지 않습니다라는 안내가 표시된 로그인 화면" width="240">
+<img src="../../../assets/screens/login.png" alt="이메일과 비밀번호 입력란, 로그인하기 버튼, 회원 가입과 비밀번호 찾기 링크가 있는 로그인 화면" class="screen"> <img src="../../../assets/screens/login-error.png" alt="이메일 또는 비밀번호가 맞지 않습니다라는 안내가 표시된 로그인 화면" class="screen">
 
 ## 목적
 
@@ -93,3 +93,17 @@ const response = await fetch(flow.ui.action, {
 | 503 `guest_verification_unavailable` | Turnstile에 연결할 수 없습니다 |
 
 게스트의 이름 변경(설정 플로우의 `method=profile`)에도 `X-Turnstile-Token`이 필요합니다.
+
+## 보안
+
+!!! warning "실패 안내"
+    이메일이 틀린 경우와 비밀번호가 틀린 경우를 구분해 안내하지 않습니다. Kratos는 두 경우에 같은 메시지(4000006)를 보냅니다.
+
+!!! warning "login_challenge"
+    `login_challenge`는 주소에서 읽어 플로우 생성 요청과 다른 화면으로의 링크에만 사용합니다. 화면에 표시하거나 저장하지 않습니다.
+
+??? note "자동 완성"
+    이메일 입력에 `autocomplete="username"`, 비밀번호 입력에 `autocomplete="current-password"`를 지정하면 비밀번호 관리자가 저장된 값을 채웁니다. 비밀번호 붙여넣기를 막지 않습니다.
+
+??? note "로그인 시도 횟수"
+    같은 이메일로 보낸 로그인 제출은 클라이언트 주소와 상관없이 함께 세어 [요청 제한](../../features/rate-limits.md)이 적용됩니다. 제한을 넘으면 그 이메일의 로그인은 횟수가 다시 채워질 때까지 429로 응답합니다.

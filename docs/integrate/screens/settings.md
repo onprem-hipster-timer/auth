@@ -1,6 +1,6 @@
 # 설정 변경 화면
 
-<img src="../../../assets/screens/settings.png" alt="본인 확인을 마쳤다는 안내와 새 비밀번호 입력란이 있는 비밀번호 변경 화면" width="240">
+<img src="../../../assets/screens/settings.png" alt="본인 확인을 마쳤다는 안내와 새 비밀번호 입력란이 있는 비밀번호 변경 화면" class="screen">
 
 ## 목적
 
@@ -54,3 +54,14 @@
 | --- | --- |
 | 변경 완료 뒤 로그인 링크 | [로그인 화면](login.md). `login_challenge`를 넘김 |
 | 세션이 없거나 복구 세션이 아님 | [계정 복구 화면](recovery.md) |
+
+## 보안
+
+!!! warning "비밀번호를 바꿀 수 있는 세션"
+    비밀번호 변경은 계정 복구로 만든 세션에서만 허용됩니다. 화면은 세션의 종류를 직접 판단하지 않고, 403 `settings_require_email_recovery` 응답을 받으면 계정 복구 화면으로 가게 합니다.
+
+!!! warning "변경 뒤의 세션"
+    비밀번호를 바꾸면 변경에 사용한 세션을 제외한 다른 세션이 모두 만료됩니다. 화면은 변경을 마친 뒤 로그인 화면으로 가게 합니다.
+
+??? note "자동 완성"
+    새 비밀번호 입력에 `autocomplete="new-password"`를 지정합니다. 예시 화면은 비밀번호 관리자가 계정을 알 수 있도록 숨긴 이메일 입력(`autocomplete="username"`)을 함께 둡니다.

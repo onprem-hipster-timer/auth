@@ -1,6 +1,0 @@
-/* 사이드바에서 묶음 아래의 항목을 들여 쓰고 왼쪽에 선을 둔다 */
-.md-nav--primary .md-nav__item--section > .md-nav > .md-nav__list {
-  margin-left: 0.2rem;
-  padding-left: 0.6rem;
-  border-left: 1px solid var(--md-default-fg-color--lighter);
-}

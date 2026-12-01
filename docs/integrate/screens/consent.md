@@ -1,6 +1,6 @@
 # 승인 화면
 
-<img src="../../../assets/screens/consent.png" alt="클라이언트 이름과 허용하면 클라이언트가 할 수 있는 일의 목록, 허용하기와 거부하기 버튼이 있는 승인 화면" width="240">
+<img src="../../../assets/screens/consent.png" alt="클라이언트 이름과 허용하면 클라이언트가 할 수 있는 일의 목록, 허용하기와 거부하기 버튼이 있는 승인 화면" class="screen">
 
 ## 목적
 
@@ -62,3 +62,20 @@
 ```js
 {% include "../../../examples/screens/consent.js" start="// docs:consent:start" end="// docs:consent:end" %}
 ```
+
+## 보안
+
+!!! warning "클라이언트 이름"
+    `client_name`은 클라이언트를 등록한 쪽이 정한 문자열입니다. 텍스트로 표시하며, 화면의 다른 문구와 구분되게 보입니다.
+
+!!! warning "요청한 scope"
+    `requested_scope`의 scope를 모두 표시합니다. 설명을 정하지 않은 scope도 숨기지 않고 이름을 그대로 표시합니다.
+
+!!! warning "결정"
+    허용과 거부를 모두 제공하고, 사용자가 버튼을 누르기 전에는 결정을 제출하지 않습니다. 화면을 여는 것만으로 허용되지 않아야 합니다.
+
+??? note "계정 확인"
+    승인 서비스는 요청의 세션이 승인 요청의 사용자와 같은 계정인지 확인하고, 다르면 403 `consent_forbidden`으로 응답합니다. 화면은 계정을 직접 비교하지 않습니다.
+
+??? note "프레임"
+    승인 화면은 버튼 한 번으로 결정이 전달되므로 [프레임 요구 사항](common.md#보안)을 반드시 적용합니다.

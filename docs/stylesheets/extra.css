@@ -1,0 +1,20 @@
+/* 사이드바에서 묶음 아래의 항목을 들여 쓰고 왼쪽에 선을 둔다 */
+.md-nav--primary .md-nav__item--section > .md-nav > .md-nav__list {
+  margin-left: 0.2rem;
+  padding-left: 0.6rem;
+  border-left: 1px solid var(--md-default-fg-color--lighter);
+}
+
+/* 화면 이미지는 내용이 있는 위쪽만 보이게 자른다 */
+.md-typeset img.screen {
+  width: 240px;
+  height: 300px;
+  object-fit: cover;
+  object-position: top;
+  border: 1px solid var(--md-default-fg-color--lighter);
+  border-radius: 0.4rem;
+}
+.md-typeset img.screen--small {
+  width: 170px;
+  height: 212px;
+}

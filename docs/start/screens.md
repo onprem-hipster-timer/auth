@@ -12,6 +12,7 @@
 | 주소 | https 주소 |
 | 사이트 | `AUTH_PUBLIC_URL`과 같은 사이트(등록 도메인이 같은 주소). 예를 들어 auth가 `auth.example.com`이면 화면은 `app.example.com` |
 | 파일 형식 | `.js` 파일을 `text/javascript`로 제공합니다. 화면의 스크립트는 JavaScript 모듈입니다 |
+| 응답 헤더 | 화면의 응답에 `Content-Security-Policy: frame-ancestors 'none'` 또는 `X-Frame-Options: DENY`를 붙입니다([보안](../integrate/screens/common.md#보안)) |
 
 Kratos의 세션 쿠키는 `Secure`, `HttpOnly`, `SameSite=Lax`이고 auth 호스트에 설정되므로, 사이트가 다른 화면은 쿠키를 주고받을 수 없습니다.
 

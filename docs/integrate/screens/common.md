@@ -65,6 +65,42 @@ Kratos의 세션 쿠키는 `Secure`, `HttpOnly`, `SameSite=Lax`이고 auth 호�
 | 이동할 주소 | auth가 응답으로 준 주소(`redirect_browser_to`, `redirect_to`)로만 브라우저를 보냅니다 |
 | `login_challenge` | 로그인 화면이 받은 값을 다른 화면으로 이동할 때 주소에 함께 넘기고, 로그인 화면으로 돌아올 때 다시 사용합니다 |
 
+## 보안
+
+!!! warning "이동할 주소"
+    브라우저는 auth가 응답 본문으로 준 주소(`redirect_browser_to`, `redirect_to`, `logout_url`)로만 보냅니다. 화면의 주소에 붙은 값으로 이동할 곳을 정하지 않으며, `http`, `https` 이외의 주소는 따르지 않습니다.
+
+!!! warning "응답의 값 표시"
+    auth가 준 문자열(메시지의 문구, 오류의 `reason`, 클라이언트 이름, scope)은 텍스트로 표시합니다. HTML로 해석되는 방법(`innerHTML` 등)으로 넣지 않습니다.
+
+!!! warning "비밀번호와 코드"
+    비밀번호, 인증 코드, 복구 코드는 제출 본문에만 넣습니다. 주소, 브라우저 저장소(`localStorage`, `sessionStorage`), 로그, 분석 도구로 보내지 않습니다. 화면 사이에 주소로 넘기는 값은 `flow`와 `login_challenge`뿐입니다.
+
+!!! warning "화면에 넣는 스크립트"
+    화면의 스크립트는 화면과 같은 출처에서만 불러옵니다. 다른 출처의 스크립트(분석, 광고, 위젯)는 입력한 비밀번호를 읽을 수 있으므로 넣지 않습니다. [게스트 로그인](login.md#게스트-로그인)의 Turnstile 위젯처럼 필요한 경우에는 그 출처만 허용합니다.
+
+!!! warning "Content-Security-Policy"
+    화면마다 `Content-Security-Policy`를 지정합니다. 요청할 수 있는 곳(`connect-src`)은 auth의 주소 하나로 제한하고, 인라인 스크립트를 허용하지 않습니다. 예시 화면은 다음 값을 사용합니다.
+
+    ```
+    default-src 'none'; script-src 'self'; style-src 'self'; connect-src <AUTH_PUBLIC_URL>; base-uri 'none'; form-action 'none'
+    ```
+
+!!! warning "프레임"
+    화면이 다른 사이트의 프레임 안에 표시되지 않게 합니다. 웹 서버가 화면의 응답에 `Content-Security-Policy: frame-ancestors 'none'` 또는 `X-Frame-Options: DENY` 헤더를 붙입니다. 이 지시문은 HTML의 `<meta>`로는 적용되지 않습니다.
+
+!!! warning "CORS_ALLOWED_ORIGINS"
+    `CORS_ALLOWED_ORIGINS`에는 화면의 출처만 지정합니다. 지정한 출처의 페이지는 사용자의 세션 쿠키를 포함해 auth에 요청할 수 있습니다.
+
+??? note "세션 쿠키"
+    Kratos의 세션 쿠키는 `HttpOnly`라서 화면의 스크립트가 읽을 수 없습니다. 화면은 쿠키를 다루지 않고 요청에 포함시키기만 합니다. 세션 토큰(`X-Session-Token`)을 받는 API 플로우는 브라우저 화면에서 사용하지 않습니다.
+
+??? note "csrf_token"
+    `csrf_token`은 Kratos가 플로우마다 발급하고 `csrf_token_<해시>` 쿠키와 짝을 맞춰 확인합니다. 값이 맞지 않으면 `security_csrf_violation`으로 거부됩니다. 화면은 값을 저장해 두지 않고 응답에서 매번 읽습니다.
+
+??? note "요청 제한"
+    제출 요청에는 클라이언트 주소별, 식별자별 [요청 제한](../../features/rate-limits.md)이 적용됩니다. 화면에서 따로 횟수를 세지 않으며, 429 응답을 받으면 `Retry-After`만큼 기다리도록 안내합니다.
+
 ## 로그아웃
 
 브라우저의 Kratos 세션을 종료합니다. 회원 가입과 계정 복구는 세션이 남아 있으면 플로우가 만들어지지 않으므로, 두 화면은 로그아웃을 제공해야 합니다.

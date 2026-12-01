@@ -1,6 +1,6 @@
 # 회원 가입 화면
 
-<img src="../../../assets/screens/registration.png" alt="이메일과 비밀번호가 입력된 회원 가입 화면" width="240">
+<img src="../../../assets/screens/registration.png" alt="이메일과 비밀번호가 입력된 회원 가입 화면" class="screen">
 
 ## 목적
 
@@ -54,3 +54,17 @@
 | --- | --- |
 | 가입 완료 | [이메일 인증 화면](verification.md). `flow`와 `login_challenge`를 넘김 |
 | 로그인 링크 | [로그인 화면](login.md) |
+
+## 보안
+
+!!! warning "가입 여부 안내"
+    이미 가입한 이메일로 가입하면 Kratos가 그 사실을 메시지(4000007)로 알립니다. 가입 화면에서는 이메일의 가입 여부가 드러납니다.
+
+!!! warning "비밀번호 조건"
+    비밀번호의 길이와 유출 여부는 Kratos가 확인해 메시지로 알립니다. 화면에서 확인을 통과했더라도 Kratos의 응답을 기준으로 처리합니다.
+
+??? note "자동 완성"
+    비밀번호 입력에 `autocomplete="new-password"`를 지정하면 비밀번호 관리자가 새 비밀번호를 제안하고 저장합니다.
+
+??? note "가입 직후의 상태"
+    가입한 계정은 이메일을 인증하기 전까지 로그인할 수 없습니다. 가입 응답에는 세션이 없습니다.

@@ -1,6 +1,6 @@
 # 오류 화면
 
-<img src="../../../assets/screens/error.png" alt="요청을 처리하지 못했다는 안내와 오류 ID, 영어 오류 설명이 표시된 오류 화면" width="240">
+<img src="../../../assets/screens/error.png" alt="요청을 처리하지 못했다는 안내와 오류 ID, 영어 오류 설명이 표시된 오류 화면" class="screen">
 
 ## 목적
 
@@ -46,3 +46,11 @@ Kratos가 플로우를 진행할 수 없을 때 사용자에게 알리고 처음
 | 조건 | 이동 |
 | --- | --- |
 | 로그인 링크 | [로그인 화면](login.md) |
+
+## 보안
+
+!!! warning "표시하는 내용"
+    오류의 `id`와 `error`의 `code`, `message`, `reason`만 표시합니다. 응답에 `debug`가 있더라도 표시하지 않습니다.
+
+??? note "오류 id"
+    오류 id는 Kratos가 만든 임의의 값이며 주소의 `id`와 같습니다. 같은 값으로 `GET /identity/self-service/errors?id=<값>`을 요청하면 오류 내용을 다시 읽을 수 있습니다.
