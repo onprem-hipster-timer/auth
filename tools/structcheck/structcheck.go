@@ -3,6 +3,8 @@
 //   - 데이터 타입: 메서드를 선언하지 않은 패키지 수준 구조체 타입은 그 패키지의 dto.go에 둔다(checkDataTypes)
 //   - 디렉터리 폭: internal/, 묶음 디렉터리(.go 파일이 없는 디렉터리), 안쪽 internal/ 디렉터리는 바로 아래 디렉터리를
 //     MaxChildDirs개까지 둔다(checkWidth)
+//   - 패키지 크기: 한 디렉터리의 한 패키지는 _test.go와 생성 코드 파일을 뺀 코드를 MaxPackageLines줄까지 둔다. 코드 줄은 revive의
+//     file-length-limit처럼 주석과 빈 줄을 빼고 센다(checkPackageSize)
 //
 // 보는 곳은 모듈 루트의 cmd, internal, integration, tools다. _test.go 파일, 생성 코드 표시(// Code generated ... DO NOT EDIT.)가
 // 있는 파일의 타입 선언, testdata와 이름이 . 이나 _ 로 시작하는 디렉터리는 보지 않는다. 네 디렉터리 중 없는 것이 있거나,
@@ -46,6 +48,7 @@ func Check(fsys fs.FS) ([]Problem, error) {
 	var problems []Problem
 	for _, dir := range s.dirs {
 		problems = append(problems, checkDataTypes(dir)...)
+		problems = append(problems, checkPackageSize(dir)...)
 	}
 	problems = append(problems, checkWidth(s.dirs)...)
 	slices.SortFunc(problems, func(a, b Problem) int { return strings.Compare(a.String(), b.String()) })
@@ -77,7 +80,7 @@ func (s *scan) visitDir(p, name string) error {
 	return nil
 }
 
-// visitFile은 .go 파일 p를 센다. _test.go가 아니면 구문 분석해 디렉터리에 더한다.
+// visitFile은 .go 파일 p를 센다. _test.go가 아니면 구문 분석하고 코드 줄 수를 세어 디렉터리에 더한다.
 func (s *scan) visitFile(p string) error {
 	s.scanned++
 	dir := s.dirs[path.Dir(p)]
@@ -93,7 +96,11 @@ func (s *scan) visitFile(p string) error {
 	if err != nil {
 		return err
 	}
-	dir.files = append(dir.files, &parsedFile{path: p, ast: file})
+	lines, err := codeLines(src, file)
+	if err != nil {
+		return fmt.Errorf("%s: %w", p, err)
+	}
+	dir.files = append(dir.files, &parsedFile{path: p, ast: file, lines: lines})
 	return nil
 }
 

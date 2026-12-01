@@ -20,10 +20,11 @@ type sourceDir struct {
 	hasGo   bool
 }
 
-// parsedFile은 구문 분석한 파일과 그 경로다.
+// parsedFile은 구문 분석한 파일과 그 경로, 코드 줄 수(codeLines)다.
 type parsedFile struct {
-	path string
-	ast  *ast.File
+	path  string
+	ast   *ast.File
+	lines int
 }
 
 // typeDecl은 패키지 수준 타입 선언 하나와 그 선언이 있는 파일이다.
