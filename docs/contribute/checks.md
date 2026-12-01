@@ -66,7 +66,7 @@ internal/policy/: 코드가 750줄로 기준 465.5줄을 넘는다(패키지 26�
 [저장소 구조](structure.md)의 패키지 목록과 사용 표는 생성되지만, 그림과 묶음별 설명, `README.md`의 프로젝트 구조 표는 손으로 고칩니다. 구조가 바뀌었을 때 이 부분을 빠뜨리지 않도록 `docs/contribute/structure.md` 맨 위에 확인 표시가 있습니다.
 
 ```
-<!-- structure-reviewed: b2ec889ddd0d -->
+<!-- structure-reviewed: c29534fc3119 -->
 ```
 
 값은 패키지 경로의 집합과 묶음 사이의 import 관계에서 계산한 지문입니다. 패키지를 추가, 삭제, 이동하거나 다른 묶음의 패키지를 새로 import하면 지문이 달라져 `go test`의 `TestStructureReviewed`가 실패합니다.
