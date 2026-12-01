@@ -5,6 +5,7 @@ package hydra
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -12,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/onprem-hipster-timer/auth/internal/adapter/outbound"
+	"github.com/onprem-hipster-timer/auth/internal/apierror"
 	"github.com/onprem-hipster-timer/auth/internal/ory/hydraapi"
 )
 
@@ -26,12 +28,7 @@ func New(adminURL string, client *http.Client) *Client {
 	return &Client{adminURL: adminURL, client: client}
 }
 
-// StatusError는 Hydra 관리 API가 답한 2xx가 아닌 상태다.
-type StatusError int
-
-func (e StatusError) Error() string { return "Hydra 응답 " + strconv.Itoa(int(e)) }
-
-// ConsentRequest는 challenge의 승인 요청이다. 모르는 필드는 무시한다. Hydra가 2xx가 아닌 상태로 답하면 StatusError이고,
+// ConsentRequest는 challenge의 승인 요청이다. 모르는 필드는 무시한다. Hydra가 2xx로 답하지 않으면 call의 오류이고,
 // 본문을 승인 요청으로 읽을 수 없으면 err다.
 func (c *Client) ConsentRequest(ctx context.Context, challenge string) (*hydraapi.OAuth2ConsentRequest, error) {
 	data, err := c.call(ctx, http.MethodGet, c.consentURL("", challenge), nil)
@@ -46,13 +43,13 @@ func (c *Client) ConsentRequest(ctx context.Context, challenge string) (*hydraap
 }
 
 // AcceptConsentRequest는 challenge의 승인 요청을 body(JSON)로 수락하고 응답의 redirect_to를 반환한다. 응답에 redirect_to가
-// 없으면 빈 값이다. Hydra가 2xx가 아닌 상태로 답하면 StatusError다.
+// 없으면 빈 값이다. Hydra가 2xx로 답하지 않으면 call의 오류다.
 func (c *Client) AcceptConsentRequest(ctx context.Context, challenge string, body any) (string, error) {
 	return c.redirect(ctx, c.consentURL("/accept", challenge), body)
 }
 
 // RejectConsentRequest는 challenge의 승인 요청을 body(JSON)로 거부하고 응답의 redirect_to를 반환한다. 응답에 redirect_to가
-// 없으면 빈 값이다. Hydra가 2xx가 아닌 상태로 답하면 StatusError다.
+// 없으면 빈 값이다. Hydra가 2xx로 답하지 않으면 call의 오류다.
 func (c *Client) RejectConsentRequest(ctx context.Context, challenge string, body any) (string, error) {
 	return c.redirect(ctx, c.consentURL("/reject", challenge), body)
 }
@@ -76,7 +73,8 @@ func (c *Client) consentURL(action, challenge string) string {
 		url.Values{"consent_challenge": {challenge}}.Encode()
 }
 
-// call은 address에 body(nil이 아니면 JSON)를 method로 보내고 2xx 응답 본문을 반환한다. 2xx가 아니면 StatusError다.
+// call은 address에 body(nil이 아니면 JSON)를 method로 보내고 2xx 응답 본문을 반환한다. 5xx가 아닌 그 밖의 상태는 그 상태의
+// apierror.InvalidConsentChallenge, 5xx는 err다.
 func (c *Client) call(ctx context.Context, method, address string, body any) ([]byte, error) {
 	var reader io.Reader
 	if body != nil {
@@ -98,8 +96,11 @@ func (c *Client) call(ctx context.Context, method, address string, body any) ([]
 	if err != nil {
 		return nil, err
 	}
-	if status/100 != 2 {
-		return nil, StatusError(status)
+	switch {
+	case status/100 == 2:
+		return data, nil
+	case status < http.StatusInternalServerError:
+		return nil, apierror.InvalidConsentChallenge(status)
 	}
-	return data, nil
+	return nil, errors.New("Hydra 응답 " + strconv.Itoa(status))
 }

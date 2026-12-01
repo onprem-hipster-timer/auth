@@ -39,9 +39,6 @@ type Service struct {
 	Sessions   SessionFinder
 }
 
-// errUpstream은 Hydra, Kratos 응답을 승인 요청의 문제로 볼 수 없다는 뜻이다. Hydra의 4xx 응답도 이와 함께 있으면 502다.
-var errUpstream = errors.New("승인 요청을 처리할 Hydra, Kratos 응답을 사용할 수 없음")
-
 // rejection은 사용자 승인이 필요한 승인 요청을 거부할 때 Hydra에 보내는 OAuth 2.0 오류다(RFC 6749 4.1.2.1).
 var rejection = map[string]any{
 	"error":             "access_denied",
@@ -149,8 +146,7 @@ func (s *Service) accept(ctx context.Context, req *hydraapi.OAuth2ConsentRequest
 		// 리프레시 토큰 갱신(Refresh)과 같은 조건으로, 토큰을 갱신할 수 없는 identity에는 처음부터 발급하지 않는다
 		return s.reject(ctx, req.Challenge)
 	case err != nil:
-		// identity를 읽지 못한 것은 승인 요청의 문제가 아니다
-		return "", errors.Join(errUpstream, err)
+		return "", err
 	}
 	claims := Claims(identity)
 	return redirect(s.Requests.AcceptConsentRequest(ctx, req.Challenge, map[string]any{
@@ -178,13 +174,13 @@ func (s *Service) reject(ctx context.Context, challenge string) (string, error) 
 	return redirect(s.Requests.RejectConsentRequest(ctx, challenge, rejection))
 }
 
-// redirect는 승인 요청을 수락하거나 거부한 Hydra 응답의 redirect_to다. redirect_to가 없으면 errUpstream이다.
+// redirect는 승인 요청을 수락하거나 거부한 Hydra 응답의 redirect_to다. redirect_to가 없으면 err다.
 func redirect(redirectTo string, err error) (string, error) {
 	if err != nil {
 		return "", err
 	}
 	if redirectTo == "" {
-		return "", errors.Join(errUpstream, errors.New("redirect_to가 없음"))
+		return "", errors.New("redirect_to가 없음")
 	}
 	return redirectTo, nil
 }

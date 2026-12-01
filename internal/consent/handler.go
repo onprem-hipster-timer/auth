@@ -61,7 +61,7 @@ func (h *handler) start(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	challenge := r.URL.Query().Get("consent_challenge")
 	if challenge == "" {
-		writeInvalidChallenge(w, http.StatusBadRequest)
+		writeRefusal(w, apierror.InvalidConsentChallenge(http.StatusBadRequest).Response())
 		return
 	}
 	redirect, err := h.service.Start(ctx, challenge)
@@ -103,7 +103,7 @@ func (h *handler) describe(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	challenge := r.URL.Query().Get("consent_challenge")
 	if challenge == "" {
-		writeInvalidChallenge(w, http.StatusBadRequest)
+		writeRefusal(w, apierror.InvalidConsentChallenge(http.StatusBadRequest).Response())
 		return
 	}
 	description, err := h.service.Describe(ctx, session(r), challenge)
