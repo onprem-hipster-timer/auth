@@ -62,12 +62,12 @@ func TestEnvoyWithPolicyRateLimit(t *testing.T) {
 		require.Equal(t, 200, left.status, "같은 주소를 왼쪽 항목에 둔 응답: %+v", left)
 		env.kratos.take()
 	})
-	t.Run("다른 주소와 다른 메서드는 따로 세고, Hydra로 가는 요청과 세션 조회는 세지 않는다", func(t *testing.T) {
+	t.Run("다른 주소는 따로 세고 같은 주소의 다른 메서드는 함께 세며, Hydra로 가는 요청과 세션 조회는 세지 않는다", func(t *testing.T) {
 		from := http.Header{"X-Forwarded-For": {"203.0.113.50"}}
 		other := send(t, "POST", "/identity/self-service/login/api", http.Header{"X-Forwarded-For": {"203.0.113.51"}}, "")
 		require.Equal(t, 200, other.status, "다른 주소의 응답: %+v", other)
 		put := send(t, "PUT", "/identity/self-service/login/api", from, "")
-		require.Equal(t, 200, put.status, "PUT 응답: %+v", put)
+		require.Equal(t, 429, put.status, "PUT 응답: %+v", put)
 		for range addressLimit + 5 {
 			require.Equal(t, 200, send(t, "POST", "/oauth2/token", from, "").status, "Hydra로 가는 응답")
 			require.Equal(t, 200, send(t, "GET", "/identity/sessions/whoami", from, "").status, "세션 조회 응답")

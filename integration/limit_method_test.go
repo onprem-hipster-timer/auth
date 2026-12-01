@@ -44,7 +44,7 @@ func TestEnvoyWithPolicyRateLimitMethods(t *testing.T) {
 		methods := []string{"HEAD", "OPTIONS", "PROPFIND", "GET", "POST"}
 		passed := -1
 		for i := range addressLimit + 10 {
-			header := http.Header{"X-Client-Ip": {from}, "Content-Type": {"application/json"}}
+			header := http.Header{"X-Forwarded-For": {from}, "Content-Type": {"application/json"}}
 			resp := send(t, methods[i%len(methods)], path, header, loginBody(i))
 			require.NoError(t, resp.err, "%d번째 응답", i+1)
 			if resp.status == 429 {
@@ -55,7 +55,7 @@ func TestEnvoyWithPolicyRateLimitMethods(t *testing.T) {
 		}
 		require.GreaterOrEqual(t, passed, addressLimit, "429 전에 넘긴 요청")
 		require.LessOrEqual(t, passed, addressLimit+5, "429 전에 넘긴 요청")
-		again := send(t, "POST", path, http.Header{"X-Client-Ip": {from}, "Content-Type": {"application/json"}}, loginBody(-1))
+		again := send(t, "POST", path, http.Header{"X-Forwarded-For": {from}, "Content-Type": {"application/json"}}, loginBody(-1))
 		requireRateLimited(t, again)
 		env.kratos.take()
 	})
@@ -63,7 +63,7 @@ func TestEnvoyWithPolicyRateLimitMethods(t *testing.T) {
 		from := "203.0.113.71"
 		passed := -1
 		for i := range addressLimit + 10 {
-			header := http.Header{"X-Client-Ip": {from}, "Content-Type": {"application/json"}}
+			header := http.Header{"X-Forwarded-For": {from}, "Content-Type": {"application/json"}}
 			if sendHTTP2(t, "QUERYX", path, header, loginBody(i)) == 429 {
 				passed = i
 				break
@@ -71,7 +71,7 @@ func TestEnvoyWithPolicyRateLimitMethods(t *testing.T) {
 		}
 		require.GreaterOrEqual(t, passed, addressLimit, "429 전에 넘긴 요청")
 		require.LessOrEqual(t, passed, addressLimit+5, "429 전에 넘긴 요청")
-		again := send(t, "GET", path, http.Header{"X-Client-Ip": {from}}, "")
+		again := send(t, "GET", path, http.Header{"X-Forwarded-For": {from}}, "")
 		requireRateLimited(t, again)
 		env.kratos.take()
 	})
