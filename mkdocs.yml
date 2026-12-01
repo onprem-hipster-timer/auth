@@ -66,7 +66,17 @@ nav:
     - 검사 순서: flow/checks.md
   - 연동:
     - 클라이언트 앱: integrate/client.md
-    - 화면 요구 사항: integrate/login-ui.md
+    - 화면:
+      - 개요: integrate/screens/index.md
+      - 공통 요구 사항: integrate/screens/common.md
+      - 로그인: integrate/screens/login.md
+      - 회원 가입: integrate/screens/registration.md
+      - 이메일 인증: integrate/screens/verification.md
+      - 계정 복구: integrate/screens/recovery.md
+      - 설정 변경: integrate/screens/settings.md
+      - 승인: integrate/screens/consent.md
+      - 오류: integrate/screens/error.md
+      - 메시지와 오류: integrate/screens/messages.md
     - 애플리케이션 서버: integrate/server.md
   - 기능:
     - 앞단 프록시와 CORS: features/proxy.md

@@ -1,0 +1,64 @@
+# 승인 화면
+
+<img src="../../../assets/screens/consent.png" alt="클라이언트 이름과 허용하면 클라이언트가 할 수 있는 일의 목록, 허용하기와 거부하기 버튼이 있는 승인 화면" width="240">
+
+## 목적
+
+클라이언트가 사용자의 계정으로 토큰을 받아도 되는지 사용자에게 묻고, 결정을 승인 서비스에 전달합니다([클라이언트 승인](../../features/consent.md)).
+
+## 진입
+
+| 진입 경로 | 주소에 붙는 값 |
+| --- | --- |
+| 승인 서비스가 승인이 필요한 클라이언트의 인가 요청에서 보냄 | `consent_challenge` |
+
+## 화면 요소
+
+| 요소 | 요구 사항 |
+| --- | --- |
+| 클라이언트 이름 | 응답의 `client_name`. 없으면 `client_id` |
+| 허용하면 클라이언트가 받는 것 | 계정의 이메일 주소와 이름, 그리고 `requested_scope`의 scope별 설명. 설명을 정하지 않은 scope는 이름을 그대로 표시 |
+| 허용 버튼 | `accept: true`로 제출 |
+| 거부 버튼 | `accept: false`로 제출 |
+| 알림 영역 | 오류를 표시 |
+
+## 처리 순서
+
+1. 주소의 `consent_challenge`로 승인 요청의 내용을 읽습니다.
+2. 클라이언트 이름과 허용하면 클라이언트가 받는 것을 표시합니다.
+3. 사용자의 결정을 제출합니다.
+4. 응답의 `redirect_to`로 이동합니다.
+
+## 인터페이스
+
+| 용도 | 요청 |
+| --- | --- |
+| 승인 요청 읽기 | `GET /consent/request?consent_challenge=<값>` |
+| 결정 제출 | `POST /consent` `{"consent_challenge":"<값>","accept":true}` |
+
+## 응답 처리
+
+모든 화면에 공통인 응답은 [공통 요구 사항](common.md#응답-처리)을 따릅니다.
+
+| 응답 | 의미 | 처리 |
+| --- | --- | --- |
+| `GET /consent/request` 200 | 승인 요청의 내용(`client_id`, `client_name`, `requested_scope`, `requested_access_token_audience`) | 표시합니다 |
+| `POST /consent` 200 | 결정이 전달됨 | `redirect_to`로 이동합니다 |
+| 403 `consent_forbidden` | 세션이 없거나 승인 요청의 사용자와 다른 계정 | 클라이언트에서 로그인을 다시 시작하게 합니다 |
+| `invalid_consent_challenge` | 승인 요청이 없거나 만료됨 | 클라이언트에서 로그인을 다시 시작하게 합니다 |
+
+## 화면 전환
+
+| 조건 | 이동 |
+| --- | --- |
+| 허용 또는 거부 | `redirect_to`(Hydra). 클라이언트의 `redirect_uri`로 이어집니다 |
+
+## 세션
+
+두 요청 모두 로그인 화면에서 만든 Kratos 세션 쿠키가 필요합니다. `csrf_token`은 사용하지 않습니다.
+
+클라이언트는 요청한 scope와 관계없이 토큰에서 계정의 이메일 주소와 이름을 받습니다([토큰 클레임](../../features/clients.md#토큰-클레임)).
+
+```js
+{% include "../../../examples/screens/consent.js" start="// docs:consent:start" end="// docs:consent:end" %}
+```

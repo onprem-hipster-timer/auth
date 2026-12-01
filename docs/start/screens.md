@@ -48,7 +48,7 @@ CONSENT_UI_URL=https://app.example.com/auth/consent.html
 CORS_ALLOWED_ORIGINS=https://app.example.com
 ```
 
-`CORS_ALLOWED_ORIGINS`에는 화면 주소에서 경로를 뺀 출처를 입력합니다. 화면과 설정 항목의 대응은 [화면과 설정](../integrate/login-ui.md#화면과-설정)에 있습니다.
+`CORS_ALLOWED_ORIGINS`에는 화면 주소에서 경로를 뺀 출처를 입력합니다. 화면과 설정 항목의 대응은 [화면과 설정](../integrate/screens/index.md#화면과-설정)에 있습니다.
 
 !!! warning "CORS_ALLOWED_ORIGINS"
     화면과 auth는 같은 사이트라도 호스트가 다르면 출처가 다릅니다. 화면의 출처를 `CORS_ALLOWED_ORIGINS`에 지정하지 않으면 화면의 요청이 브라우저에서 차단됩니다.

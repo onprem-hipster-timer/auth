@@ -93,7 +93,7 @@ sequenceDiagram
 
 - 회원 가입 직후에는 로그인되지 않습니다. Kratos가 인증 코드를 메일로 보내고, 그 코드를 제출해야 이메일 인증이 완료됩니다.
 - 인증하지 않은 계정의 비밀번호 로그인은 403(`session_verified_address_required`)으로 거부되며, 이때 Kratos가 인증 코드를 다시 보냅니다.
-- 세션 쿠키가 있는 브라우저에서는 플로우 생성 주소에 `refresh=true`를 지정해야 로그인 플로우가 만들어집니다([기존 세션](../integrate/login-ui.md#기존-세션)).
+- 세션 쿠키가 있는 브라우저에서는 플로우 생성 주소에 `refresh=true`를 지정해야 로그인 플로우가 만들어집니다([기존 세션](../integrate/screens/login.md#기존-세션)).
 
 ### 비밀번호 변경
 
