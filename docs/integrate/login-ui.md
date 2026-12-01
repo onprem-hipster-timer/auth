@@ -55,6 +55,50 @@ Kratos의 세션 쿠키는 `Secure`, `HttpOnly`, `SameSite=Lax`이고 auth 호�
 | :---: | :---: | :---: | :---: |
 | <img src="../../assets/screens/recovery.png" alt="복구 코드를 보냈다는 안내와 복구 코드 입력란이 있는 비밀번호 찾기 화면" width="190"> | <img src="../../assets/screens/settings.png" alt="본인 확인을 마쳤다는 안내와 새 비밀번호 입력란이 있는 비밀번호 변경 화면" width="190"> | <img src="../../assets/screens/consent.png" alt="클라이언트 이름과 허용하면 클라이언트가 할 수 있는 일의 목록, 허용하기와 거부하기 버튼이 있는 승인 화면" width="190"> | <img src="../../assets/screens/error.png" alt="요청을 처리하지 못했다는 안내와 오류 ID, 영어 오류 설명이 표시된 오류 화면" width="190"> |
 
+### 배포
+
+예시 화면을 `https://app.example.com/auth/`에, auth를 `https://auth.example.com`에 둔 경우의 순서입니다.
+
+1. `examples/screens/`의 HTML, JavaScript, CSS 파일을 웹 서버가 제공하는 디렉터리에 복사합니다. `try/` 디렉터리는 복사하지 않습니다.
+
+    ```bash
+    cp examples/screens/*.html examples/screens/*.js examples/screens/*.css /var/www/app/auth/
+    ```
+
+2. `config.js`의 `AUTH_URL`과 일곱 HTML 파일의 `connect-src`를 auth의 주소로 바꿉니다. 주소 끝에 슬래시를 붙이지 않습니다.
+
+    ```bash
+    cd /var/www/app/auth
+    sed -i 's|http://localhost:8080|https://auth.example.com|' config.js *.html
+    ```
+
+3. auth의 `.env`에 화면의 주소와 출처를 지정합니다.
+
+    ```bash
+    KRATOS_LOGIN_UI_URL=https://app.example.com/auth/login.html
+    KRATOS_REGISTRATION_UI_URL=https://app.example.com/auth/registration.html
+    KRATOS_VERIFICATION_UI_URL=https://app.example.com/auth/verification.html
+    KRATOS_RECOVERY_UI_URL=https://app.example.com/auth/recovery.html
+    KRATOS_SETTINGS_UI_URL=https://app.example.com/auth/settings.html
+    KRATOS_ERROR_UI_URL=https://app.example.com/auth/error.html
+    CONSENT_UI_URL=https://app.example.com/auth/consent.html
+    CORS_ALLOWED_ORIGINS=https://app.example.com
+    ```
+
+4. 설정을 적용합니다.
+
+    ```bash
+    docker compose -f "$DEPLOY/compose.yaml" up -d
+    ```
+
+5. 인가 요청이 로그인 화면으로 이어지는지 확인합니다. [등록한 클라이언트](../features/clients.md#클라이언트-등록)의 값으로 요청하면 `Location`이 로그인 화면 주소이고 `login_challenge`가 붙어 있어야 합니다.
+
+    ```bash
+    curl -sI "https://auth.example.com/oauth2/auth?client_id=<client_id>&response_type=code&scope=openid&redirect_uri=<redirect_uri>&state=check-0123456789&code_challenge=<code_challenge>&code_challenge_method=S256" | grep -i '^location'
+    ```
+
+6. 브라우저에서 클라이언트의 로그인을 시작해 로그인 화면에서 로그인한 뒤 `redirect_uri`로 `code`가 돌아오는지 확인합니다.
+
 ### 로컬에서 실행
 
 예시 화면을 실제 Kratos, Hydra와 함께 실행해 인가 요청부터 토큰 발급까지 확인할 수 있습니다. 저장소 루트에서 실행합니다.
