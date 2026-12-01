@@ -18,15 +18,16 @@ Go 모듈, Compose 파일의 이미지, GitHub Actions는 Dependabot이 갱신�
 - Envoy 이미지가 갱신되면 `integration` 작업이 새 이미지로 `envoy --mode validate`와 `test`를 실행합니다.
 - Kratos나 Hydra 이미지가 갱신되면 `integration` 작업의 `test-ory`가 새 이미지로 `deploy/`를 실행해 검증합니다. Kratos를 갱신할 때는 `deploy/kratos/kratos.yml`의 `version`도 이미지 버전에 맞춰 변경하세요. [Kratos, Hydra API 타입](#kratos-hydra-api-타입)도 새 버전의 명세로 다시 생성하세요.
 
-policy 서비스는 Kratos의 다음 동작에 의존합니다. 릴리스 노트에 이와 관련된 변경이 있다면 policy 서비스 코드도 함께 수정해야 합니다.
+policy 서비스와 Envoy 설정은 Kratos의 다음 동작에 의존합니다. 릴리스 노트에 이와 관련된 변경이 있다면 policy 서비스 코드도 함께 수정해야 합니다.
 
 - 셀프서비스 제출 경로([검사 순서](../flow/checks.md)의 경로 표)
 - 제출 본문의 `method` 값과 `method`마다 정의된 필드 이름, 값 형식([제출 본문](../reference/submit-bodies.md)). API 명세에서 생성한 타입을 따르므로 [Kratos, Hydra API 타입](#kratos-hydra-api-타입)을 다시 생성하면 함께 바뀝니다
 - 규칙이 읽는 `method` 값(`password`, `profile`, `oidc`)과 식별자 필드(`identifier`, `password_identifier`, `traits.email`, `traits.handle`, `email`)
 - `/sessions/whoami` 응답의 `identity.id`, `identity.schema_id`, `authentication_methods[].method`(복구 코드로 생성된 세션은 `code_recovery`)
-- 로그인, 회원 가입 응답의 `session.identity.id` 또는 `identity.id`
 - API 플로우 계정 복구 응답의 `continue_with`(`set_ory_session_token`, `show_settings_ui`)
-- `login_challenge`로 시작한 브라우저 플로우 로그인의 422 응답(`browser_location_change_required`, `redirect_browser_to`)과 그 응답의 세션 쿠키
+- 식별자를 저장하고 조회할 때의 정규화(앞뒤 공백 제거, 소문자 변환). 식별자별 요청 제한의 키가 같은 방식으로 정규화합니다
+- 로그인, 회원 가입 성공을 알리는 info 수준 로그 줄과 그 줄의 `identity_id`, `session_id`, `http_request.headers.x-request-id`([로그](../reference/logs.md#로그인과-회원-가입))
+- 세션 기기 주소를 정하는 요청 헤더의 우선순위(`True-Client-IP`가 가장 먼저)
 - `oauth2_provider.url` 설정(Kratos가 Hydra의 로그인 요청을 수락하는 주소)
 
 승인 서비스는 Hydra와 Kratos의 다음 동작에 의존합니다.

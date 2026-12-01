@@ -68,7 +68,7 @@ sequenceDiagram
 6. Hydra가 브라우저를 클라이언트의 `redirect_uri`로 보냅니다. 주소에 `code`가 붙습니다.
 7. 클라이언트가 `code`와 `code_verifier`를 토큰 엔드포인트에 보내 토큰을 받습니다([클라이언트와 토큰](../features/clients.md)).
 
-브라우저 플로우의 제출 요청에는 [검사 순서](checks.md)의 검사가 적용됩니다. 로그인에 성공하면 policy 서비스가 [접근 기록](../reference/logs.md#접근-기록)을 남깁니다.
+브라우저 플로우의 제출 요청에는 [검사 순서](checks.md)의 검사가 적용됩니다. 로그인한 계정과 세션은 Kratos의 로그에 남습니다([로그인과 회원 가입](../reference/logs.md#로그인과-회원-가입)).
 
 ## 로그인 화면의 요청
 
