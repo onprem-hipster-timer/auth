@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src http://localhost:8080; base-uri 'none'; form-action 'none'">
+  <title>비밀번호 변경</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="settings.js"></script>
+</head>
+<body>
+  <main>
+    <h1>비밀번호 변경</h1>
+    <p id="notice" aria-live="polite"></p>
+    <form id="form" hidden>
+      <!-- 비밀번호 관리 도구가 어느 계정의 비밀번호인지 알 수 있게 이메일을 함께 둔다 -->
+      <input id="email" name="email" type="email" autocomplete="username" hidden readonly>
+      <label for="password">새 비밀번호</label>
+      <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" required>
+      <button type="submit">비밀번호 바꾸기</button>
+    </form>
+    <nav>
+      <a id="login" href="login.html">로그인</a>
+      <a id="recovery" href="recovery.html">비밀번호 찾기</a>
+    </nav>
+  </main>
+</body>
+</html>

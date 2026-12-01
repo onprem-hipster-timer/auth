@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src http://localhost:8080; base-uri 'none'; form-action 'none'">
+  <title>비밀번호 찾기</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="recovery.js"></script>
+</head>
+<body>
+  <main>
+    <h1>비밀번호 찾기</h1>
+    <p id="notice" aria-live="polite"></p>
+    <form id="email-form" hidden>
+      <label for="email">이메일</label>
+      <input id="email" name="email" type="email" autocomplete="username" required>
+      <button type="submit">복구 코드 받기</button>
+    </form>
+    <form id="code-form" hidden>
+      <label for="code">복구 코드</label>
+      <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" required>
+      <button type="submit">확인하기</button>
+      <button id="resend" type="button" class="secondary">코드 다시 받기</button>
+    </form>
+    <button id="logout" type="button" hidden>로그아웃하고 계속하기</button>
+    <nav>
+      <a id="login" href="login.html">로그인</a>
+    </nav>
+  </main>
+</body>
+</html>

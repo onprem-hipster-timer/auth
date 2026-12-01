@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src http://localhost:8080; base-uri 'none'; form-action 'none'">
+  <title>로그인</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="login.js"></script>
+</head>
+<body>
+  <main>
+    <h1>로그인</h1>
+    <p id="notice" aria-live="polite"></p>
+    <form id="form" hidden>
+      <label for="email">이메일</label>
+      <input id="email" name="email" type="email" autocomplete="username" required>
+      <label for="password">비밀번호</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+      <button type="submit">로그인하기</button>
+    </form>
+    <!-- 게스트 로그인은 애플리케이션 서버가 만든 계정과 Turnstile 토큰이 필요해 이 예시에 없다.
+         넣는다면 여기에 버튼을 두고, 같은 로그인 플로우에 X-Turnstile-Token 헤더를 붙여 제출한다 -->
+    <nav>
+      <a id="registration" href="registration.html">회원 가입</a>
+      <a id="recovery" href="recovery.html">비밀번호 찾기</a>
+    </nav>
+  </main>
+</body>
+</html>

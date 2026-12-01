@@ -1,0 +1,82 @@
+/* 모든 화면이 함께 쓰는 스타일 */
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.5;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 24rem;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+form,
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+input,
+button {
+  font: inherit;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.375rem;
+}
+
+input {
+  border: 1px solid GrayText;
+}
+
+button {
+  border: none;
+  background: #0b6e63;
+  color: #fff;
+  cursor: pointer;
+}
+
+button.secondary {
+  background: transparent;
+  color: inherit;
+  border: 1px solid GrayText;
+}
+
+label {
+  font-weight: 600;
+  margin-top: 0.5rem;
+}
+
+nav {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+#notice {
+  white-space: pre-line;
+}
+
+#notice.error {
+  color: #b3261e;
+}
+
+.detail {
+  font-family: ui-monospace, monospace;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-color-scheme: dark) {
+  #notice.error {
+    color: #f2b8b5;
+  }
+}
