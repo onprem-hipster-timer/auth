@@ -187,6 +187,10 @@ python3 -m venv "$VENV"
 "$VENV/bin/mkdocs" serve -a 127.0.0.1:8000
 ```
 
+미리 보기 주소는 `http://127.0.0.1:8000/auth/`입니다.
+
+main 브랜치에 푸시하면 `.github/workflows/docs.yml`이 같은 명령으로 빌드한 결과를 <https://onprem-hipster-timer.github.io/auth/>에 배포합니다.
+
 ### 다른 파일의 포함 내용
 
 문서 페이지에는 저장소의 다른 파일에서 가져온 내용이 포함되어 있습니다. 표는 `cmd/docgen`이 생성한 `docs/_generated/`에서, 설정과 명령은 원본 파일의 `docs:<이름>:start`와 `docs:<이름>:end` 주석 사이에서 가져옵니다. 이 주석을 삭제하거나 이름을 변경하면 `mkdocs build --strict`가 실패하므로, 해당 내용을 가져오는 문서 페이지도 함께 수정해야 합니다.

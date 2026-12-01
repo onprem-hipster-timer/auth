@@ -75,3 +75,5 @@ pip-tools로 `requirements-docs.txt`를 다시 생성합니다. 가상 환경은
 "$VENV/bin/pip-compile" --upgrade requirements-docs.in
 "$VENV/bin/mkdocs" build --strict
 ```
+
+Python 버전을 바꾸면 `ci.yml`과 `docs.yml`의 `python-version`을 함께 바꿉니다.
