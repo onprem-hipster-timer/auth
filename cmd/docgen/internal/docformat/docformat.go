@@ -74,7 +74,7 @@ func Collapsed(title string, others []string, language, content string) string {
 const (
 	EnvoyName   = "Envoy"
 	PolicyName  = "policy 서비스"
-	ConsentName = "승인 서비스"
+	ConsentName = "인가 서비스"
 )
 
 // Header는 생성한 파일마다 맨 앞에 두는 머리말이다.
