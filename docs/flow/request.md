@@ -60,8 +60,6 @@ flowchart TB
 
 ## 서비스 사이의 호출
 
-네임스페이스 안에서 서비스끼리 주고받는 호출입니다. Envoy를 거치지 않습니다.
-
 ```mermaid
 flowchart TB
     kratos["<b>Kratos</b>"]
