@@ -1,4 +1,15 @@
 version: 2
+
+# deploy/compose.yaml과 deploy/kubernetes에 함께 적힌 이미지는 한 PR에서 같은 버전으로 올린다(cmd/policy의 TestKubernetesImages가 비교한다)
+multi-ecosystem-groups:
+  images:
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Asia/Seoul"
+    commit-message:
+      prefix: "chore"
 updates:
   # go.mod의 모듈. go 지시어(Go 버전)는 올리지 않는다
   - package-ecosystem: "gomod"
@@ -29,19 +40,23 @@ updates:
     directories:
       - "/deploy"
       - "/integration"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "09:00"
-      timezone: "Asia/Seoul"
-    commit-message:
-      prefix: "chore"
+    patterns: ["*"]
+    multi-ecosystem-group: "images"
     cooldown:
       default-days: 7
-    groups:
-      compose-images:
-        patterns:
-          - "*"
+
+  # deploy/kubernetes와 정리 CronJob(deploy/kubernetes/cleanup)의 이미지(envoy, kratos, hydra). 태그와 digest를 함께 올린다. policy 이미지는 운영자가 deploy/kustomization.yaml의
+  # images로 정한다
+  - package-ecosystem: "docker"
+    directories:
+      - "/deploy/kubernetes"
+      - "/deploy/kubernetes/cleanup"
+    patterns: ["*"]
+    multi-ecosystem-group: "images"
+    ignore:
+      - dependency-name: "policy"
+    cooldown:
+      default-days: 7
 
   - package-ecosystem: "github-actions"
     directory: "/"

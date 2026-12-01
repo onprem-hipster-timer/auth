@@ -103,6 +103,39 @@ jobs:
         run: docker compose -p auth-skel -f integration/compose.features.yaml down --volumes && docker compose -p auth-skel -f integration/compose.yaml down --volumes
       # docs:integration:end
 
+  kubernetes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      # 운영자처럼 deploy/를 복사하고 예시 설정 파일로 렌더링한 뒤, 클러스터 없이 Kubernetes 스키마로 검사하고(스키마는 내려받는다)
+      # 모든 객체에 공통 레이블이 있는지 확인한다
+      # docs:kubernetes:start
+      - name: 렌더링한 Kubernetes 매니페스트가 스키마에 맞다
+        run: |
+          D=$(mktemp -d) && cp -r deploy/. "$D"
+          cp "$D/env.example" "$D/.env" && cp "$D/kratos/kratos.env.example" "$D/kratos/kratos.env" && cp "$D/hydra/hydra.env.example" "$D/hydra/hydra.env"
+          kubectl kustomize "$D" > "$D/rendered.yaml"
+          go run github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0 -strict -summary "$D/rendered.yaml"
+          go test -count=1 -run '^TestRenderedObjects$' ./cmd/policy -args -rendered "$D/rendered.yaml"
+
+      - name: 관리 리스너와 정리 CronJob을 더한 Kubernetes 매니페스트가 스키마에 맞다
+        run: |
+          D=$(mktemp -d) && cp -r deploy/. "$D"
+          cp "$D/env.example" "$D/.env" && cp "$D/kratos/kratos.env.example" "$D/kratos/kratos.env" && cp "$D/hydra/hydra.env.example" "$D/hydra/hydra.env"
+          printf 'components:\n- kubernetes/admin\n- kubernetes/cleanup\n' >> "$D/kustomization.yaml"
+          kubectl kustomize "$D" > "$D/rendered.yaml"
+          go run github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0 -strict -summary "$D/rendered.yaml"
+          go test -count=1 -run '^TestRenderedObjects$' ./cmd/policy -args -rendered "$D/rendered.yaml"
+      # docs:kubernetes:end
+
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 10
