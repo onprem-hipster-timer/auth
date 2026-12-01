@@ -1,6 +1,6 @@
 # 인가 화면
 
-<img src="../../../assets/screens/consent.png" alt="클라이언트 이름과 허용하면 클라이언트가 할 수 있는 일의 목록, 허용하기와 거부하기 버튼이 있는 인가 화면" class="screen">
+<img src="../../../assets/screens/consent.png" alt="클라이언트 이름에 로그인한다는 제목과 클라이언트가 할 수 있는 일의 목록, 계속하기와 취소 버튼이 있는 인가 화면" class="screen">
 
 ## 목적
 

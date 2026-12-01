@@ -10,7 +10,7 @@
 
 | [설정 변경](settings.md) | [인가](consent.md) | [오류](error.md) |
 | :---: | :---: | :---: |
-| <a href="settings/"><img src="../../assets/screens/settings.png" alt="본인 확인을 마쳤다는 안내와 새 비밀번호 입력란이 있는 비밀번호 변경 화면" class="screen screen--small"></a> | <a href="consent/"><img src="../../assets/screens/consent.png" alt="클라이언트 이름과 허용하면 클라이언트가 할 수 있는 일의 목록, 허용하기와 거부하기 버튼이 있는 인가 화면" class="screen screen--small"></a> | <a href="error/"><img src="../../assets/screens/error.png" alt="요청을 처리하지 못했다는 안내와 오류 ID, 영어 오류 설명이 표시된 오류 화면" class="screen screen--small"></a> |
+| <a href="settings/"><img src="../../assets/screens/settings.png" alt="본인 확인을 마쳤다는 안내와 새 비밀번호 입력란이 있는 비밀번호 변경 화면" class="screen screen--small"></a> | <a href="consent/"><img src="../../assets/screens/consent.png" alt="클라이언트 이름에 로그인한다는 제목과 클라이언트가 할 수 있는 일의 목록, 계속하기와 취소 버튼이 있는 인가 화면" class="screen screen--small"></a> | <a href="error/"><img src="../../assets/screens/error.png" alt="요청을 처리하지 못했다는 안내와 오류 ID, 영어 오류 설명이 표시된 오류 화면" class="screen screen--small"></a> |
 
 ## 화면과 설정
 

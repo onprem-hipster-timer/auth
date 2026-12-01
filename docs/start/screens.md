@@ -101,7 +101,7 @@ curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' "$LOGIN"
 | 로그인 | 브라우저가 `redirect_uri`로 이동하고 주소에 `code`가 붙어 있습니다 |
 | 로그인 화면의 비밀번호 찾기 | 복구 코드 메일이 오고, 코드를 입력하면 새 비밀번호를 입력하는 화면이 열립니다 |
 
-인가 화면은 `--skip-consent` 없이 등록한 클라이언트로 확인합니다. 출력의 `client_id`를 `CLIENT_ID`에 넣어 위와 같은 주소를 만들고 브라우저에서 엽니다. 로그인하면 인가 화면이 열리고, 허용하면 주소에 `code`가 붙어 돌아옵니다.
+인가 화면은 `--skip-consent` 없이 등록한 클라이언트로 확인합니다. 출력의 `client_id`를 `CLIENT_ID`에 넣어 위와 같은 주소를 만들고 브라우저에서 엽니다. 로그인하면 인가 화면이 열리고, 계속하기를 누르면 주소에 `code`가 붙어 돌아옵니다.
 
 ```bash
 docker compose -f "$DEPLOY/compose.yaml" exec hydra hydra create client -e http://127.0.0.1:4445 \
