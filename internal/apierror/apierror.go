@@ -34,6 +34,9 @@ func (e Error) Response() Response {
 	}{body{e.ID, e.Status, http.StatusText(e.Status), e.Reason}})}
 }
 
+// Error는 e의 ID다. 서비스는 목록의 Error를 그대로 오류로 반환하고, 핸들러는 오류가 담은 Error의 Response로 답한다.
+func (e Error) Error() string { return e.ID }
+
 // Detail은 {"detail"} 형식의 오류다.
 type Detail struct {
 	Status int

@@ -1,6 +1,7 @@
 package apierror_test
 
 import (
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -129,6 +130,11 @@ func TestFormat(t *testing.T) {
 	t.Run("한국어와 HTML 특수 문자는 이스케이프하지 않고 그대로 적는다", func(t *testing.T) {
 		got := apierror.Error{"x", http.StatusBadRequest, `가·<&>"`}.Response().Body
 		assert.Equal(t, `{"error":{"id":"x","code":400,"status":"Bad Request","reason":"가·<&>\""}}`, got)
+	})
+	t.Run("감싼 오류에서 꺼낸 Error는 감싸기 전과 같은 상태와 본문이다", func(t *testing.T) {
+		var got apierror.Error
+		require.ErrorAs(t, fmt.Errorf("승인 요청: %w", apierror.InvalidConsentChallenge(http.StatusGone)), &got)
+		assert.Equal(t, apierror.InvalidConsentChallenge(http.StatusGone).Response(), got.Response())
 	})
 }
 
