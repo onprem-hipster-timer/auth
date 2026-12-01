@@ -56,16 +56,13 @@ flowchart TD
 | 점선 상자 | 한 패키지만 쓰는 패키지(그 패키지의 `internal/` 아래) |
 | 회색 상자 | 공용 패키지 |
 
-공용 패키지를 사용하는 쪽은 다음과 같습니다.
+공용 패키지를 사용하는 쪽은 다음과 같습니다. 이 표와 아래의 패키지 목록은 `go list`의 결과로 생성합니다.
 
-| 사용하는 쪽 | `apierror` | `ory/` | `adapter/` | `config/` |
-| --- | :---: | :---: | :---: | :---: |
-| `extproc` | | | ● | ● |
-| `policy` | ● | ● | | ● |
-| `consent` | ● | ● | ● | ● |
-| `cmd/policy` | | ● | | ● |
+{% include-markdown "../_generated/packages.md" start="<!-- packages:usage:start -->" end="<!-- packages:usage:end -->" %}
 
-`ory/whoami`는 `adapter/outbound`의 HTTP 클라이언트를 사용합니다.
+공용 패키지 사이의 import는 다음과 같습니다.
+
+{% include-markdown "../_generated/packages.md" start="<!-- packages:shared-imports:start -->" end="<!-- packages:shared-imports:end -->" %}
 
 ## 최상위 디렉터리
 
@@ -73,6 +70,7 @@ flowchart TD
 | --- | --- |
 | `cmd/` | 실행 파일과 생성 명령 |
 | `internal/` | 서비스의 코드 |
+| `tools/` | 저장소를 검사하는 도구 |
 | `deploy/` | 배포 파일(Compose, Kratos와 Hydra 설정, 생성된 Envoy 설정) |
 | `integration/` | 실제 Envoy, Kratos, Hydra로 확인하는 통합 테스트 |
 | `docs/` | 문서. `docs/_generated/`의 표는 코드에서 생성합니다 |
@@ -80,92 +78,65 @@ flowchart TD
 
 ## 디렉터리별 내용
 
-항목을 펼치면 그 안의 패키지와 파일을 볼 수 있습니다.
+항목을 펼치면 그 안의 패키지를 볼 수 있습니다.
 
 ??? abstract "cmd/ | 실행 파일과 생성 명령"
 
-    | 명령 | 하는 일 |
-    | --- | --- |
-    | `policy` | policy 서비스 실행 파일. ext_proc gRPC 서버, 승인 서비스(`consent`), 설정 생성(`config`)을 하위 명령으로 실행합니다 |
-    | `envoyconfig` | 기본 Envoy 설정(`deploy/envoy.json`)을 생성합니다 |
-    | `docgen` | 문서에 들어가는 표(`docs/_generated/`)를 생성합니다 |
-    | `apispec` | Kratos, Hydra OpenAPI 명세를 타입 생성에 쓰는 형태로 변환합니다 |
+    `policy`는 서비스의 실행 파일이며 ext_proc gRPC 서버, 승인 서비스(`consent`), 설정 생성(`config`)을 하위 명령으로 실행합니다. 나머지는 저장소에 두는 파일을 생성하는 명령입니다. `envoyconfig`는 기본 Envoy 설정(`deploy/envoy.json`)을, `docgen`은 문서의 표(`docs/_generated/`)를, `apispec`은 타입 생성에 쓰는 Kratos, Hydra API 명세를 만듭니다.
+
+    {% include-markdown "../_generated/packages.md" start="<!-- packages:cmd:start -->" end="<!-- packages:cmd:end -->" %}
 
 ???+ abstract "internal/ | 서비스의 코드"
 
-    서비스가 하는 일을 맡은 패키지 셋과 공용 패키지 묶음으로 나뉩니다.
+    서비스가 하는 일을 맡은 패키지 셋(`policy`, `consent`, `extproc`)과 공용 패키지 묶음으로 나뉩니다.
 
     ??? note "policy | 요청 검사 규칙"
 
-        Kratos로 가는 요청을 넘길지, 거절할지, 본문을 바꿔 넘길지 정합니다. Envoy와 외부 호출을 알지 못하며, 필요한 것은 인터페이스로 받습니다.
+        Kratos로 가는 요청을 넘길지, 거절할지, 본문을 바꿔 넘길지 정합니다. Envoy와 외부 호출을 알지 못하며, 필요한 것은 인터페이스로 받습니다. 검사 단계의 순서는 `check.go`의 `CheckSteps`에, 단계별 규칙은 `steps_*.go`에 있습니다. 안쪽의 `submission`은 제출 본문을 `method`의 정의대로 읽고 다시 만듭니다.
 
-        | 파일 | 내용 |
-        | --- | --- |
-        | `check.go` | 검사 단계의 순서(`CheckSteps`) |
-        | `steps_*.go` | 단계별 규칙 |
-        | `dto.go` | 요청, 거절 응답 등 주고받는 값 |
-        | `internal/submission/` | 제출 본문을 `method`의 정의대로 읽고 다시 만듭니다. `policy`만 사용합니다 |
+        {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/policy:start -->" end="<!-- packages:internal/policy:end -->" %}
 
     ??? note "consent | 승인 서비스"
 
-        Hydra가 로그인 뒤 브라우저를 보내는 클라이언트 승인 요청을 처리하고, 토큰에 넣을 클레임을 만듭니다.
+        Hydra가 로그인 뒤 브라우저를 보내는 클라이언트 승인 요청을 처리하고, 토큰에 넣을 클레임을 만듭니다. 요청 읽기는 `handler.go`, 판정은 `service.go`, 주고받는 값은 `dto.go`에 있습니다. 안쪽의 두 패키지는 Hydra와 Kratos의 관리 API를 호출합니다.
 
-        | 파일 | 내용 |
-        | --- | --- |
-        | `handler.go` | 경로 연결, 요청 읽기 |
-        | `service.go` | 수락, 거부, 토큰 갱신 허용의 판정 |
-        | `dto.go` | 요청과 응답의 값 |
-        | `claims.go` | 토큰 클레임 |
-        | `internal/hydra/` | Hydra 관리 API의 승인 요청 조회, 수락, 거부 |
-        | `internal/kratosadmin/` | Kratos 관리 API의 identity 조회 |
+        {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/consent:start -->" end="<!-- packages:internal/consent:end -->" %}
 
     ??? note "extproc | Envoy와 주고받는 gRPC 서버"
 
-        Envoy의 ext_proc 메시지를 요청으로 바꿔 `policy`에 묻고, 판정을 Envoy의 응답으로 바꿉니다. 응답 뒤의 메일 제출 훅 호출과 접근 기록도 여기서 실행합니다.
+        Envoy의 ext_proc 메시지를 요청으로 바꿔 `policy`에 묻고, 판정을 Envoy의 응답으로 바꿉니다. `extproctest`는 ext_proc 메시지로 검사 규칙을 확인하는 동작별 테스트입니다.
 
-        | 위치 | 내용 |
-        | --- | --- |
-        | `server.go` | 스트림 처리 |
-        | `env.go` | 환경 변수로 서버 조립 |
-        | `extproctest/` | ext_proc 메시지로 검사 규칙을 확인하는 동작별 테스트 |
+        {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/extproc:start -->" end="<!-- packages:internal/extproc:end -->" %}
 
     ??? note "ory/ | Kratos, Hydra와 주고받는 값"
 
-        | 패키지 | 내용 |
-        | --- | --- |
-        | `kratosapi` | Kratos API 타입. OpenAPI 명세에서 생성합니다 |
-        | `hydraapi` | Hydra API 타입. OpenAPI 명세에서 생성합니다 |
-        | `whoami` | Kratos 공개 API의 세션 조회 |
+        `kratosapi`와 `hydraapi`는 OpenAPI 명세에서 생성한 API 타입이고, `whoami`는 Kratos 공개 API로 세션을 조회합니다.
+
+        {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/ory:start -->" end="<!-- packages:internal/ory:end -->" %}
 
     ??? note "adapter/ | 외부 호출과 기록"
 
-        호출하고 기록하는 일만 합니다. 언제 호출할지, 무엇을 기록할지는 `policy`가 정합니다.
+        외부 서비스를 호출하고 값을 저장하거나 기록하는 일만 합니다. 언제 호출할지, 무엇을 기록할지는 `policy`가 정합니다.
 
-        | 패키지 | 내용 |
-        | --- | --- |
-        | `ratelimit` | 요청 제한 집계 저장소 |
-        | `turnstile` | Turnstile 토큰 확인 |
-        | `mailhook` | 메일 제출 훅 호출 |
-        | `accesslog` | 접근 기록 쓰기 |
-        | `outbound` | 외부 호출에 쓰는 HTTP 클라이언트 |
+        {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/adapter:start -->" end="<!-- packages:internal/adapter:end -->" %}
 
     ??? note "config/ | 설정 값과 설정 파일 생성"
 
-        | 패키지 | 내용 |
-        | --- | --- |
-        | `envvar` | 환경 변수의 이름, 기본값, 설명 |
-        | `layout` | 주소, 포트, 경로, Envoy 제한 값 |
-        | `envoyconfig` | Envoy 설정 생성 |
-        | `kratosconfig` | Kratos 추가 설정 생성 |
-        | `hydraconfig` | Hydra 추가 설정 생성 |
-        | `operatorenv` | 운영자 설정 파일(`kratos.env`, `hydra.env`) 검사 |
+        환경 변수의 이름과 기본값(`envvar`), 주소와 포트 같은 고정 값(`layout`)을 두고, Envoy 설정과 Kratos, Hydra 추가 설정을 생성합니다. `operatorenv`는 운영자 설정 파일(`kratos.env`, `hydra.env`)을 검사합니다.
 
-    ??? note "apierror, structcheck"
+        {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/config:start -->" end="<!-- packages:internal/config:end -->" %}
 
-        | 패키지 | 내용 |
-        | --- | --- |
-        | `apierror` | 거절 응답의 형식과 목록 |
-        | `structcheck` | [소스 구조](checks.md#소스-구조) 규칙을 확인하는 테스트 |
+    ??? note "apierror | 거절 응답의 형식과 목록"
+
+        policy 서비스와 승인 서비스가 반환하는 오류 응답을 한 곳에서 정의합니다.
+
+        {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/apierror:start -->" end="<!-- packages:internal/apierror:end -->" %}
+
+??? abstract "tools/ | 저장소를 검사하는 도구"
+
+    `structcheck`는 [소스 구조](checks.md#소스-구조) 규칙을 `go test`로 확인합니다.
+
+    {% include-markdown "../_generated/packages.md" start="<!-- packages:tools:start -->" end="<!-- packages:tools:end -->" %}
 
 ??? abstract "deploy/ | 배포 파일"
 

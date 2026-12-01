@@ -41,9 +41,9 @@ CI의 `static` 작업입니다. 각 단계의 `run` 명령을 위에서부터 �
 | 규칙 | 확인하는 곳 | 맞추는 방법 |
 | --- | --- | --- |
 | 파일 하나는 코드 200줄까지(주석과 빈 줄 제외) | golangci-lint의 `revive`(`file-length-limit`) | 하는 일이나 주제별로 파일을 나눕니다 |
-| 메서드가 없는 구조체 타입은 그 패키지의 `dto.go`에 선언 | `internal/structcheck`(`go test`) | 타입을 `dto.go`로 옮깁니다 |
+| 메서드가 없는 구조체 타입은 그 패키지의 `dto.go`에 선언 | `tools/structcheck`(`go test`) | 타입을 `dto.go`로 옮깁니다 |
 | `dto.go`는 입출력 패키지(`net`, `os`, `io`, `log`, `context` 등)와 외부 호출 패키지를 import하지 않음 | golangci-lint의 `depguard` | 입출력이 필요한 코드는 다른 파일에 둡니다 |
-| `internal/`, 묶음 디렉터리, 안쪽 `internal/`은 바로 아래 디렉터리를 8개까지 | `internal/structcheck`(`go test`) | 하위 패키지를 묶거나 줄입니다 |
+| `internal/`, 묶음 디렉터리, 안쪽 `internal/`은 바로 아래 디렉터리를 8개까지 | `tools/structcheck`(`go test`) | 하위 패키지를 묶거나 줄입니다 |
 | `//nolint`에는 린터 이름과 까닭을 적음 | golangci-lint의 `nolintlint` | `//nolint:<린터> // 까닭` |
 
 한 패키지만 사용하는 패키지는 그 패키지의 `internal/` 아래에 둡니다(`internal/policy/internal/submission`, `internal/consent/internal/hydra`). 안쪽 `internal/`의 패키지는 그 바깥 패키지와 하위에서만 import할 수 있으며, 컴파일러가 확인합니다.
