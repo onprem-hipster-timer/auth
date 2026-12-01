@@ -1,6 +1,6 @@
 // 회원 가입 화면(KRATOS_REGISTRATION_UI_URL). 가입한 뒤에는 로그인되지 않고 이메일 인증 화면으로 간다.
 // 로그인 화면에서 받은 login_challenge를 주소에 실어 인증을 마친 뒤 인가 요청으로 돌아간다
-import { loadFlow, logout, screen, settle, show, showError, submit } from "./auth.js";
+import { loadFlow, logout, screen, settle, show, showError, showMessages, submit } from "./auth.js";
 
 const challenge = new URLSearchParams(location.search).get("login_challenge");
 const form = document.getElementById("form");
@@ -16,6 +16,7 @@ async function start() {
   if (res.status !== 200) return showError(res);
   flow = res.body;
   form.hidden = false;
+  showMessages(flow);
   form.email.focus();
 }
 

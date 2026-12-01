@@ -1,5 +1,5 @@
 // 로그인 화면(KRATOS_LOGIN_UI_URL). Hydra가 보낸 주소에는 login_challenge가, Kratos가 보낸 주소에는 flow가 붙는다
-import { loadFlow, screen, settle, show, showError, submit } from "./auth.js";
+import { loadFlow, screen, settle, show, showError, showMessages, submit } from "./auth.js";
 
 const challenge = new URLSearchParams(location.search).get("login_challenge");
 const form = document.getElementById("form");
@@ -14,6 +14,7 @@ async function start() {
   if (res.status !== 200) return showError(res);
   flow = res.body;
   form.hidden = false;
+  showMessages(flow);
   form.email.focus();
 }
 

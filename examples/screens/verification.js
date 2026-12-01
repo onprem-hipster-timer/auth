@@ -1,6 +1,6 @@
 // 이메일 인증 화면(KRATOS_VERIFICATION_UI_URL). 가입 직후와 인증하지 않은 계정의 로그인 뒤에는 Kratos가 이미 코드를 보낸
 // 플로우(?flow=)로 오고, 직접 열면 이메일을 받아 코드를 보낸다
-import { getFlow, loadFlow, screen, settle, show, showError, submit } from "./auth.js";
+import { getFlow, loadFlow, screen, settle, show, showError, showMessages, submit } from "./auth.js";
 
 const challenge = new URLSearchParams(location.search).get("login_challenge");
 const emailForm = document.getElementById("email-form");
@@ -26,6 +26,7 @@ async function start() {
   const res = await loadFlow("verification");
   if (res.status !== 200) return showError(res);
   flow = res.body;
+  showMessages(flow);
   render();
 }
 

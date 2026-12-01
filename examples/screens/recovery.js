@@ -1,6 +1,6 @@
 // 계정 복구 화면(KRATOS_RECOVERY_UI_URL). 메일로 받은 코드를 확인하면 Kratos가 복구 세션을 만들고, 비밀번호를 바꿀 설정 플로우를
 // continue_with로 알려 준다. 비밀번호는 이 복구 세션에서만 바꿀 수 있다
-import { loadFlow, logout, screen, settle, show, showError, submit } from "./auth.js";
+import { loadFlow, logout, screen, settle, show, showError, showMessages, submit } from "./auth.js";
 
 const challenge = new URLSearchParams(location.search).get("login_challenge");
 const emailForm = document.getElementById("email-form");
@@ -23,6 +23,7 @@ async function start() {
   logoutButton.hidden = res.body.error?.id !== "session_already_available";
   if (res.status !== 200) return showError(res);
   flow = res.body;
+  showMessages(flow);
   render();
 }
 
