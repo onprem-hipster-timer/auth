@@ -76,6 +76,8 @@ policy 서비스는 `password`와 게스트 세션의 `profile`만 전달합니�
 
 ### 계정 복구
 
+Kratos API 명세의 `code` 필드 중 `recovery_address`, `recovery_select_address`, `recovery_confirm_address`, `screen`은 받지 않으며, 이 필드가 있는 요청은 400 `undefined_field`로 거부합니다. 복구할 주소는 `email`로 제출합니다.
+
 {% include-markdown "../_generated/submit-fields.md" start="<!-- submit-fields:recovery:start -->" end="<!-- submit-fields:recovery:end -->" %}
 
 ## method 활성화 후 확인

@@ -7,7 +7,7 @@
 - 게스트 계정은 [관리 API](admin-api.md)로 생성합니다. 인증된 주소(`verifiable_addresses`)를 함께 지정해야 로그인할 수 있습니다.
 - 게스트의 로그인 요청과 설정 변경 요청에는 Turnstile 토큰이 필요합니다([Turnstile](#turnstile)).
 
-게스트 계정 생성 요청(`POST /identity/admin/identities`)의 본문은 다음과 같습니다. `<게스트 id>`는 50자 이하의 고유한 값이어야 하며(UUID 권장), 대소문자만 다른 값은 같은 것으로 취급됩니다. ASCII가 아닌 문자가 포함된 id로도 계정은 생성되지만 로그인이 400(`invalid_identifier`)으로 거부되므로 ASCII 문자만 사용하세요.
+게스트 계정 생성 요청(`POST /identity/admin/identities`)의 본문은 다음과 같습니다. `<게스트 id>`는 50자 이하의 고유한 값이어야 하며(UUID 권장), 대소문자만 다른 값은 같은 것으로 취급됩니다. id에는 ASCII 문자만 사용할 수 있으며, ASCII가 아닌 문자가 포함된 id의 생성 요청과 수정 요청은 Kratos가 400으로 거부합니다.
 
 ```json
 {

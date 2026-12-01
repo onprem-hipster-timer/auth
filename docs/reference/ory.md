@@ -92,6 +92,15 @@ policy 서비스는 요청 본문의 정해진 필드에서 식별자를 읽습�
 
 `kratos.yml`에서 로그인 방식(`selfservice.methods`)을 새로 활성화해도 policy 서비스 설정은 바꾸지 않습니다. 활성화한 뒤에는 [method 활성화 후 확인](submit-bodies.md#method-활성화-후-확인)을 따르세요.
 
+새로 활성화한 방식에는 다음 제한이 있습니다.
+
+- 설정 변경 요청은 `password`와 게스트 세션의 `profile`만 Kratos로 전달됩니다. TOTP 등록, 패스키 추가처럼 설정 화면에서 다른 `method`로 제출하는 요청은 403(`settings_require_email_recovery`)으로 거부됩니다([검사 순서](../flow/checks.md)).
+- 로그인, 회원 가입, 설정 변경 뒤에 실행되는 훅은 아래 표에서 "config가 정함"으로 표시된 `method`에만 설정됩니다. "config가 정하지 않음"인 `method`에는 훅이 없으므로, 이메일 인증을 마치지 않은 계정의 로그인을 거부하는 훅(`require_verified_address`)도 적용되지 않습니다.
+
+### method별 훅
+
+{% include-markdown "../_generated/hook-points.md" start="<!-- hook-points:start -->" end="<!-- hook-points:end -->" %}
+
 ### 화면 주소
 
 `KRATOS_LOGIN_UI_URL` 등 여섯 항목은 Kratos가 브라우저를 보낼 화면의 주소입니다. `KRATOS_LOGIN_UI_URL`은 Hydra가 인가 요청에서 브라우저를 보내는 로그인 화면의 주소(`urls.login`)로도 사용됩니다([로그인](../flow/login.md#인가-코드-flow)).
