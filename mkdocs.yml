@@ -1,5 +1,8 @@
 site_name: auth
 site_description: Envoy, policy 서비스, Ory Kratos, Ory Hydra로 이루어진 인증 서비스
+site_url: https://onprem-hipster-timer.github.io/auth/
+repo_url: https://github.com/onprem-hipster-timer/auth
+repo_name: onprem-hipster-timer/auth
 
 theme:
   name: material
