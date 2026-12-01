@@ -20,7 +20,7 @@ flowchart TB
     subgraph ns["네트워크 네임스페이스"]
         envoy["<b>Envoy</b><br/>요청 수신과 전달<br/>요청 제한 · 접근 로그"]
         kratos["<b>Kratos</b><br/>계정 · 로그인 · 세션"]
-        consent["<b>인가 서비스</b><br/>인가"]
+        consent["<b>인가 서비스</b><br/>인가 요청 처리 · 토큰 클레임"]
         policy["<b>policy 서비스</b><br/>Kratos 요청 검사"]
         hydra["<b>Hydra</b><br/>OAuth 2.0 · 토큰"]
     end
