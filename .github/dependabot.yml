@@ -45,12 +45,13 @@ updates:
     cooldown:
       default-days: 7
 
-  # deploy/kubernetes와 정리 CronJob(deploy/kubernetes/cleanup)의 이미지(envoy, kratos, hydra). 태그와 digest를 함께 올린다. policy 이미지는 운영자가 deploy/kustomization.yaml의
-  # images로 정한다
+  # deploy/kubernetes와 정리 CronJob(deploy/kubernetes/cleanup)의 이미지(envoy, kratos, hydra)와 examples/screens/serve의 Compose,
+  # Kubernetes 구성의 이미지(nginx). 태그와 digest를 함께 올린다. policy 이미지는 운영자가 deploy/kustomization.yaml의 images로 정한다
   - package-ecosystem: "docker"
     directories:
       - "/deploy/kubernetes"
       - "/deploy/kubernetes/cleanup"
+      - "/examples/screens/serve"
     patterns: ["*"]
     multi-ecosystem-group: "images"
     ignore:

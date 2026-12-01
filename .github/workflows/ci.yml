@@ -134,6 +134,16 @@ jobs:
           kubectl kustomize "$D" > "$D/rendered.yaml"
           go run github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0 -strict -summary "$D/rendered.yaml"
           go test -count=1 -run '^TestRenderedObjects$' ./cmd/policy -args -rendered "$D/rendered.yaml"
+
+      - name: 예시 화면 웹 서버를 더한 Kubernetes 매니페스트가 스키마에 맞다
+        run: |
+          D=$(mktemp -d) && cp -r deploy/. "$D"
+          cp "$D/env.example" "$D/.env" && cp "$D/kratos/kratos.env.example" "$D/kratos/kratos.env" && cp "$D/hydra/hydra.env.example" "$D/hydra/hydra.env"
+          cp -r examples/screens/serve "$D/screens" && mkdir "$D/screens/html" && cp examples/screens/*.html examples/screens/*.js examples/screens/*.css "$D/screens/html/"
+          printf 'components:\n- screens\n' >> "$D/kustomization.yaml"
+          kubectl kustomize "$D" > "$D/rendered.yaml"
+          go run github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0 -strict -summary "$D/rendered.yaml"
+          go test -count=1 -run '^TestRenderedObjects$' ./cmd/policy -args -rendered "$D/rendered.yaml"
       # docs:kubernetes:end
 
   image:
