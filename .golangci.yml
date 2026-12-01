@@ -144,7 +144,7 @@ linters:
               desc: Hydra 호출은 hydra를 쓰는 파일이 한다
             - pkg: github.com/onprem-hipster-timer/auth/internal/consent/internal/kratosadmin
               desc: Kratos 관리 API 호출은 kratosadmin을 쓰는 파일이 한다
-        # 승인 서비스의 판정은 HTTP 요청과 도구를 모른다. 판정이 묻는 것은 internal/consent가 둔 인터페이스로 받는다.
+        # 인가 서비스의 판정은 HTTP 요청과 도구를 모른다. 판정이 묻는 것은 internal/consent가 둔 인터페이스로 받는다.
         consent-service:
           files:
             - "**/internal/consent/service.go"
@@ -152,7 +152,7 @@ linters:
             - "**/internal/consent/dto.go"
           deny:
             - pkg: github.com/onprem-hipster-timer/auth/internal/consent/internal/hydra$
-              desc: 승인 요청은 consent.Requests로 읽고 수락·거부한다
+              desc: 인가 요청은 consent.Requests로 읽고 수락·거부한다
             - pkg: github.com/onprem-hipster-timer/auth/internal/consent/internal/kratosadmin
               desc: identity는 consent.IdentityReader로 읽는다
             - pkg: github.com/onprem-hipster-timer/auth/internal/ory/whoami
@@ -213,7 +213,7 @@ linters:
         linters:
           - staticcheck
         text: "ST1005"
-      # 승인 서비스는 Hydra가 반환한 redirect_to와 운영자가 설정한 CONSENT_UI_URL로만 이동시킨다.
+      # 인가 서비스는 Hydra가 반환한 redirect_to와 운영자가 설정한 CONSENT_UI_URL로만 이동시킨다.
       - path: ^internal/consent/handler\.go$
         linters:
           - gosec

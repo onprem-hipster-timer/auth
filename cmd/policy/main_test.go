@@ -47,7 +47,7 @@ func TestWriteConfig(t *testing.T) {
 		entries, _ := os.ReadDir(dir)
 		require.Len(t, entries, 3)
 	})
-	t.Run("hydra.json은 승인 서비스가 토큰에 넣는 클레임 이름(consent.ClaimNames)을 같은 순서로 최상위에 허용한다", func(t *testing.T) {
+	t.Run("hydra.json은 인가 서비스가 토큰에 넣는 클레임 이름(consent.ClaimNames)을 같은 순서로 최상위에 허용한다", func(t *testing.T) {
 		clearConfigEnv(t)
 		dir := t.TempDir()
 		require.NoError(t, writeConfig(dir))

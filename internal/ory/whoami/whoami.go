@@ -1,4 +1,4 @@
-// Package whoami는 Kratos 공개 API의 /sessions/whoami로 세션 토큰이나 쿠키의 세션을 찾는다. policy 서비스와 승인 서비스가 쓴다.
+// Package whoami는 Kratos 공개 API의 /sessions/whoami로 세션 토큰이나 쿠키의 세션을 찾는다. policy 서비스와 인가 서비스가 쓴다.
 package whoami
 
 import (

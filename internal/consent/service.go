@@ -10,7 +10,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/ory/kratosapi"
 )
 
-// Requests는 Hydra 관리 API의 승인 요청을 읽고 수락하거나 거부한다(internal/consent/internal/hydra). 수락과 거부는 body를 JSON으로 보내고
+// Requests는 Hydra 관리 API의 인가 요청을 읽고 수락하거나 거부한다(internal/consent/internal/hydra). 수락과 거부는 body를 JSON으로 보내고
 // Hydra가 반환한 redirect_to(없으면 빈 값)를 반환한다.
 type Requests interface {
 	ConsentRequest(ctx context.Context, challenge string) (*hydraapi.OAuth2ConsentRequest, error)
@@ -30,16 +30,16 @@ type SessionFinder interface {
 	IdentityID(ctx context.Context, token, cookie string) (string, error)
 }
 
-// Service는 승인 요청과 리프레시 토큰 갱신을 판정한다.
+// Service는 인가 요청과 리프레시 토큰 갱신을 판정한다.
 type Service struct {
-	// UIURL은 사용자 승인이 필요한 승인 요청에서 브라우저를 보낼 화면 주소다. 비어 있으면 그런 승인 요청은 거부한다
+	// UIURL은 인가 화면이 필요한 인가 요청에서 브라우저를 보낼 화면 주소다. 비어 있으면 그런 인가 요청은 거부한다
 	UIURL      string
 	Requests   Requests
 	Identities IdentityReader
 	Sessions   SessionFinder
 }
 
-// rejection은 사용자 승인이 필요한 승인 요청을 거부할 때 Hydra에 보내는 OAuth 2.0 오류다(RFC 6749 4.1.2.1).
+// rejection은 인가 화면이 필요한 인가 요청을 거부할 때 Hydra에 보내는 OAuth 2.0 오류다(RFC 6749 4.1.2.1).
 var rejection = map[string]any{
 	"error":             "access_denied",
 	"error_description": "The resource owner or authorization server denied the request.",
@@ -54,7 +54,7 @@ func value[T any](p *T) T {
 	return *p
 }
 
-// Start는 challenge의 승인 요청을 처음 받았을 때 브라우저를 보낼 주소다. Hydra가 skip으로 답하거나 클라이언트의 skip_consent가
+// Start는 challenge의 인가 요청을 처음 받았을 때 브라우저를 보낼 주소다. Hydra가 skip으로 답하거나 클라이언트의 skip_consent가
 // true이면 수락하고(accept), 그 밖에는 UIURL이 있으면 consent_challenge를 붙인 UIURL, 없으면 거부한(reject) redirect_to다.
 func (s *Service) Start(ctx context.Context, challenge string) (string, error) {
 	req, err := s.Requests.ConsentRequest(ctx, challenge)
@@ -71,8 +71,8 @@ func (s *Service) Start(ctx context.Context, challenge string) (string, error) {
 	}
 }
 
-// Decide는 session의 사용자가 challenge의 승인 요청을 accept이면 수락하고(accept) 아니면 거부한 redirect_to다. session이
-// 승인 요청의 subject가 아니면 apierror.ConsentForbidden이다(authorized).
+// Decide는 session의 사용자가 challenge의 인가 요청을 accept이면 수락하고(accept) 아니면 거부한 redirect_to다. session이
+// 인가 요청의 subject가 아니면 apierror.ConsentForbidden이다(authorized).
 func (s *Service) Decide(ctx context.Context, session Session, challenge string, accept bool) (string, error) {
 	req, err := s.authorized(ctx, session, challenge)
 	if err != nil {
@@ -84,7 +84,7 @@ func (s *Service) Decide(ctx context.Context, session Session, challenge string,
 	return s.reject(ctx, challenge)
 }
 
-// Describe는 승인 화면이 보여 줄 challenge의 승인 요청 값이다. session이 승인 요청의 subject가 아니면
+// Describe는 인가 화면이 보여 줄 challenge의 인가 요청 값이다. session이 인가 요청의 subject가 아니면
 // apierror.ConsentForbidden이다(authorized).
 func (s *Service) Describe(ctx context.Context, session Session, challenge string) (Description, error) {
 	req, err := s.authorized(ctx, session, challenge)
@@ -115,7 +115,7 @@ func (s *Service) Refresh(ctx context.Context, subject string) (map[string]any, 
 	return Claims(identity), nil
 }
 
-// authorized는 challenge의 승인 요청이다. session으로 찾은 세션의 identity가 승인 요청의 subject가
+// authorized는 challenge의 인가 요청이다. session으로 찾은 세션의 identity가 인가 요청의 subject가
 // 아니면(세션이 없는 경우 포함) apierror.ConsentForbidden이다.
 func (s *Service) authorized(
 	ctx context.Context, session Session, challenge string,
@@ -169,12 +169,12 @@ func (s *Service) identity(ctx context.Context, id string) (identity *kratosapi.
 	return identity, true, nil
 }
 
-// reject는 challenge의 승인 요청을 access_denied로 거부하고 redirect_to를 반환한다.
+// reject는 challenge의 인가 요청을 access_denied로 거부하고 redirect_to를 반환한다.
 func (s *Service) reject(ctx context.Context, challenge string) (string, error) {
 	return redirect(s.Requests.RejectConsentRequest(ctx, challenge, rejection))
 }
 
-// redirect는 승인 요청을 수락하거나 거부한 Hydra 응답의 redirect_to다. redirect_to가 없으면 err다.
+// redirect는 인가 요청을 수락하거나 거부한 Hydra 응답의 redirect_to다. redirect_to가 없으면 err다.
 func redirect(redirectTo string, err error) (string, error) {
 	if err != nil {
 		return "", err

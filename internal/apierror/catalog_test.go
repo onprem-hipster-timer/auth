@@ -133,7 +133,7 @@ func TestFormat(t *testing.T) {
 	})
 	t.Run("감싼 오류에서 꺼낸 Error는 감싸기 전과 같은 상태와 본문이다", func(t *testing.T) {
 		var got apierror.Error
-		require.ErrorAs(t, fmt.Errorf("승인 요청: %w", apierror.InvalidConsentChallenge(http.StatusGone)), &got)
+		require.ErrorAs(t, fmt.Errorf("인가 요청: %w", apierror.InvalidConsentChallenge(http.StatusGone)), &got)
 		assert.Equal(t, apierror.InvalidConsentChallenge(http.StatusGone).Response(), got.Response())
 	})
 }

@@ -27,7 +27,7 @@ func browserIdentityID(t *testing.T, b *browser) string {
 	return session.Identity.ID
 }
 
-// consentChallenge는 b로 Hydra 주소 address에 요청하고, 승인 화면으로 이동하는 Location의 consent_challenge를 반환한다.
+// consentChallenge는 b로 Hydra 주소 address에 요청하고, 인가 화면으로 이동하는 Location의 consent_challenge를 반환한다.
 func consentChallenge(t *testing.T, b *browser, address string) string {
 	t.Helper()
 	resp := b.do(t, "GET", address, nil, "")
@@ -73,13 +73,13 @@ func TestEnvoyWithHydraBrowserLogin(t *testing.T) {
 		require.NotEmpty(t, browserIdentityID(t, b), "브라우저 세션의 identity")
 	})
 
-	t.Run("Hydra 주소로 이동하면 승인 화면 주소로 다시 이동하고, 승인 요청의 subject는 로그인한 identity다", func(t *testing.T) {
+	t.Run("Hydra 주소로 이동하면 인가 화면 주소로 다시 이동하고, 인가 요청의 subject는 로그인한 identity다", func(t *testing.T) {
 		request := hydraRequest(t, "consent", consentChallenge(t, b, next))
 		scope, _ := request["requested_scope"].([]any)
 		audience, _ := request["requested_access_token_audience"].([]any)
-		require.Equal(t, browserIdentityID(t, b), request["subject"], "승인 요청: %v", request)
-		require.Contains(t, scope, "offline_access", "승인 요청: %v", request)
-		require.Contains(t, audience, "app-api", "승인 요청: %v", request)
+		require.Equal(t, browserIdentityID(t, b), request["subject"], "인가 요청: %v", request)
+		require.Contains(t, scope, "offline_access", "인가 요청: %v", request)
+		require.Contains(t, audience, "app-api", "인가 요청: %v", request)
 	})
 }
 
@@ -103,7 +103,7 @@ func TestEnvoyWithHydraBrowserGuestLogin(t *testing.T) {
 		require.Equal(t, 0, sessionCount(t, guestID), "세션 수")
 	})
 
-	t.Run("통과하는 X-Turnstile-Token을 붙인 게스트 브라우저 로그인은 Hydra로 돌아가고, 승인 요청의 subject는 게스트 identity다", func(t *testing.T) {
+	t.Run("통과하는 X-Turnstile-Token을 붙인 게스트 브라우저 로그인은 Hydra로 돌아가고, 인가 요청의 subject는 게스트 identity다", func(t *testing.T) {
 		b := newBrowser(t)
 		_, challenge := a.loginChallenge(t, b)
 		resp := browserLogin(t, b, challenge, handle, http.Header{"X-Turnstile-Token": {"accept-browser"}})
@@ -111,7 +111,7 @@ func TestEnvoyWithHydraBrowserGuestLogin(t *testing.T) {
 		require.Len(t, tokens, 1, "siteverify")
 		require.Equal(t, "accept-browser", tokens[0], "siteverify")
 		request := hydraRequest(t, "consent", consentChallenge(t, b, locationChange(t, resp)))
-		require.Equal(t, guestID, request["subject"], "승인 요청: %v", request)
+		require.Equal(t, guestID, request["subject"], "인가 요청: %v", request)
 	})
 }
 

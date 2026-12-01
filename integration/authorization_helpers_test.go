@@ -101,7 +101,7 @@ func browserLogin(t *testing.T, b *browser, challenge, identifier string, header
 	return flow.submitJSON(t, b, header, map[string]any{"method": "password", "identifier": identifier, "password": password})
 }
 
-// hydraRequest는 Hydra 관리 API의 로그인·승인 요청(kind는 login 또는 consent)을 읽는다.
+// hydraRequest는 Hydra 관리 API의 로그인·인가 요청(kind는 login 또는 consent)을 읽는다.
 func hydraRequest(t *testing.T, kind, challenge string) map[string]any {
 	t.Helper()
 	var request map[string]any

@@ -18,19 +18,19 @@ type refusal struct {
 	body        string
 }
 
-// refusals는 승인 서비스가 답하는 오류마다 그 오류를 받는 요청이다.
+// refusals는 인가 서비스가 답하는 오류마다 그 오류를 받는 요청이다.
 var refusals = []refusal{
-	{"InvalidRequestBody", "JSON이 아닌 승인 결정", func(t *testing.T) result {
+	{"InvalidRequestBody", "JSON이 아닌 인가 결정", func(t *testing.T) result {
 		return request(t, "POST", newTestService(t, &fakeOry{}, "")+"/consent", jsonHeader(), `consent_challenge=c1`)
 	}, 400, invalidBodyJSON},
-	{"Unavailable", "Hydra가 500으로 답할 때의 승인 요청", func(t *testing.T) result {
+	{"Unavailable", "Hydra가 500으로 답할 때의 인가 요청", func(t *testing.T) result {
 		return request(t, "GET", newTestService(t, &fakeOry{status: 500}, "")+"/consent?consent_challenge=c1", nil, "")
 	}, 502, unavailableJSON},
-	{"ConsentForbidden", "세션 없는 승인 결정", func(t *testing.T) result {
+	{"ConsentForbidden", "세션 없는 인가 결정", func(t *testing.T) result {
 		f := &fakeOry{requests: map[string]string{"c1": consentRequestJSON(false, false)}}
 		return request(t, "POST", newTestService(t, f, "")+"/consent", jsonHeader(), `{"consent_challenge":"c1","accept":true}`)
 	}, 403, forbiddenJSON},
-	{"InvalidConsentChallenge", "consent_challenge가 없는 승인 요청", func(t *testing.T) result {
+	{"InvalidConsentChallenge", "consent_challenge가 없는 인가 요청", func(t *testing.T) result {
 		return request(t, "GET", newTestService(t, &fakeOry{}, "")+"/consent", nil, "")
 	}, 400, `{"error":{"id":"invalid_consent_challenge","code":400,"status":"Bad Request","reason":"인가 요청을 찾을 수 없습니다."}}`},
 	{"IdentityNotFound", "identity가 없는 subject의 리프레시 토큰 갱신", func(t *testing.T) result {
@@ -54,7 +54,7 @@ func TestRefusals(t *testing.T) {
 			require.Equal(t, r.body, resp.body)
 		})
 	}
-	t.Run("승인 서비스가 답하는 apierror 목록의 오류마다 그 오류를 받는 요청이 있다", func(t *testing.T) {
+	t.Run("인가 서비스가 답하는 apierror 목록의 오류마다 그 오류를 받는 요청이 있다", func(t *testing.T) {
 		var entries []string
 		for _, r := range refusals {
 			entries = append(entries, r.entry)

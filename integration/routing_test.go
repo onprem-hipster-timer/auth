@@ -110,7 +110,7 @@ func TestEnvoyWithPolicyConsentRoutes(t *testing.T) {
 		{"/Consent", false},
 		{"/x?next=/consent", false},
 	} {
-		name := map[bool]string{true: "승인 서비스에만", false: "Hydra에만"}[r.toConsent]
+		name := map[bool]string{true: "인가 서비스에만", false: "Hydra에만"}[r.toConsent]
 		t.Run(r.path+" GET은 "+name+" 경로 그대로 닿는다", func(t *testing.T) {
 			do(t, "GET", r.path, "", "")
 			atHydra, atConsent, atKratos := env.hydra.take(), env.consent.take(), env.kratos.take()
@@ -118,9 +118,9 @@ func TestEnvoyWithPolicyConsentRoutes(t *testing.T) {
 			if r.toConsent {
 				reached, missed = atConsent, atHydra
 			}
-			require.Len(t, reached, 1, "Hydra가 받은 요청: %+v, 승인 서비스가 받은 요청: %+v", atHydra, atConsent)
-			require.Equal(t, strings.Replace(r.path, "/a/..", "", 1), reached[0].uri, "Hydra가 받은 요청: %+v, 승인 서비스가 받은 요청: %+v", atHydra, atConsent)
-			require.Empty(t, missed, "Hydra가 받은 요청: %+v, 승인 서비스가 받은 요청: %+v", atHydra, atConsent)
+			require.Len(t, reached, 1, "Hydra가 받은 요청: %+v, 인가 서비스가 받은 요청: %+v", atHydra, atConsent)
+			require.Equal(t, strings.Replace(r.path, "/a/..", "", 1), reached[0].uri, "Hydra가 받은 요청: %+v, 인가 서비스가 받은 요청: %+v", atHydra, atConsent)
+			require.Empty(t, missed, "Hydra가 받은 요청: %+v, 인가 서비스가 받은 요청: %+v", atHydra, atConsent)
 			require.Empty(t, atKratos, "Kratos가 받은 요청")
 		})
 	}

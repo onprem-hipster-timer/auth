@@ -104,7 +104,7 @@ func TestEnvoyWithHydraAccessTokenClaims(t *testing.T) {
 	waitForEnvoy(t, "/health/ready")
 	_, keys := discovery(t)
 
-	t.Run("승인 요청 수락의 session.access_token 중 허용한 이름은 액세스 토큰의 최상위 클레임이 되고 나머지는 되지 않는다", func(t *testing.T) {
+	t.Run("인가 요청 수락의 session.access_token 중 허용한 이름은 액세스 토큰의 최상위 클레임이 되고 나머지는 되지 않는다", func(t *testing.T) {
 		given := map[string]any{"schema_id": "member", "email": "member@example.com", "email_verified": true, "name": "회원", "plan": "basic"}
 		var claims map[string]any
 		require.NoError(t, verifyRS256(authorizationCodeToken(t, "identity-1", given), keys, &claims))

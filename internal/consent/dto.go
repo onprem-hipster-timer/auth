@@ -1,11 +1,11 @@
 package consent
 
-// Session은 승인 요청을 처리할 세션을 찾는 요청의 X-Session-Token과 Cookie 헤더 값이다.
+// Session은 인가 요청을 처리할 세션을 찾는 요청의 X-Session-Token과 Cookie 헤더 값이다.
 type Session struct {
 	Token, Cookie string
 }
 
-// Description은 승인 화면이 보여 줄 승인 요청 값이고 GET ConsentPath/request의 응답 본문이다.
+// Description은 인가 화면이 보여 줄 인가 요청 값이고 GET ConsentPath/request의 응답 본문이다.
 type Description struct {
 	ClientID          string   `json:"client_id"`
 	ClientName        string   `json:"client_name"`

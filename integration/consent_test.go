@@ -22,7 +22,7 @@ func TestEnvoyWithHydraConsentSkip(t *testing.T) {
 	a := newAuthorization(t, true)
 
 	email, memberID := newNamedMember(t, "회원")
-	t.Run("skip_consent 클라이언트의 회원 로그인은 승인 화면 없이 코드를 받고, 액세스 토큰과 ID 토큰에 회원 클레임이, 리프레시 토큰이 담긴다", func(t *testing.T) {
+	t.Run("skip_consent 클라이언트의 회원 로그인은 인가 화면 없이 코드를 받고, 액세스 토큰과 ID 토큰에 회원 클레임이, 리프레시 토큰이 담긴다", func(t *testing.T) {
 		b := newBrowser(t)
 		got := a.exchange(t, callback(t, b, redirected(t, b, a.consentLocation(t, b, email, nil))).Get("code"))
 		want := map[string]any{"schema_id": "default", "email": email, "email_verified": true, "name": "회원"}
@@ -46,7 +46,7 @@ func TestEnvoyWithHydraConsentSkip(t *testing.T) {
 	})
 }
 
-// consentAPI는 b(nil이면 쿠키 없이)로 승인 서비스의 path에 요청한다.
+// consentAPI는 b(nil이면 쿠키 없이)로 인가 서비스의 path에 요청한다.
 func consentAPI(t *testing.T, b *browser, method, path, body string) reply {
 	t.Helper()
 	header := http.Header{"Content-Type": {"application/json"}, "Accept": {"application/json"}}
@@ -79,14 +79,14 @@ func TestEnvoyWithHydraConsentScreen(t *testing.T) {
 	require.Equal(t, 200, login.status, "다른 회원 로그인 응답: %s", login.body)
 
 	var challenge string
-	t.Run("승인이 필요한 클라이언트의 승인 주소는 CONSENT_UI_URL에 consent_challenge를 붙인 주소로 이동한다", func(t *testing.T) {
+	t.Run("인가 화면이 필요한 클라이언트의 인가 서비스 주소는 CONSENT_UI_URL에 consent_challenge를 붙인 주소로 이동한다", func(t *testing.T) {
 		location := redirected(t, b, a.consentLocation(t, b, email, nil))
 		challenge = challengeOf(t, location)
 		require.Equal(t, screen+"?consent_challenge="+url.QueryEscape(challenge), location, "Location")
 	})
 
 	request := layout.ConsentPath + "/request?" + url.Values{"consent_challenge": {challenge}}.Encode()
-	t.Run("승인 요청 조회는 로그인한 회원의 세션에는 클라이언트와 요청한 scope, audience를 반환하고 다른 회원의 세션이나 세션 없는 요청에는 403이다", func(t *testing.T) {
+	t.Run("인가 요청 조회는 로그인한 회원의 세션에는 클라이언트와 요청한 scope, audience를 반환하고 다른 회원의 세션이나 세션 없는 요청에는 403이다", func(t *testing.T) {
 		mine, others, none := consentAPI(t, b, "GET", request, ""), consentAPI(t, other, "GET", request, ""), consentAPI(t, nil, "GET", request, "")
 		want := `{"client_id":"` + a.clientID + `","client_name":"","requested_access_token_audience":["app-api"],"requested_scope":["openid","offline_access"]}`
 		require.Equal(t, 200, mine.status, "본인 %s, 다른 회원 %d %s, 세션 없음 %d %s", mine.body, others.status, others.body, none.status, none.body)
@@ -116,7 +116,7 @@ func TestEnvoyWithHydraConsentScreen(t *testing.T) {
 		get := consentAPI(t, b, "GET", layout.ConsentPath+"/request?consent_challenge=unknown", "")
 		post := consentAPI(t, b, "POST", layout.ConsentPath, `{"consent_challenge":"unknown","accept":true}`)
 		page := send(t, "GET", layout.ConsentPath+"?consent_challenge=unknown", http.Header{}, "")
-		t.Logf("조회 %d %s, 수락 %d %s, 승인 주소 %d %s", get.status, get.body, post.status, post.body, page.status, page.body)
+		t.Logf("조회 %d %s, 수락 %d %s, 인가 서비스 주소 %d %s", get.status, get.body, post.status, post.body, page.status, page.body)
 		for _, resp := range []reply{get, post, page} {
 			require.Equal(t, 4, resp.status/100, "응답 %d %s", resp.status, resp.body)
 			require.Contains(t, resp.body, `"invalid_consent_challenge"`)
@@ -144,7 +144,7 @@ func TestEnvoyWithHydraConsentScreenDecision(t *testing.T) {
 		a.exchange(t, callback(t, b, out.RedirectTo).Get("code"))
 	})
 
-	t.Run("CONSENT_UI_URL이 없으면 승인이 필요한 클라이언트는 access_denied를 받는다", func(t *testing.T) {
+	t.Run("CONSENT_UI_URL이 없으면 인가 화면이 필요한 클라이언트는 access_denied를 받는다", func(t *testing.T) {
 		consentServer.use("")
 		b := newBrowser(t)
 		got := callback(t, b, redirected(t, b, a.consentLocation(t, b, email, nil)))
@@ -165,7 +165,7 @@ func TestEnvoyWithHydraConsentAccount(t *testing.T) {
 	waitForEnvoy(t, "/health/ready")
 	a := newAuthorization(t, true)
 
-	t.Run("로그인 뒤 승인 주소로 가기 전에 identity를 비활성으로 바꾸면 skip_consent 클라이언트는 코드 없이 access_denied를 받는다", func(t *testing.T) {
+	t.Run("로그인 뒤 인가 서비스 주소로 가기 전에 identity를 비활성으로 바꾸면 skip_consent 클라이언트는 코드 없이 access_denied를 받는다", func(t *testing.T) {
 		email, id := newNamedMember(t, "회원")
 		b := newBrowser(t)
 		location := a.consentLocation(t, b, email, nil)
@@ -175,7 +175,7 @@ func TestEnvoyWithHydraConsentAccount(t *testing.T) {
 		require.Empty(t, got.Get("code"), "클라이언트가 받은 쿼리 %v", got)
 	})
 
-	t.Run("로그인 뒤 승인 주소로 가기 전에 identity를 삭제하면 skip_consent 클라이언트는 코드 없이 access_denied를 받는다", func(t *testing.T) {
+	t.Run("로그인 뒤 인가 서비스 주소로 가기 전에 identity를 삭제하면 skip_consent 클라이언트는 코드 없이 access_denied를 받는다", func(t *testing.T) {
 		email, id := newNamedMember(t, "회원")
 		b := newBrowser(t)
 		location := a.consentLocation(t, b, email, nil)
@@ -185,7 +185,7 @@ func TestEnvoyWithHydraConsentAccount(t *testing.T) {
 		require.Empty(t, got.Get("code"), "클라이언트가 받은 쿼리 %v", got)
 	})
 
-	t.Run("승인 화면에서 수락하기 전에 identity를 비활성으로 바꾸면 Kratos가 그 세션을 인정하지 않아 수락은 403 consent_forbidden이다", func(t *testing.T) {
+	t.Run("인가 화면에서 수락하기 전에 identity를 비활성으로 바꾸면 Kratos가 그 세션을 인정하지 않아 수락은 403 consent_forbidden이다", func(t *testing.T) {
 		consentServer.use("https://app.example.com/consent")
 		t.Cleanup(func() { consentServer.use("") })
 		screen := newAuthorization(t, false)

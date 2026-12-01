@@ -1,11 +1,11 @@
-// 승인 화면(CONSENT_UI_URL). 승인 서비스가 ?consent_challenge=를 붙여 보낸다. 로그인 화면에서 만든 Kratos 세션 쿠키로 요청한다
+// 인가 화면(CONSENT_UI_URL). 인가 서비스가 ?consent_challenge=를 붙여 보낸다. 로그인 화면에서 만든 Kratos 세션 쿠키로 요청한다
 import { AUTH_URL } from "./config.js";
 import { call, go, showError } from "./auth.js";
 
 const challenge = new URLSearchParams(location.search).get("consent_challenge");
 const request = document.getElementById("request");
 
-// 승인 서비스는 scope와 관계없이 토큰에 계정의 이메일 주소와 이름을 넣는다
+// 인가 서비스는 scope와 관계없이 토큰에 계정의 이메일 주소와 이름을 넣는다
 const ACCOUNT = "내 이메일 주소와 이름 보기";
 
 // scope별 설명. 목록에 없는 scope는 이름을 그대로 보인다

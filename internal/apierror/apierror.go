@@ -1,4 +1,4 @@
-// Package apierror는 policy 서비스와 승인 서비스가 클라이언트에 답하는 오류 응답의 형식과 목록(catalog.go)이다. 본문은 형식의
+// Package apierror는 policy 서비스와 인가 서비스가 클라이언트에 답하는 오류 응답의 형식과 목록(catalog.go)이다. 본문은 형식의
 // 값을 JSON으로 인코딩해 만들므로 본문의 상태 코드와 응답의 상태가 늘 같다.
 //
 // 형식은 두 가지다.

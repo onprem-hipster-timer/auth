@@ -15,7 +15,7 @@ func TestStart(t *testing.T) {
 		name              string
 		skip, skipConsent bool
 	}{{"skip_consent 클라이언트", false, true}, {"Hydra가 skip으로 답한", true, false}} {
-		t.Run(c.name+"의 승인 요청은 요청한 scope, audience와 identity 클레임으로 수락하고 redirect_to로 303 응답한다", func(t *testing.T) {
+		t.Run(c.name+"의 인가 요청은 요청한 scope, audience와 identity 클레임으로 수락하고 redirect_to로 303 응답한다", func(t *testing.T) {
 			f := &fakeOry{requests: map[string]string{"c1": consentRequestJSON(c.skip, c.skipConsent)}}
 			resp := request(t, "GET", newTestService(t, f, "")+"/consent?consent_challenge=c1", nil, "")
 			require.Equal(t, 303, resp.status, "응답 %+v", resp)
@@ -23,14 +23,14 @@ func TestStart(t *testing.T) {
 			assertAccepted(t, f.taken())
 		})
 	}
-	t.Run("승인이 필요한 승인 요청은 CONSENT_UI_URL이 있으면 consent_challenge를 붙인 그 주소로 303 응답하고 수락·거부하지 않는다", func(t *testing.T) {
+	t.Run("인가 화면이 필요한 인가 요청은 CONSENT_UI_URL이 있으면 consent_challenge를 붙인 그 주소로 303 응답하고 수락·거부하지 않는다", func(t *testing.T) {
 		f := &fakeOry{requests: map[string]string{"c1": consentRequestJSON(false, false)}}
 		resp := request(t, "GET", newTestService(t, f, "https://app.example.com/consent?lang=ko")+"/consent?consent_challenge=c1", nil, "")
 		require.Equal(t, 303, resp.status, "응답 %+v", resp)
 		require.Equal(t, "https://app.example.com/consent?consent_challenge=c1&lang=ko", resp.location)
 		require.Empty(t, f.taken())
 	})
-	t.Run("승인이 필요한 승인 요청은 CONSENT_UI_URL이 없으면 access_denied로 거부하고 redirect_to로 303 응답한다", func(t *testing.T) {
+	t.Run("인가 화면이 필요한 인가 요청은 CONSENT_UI_URL이 없으면 access_denied로 거부하고 redirect_to로 303 응답한다", func(t *testing.T) {
 		f := &fakeOry{requests: map[string]string{"c1": consentRequestJSON(false, false)}}
 		resp := request(t, "GET", newTestService(t, f, "")+"/consent?consent_challenge=c1", nil, "")
 		puts := f.taken()
@@ -49,7 +49,7 @@ func TestStartErrors(t *testing.T) {
 		require.Contains(t, resp.body, `"id":"invalid_consent_challenge","code":400`)
 	})
 	for _, status := range []int{404, 410} {
-		t.Run("Hydra가 승인 요청 조회에 "+http.StatusText(status)+"로 답하면 그 상태의 invalid_consent_challenge로 응답한다", func(t *testing.T) {
+		t.Run("Hydra가 인가 요청 조회에 "+http.StatusText(status)+"로 답하면 그 상태의 invalid_consent_challenge로 응답한다", func(t *testing.T) {
 			resp := request(t, "GET", newTestService(t, &fakeOry{status: status}, "")+"/consent?consent_challenge=c1", nil, "")
 			require.Equal(t, status, resp.status, "응답 %+v", resp)
 			require.Contains(t, resp.body, `"id":"invalid_consent_challenge"`)
@@ -60,7 +60,7 @@ func TestStartErrors(t *testing.T) {
 		require.Equal(t, 502, resp.status, "응답 %+v", resp)
 		require.Equal(t, unavailableJSON, resp.body)
 	})
-	t.Run("Hydra가 승인 요청으로 읽을 수 없는 본문으로 답하면 수락·거부하지 않고 502로 응답한다", func(t *testing.T) {
+	t.Run("Hydra가 인가 요청으로 읽을 수 없는 본문으로 답하면 수락·거부하지 않고 502로 응답한다", func(t *testing.T) {
 		ory := &fakeOry{requests: map[string]string{"c1": `{"challenge":"c1","subject":["identity-1"]}`}}
 		resp := request(t, "GET", newTestService(t, ory, "")+"/consent?consent_challenge=c1", nil, "")
 		require.Equal(t, 502, resp.status, "응답 %+v", resp)

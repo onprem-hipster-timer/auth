@@ -16,7 +16,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/ory/hydraapi"
 )
 
-// failingRequests는 승인 요청을 읽거나 수락·거부하면 err를 반환하는 Hydra 자리다.
+// failingRequests는 인가 요청을 읽거나 수락·거부하면 err를 반환하는 Hydra 자리다.
 type failingRequests struct {
 	err error
 }
@@ -40,7 +40,7 @@ func TestWriteError(t *testing.T) {
 		err  error
 		want apierror.Response
 	}{
-		{"감싼 apierror.Error는 그 상태와 본문으로 응답한다", fmt.Errorf("승인 요청: %w", apierror.InvalidConsentChallenge(http.StatusGone)), gone},
+		{"감싼 apierror.Error는 그 상태와 본문으로 응답한다", fmt.Errorf("인가 요청: %w", apierror.InvalidConsentChallenge(http.StatusGone)), gone},
 		{"다른 오류와 함께 있는 apierror.Error는 그 상태와 본문으로 응답한다",
 			errors.Join(errors.New("x"), apierror.ConsentForbidden), apierror.ConsentForbidden.Response()},
 		{"apierror.Error를 담지 않은 오류는 Unavailable로 응답한다", errors.New("x"), apierror.Unavailable.Response()},

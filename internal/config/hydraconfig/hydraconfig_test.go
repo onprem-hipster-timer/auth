@@ -56,7 +56,7 @@ func TestRender(t *testing.T) {
 	t.Run("액세스 토큰의 최상위 클레임은 받은 이름을 같은 순서로 허용한다", func(t *testing.T) {
 		require.Equal(t, claims, config.OAuth2.AllowedTopLevelClaims)
 	})
-	t.Run("리프레시 토큰 훅은 승인 서비스의 RefreshHookPath다", func(t *testing.T) {
+	t.Run("리프레시 토큰 훅은 인가 서비스의 RefreshHookPath다", func(t *testing.T) {
 		want := "http://" + net.JoinHostPort(layout.ConsentHost, strconv.Itoa(layout.ConsentPort)) + layout.RefreshHookPath
 		require.Equal(t, want, config.OAuth2.RefreshTokenHook)
 	})

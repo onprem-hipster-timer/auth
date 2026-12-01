@@ -16,19 +16,19 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/consent"
 )
 
-// consentService는 테스트가 layout.ConsentPort에 띄우는 승인 서비스다. use로 CONSENT_UI_URL 값을 바꾼다.
+// consentService는 테스트가 layout.ConsentPort에 띄우는 인가 서비스다. use로 CONSENT_UI_URL 값을 바꾼다.
 type consentService struct{ handler atomic.Pointer[http.Handler] }
 
 func (c *consentService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	(*c.handler.Load()).ServeHTTP(w, r)
 }
 
-// use는 이후 요청을 CONSENT_UI_URL이 uiURL인 승인 서비스로 처리한다.
+// use는 이후 요청을 CONSENT_UI_URL이 uiURL인 인가 서비스로 처리한다.
 func (c *consentService) use(uiURL string) {
 	c.useUpstreams(uiURL, consent.LocalUpstreams())
 }
 
-// useUpstreams는 이후 요청을 CONSENT_UI_URL이 uiURL이고 upstreams를 호출하는 승인 서비스로 처리한다.
+// useUpstreams는 이후 요청을 CONSENT_UI_URL이 uiURL이고 upstreams를 호출하는 인가 서비스로 처리한다.
 func (c *consentService) useUpstreams(uiURL string, upstreams consent.Upstreams) {
 	h := consent.New(uiURL, upstreams).Handler()
 	c.handler.Store(&h)
@@ -36,7 +36,7 @@ func (c *consentService) useUpstreams(uiURL string, upstreams consent.Upstreams)
 
 var consentServer = &consentService{}
 
-// startConsent는 CONSENT_UI_URL 없는 승인 서비스를 띄운다. 테스트가 끝나면 닫는다.
+// startConsent는 CONSENT_UI_URL 없는 인가 서비스를 띄운다. 테스트가 끝나면 닫는다.
 func startConsent(t *testing.T) {
 	t.Helper()
 	consentServer.use("")
@@ -67,7 +67,7 @@ func newNamedMember(t *testing.T, name string) (email, id string) {
 	return email, identity.ID
 }
 
-// consentLocation은 b로 a의 인가 요청을 보내 identifier로 브라우저 로그인한 뒤 Hydra가 이동시키는 승인 주소다.
+// consentLocation은 b로 a의 인가 요청을 보내 identifier로 브라우저 로그인한 뒤 Hydra가 이동시키는 인가 서비스 주소다.
 func (a authorization) consentLocation(t *testing.T, b *browser, identifier string, header http.Header) string {
 	t.Helper()
 	_, challenge := a.loginChallenge(t, b)

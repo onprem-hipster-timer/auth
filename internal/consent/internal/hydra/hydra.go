@@ -1,4 +1,4 @@
-// Package hydra는 Hydra 관리 API로 승인 요청(Hydra의 consent request)을 조회하고 수락하거나 거부한다. 어떤 승인 요청을
+// Package hydra는 Hydra 관리 API로 인가 요청(Hydra의 consent request)을 조회하고 수락하거나 거부한다. 어떤 인가 요청을
 // 수락하거나 거부할지는 정하지 않는다(internal/consent).
 package hydra
 
@@ -28,8 +28,8 @@ func New(adminURL string, client *http.Client) *Client {
 	return &Client{adminURL: adminURL, client: client}
 }
 
-// ConsentRequest는 challenge의 승인 요청이다. 모르는 필드는 무시한다. Hydra가 2xx로 답하지 않으면 call의 오류이고,
-// 본문을 승인 요청으로 읽을 수 없으면 err다.
+// ConsentRequest는 challenge의 인가 요청이다. 모르는 필드는 무시한다. Hydra가 2xx로 답하지 않으면 call의 오류이고,
+// 본문을 인가 요청으로 읽을 수 없으면 err다.
 func (c *Client) ConsentRequest(ctx context.Context, challenge string) (*hydraapi.OAuth2ConsentRequest, error) {
 	data, err := c.call(ctx, http.MethodGet, c.consentURL("", challenge), nil)
 	if err != nil {
@@ -42,13 +42,13 @@ func (c *Client) ConsentRequest(ctx context.Context, challenge string) (*hydraap
 	return &req, nil
 }
 
-// AcceptConsentRequest는 challenge의 승인 요청을 body(JSON)로 수락하고 응답의 redirect_to를 반환한다. 응답에 redirect_to가
+// AcceptConsentRequest는 challenge의 인가 요청을 body(JSON)로 수락하고 응답의 redirect_to를 반환한다. 응답에 redirect_to가
 // 없으면 빈 값이다. Hydra가 2xx로 답하지 않으면 call의 오류다.
 func (c *Client) AcceptConsentRequest(ctx context.Context, challenge string, body any) (string, error) {
 	return c.redirect(ctx, c.consentURL("/accept", challenge), body)
 }
 
-// RejectConsentRequest는 challenge의 승인 요청을 body(JSON)로 거부하고 응답의 redirect_to를 반환한다. 응답에 redirect_to가
+// RejectConsentRequest는 challenge의 인가 요청을 body(JSON)로 거부하고 응답의 redirect_to를 반환한다. 응답에 redirect_to가
 // 없으면 빈 값이다. Hydra가 2xx로 답하지 않으면 call의 오류다.
 func (c *Client) RejectConsentRequest(ctx context.Context, challenge string, body any) (string, error) {
 	return c.redirect(ctx, c.consentURL("/reject", challenge), body)
@@ -67,7 +67,7 @@ func (c *Client) redirect(ctx context.Context, address string, body any) (string
 	return out.RedirectTo, nil
 }
 
-// consentURL은 승인 요청 주소 뒤에 action(빈 값, /accept, /reject)을 붙이고 challenge를 쿼리 문자열로 담은 주소다.
+// consentURL은 인가 요청 주소 뒤에 action(빈 값, /accept, /reject)을 붙이고 challenge를 쿼리 문자열로 담은 주소다.
 func (c *Client) consentURL(action, challenge string) string {
 	return c.adminURL + "/admin/oauth2/auth/requests/consent" + action + "?" +
 		url.Values{"consent_challenge": {challenge}}.Encode()

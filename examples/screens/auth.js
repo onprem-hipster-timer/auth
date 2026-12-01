@@ -133,7 +133,7 @@ const ERRORS = {
   session_inactive: "비밀번호를 바꾸려면 먼저 비밀번호 찾기에서 본인을 확인하세요.",
   session_refresh_required: "다시 로그인한 뒤 시도하세요.",
   security_csrf_violation: "화면을 새로 고친 뒤 다시 시도하세요.",
-  // 승인 서비스
+  // 인가 서비스
   consent_forbidden: "요청한 계정으로 로그인되어 있지 않습니다. 앱에서 다시 로그인하세요.",
   invalid_consent_challenge: "요청이 만료되었습니다. 앱에서 다시 시작하세요.",
 };

@@ -37,7 +37,7 @@ var ComposeEnvironment = []string{
 // Together는 함께, 같은 값으로 바꿔야 하는 설정 키의 짝이다. 계정 복구 플로우는 메일로 보낸 코드와 같은 시간 동안 유효하다.
 var Together = [][2]string{{"selfservice.flows.recovery.lifespan", "selfservice.methods.code.config.lifespan"}}
 
-// settings는 policy 서비스와 승인 서비스가 기대는 Kratos 설정이다. 키는 점으로 구분한 Kratos 설정 키다.
+// settings는 policy 서비스와 인가 서비스가 기대는 Kratos 설정이다. 키는 점으로 구분한 Kratos 설정 키다.
 func settings(h Hooks) (map[string]any, error) {
 	hooks, err := hookLists(h)
 	if err != nil {
@@ -49,7 +49,7 @@ func settings(h Hooks) (map[string]any, error) {
 		schemas = append(schemas, map[string]any{"id": h.SchemaID, urlKey: guestSchemaURL})
 	}
 	flat := map[string]any{
-		// Envoy와 policy 서비스가 부르는 공개 API, Envoy의 관리 경로와 승인 서비스가 부르는 관리 API
+		// Envoy와 policy 서비스가 부르는 공개 API, Envoy의 관리 경로와 인가 서비스가 부르는 관리 API
 		"serve.public.host": layout.KratosHost,
 		"serve.public.port": layout.KratosPort,
 		"serve.admin.host":  layout.KratosAdminHost,
@@ -71,7 +71,7 @@ func settings(h Hooks) (map[string]any, error) {
 	for key, list := range hooks {
 		flat[key] = list
 	}
-	// Envoy, policy 서비스, 승인 서비스는 두 API를 평문 HTTP로 부른다. Kratos는 인증서와 키가 있으면 TLS로 받으므로 비워 둔다
+	// Envoy, policy 서비스, 인가 서비스는 두 API를 평문 HTTP로 부른다. Kratos는 인증서와 키가 있으면 TLS로 받으므로 비워 둔다
 	for _, listener := range []string{"public", "admin"} {
 		for _, part := range []string{"cert", "key"} {
 			for _, source := range []string{"path", "base64"} {

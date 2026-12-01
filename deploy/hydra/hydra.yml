@@ -1,4 +1,4 @@
-# Hydra 설정. issuer, 로그인·승인 화면 주소, 토큰 유효 시간, 비밀 값, DSN은 deploy/compose.yaml이 환경 변수로 주입한다.
+# Hydra 설정. issuer, 로그인·인가 화면 주소, 토큰 유효 시간, 비밀 값, DSN은 deploy/compose.yaml이 환경 변수로 주입한다.
 # 공개·관리 API의 주소, 포트, TLS, 액세스 토큰 형식(strategies.access_token), oauth2.allowed_top_level_claims,
 # oauth2.refresh_token_hook은 config가 만드는 /config/hydra.json(internal/config/hydraconfig)이 이 파일 뒤에 읽혀 정하므로 이 파일에서
 # 바꿔도 적용되지 않는다. 그 밖의 설정은 이 파일이나 hydra.env(hydra.env.example 참고)로 바꾼다. hydra.env에 config가 정하는 설정을

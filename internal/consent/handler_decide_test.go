@@ -82,7 +82,7 @@ func TestAcceptAccount(t *testing.T) {
 		{"Kratos에 없는(404) identity", "", http.StatusNotFound},
 	}
 	for _, c := range accounts {
-		t.Run(c.name+"의 skip_consent 승인 요청은 수락하지 않고 access_denied로 거부한 뒤 redirect_to로 303 응답한다", func(t *testing.T) {
+		t.Run(c.name+"의 skip_consent 인가 요청은 수락하지 않고 access_denied로 거부한 뒤 redirect_to로 303 응답한다", func(t *testing.T) {
 			f := &fakeOry{requests: map[string]string{"c1": consentRequestJSON(false, true)}, identity: c.identity, idStatus: c.idStatus}
 			resp := request(t, "GET", newTestService(t, f, "")+"/consent?consent_challenge=c1", nil, "")
 			require.Equal(t, 303, resp.status, "응답 %+v", resp)

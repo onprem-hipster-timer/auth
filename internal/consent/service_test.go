@@ -14,7 +14,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/ory/kratosapi"
 )
 
-// fakeRequests는 승인 요청 하나(request)를 가진 Hydra 자리다. 수락·거부한 순서를 actions에 남긴다.
+// fakeRequests는 인가 요청 하나(request)를 가진 Hydra 자리다. 수락·거부한 순서를 actions에 남긴다.
 type fakeRequests struct {
 	request string
 	actions []string
@@ -65,8 +65,8 @@ func TestServiceStart(t *testing.T) {
 		skip   bool
 		action string
 	}{
-		{"Hydra가 skip으로 답한 승인 요청은 수락한다", true, "accept"},
-		{"사용자 승인이 필요한 승인 요청은 승인 화면 주소가 없으면 거부한다", false, "reject"},
+		{"Hydra가 skip으로 답한 인가 요청은 수락한다", true, "accept"},
+		{"인가 화면이 필요한 인가 요청은 인가 화면 주소가 없으면 거부한다", false, "reject"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			requests := &fakeRequests{request: consentRequestJSON(c.skip, false)}
@@ -80,7 +80,7 @@ func TestServiceStart(t *testing.T) {
 }
 
 func TestServiceDecide(t *testing.T) {
-	t.Run("세션의 identity가 승인 요청의 subject와 다르면 ConsentForbidden이고 수락·거부하지 않는다", func(t *testing.T) {
+	t.Run("세션의 identity가 인가 요청의 subject와 다르면 ConsentForbidden이고 수락·거부하지 않는다", func(t *testing.T) {
 		requests := &fakeRequests{request: consentRequestJSON(false, false)}
 		s := &consent.Service{Requests: requests, Identities: fakeIdentities{identityJSON}, Sessions: fakeSessions{"st-other": "identity-2"}}
 		_, err := s.Decide(t.Context(), consent.Session{Token: "st-other"}, "c1", true)

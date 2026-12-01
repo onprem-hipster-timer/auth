@@ -1,14 +1,14 @@
-// Package consent는 Hydra가 로그인 뒤 브라우저를 보내는 클라이언트 승인(Hydra의 consent) 경로(layout.ConsentPath)를 처리하는 HTTP 서비스다. policy 이미지의
+// Package consent는 Hydra가 로그인 뒤 브라우저를 보내는 인가(Hydra의 consent) 경로(layout.ConsentPath)를 처리하는 HTTP 서비스다. policy 이미지의
 // consent 명령(cmd/policy consent)이 layout.ConsentHost:ConsentPort에서 실행하고, Envoy가 공개 리스너의 layout.ConsentPath와
 // 그 하위 경로를 전달한다. 상태를 저장하지 않는다.
 //
-//   - GET ConsentPath?consent_challenge=: Hydra 관리 API에서 승인 요청을 읽는다. Hydra가 skip으로 답하거나 클라이언트의
+//   - GET ConsentPath?consent_challenge=: Hydra 관리 API에서 인가 요청을 읽는다. Hydra가 skip으로 답하거나 클라이언트의
 //     skip_consent가 true이면 요청한 scope와 audience를 그대로 수락하고 Hydra가 반환한 redirect_to로 303 응답한다. 그 밖의
-//     승인 요청은 UIURL이 있으면 consent_challenge를 붙인 UIURL로 303 응답하고, 없으면 access_denied로 거부한 뒤 redirect_to로
+//     인가 요청은 UIURL이 있으면 consent_challenge를 붙인 UIURL로 303 응답하고, 없으면 access_denied로 거부한 뒤 redirect_to로
 //     303 응답한다
 //   - POST ConsentPath(JSON {"consent_challenge", "accept"}): 요청의 X-Session-Token이나 Cookie로 찾은 Kratos 세션의 identity가
-//     승인 요청의 subject와 같을 때만 수락하거나 거부하고 200 {"redirect_to"}로 응답한다
-//   - GET ConsentPath/request?consent_challenge=: POST와 같은 세션 확인 뒤 승인 화면이 보여 줄 값(client_id, client_name,
+//     인가 요청의 subject와 같을 때만 수락하거나 거부하고 200 {"redirect_to"}로 응답한다
+//   - GET ConsentPath/request?consent_challenge=: POST와 같은 세션 확인 뒤 인가 화면이 보여 줄 값(client_id, client_name,
 //     requested_scope, requested_access_token_audience)을 반환한다
 //   - POST layout.RefreshHookPath: Hydra가 리프레시 토큰으로 토큰을 갱신할 때 호출한다(oauth2.refresh_token_hook). Envoy는 이
 //     경로를 전달하지 않는다. 본문의 subject identity가 있으면 그 현재 클레임(Claims)을 200 {"session":{"access_token","id_token"}}로
@@ -18,7 +18,7 @@
 //
 // 수락은 액세스 토큰과 ID 토큰의 클레임(Claims)을 subject identity로 만든다(Kratos 관리 API). subject identity가 없거나
 // state가 active가 아니면 수락 대신 access_denied로 거부하고 거부와 같이 응답한다(GET은 303, POST는 200 {"redirect_to"}).
-// Hydra가 2xx가 아닌 상태로 답한 승인 요청은 그 상태의 invalid_consent_challenge로, Hydra가 5xx로 답하거나 Hydra·Kratos에
+// Hydra가 2xx가 아닌 상태로 답한 인가 요청은 그 상태의 invalid_consent_challenge로, Hydra가 5xx로 답하거나 Hydra·Kratos에
 // 닿지 않거나 RequestTimeout 안에 끝나지 않으면 502로 응답한다.
 package consent
 
@@ -41,7 +41,7 @@ type handler struct {
 	service *Service
 }
 
-// Handler는 승인 경로, 리프레시 토큰 훅 경로(layout.RefreshHookPath), 상태 확인 경로(layout.UpstreamHealthPath)를 처리하는 핸들러다.
+// Handler는 인가 경로, 리프레시 토큰 훅 경로(layout.RefreshHookPath), 상태 확인 경로(layout.UpstreamHealthPath)를 처리하는 핸들러다.
 func (s *Service) Handler() http.Handler {
 	h := &handler{service: s}
 	mux := http.NewServeMux()

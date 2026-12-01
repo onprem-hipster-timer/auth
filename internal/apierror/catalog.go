@@ -2,7 +2,7 @@ package apierror
 
 import "net/http"
 
-// policy 서비스와 승인 서비스가 답하는 오류.
+// policy 서비스와 인가 서비스가 답하는 오류.
 var (
 	// InvalidRequestBody는 읽을 수 없거나 받지 않는 요청 본문이다.
 	InvalidRequestBody = Error{"invalid_request_body", http.StatusBadRequest, "요청 본문을 읽을 수 없습니다."}
@@ -55,9 +55,9 @@ func InvalidFieldTypeTemplate() Response {
 	return InvalidFieldType("<필드 이름>", "<형식>").Response()
 }
 
-// 승인 서비스가 답하는 오류.
+// 인가 서비스가 답하는 오류.
 var (
-	// ConsentForbidden은 승인 요청의 subject가 아닌 세션이다.
+	// ConsentForbidden은 인가 요청의 subject가 아닌 세션이다.
 	ConsentForbidden = Error{"consent_forbidden", http.StatusForbidden, "이 세션으로는 인가 요청을 처리할 수 없습니다."}
 	// IdentityNotFound는 토큰을 갱신할 subject identity가 없을 때다.
 	IdentityNotFound = Error{"identity_not_found", http.StatusForbidden, "토큰의 subject인 identity가 없습니다."}
@@ -65,13 +65,13 @@ var (
 	IdentityInactive = Error{"identity_inactive", http.StatusForbidden, "토큰의 subject인 identity가 비활성 상태입니다."}
 )
 
-// InvalidConsentChallenge는 status로 답하는, 찾을 수 없는 승인 요청이다.
+// InvalidConsentChallenge는 status로 답하는, 찾을 수 없는 인가 요청이다.
 func InvalidConsentChallenge(status int) Error {
 	return Error{"invalid_consent_challenge", status, "인가 요청을 찾을 수 없습니다."}
 }
 
 // 서비스마다 답하는 오류의 이름(이 파일의 변수, 함수 이름). 세 목록을 합치면 이 파일의 오류 전체다(catalog_test.go).
-// policy 서비스와 승인 서비스의 테스트는 목록의 이름마다 그 오류를 받는 요청을 하나씩 보낸다(internal/extproc/extproctest/refusals_test.go,
+// policy 서비스와 인가 서비스의 테스트는 목록의 이름마다 그 오류를 받는 요청을 하나씩 보낸다(internal/extproc/extproctest/refusals_test.go,
 // internal/consent/handler_refusals_test.go). Envoy의 오류는 internal/config/envoyconfig가 설정에 넣는다.
 var (
 	Policy = []string{

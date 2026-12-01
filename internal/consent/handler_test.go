@@ -17,8 +17,8 @@ import (
 // fakeOry는 Hydra 관리 API, Kratos 관리 API, Kratos 공개 API의 whoami 자리의 서버다.
 type fakeOry struct {
 	mu       sync.Mutex
-	requests map[string]string // consent_challenge → 승인 요청 본문(없으면 404)
-	status   int               // 0이 아니면 승인 요청 조회에 이 상태로 답한다
+	requests map[string]string // consent_challenge → 인가 요청 본문(없으면 404)
+	status   int               // 0이 아니면 인가 요청 조회에 이 상태로 답한다
 	sessions map[string]string // X-Session-Token이나 Cookie 값 → identity id
 	identity string            // identity-1의 본문(비어 있으면 identityJSON)
 	idStatus int               // 0이 아니면 identity-1 조회에 이 상태로 답한다
@@ -30,7 +30,7 @@ type put struct {
 	body   map[string]any
 }
 
-// 승인 서비스가 답하는 오류 본문.
+// 인가 서비스가 답하는 오류 본문.
 const (
 	invalidBodyJSON = `{"error":{"id":"invalid_request_body","code":400,"status":"Bad Request",` +
 		`"reason":"요청 본문을 읽을 수 없습니다."}}`
@@ -98,7 +98,7 @@ func (f *fakeOry) taken() []put {
 	return got
 }
 
-// consentRequestJSON은 challenge c1, subject identity-1, scope openid offline_access, audience app-api인 승인 요청 본문이다.
+// consentRequestJSON은 challenge c1, subject identity-1, scope openid offline_access, audience app-api인 인가 요청 본문이다.
 func consentRequestJSON(skip, skipConsent bool) string {
 	return `{"challenge":"c1","subject":"identity-1","skip":` + boolString(skip) +
 		`,"requested_scope":["openid","offline_access"],"requested_access_token_audience":["app-api"],` +

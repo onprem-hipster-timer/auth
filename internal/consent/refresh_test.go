@@ -65,7 +65,7 @@ func newRefreshService(t *testing.T, kratos string) string {
 	return service.URL + layout.RefreshHookPath
 }
 
-// hookBody는 Hydra가 subject의 리프레시 토큰 갱신에 보내는 본문이다. session에는 승인 요청을 수락할 때의 클레임이 들어 있다.
+// hookBody는 Hydra가 subject의 리프레시 토큰 갱신에 보내는 본문이다. session에는 인가 요청을 수락할 때의 클레임이 들어 있다.
 func hookBody(subject string) string {
 	return `{"subject":"` + subject + `","session":{"id_token":{"id_token_claims":{"sub":"` + subject + `",` +
 		`"ext":{"name":"옛 이름","email_verified":false}},"headers":{"extra":{}},"username":"","subject":"` + subject + `"},` +
@@ -94,7 +94,7 @@ func TestRefresh(t *testing.T) {
 			`{"email":"me@example.com","email_verified":true,"name":"나","schema_id":"default"}`,
 		},
 		{
-			"승인 뒤에 이름이 바뀌고 이메일 인증을 마친 회원의 갱신은 바뀐 이름과 email_verified true를 담는다",
+			"인가 뒤에 이름이 바뀌고 이메일 인증을 마친 회원의 갱신은 바뀐 이름과 email_verified true를 담는다",
 			`{"id":"identity-1","schema_id":"default","state":"active","traits":{"email":"me@example.com","name":"새 이름"},` +
 				`"verifiable_addresses":[{"value":"me@example.com","via":"email","verified":true}]}`,
 			`{"email":"me@example.com","email_verified":true,"name":"새 이름","schema_id":"default"}`,

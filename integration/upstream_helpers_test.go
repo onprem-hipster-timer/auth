@@ -30,7 +30,7 @@ type received struct {
 	header                                             http.Header
 }
 
-// upstream은 기록용 Kratos·Hydra·승인 서비스다. Envoy의 상태 검사 요청(User-Agent: Envoy/HC)은 기록하지 않고, unhealthy를 켜면
+// upstream은 기록용 Kratos·Hydra·인가 서비스다. Envoy의 상태 검사 요청(User-Agent: Envoy/HC)은 기록하지 않고, unhealthy를 켜면
 // layout.UpstreamHealthPath에 503으로 응답한다.
 type upstream struct {
 	mu        sync.Mutex

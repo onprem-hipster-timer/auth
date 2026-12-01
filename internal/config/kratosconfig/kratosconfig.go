@@ -1,5 +1,5 @@
 // Package kratosconfig는 deploy/kratos/kratos.yml 뒤에 읽는 Kratos 추가 설정을 만든다. policy 이미지(cmd/policy config)가
-// 시작할 때 환경 변수로 읽은 Hooks로 만들어 Kratos와 공유하는 볼륨에 쓴다. 추가 설정은 policy 서비스와 승인 서비스가 기대는
+// 시작할 때 환경 변수로 읽은 Hooks로 만들어 Kratos와 공유하는 볼륨에 쓴다. 추가 설정은 policy 서비스와 인가 서비스가 기대는
 // 설정(settings)을 언제나 담는다. Kratos는 뒤에 읽은 파일의 값으로 앞 파일의 같은 키를 바꾸고 목록은 통째로 바꾸므로, kratos.yml에서
 // 이 키를 바꿔도 적용되지 않는다.
 package kratosconfig

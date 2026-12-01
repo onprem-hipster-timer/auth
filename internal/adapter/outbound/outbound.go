@@ -1,4 +1,4 @@
-// Package outbound는 policy 서비스와 승인 서비스가 Kratos, Hydra, Turnstile, 메일 제출 훅으로 보내는 HTTP 요청의
+// Package outbound는 policy 서비스와 인가 서비스가 Kratos, Hydra, Turnstile, 메일 제출 훅으로 보내는 HTTP 요청의
 // 클라이언트와 응답 읽기다.
 package outbound
 

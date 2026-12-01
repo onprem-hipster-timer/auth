@@ -1,5 +1,5 @@
 // Package hydraconfig는 deploy/hydra/hydra.yml 뒤에 읽는 Hydra 추가 설정을 만든다. policy 이미지(cmd/policy config)가 만들어
-// Hydra와 공유하는 볼륨에 쓴다. 추가 설정은 policy 서비스와 승인 서비스가 기대는 설정을 담는다. Hydra는 뒤에 읽은 파일의 값으로
+// Hydra와 공유하는 볼륨에 쓴다. 추가 설정은 policy 서비스와 인가 서비스가 기대는 설정을 담는다. Hydra는 뒤에 읽은 파일의 값으로
 // 앞 파일의 같은 키를 바꾸고 목록은 통째로 바꾸므로, hydra.yml에서 이 키를 바꿔도 적용되지 않는다.
 package hydraconfig
 
@@ -23,7 +23,7 @@ var ComposeEnvironment = []string{
 	"TTL_REFRESH_TOKEN",
 }
 
-// refreshHookURL은 Hydra가 리프레시 토큰으로 토큰을 갱신할 때마다 POST하는 승인 서비스의 주소다.
+// refreshHookURL은 Hydra가 리프레시 토큰으로 토큰을 갱신할 때마다 POST하는 인가 서비스의 주소다.
 var refreshHookURL = "http://" + net.JoinHostPort(layout.ConsentHost, strconv.Itoa(layout.ConsentPort)) +
 	layout.RefreshHookPath
 
@@ -35,20 +35,20 @@ var tlsOff = map[string]any{"enabled": false}
 // Render는 Hydra 추가 설정(JSON)이다. claims는 액세스 토큰의 최상위에 넣도록 허용하는 클레임 이름이며 순서대로 적는다.
 func Render(claims []string) ([]byte, error) {
 	config := map[string]any{
-		// Envoy, Kratos, 승인 서비스는 두 API를 평문 HTTP로 부르므로 TLS를 끈다(serve.tls는 두 API의 기본값)
+		// Envoy, Kratos, 인가 서비스는 두 API를 평문 HTTP로 부르므로 TLS를 끈다(serve.tls는 두 API의 기본값)
 		"serve": map[string]any{
 			// Envoy가 /identity/ 이외의 요청을 전달하는 공개 API
 			"public": map[string]any{"host": layout.HydraHost, "port": layout.HydraPort, tlsKey: tlsOff},
-			// Kratos가 로그인 요청을, 승인 서비스가 승인 요청을 처리하는 관리 API
+			// Kratos가 로그인 요청을, 인가 서비스가 인가 요청을 처리하는 관리 API
 			"admin": map[string]any{"host": layout.HydraAdminHost, "port": layout.HydraAdminPort, tlsKey: tlsOff},
 			tlsKey:  tlsOff,
 		},
 		// 액세스 토큰을 JWT로 발급한다. 리소스 서버가 Hydra를 호출하지 않고 JWKS로 서명을 확인한다
 		"strategies": map[string]any{"access_token": "jwt"},
 		"oauth2": map[string]any{
-			// 승인 서비스가 승인 요청 수락의 session.access_token에 담는 클레임을 액세스 토큰의 최상위에 넣는다
+			// 인가 서비스가 인가 요청 수락의 session.access_token에 담는 클레임을 액세스 토큰의 최상위에 넣는다
 			"allowed_top_level_claims": claims,
-			// 리프레시 토큰으로 토큰을 갱신할 때마다 승인 서비스에 POST한다. 승인 서비스는 identity가 없으면 갱신을 거부한다
+			// 리프레시 토큰으로 토큰을 갱신할 때마다 인가 서비스에 POST한다. 인가 서비스는 identity가 없으면 갱신을 거부한다
 			"refresh_token_hook": refreshHookURL,
 			// 공개 클라이언트(token_endpoint_auth_method none)의 인가 요청은 PKCE가 있어야 받는다
 			"pkce": map[string]any{"enforced_for_public_clients": true},
