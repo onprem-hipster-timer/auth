@@ -31,8 +31,8 @@ func guestSettings(method string) *WebHook {
 }
 
 // HookPoints는 Kratos가 login, registration, settings, recovery, verification 플로우 뒤에 훅을 실행하는 시점마다 config의
-// 결정이다. 제출 경로가 받는 login, registration, settings의 method는 모두 행이 있어야 한다(hookpoints_test.go가 Kratos 명세와
-// 비교한다). 관리하지 않는 시점은 추가 설정에 넣지 않는다.
+// 결정이다. 제출 경로가 받는 login, registration, settings의 method는 모두 행이 있어야 한다(cmd/policy의
+// hookpoints_internal_test.go가 Kratos 명세와 비교한다). 관리하지 않는 시점은 추가 설정에 넣지 않는다.
 var HookPoints = []HookPoint{
 	// 비밀번호 로그인은 게스트면 애플리케이션에 알리고, 인증한 주소가 있어야 세션을 발급한다
 	managed("login", "password", guestLogin, loginRequiresVerifiedAddress),

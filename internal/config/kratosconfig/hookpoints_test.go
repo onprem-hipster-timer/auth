@@ -8,25 +8,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/onprem-hipster-timer/auth/internal/config/layout"
-	"github.com/onprem-hipster-timer/auth/internal/policy"
-
 	"github.com/onprem-hipster-timer/auth/internal/config/kratosconfig"
 )
-
-// submitFlows는 플로우마다 제출 경로가 받는 method(Kratos 명세)다.
-func submitFlows() map[string][]string {
-	flows := map[string][]string{}
-	for flow, path := range map[string]string{
-		"login": layout.LoginSubmitPath, "registration": layout.RegistrationSubmitPath, "settings": layout.SettingsSubmitPath,
-	} {
-		flows[flow] = []string{}
-		for _, m := range policy.SubmitMethods(path) {
-			flows[flow] = append(flows[flow], m.Method)
-		}
-	}
-	return flows
-}
 
 // schemaMethods는 Kratos v26.2.0 설정 스키마(embedx/config.schema.json)의 selfservice.flows.<플로우>.after가 훅 목록을 받는
 // method다.
@@ -36,14 +19,6 @@ var schemaMethods = map[string][]string{
 	"settings":     {"lookup_secret", "oidc", "passkey", "password", "profile", "totp", "webauthn"},
 	"recovery":     {},
 	"verification": {},
-}
-
-func TestHookPointsCoverSubmitMethods(t *testing.T) {
-	t.Run("login, registration, settings 제출 경로가 받는 method는 모두 HookPoints에 행이 있다", func(t *testing.T) {
-		flows := submitFlows()
-		require.NotEmpty(t, flows["login"])
-		assert.Empty(t, kratosconfig.Undecided(kratosconfig.HookPoints, flows))
-	})
 }
 
 func TestUndecided(t *testing.T) {
