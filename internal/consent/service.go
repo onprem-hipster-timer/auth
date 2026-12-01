@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/url"
 
+	"github.com/onprem-hipster-timer/auth/internal/apierror"
 	"github.com/onprem-hipster-timer/auth/internal/ory/hydraapi"
 	"github.com/onprem-hipster-timer/auth/internal/ory/kratosapi"
 )
@@ -38,16 +39,8 @@ type Service struct {
 	Sessions   SessionFinder
 }
 
-var (
-	// ErrForbidden은 세션이 없거나 세션의 identity가 승인 요청의 subject가 아니라는 뜻이다.
-	ErrForbidden = errors.New("승인 요청의 subject와 다른 세션")
-	// ErrIdentityNotFound는 리프레시 토큰의 subject identity가 Kratos에 없다는(404) 뜻이다.
-	ErrIdentityNotFound = errors.New("토큰의 subject인 identity가 없음")
-	// ErrIdentityInactive는 리프레시 토큰의 subject identity의 state가 active가 아니라는 뜻이다.
-	ErrIdentityInactive = errors.New("토큰의 subject인 identity가 비활성 상태")
-	// errUpstream은 Hydra, Kratos 응답을 승인 요청의 문제로 볼 수 없다는 뜻이다. Hydra의 4xx 응답도 이와 함께 있으면 502다.
-	errUpstream = errors.New("승인 요청을 처리할 Hydra, Kratos 응답을 사용할 수 없음")
-)
+// errUpstream은 Hydra, Kratos 응답을 승인 요청의 문제로 볼 수 없다는 뜻이다. Hydra의 4xx 응답도 이와 함께 있으면 502다.
+var errUpstream = errors.New("승인 요청을 처리할 Hydra, Kratos 응답을 사용할 수 없음")
 
 // rejection은 사용자 승인이 필요한 승인 요청을 거부할 때 Hydra에 보내는 OAuth 2.0 오류다(RFC 6749 4.1.2.1).
 var rejection = map[string]any{
@@ -82,7 +75,7 @@ func (s *Service) Start(ctx context.Context, challenge string) (string, error) {
 }
 
 // Decide는 session의 사용자가 challenge의 승인 요청을 accept이면 수락하고(accept) 아니면 거부한 redirect_to다. session이
-// 승인 요청의 subject가 아니면 ErrForbidden이다(authorized).
+// 승인 요청의 subject가 아니면 apierror.ConsentForbidden이다(authorized).
 func (s *Service) Decide(ctx context.Context, session Session, challenge string, accept bool) (string, error) {
 	req, err := s.authorized(ctx, session, challenge)
 	if err != nil {
@@ -94,7 +87,8 @@ func (s *Service) Decide(ctx context.Context, session Session, challenge string,
 	return s.reject(ctx, challenge)
 }
 
-// Describe는 승인 화면이 보여 줄 challenge의 승인 요청 값이다. session이 승인 요청의 subject가 아니면 ErrForbidden이다(authorized).
+// Describe는 승인 화면이 보여 줄 challenge의 승인 요청 값이다. session이 승인 요청의 subject가 아니면
+// apierror.ConsentForbidden이다(authorized).
 func (s *Service) Describe(ctx context.Context, session Session, challenge string) (Description, error) {
 	req, err := s.authorized(ctx, session, challenge)
 	if err != nil {
@@ -109,28 +103,28 @@ func (s *Service) Describe(ctx context.Context, session Session, challenge strin
 }
 
 // Refresh는 subject의 리프레시 토큰 갱신에 담을 현재 클레임(Claims)이다. subject identity가 없으면(Kratos 404)
-// ErrIdentityNotFound, state가 active가 아니면 ErrIdentityInactive다.
+// apierror.IdentityNotFound, state가 active가 아니면 apierror.IdentityInactive다.
 func (s *Service) Refresh(ctx context.Context, subject string) (map[string]any, error) {
 	identity, found, err := s.identity(ctx, subject)
 	switch {
 	case err != nil:
 		return nil, err
 	case !found:
-		return nil, ErrIdentityNotFound
+		return nil, apierror.IdentityNotFound
 	case value(identity.State) != kratosapi.Active:
 		// Kratos는 active가 아닌 identity의 로그인을 거부하고 그 세션을 인정하지 않는다
-		return nil, ErrIdentityInactive
+		return nil, apierror.IdentityInactive
 	}
 	return Claims(identity), nil
 }
 
 // authorized는 challenge의 승인 요청이다. session으로 찾은 세션의 identity가 승인 요청의 subject가
-// 아니면(세션이 없는 경우 포함) ErrForbidden이다.
+// 아니면(세션이 없는 경우 포함) apierror.ConsentForbidden이다.
 func (s *Service) authorized(
 	ctx context.Context, session Session, challenge string,
 ) (*hydraapi.OAuth2ConsentRequest, error) {
 	if session.Token == "" && session.Cookie == "" {
-		return nil, ErrForbidden
+		return nil, apierror.ConsentForbidden
 	}
 	identityID, err := s.Sessions.IdentityID(ctx, session.Token, session.Cookie)
 	if err != nil {
@@ -141,7 +135,7 @@ func (s *Service) authorized(
 		return nil, err
 	}
 	if identityID == "" || identityID != value(req.Subject) {
-		return nil, ErrForbidden
+		return nil, apierror.ConsentForbidden
 	}
 	return req, nil
 }

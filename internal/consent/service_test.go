@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/onprem-hipster-timer/auth/internal/apierror"
 	"github.com/onprem-hipster-timer/auth/internal/consent"
 	"github.com/onprem-hipster-timer/auth/internal/ory/hydraapi"
 	"github.com/onprem-hipster-timer/auth/internal/ory/kratosapi"
@@ -79,11 +80,11 @@ func TestServiceStart(t *testing.T) {
 }
 
 func TestServiceDecide(t *testing.T) {
-	t.Run("세션의 identity가 승인 요청의 subject와 다르면 ErrForbidden이고 수락·거부하지 않는다", func(t *testing.T) {
+	t.Run("세션의 identity가 승인 요청의 subject와 다르면 ConsentForbidden이고 수락·거부하지 않는다", func(t *testing.T) {
 		requests := &fakeRequests{request: consentRequestJSON(false, false)}
 		s := &consent.Service{Requests: requests, Identities: fakeIdentities{identityJSON}, Sessions: fakeSessions{"st-other": "identity-2"}}
 		_, err := s.Decide(t.Context(), consent.Session{Token: "st-other"}, "c1", true)
-		require.ErrorIs(t, err, consent.ErrForbidden)
+		require.ErrorIs(t, err, apierror.ConsentForbidden)
 		require.Empty(t, requests.actions)
 	})
 	for name, identity := range map[string]string{"없으면": "", "비활성이면": inactiveIdentityJSON} {
@@ -99,10 +100,10 @@ func TestServiceDecide(t *testing.T) {
 }
 
 func TestServiceRefresh(t *testing.T) {
-	t.Run("subject identity가 비활성이면 ErrIdentityInactive다", func(t *testing.T) {
+	t.Run("subject identity가 비활성이면 IdentityInactive다", func(t *testing.T) {
 		s := &consent.Service{Identities: fakeIdentities{inactiveIdentityJSON}}
 		claims, err := s.Refresh(t.Context(), "identity-1")
-		require.ErrorIs(t, err, consent.ErrIdentityInactive)
+		require.ErrorIs(t, err, apierror.IdentityInactive)
 		require.Nil(t, claims)
 	})
 }

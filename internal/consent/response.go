@@ -10,17 +10,18 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/consent/internal/hydra"
 )
 
-// writeError는 err에 맞는 JSON 오류로 응답한다. ErrForbidden은 403, errUpstream이 아닌 4xx hydra.StatusError는 그 상태의
-// invalid_consent_challenge, 그 밖에는 502다.
+// writeError는 err에 맞는 JSON 오류로 응답한다. err가 담은 apierror.Error는 그대로, errUpstream이 아닌 4xx hydra.StatusError는
+// 그 상태의 invalid_consent_challenge, 그 밖에는 502다.
 func writeError(w http.ResponseWriter, err error) {
+	var refusal apierror.Error
 	var status hydra.StatusError
 	switch {
-	case errors.Is(err, ErrForbidden):
-		writeRefusal(w, apierror.ConsentForbidden.Response())
+	case errors.As(err, &refusal):
+		writeRefusal(w, refusal.Response())
 	case !errors.Is(err, errUpstream) && errors.As(err, &status) && status < http.StatusInternalServerError:
 		writeInvalidChallenge(w, int(status))
 	default:
-		log.Printf("승인 요청을 처리할 수 없음: %v", err)
+		log.Printf("요청을 처리할 수 없음: %v", err)
 		writeRefusal(w, apierror.Unavailable.Response())
 	}
 }

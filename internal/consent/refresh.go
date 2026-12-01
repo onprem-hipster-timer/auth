@@ -3,9 +3,7 @@ package consent
 import (
 	"context"
 	"encoding/json/v2"
-	"errors"
 	"io"
-	"log"
 	"mime"
 	"net/http"
 	"time"
@@ -30,16 +28,8 @@ func (h *handler) refresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	claims, err := h.service.Refresh(ctx, body.Subject)
-	switch {
-	case errors.Is(err, ErrIdentityNotFound):
-		writeRefusal(w, apierror.IdentityNotFound.Response())
-		return
-	case errors.Is(err, ErrIdentityInactive):
-		writeRefusal(w, apierror.IdentityInactive.Response())
-		return
-	case err != nil:
-		log.Printf("토큰 갱신의 identity를 읽을 수 없음: %v", err)
-		writeRefusal(w, apierror.Unavailable.Response())
+	if err != nil {
+		writeError(w, err)
 		return
 	}
 	var out refreshResponse
