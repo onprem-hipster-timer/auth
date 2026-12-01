@@ -64,7 +64,7 @@ func TestWriteConfigRefusesSettings(t *testing.T) {
 	for file, names := range map[string][]string{"kratos.env": kratosconfig.ComposeEnvironment, "hydra.env": hydraconfig.ComposeEnvironment} {
 		for _, name := range names {
 			lower := strings.ToLower(name)
-			cases = append(cases, struct{ file, name, want string }{file, lower, file + "의 " + lower + ": deploy/compose.yaml이 정하는 설정(" + name + ")을 바꾸므로 쓸 수 없음"})
+			cases = append(cases, struct{ file, name, want string }{file, lower, file + "의 " + lower + ": auth가 정하는 설정(" + name + ")을 바꾸므로 쓸 수 없음"})
 		}
 	}
 	for _, c := range cases {

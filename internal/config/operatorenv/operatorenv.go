@@ -99,7 +99,7 @@ func checkName(file, name string, rules Rules) error {
 	}
 	for _, managed := range rules.Managed {
 		if overlaps(n, segments(managed)) {
-			return fmt.Errorf("%s의 %s: deploy/compose.yaml이 정하는 설정(%s)을 바꾸므로 쓸 수 없음", file, name, managed)
+			return fmt.Errorf("%s의 %s: auth가 정하는 설정(%s)을 바꾸므로 쓸 수 없음", file, name, managed)
 		}
 	}
 	for _, pair := range rules.Together {

@@ -36,7 +36,7 @@ func TestFixedSettings(t *testing.T) {
 			}
 			require.Equal(t, len(keys)+2, strings.Count(section, "\n|"), "표의 줄 수")
 		})
-		t.Run(marker+" 표 뒤에 deploy/compose.yaml이 정하는 변수를 모두 적는다", func(t *testing.T) {
+		t.Run(marker+" 표 뒤에 auth가 정하는 변수를 모두 적는다", func(t *testing.T) {
 			for _, name := range s.managed {
 				require.Contains(t, section, "`"+name+"`")
 			}

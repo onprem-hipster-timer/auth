@@ -46,7 +46,7 @@ func FixedSettings() (string, error) {
 			managed = append(managed, code(name))
 		}
 		b.WriteString("<!-- fixed-settings:" + s.marker + ":start -->\n\n" + section +
-			"\n`deploy/compose.yaml`이 정하는 변수(" + code(s.file) + "에 쓸 수 없음): " + strings.Join(managed, ", ") + "\n" +
+			"\nauth가 정하는 변수(" + code(s.file) + "에 쓸 수 없음): " + strings.Join(managed, ", ") + "\n" +
 			"\n<!-- fixed-settings:" + s.marker + ":end -->\n")
 	}
 	return b.String(), nil

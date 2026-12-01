@@ -18,7 +18,7 @@ func TestCheckManaged(t *testing.T) {
 	} {
 		t.Run(c.line+"은 값을 담지 않고 거절한다", func(t *testing.T) {
 			err := checkContent(t, c.line+"\n")
-			require.EqualError(t, err, "kratos.env의 "+c.name+": deploy/compose.yaml이 정하는 설정("+c.managed+")을 바꾸므로 쓸 수 없음")
+			require.EqualError(t, err, "kratos.env의 "+c.name+": auth가 정하는 설정("+c.managed+")을 바꾸므로 쓸 수 없음")
 			require.NotContains(t, err.Error(), "s3cret")
 		})
 	}
