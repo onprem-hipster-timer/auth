@@ -132,3 +132,32 @@ func TestSubmitMethods(t *testing.T) {
 		require.Empty(t, Methods("/self-service/login/api"))
 	})
 }
+
+func TestRefusedFields(t *testing.T) {
+	for path, methods := range refusedFields {
+		for method, names := range methods {
+			t.Run(path+" "+method+"의 받지 않는 필드는 제출 본문 타입에 있고 Methods에는 없다", func(t *testing.T) {
+				typ := submitBodyTypes[path][method]
+				require.NotNil(t, typ)
+				var tags []string
+				for i := range typ.NumField() {
+					tag, _, _ := strings.Cut(typ.Field(i).Tag.Get("json"), ",")
+					tags = append(tags, tag)
+				}
+				var listed []string
+				for _, m := range Methods(path) {
+					if m.Method == method {
+						for _, f := range m.Fields {
+							listed = append(listed, f.Name)
+						}
+					}
+				}
+				require.NotEmpty(t, listed)
+				for _, name := range names {
+					assert.Contains(t, tags, name)
+					assert.NotContains(t, listed, name)
+				}
+			})
+		}
+	}
+}

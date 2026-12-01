@@ -63,7 +63,7 @@
 
 | method | 필드 |
 | --- | --- |
-| `code` | `code`, `csrf_token`, `email`, `method`, `recovery_address`, `recovery_confirm_address`, `recovery_select_address`, `screen`, `transient_payload`(객체) |
+| `code` | `code`, `csrf_token`, `email`, `method`, `transient_payload`(객체) |
 | `link` | `csrf_token`, `email`, `method`, `transient_payload`(객체) |
 
 <!-- submit-fields:recovery:end -->

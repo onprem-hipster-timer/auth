@@ -5,7 +5,9 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"maps"
 	"reflect"
+	"slices"
 	"strings"
 )
 
@@ -38,6 +40,11 @@ func readJSON(submitPath string, body []byte) (*Submission, error) {
 	kind, err := pickBody(submitPath, name, isString)
 	if kind == nil {
 		return &Submission{}, err
+	}
+	for _, key := range slices.Sorted(maps.Keys(top)) {
+		if kind.refuses(key) {
+			return nil, &UnknownFieldError{Method: name, Name: key}
+		}
 	}
 	value := reflect.New(kind.typ)
 	if err := json.Unmarshal(body, value.Interface(), jsonOptions); err != nil {

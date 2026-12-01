@@ -68,6 +68,14 @@ var submitBodyTypes = map[string]map[string]reflect.Type{
 	},
 }
 
+// refusedFields는 제출 경로와 method마다 제출 본문 타입에는 있지만 받지 않는 필드다. 본문에 있으면 정의되지 않은 필드로 본다.
+var refusedFields = map[string]map[string][]string{
+	layout.RecoverySubmitPath: {
+		// 복구할 주소를 고르고 확인하는 단계의 필드. 회원 schema의 복구 주소는 하나이고 게스트 schema에는 없다
+		methodCode: {"recovery_address", "recovery_confirm_address", "recovery_select_address", "screen"},
+	},
+}
+
 // submitBody는 제출 본문 타입 하나와 그 타입이 받는 최상위 필드다.
 type submitBody struct {
 	typ reflect.Type
@@ -75,6 +83,8 @@ type submitBody struct {
 	fields map[string]int
 	// objects는 받은 내용을 그대로 넘기는 객체 필드(jsontext.Value 필드: traits, transient_payload 등)다
 	objects map[string]bool
+	// refused는 타입에는 있지만 받지 않는 필드다(refusedFields)
+	refused []string
 }
 
 // submitBodies는 submitBodyTypes의 타입마다 받는 필드다.
@@ -83,18 +93,21 @@ var submitBodies = func() map[string]map[string]*submitBody {
 	for path, methods := range submitBodyTypes {
 		out[path] = map[string]*submitBody{}
 		for method, t := range methods {
-			out[path][method] = newSubmitBody(t)
+			out[path][method] = newSubmitBody(t, refusedFields[path][method])
 		}
 	}
 	return out
 }()
 
-// newSubmitBody는 제출 본문 타입 t의 json 태그로 받는 필드를 만든다.
-func newSubmitBody(t reflect.Type) *submitBody {
-	body := &submitBody{typ: t, fields: map[string]int{}, objects: map[string]bool{}}
+// newSubmitBody는 제출 본문 타입 t의 json 태그 가운데 refused에 없는 것으로 받는 필드를 만든다.
+func newSubmitBody(t reflect.Type, refused []string) *submitBody {
+	body := &submitBody{typ: t, fields: map[string]int{}, objects: map[string]bool{}, refused: refused}
 	for i := range t.NumField() {
 		f := t.Field(i)
 		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		if slices.Contains(refused, name) {
+			continue
+		}
 		body.fields[name] = i
 		if f.Type == reflect.TypeFor[*jsontext.Value]() {
 			body.objects[name] = true
@@ -111,6 +124,11 @@ func (b *submitBody) field(name string) (canonical string, ok bool) {
 		}
 	}
 	return "", false
+}
+
+// refuses는 name이 대소문자 구분 없이(strings.EqualFold) 받지 않는 필드인지 답한다.
+func (b *submitBody) refuses(name string) bool {
+	return slices.ContainsFunc(b.refused, func(f string) bool { return strings.EqualFold(f, name) })
 }
 
 // want는 필드 name이 받는 JSON 형식이다.

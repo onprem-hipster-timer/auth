@@ -45,13 +45,13 @@ func sortedMethods(path string) []string {
 	return methods
 }
 
-// orderedFields는 제출 본문 타입의 필드 이름을 구조체 필드 순서대로 둔 것이다.
+// orderedFields는 제출 본문 타입이 받는 필드 이름을 구조체 필드 순서대로 둔 것이다.
 func orderedFields(kind *submitBody) []string {
 	names := make([]string, kind.typ.NumField())
 	for name, i := range kind.fields {
 		names[i] = name
 	}
-	return names
+	return slices.DeleteFunc(names, func(name string) bool { return name == "" })
 }
 
 // read는 제출 경로 path의 본문 body를 읽은 제출이다. 읽지 못하면 테스트가 실패한다.
