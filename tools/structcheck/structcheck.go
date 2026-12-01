@@ -4,8 +4,8 @@
 //   - 디렉터리 폭: internal/, 묶음 디렉터리(.go 파일이 없는 디렉터리), 안쪽 internal/ 디렉터리는 바로 아래 디렉터리를
 //     MaxChildDirs개까지 둔다(checkWidth)
 //
-// 보는 곳은 모듈 루트의 cmd, internal, integration이다. _test.go 파일, 생성 코드 표시(// Code generated ... DO NOT EDIT.)가
-// 있는 파일의 타입 선언, testdata와 이름이 . 이나 _ 로 시작하는 디렉터리는 보지 않는다. 세 디렉터리 중 없는 것이 있거나,
+// 보는 곳은 모듈 루트의 cmd, internal, integration, tools다. _test.go 파일, 생성 코드 표시(// Code generated ... DO NOT EDIT.)가
+// 있는 파일의 타입 선언, testdata와 이름이 . 이나 _ 로 시작하는 디렉터리는 보지 않는다. 네 디렉터리 중 없는 것이 있거나,
 // 읽지 못하거나 구문 분석에 실패한 파일이 있거나, 본 .go 파일이 없으면 오류다.
 package structcheck
 
@@ -21,7 +21,7 @@ import (
 )
 
 // roots는 규칙이 보는 모듈 루트 아래 디렉터리다.
-var roots = []string{"cmd", "internal", "integration"}
+var roots = []string{"cmd", "internal", "integration", "tools"}
 
 // scan은 fsys를 걸으며 디렉터리와 파일을 모은다.
 type scan struct {

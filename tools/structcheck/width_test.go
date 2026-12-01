@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/onprem-hipster-timer/auth/internal/structcheck"
+	"github.com/onprem-hipster-timer/auth/tools/structcheck"
 )
 
 // packagesUnder는 dir 바로 아래에 패키지 디렉터리 n개를 두는 파일이다. 이름은 p0부터다.

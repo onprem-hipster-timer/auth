@@ -10,10 +10,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/onprem-hipster-timer/auth/internal/structcheck"
+	"github.com/onprem-hipster-timer/auth/tools/structcheck"
 )
 
-// fixture는 cmd, internal, integration이 모두 있는 모듈 루트에 files(경로 → 내용)를 더한 것이다.
+// fixture는 cmd, internal, integration, tools가 모두 있는 모듈 루트에 files(경로 → 내용)를 더한 것이다.
 func fixture(files map[string]string) fstest.MapFS {
 	fsys := fstest.MapFS{
 		"cmd/tool/main.go":             {Data: []byte("package main\n\nfunc main() {}\n")},
@@ -21,6 +21,7 @@ func fixture(files map[string]string) fstest.MapFS {
 		"internal/base/base.go":        {Data: []byte("package base\n")},
 		"internal/other/other.go":      {Data: []byte("package other\n")},
 		"internal/other/other_test.go": {Data: []byte("package other\n\ntype fake struct{}\n")},
+		"tools/check/check.go":         {Data: []byte("package check\n")},
 	}
 	for name, data := range files {
 		fsys[name] = &fstest.MapFile{Data: []byte(data)}
@@ -41,7 +42,7 @@ func problems(t *testing.T, fsys fs.FS) []string {
 }
 
 func TestRepository(t *testing.T) {
-	t.Run("저장소의 cmd, internal, integration은 구조 규칙을 지킨다", func(t *testing.T) {
+	t.Run("저장소의 cmd, internal, integration, tools는 구조 규칙을 지킨다", func(t *testing.T) {
 		assert.Empty(t, problems(t, os.DirFS("../..")))
 	})
 }
@@ -79,14 +80,16 @@ func TestCheckFailsClosed(t *testing.T) {
 	})
 	t.Run("본 .go 파일이 없으면 오류다", func(t *testing.T) {
 		_, err := structcheck.Check(fstest.MapFS{
-			"cmd/README": {}, "internal/README": {}, "integration/README": {},
+			"cmd/README": {}, "internal/README": {}, "integration/README": {}, "tools/README": {},
 		})
 		require.Error(t, err)
 	})
-	t.Run("cmd, internal, integration 중 없는 디렉터리가 있으면 오류다", func(t *testing.T) {
-		fsys := fixture(nil)
-		delete(fsys, "integration/flow_test.go")
-		_, err := structcheck.Check(fsys)
-		require.Error(t, err)
-	})
+	for _, file := range []string{"integration/flow_test.go", "tools/check/check.go"} {
+		t.Run("cmd, internal, integration, tools 중 없는 디렉터리가 있으면 오류다("+file+")", func(t *testing.T) {
+			fsys := fixture(nil)
+			delete(fsys, file)
+			_, err := structcheck.Check(fsys)
+			require.Error(t, err)
+		})
+	}
 }
