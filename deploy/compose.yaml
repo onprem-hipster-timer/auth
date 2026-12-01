@@ -7,12 +7,14 @@
 # .env를 바꾼 뒤에도 같은 명령으로 적용한다. config가 읽는 값이 바뀌면 config를 다시 생성하고 envoy와 네임스페이스를 공유하는
 # 컨테이너를 모두 재시작한다(depends_on의 restart: true, Docker Compose 2.17.0 이상).
 # 외부에 여는 포트는 envoy의 포트 하나이고, AUTH_ADMIN_LISTEN을 설정하면 관리 리스너의 포트도 연다.
+# 모든 컨테이너는 쓰지 않는 NET_RAW 권한을 뺀다(cap_drop).
 services:
   # docs:config:start
   # policy 이미지로 Envoy 설정(/config/envoy.json)과 Kratos, Hydra 추가 설정(/config/kratos.json, /config/hydra.json)을 생성한 뒤 종료한다.
   # 값 하나라도 사용할 수 없거나 운영자의 kratos.env, hydra.env가 바꿀 수 없는 설정을 담으면 파일을 쓰지 않고 종료 코드 1로 종료한다
   config:
     image: ${POLICY_IMAGE:?POLICY_IMAGE가 필요함}
+    cap_drop: [NET_RAW]
     network_mode: none
     # 새로 생성된 볼륨의 디렉터리에는 root만 쓸 수 있다
     user: root
@@ -79,6 +81,7 @@ services:
   # docs:envoy:start
   envoy:
     image: envoyproxy/envoy:v1.40.2@sha256:8de97e654644827d62afdbf7e1d3dc9fee01a8690d410dd1c63a30dc6b6cecbb
+    cap_drop: [NET_RAW]
     depends_on:
       # config가 다시 생성되면 재시작해 새 설정을 읽는다
       config:
@@ -112,6 +115,7 @@ services:
   # docs:policy:start
   policy:
     image: ${POLICY_IMAGE:?POLICY_IMAGE가 필요함}
+    cap_drop: [NET_RAW]
     network_mode: service:envoy
     depends_on:
       # envoy가 재시작되거나 config가 다시 생성되면 함께 재시작해 envoy의 새 네트워크 네임스페이스에 연결한다
@@ -140,6 +144,7 @@ services:
   # Hydra가 로그인 뒤 브라우저를 보내는 /consent를 처리한다(127.0.0.1:9001). Envoy가 /consent와 그 하위 경로를 전달한다
   consent:
     image: ${POLICY_IMAGE:?POLICY_IMAGE가 필요함}
+    cap_drop: [NET_RAW]
     network_mode: service:envoy
     depends_on:
       # envoy가 재시작되거나 config가 다시 생성되면 함께 재시작해 envoy의 새 네트워크 네임스페이스에 연결한다
@@ -158,6 +163,7 @@ services:
   # 데이터베이스 스키마를 생성하거나 갱신한 뒤 종료한다
   kratos-migrate:
     image: oryd/kratos:v26.2.0@sha256:2a13bb8d362c7a7ae33bd7c0f5168aee46921f15c916a06346db91c06dc76643
+    cap_drop: [NET_RAW]
     network_mode: service:envoy
     depends_on: [envoy]
     environment:
@@ -170,6 +176,7 @@ services:
 
   kratos:
     image: oryd/kratos:v26.2.0@sha256:2a13bb8d362c7a7ae33bd7c0f5168aee46921f15c916a06346db91c06dc76643
+    cap_drop: [NET_RAW]
     network_mode: service:envoy
     depends_on:
       kratos-migrate:
@@ -220,6 +227,7 @@ services:
   # 데이터베이스 스키마를 생성하거나 갱신한 뒤 종료한다
   hydra-migrate:
     image: oryd/hydra:v26.2.0@sha256:ff67c7fb5f95074fa53374d41151713554960504b340cd3f95b09e65deaea2a9
+    cap_drop: [NET_RAW]
     network_mode: service:envoy
     depends_on: [envoy]
     environment:
@@ -230,6 +238,7 @@ services:
 
   hydra:
     image: oryd/hydra:v26.2.0@sha256:ff67c7fb5f95074fa53374d41151713554960504b340cd3f95b09e65deaea2a9
+    cap_drop: [NET_RAW]
     network_mode: service:envoy
     depends_on:
       hydra-migrate:
