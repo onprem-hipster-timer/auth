@@ -148,6 +148,11 @@ func TestComposeJanitor(t *testing.T) {
 		require.NotEmpty(t, configFiles(t, serve))
 		require.Equal(t, configFiles(t, serve), configFiles(t, janitor))
 	})
+	t.Run("hydra-janitor는 토큰과 요청을 모두 지운다", func(t *testing.T) {
+		command := strings.Join(janitor, "\n")
+		require.Contains(t, command, `"--tokens"`)
+		require.Contains(t, command, `"--requests"`)
+	})
 	t.Run("hydra-janitor에 의존하는 서비스가 없다", func(t *testing.T) {
 		require.Zero(t, mentions)
 	})
