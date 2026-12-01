@@ -53,7 +53,7 @@ func TestCatalog(t *testing.T) {
 				`"status":"Service Unavailable","reason":"확인 서비스에 연결할 수 없습니다."}}`}},
 		{"ConsentForbidden", apierror.ConsentForbidden.Response(), apierror.Response{http.StatusForbidden,
 			`{"error":{"id":"consent_forbidden","code":403,"status":"Forbidden",` +
-				`"reason":"이 세션으로는 승인 요청을 처리할 수 없습니다."}}`}},
+				`"reason":"이 세션으로는 인가 요청을 처리할 수 없습니다."}}`}},
 		{"IdentityNotFound", apierror.IdentityNotFound.Response(), apierror.Response{http.StatusForbidden,
 			`{"error":{"id":"identity_not_found","code":403,"status":"Forbidden",` +
 				`"reason":"토큰의 subject인 identity가 없습니다."}}`}},
@@ -62,13 +62,13 @@ func TestCatalog(t *testing.T) {
 				`"reason":"토큰의 subject인 identity가 비활성 상태입니다."}}`}},
 		{"InvalidConsentChallenge 400", apierror.InvalidConsentChallenge(http.StatusBadRequest).Response(), apierror.Response{
 			http.StatusBadRequest, `{"error":{"id":"invalid_consent_challenge","code":400,"status":"Bad Request",` +
-				`"reason":"승인 요청을 찾을 수 없습니다."}}`}},
+				`"reason":"인가 요청을 찾을 수 없습니다."}}`}},
 		{"InvalidConsentChallenge 404", apierror.InvalidConsentChallenge(http.StatusNotFound).Response(), apierror.Response{
 			http.StatusNotFound, `{"error":{"id":"invalid_consent_challenge","code":404,"status":"Not Found",` +
-				`"reason":"승인 요청을 찾을 수 없습니다."}}`}},
+				`"reason":"인가 요청을 찾을 수 없습니다."}}`}},
 		{"InvalidConsentChallenge 410", apierror.InvalidConsentChallenge(http.StatusGone).Response(), apierror.Response{
 			http.StatusGone, `{"error":{"id":"invalid_consent_challenge","code":410,"status":"Gone",` +
-				`"reason":"승인 요청을 찾을 수 없습니다."}}`}},
+				`"reason":"인가 요청을 찾을 수 없습니다."}}`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name+"의 상태와 본문은 정해 둔 값 그대로다", func(t *testing.T) {

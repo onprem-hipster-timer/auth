@@ -32,7 +32,7 @@ var refusals = []refusal{
 	}, 403, forbiddenJSON},
 	{"InvalidConsentChallenge", "consent_challenge가 없는 승인 요청", func(t *testing.T) result {
 		return request(t, "GET", newTestService(t, &fakeOry{}, "")+"/consent", nil, "")
-	}, 400, `{"error":{"id":"invalid_consent_challenge","code":400,"status":"Bad Request","reason":"승인 요청을 찾을 수 없습니다."}}`},
+	}, 400, `{"error":{"id":"invalid_consent_challenge","code":400,"status":"Bad Request","reason":"인가 요청을 찾을 수 없습니다."}}`},
 	{"IdentityNotFound", "identity가 없는 subject의 리프레시 토큰 갱신", func(t *testing.T) result {
 		server := httptest.NewServer(&fakeKratos{})
 		t.Cleanup(server.Close)

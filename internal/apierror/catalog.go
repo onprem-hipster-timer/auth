@@ -58,7 +58,7 @@ func InvalidFieldTypeTemplate() Response {
 // 승인 서비스가 답하는 오류.
 var (
 	// ConsentForbidden은 승인 요청의 subject가 아닌 세션이다.
-	ConsentForbidden = Error{"consent_forbidden", http.StatusForbidden, "이 세션으로는 승인 요청을 처리할 수 없습니다."}
+	ConsentForbidden = Error{"consent_forbidden", http.StatusForbidden, "이 세션으로는 인가 요청을 처리할 수 없습니다."}
 	// IdentityNotFound는 토큰을 갱신할 subject identity가 없을 때다.
 	IdentityNotFound = Error{"identity_not_found", http.StatusForbidden, "토큰의 subject인 identity가 없습니다."}
 	// IdentityInactive는 토큰을 갱신할 subject identity가 비활성일 때다.
@@ -67,7 +67,7 @@ var (
 
 // InvalidConsentChallenge는 status로 답하는, 찾을 수 없는 승인 요청이다.
 func InvalidConsentChallenge(status int) Error {
-	return Error{"invalid_consent_challenge", status, "승인 요청을 찾을 수 없습니다."}
+	return Error{"invalid_consent_challenge", status, "인가 요청을 찾을 수 없습니다."}
 }
 
 // 서비스마다 답하는 오류의 이름(이 파일의 변수, 함수 이름). 세 목록을 합치면 이 파일의 오류 전체다(catalog_test.go).

@@ -35,7 +35,7 @@ const (
 	invalidBodyJSON = `{"error":{"id":"invalid_request_body","code":400,"status":"Bad Request",` +
 		`"reason":"요청 본문을 읽을 수 없습니다."}}`
 	forbiddenJSON = `{"error":{"id":"consent_forbidden","code":403,"status":"Forbidden",` +
-		`"reason":"이 세션으로는 승인 요청을 처리할 수 없습니다."}}`
+		`"reason":"이 세션으로는 인가 요청을 처리할 수 없습니다."}}`
 	unavailableJSON = `{"detail":"Authentication service unavailable"}`
 )
 
