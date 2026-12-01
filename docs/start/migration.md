@@ -4,7 +4,7 @@
 
 ## 준비 사항
 
-- `deploy/compose.yaml`의 Kratos와 같은 버전으로 실행 중인 기존 Kratos
+- [backend](https://github.com/onprem-hipster-timer/backend) `v2026.11.30-37bc42d`와 그 버전이 쓰는 Kratos. `deploy/compose.yaml`의 Kratos와 같은 버전이어야 합니다
 - 기존 Kratos 데이터베이스의 백업
 - 기존 Kratos의 `secrets.default`와 `secrets.cipher` 값
 - Hydra의 인가 코드 Flow로 로그인하는 클라이언트([클라이언트 앱](../integrate/client.md))
