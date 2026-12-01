@@ -57,6 +57,7 @@ nav:
   - 소개: index.md
   - 시작:
     - 설치: start/install.md
+    - 화면 배포: start/screens.md
     - 버전 갱신: start/upgrades.md
   - Flow:
     - 요청 경로: flow/request.md

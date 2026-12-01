@@ -4,17 +4,7 @@
 
 ## 화면 배치
 
-### 화면을 두는 곳
-
-화면은 정적 파일을 제공할 수 있는 웹 서버나 애플리케이션에 둡니다. 다음 조건을 충족해야 합니다.
-
-| 조건 | 내용 |
-| --- | --- |
-| 주소 | https 주소 |
-| 사이트 | `AUTH_PUBLIC_URL`과 같은 사이트(등록 도메인이 같은 주소). 예를 들어 auth가 `auth.example.com`이면 화면은 `app.example.com` |
-| CORS | 화면의 출처를 `CORS_ALLOWED_ORIGINS`에 지정합니다. 같은 사이트라도 호스트나 포트가 다르면 출처가 다릅니다 |
-
-Kratos의 세션 쿠키는 `Secure`, `HttpOnly`, `SameSite=Lax`이고 auth 호스트에 설정되므로, 사이트가 다른 화면은 쿠키를 주고받을 수 없습니다.
+화면을 웹 서버에 올리고 auth에 연결하는 순서는 [화면 배포](../start/screens.md)에 있습니다.
 
 ### 화면과 설정
 
@@ -54,86 +44,6 @@ Kratos의 세션 쿠키는 `Secure`, `HttpOnly`, `SameSite=Lax`이고 auth 호�
 | 계정 복구 | 비밀번호 변경 | 승인 | 오류 |
 | :---: | :---: | :---: | :---: |
 | <img src="../../assets/screens/recovery.png" alt="복구 코드를 보냈다는 안내와 복구 코드 입력란이 있는 비밀번호 찾기 화면" width="190"> | <img src="../../assets/screens/settings.png" alt="본인 확인을 마쳤다는 안내와 새 비밀번호 입력란이 있는 비밀번호 변경 화면" width="190"> | <img src="../../assets/screens/consent.png" alt="클라이언트 이름과 허용하면 클라이언트가 할 수 있는 일의 목록, 허용하기와 거부하기 버튼이 있는 승인 화면" width="190"> | <img src="../../assets/screens/error.png" alt="요청을 처리하지 못했다는 안내와 오류 ID, 영어 오류 설명이 표시된 오류 화면" width="190"> |
-
-### 배포
-
-예시 화면을 `https://app.example.com/auth/`에, auth를 `https://auth.example.com`에 둔 경우의 순서입니다.
-
-1. `examples/screens/`의 HTML, JavaScript, CSS 파일을 웹 서버가 제공하는 디렉터리에 복사합니다. `try/` 디렉터리는 복사하지 않습니다.
-
-    ```bash
-    cp examples/screens/*.html examples/screens/*.js examples/screens/*.css /var/www/app/auth/
-    ```
-
-2. `config.js`의 `AUTH_URL`과 일곱 HTML 파일의 `connect-src`를 auth의 주소로 바꿉니다. 주소 끝에 슬래시를 붙이지 않습니다.
-
-    ```bash
-    cd /var/www/app/auth
-    sed -i 's|http://localhost:8080|https://auth.example.com|' config.js *.html
-    ```
-
-3. auth의 `.env`에 화면의 주소와 출처를 지정합니다.
-
-    ```bash
-    KRATOS_LOGIN_UI_URL=https://app.example.com/auth/login.html
-    KRATOS_REGISTRATION_UI_URL=https://app.example.com/auth/registration.html
-    KRATOS_VERIFICATION_UI_URL=https://app.example.com/auth/verification.html
-    KRATOS_RECOVERY_UI_URL=https://app.example.com/auth/recovery.html
-    KRATOS_SETTINGS_UI_URL=https://app.example.com/auth/settings.html
-    KRATOS_ERROR_UI_URL=https://app.example.com/auth/error.html
-    CONSENT_UI_URL=https://app.example.com/auth/consent.html
-    CORS_ALLOWED_ORIGINS=https://app.example.com
-    ```
-
-4. 설정을 적용합니다.
-
-    ```bash
-    docker compose -f "$DEPLOY/compose.yaml" up -d
-    ```
-
-5. 인가 요청이 로그인 화면으로 이어지는지 확인합니다. [등록한 클라이언트](../features/clients.md#클라이언트-등록)의 값으로 요청하면 `Location`이 로그인 화면 주소이고 `login_challenge`가 붙어 있어야 합니다.
-
-    ```bash
-    curl -sI "https://auth.example.com/oauth2/auth?client_id=<client_id>&response_type=code&scope=openid&redirect_uri=<redirect_uri>&state=check-0123456789&code_challenge=<code_challenge>&code_challenge_method=S256" | grep -i '^location'
-    ```
-
-6. 브라우저에서 클라이언트의 로그인을 시작해 로그인 화면에서 로그인한 뒤 `redirect_uri`로 `code`가 돌아오는지 확인합니다.
-
-### 로컬에서 실행
-
-예시 화면을 실제 Kratos, Hydra와 함께 실행해 인가 요청부터 토큰 발급까지 확인할 수 있습니다. 저장소 루트에서 실행합니다.
-
-```bash
-docker compose -f examples/screens/try/compose.yaml up -d --wait
-```
-
-| 주소 | 내용 |
-| --- | --- |
-| `http://localhost:8088/` | 예시 화면 |
-| `http://localhost:8080` | auth(`AUTH_PUBLIC_URL`) |
-| `http://localhost:8025` | Kratos가 보낸 메일(인증 코드, 복구 코드) |
-
-클라이언트를 등록하고 인가 요청을 시작합니다.
-
-```bash
-docker compose -f examples/screens/try/compose.yaml exec hydra hydra create client -e http://127.0.0.1:4445 \
-  --name "외부 클라이언트" --grant-type authorization_code,refresh_token --response-type code \
-  --scope openid,offline_access --redirect-uri http://127.0.0.1:4446/callback \
-  --token-endpoint-auth-method client_secret_basic --format json
-
-docker compose -f examples/screens/try/compose.yaml exec hydra hydra perform authorization-code \
-  -e http://localhost:8080 --client-id <client_id> --client-secret <client_secret> \
-  --scope openid,offline_access --no-open
-```
-
-브라우저에서 `http://127.0.0.1:4446/`을 열어 "Authorize application"을 누르면 로그인 화면으로 이동합니다. 회원 가입 링크로 계정을 만들고, 메일의 인증 코드를 입력한 뒤 로그인하면 승인 화면을 거쳐 토큰이 표시됩니다.
-
-```bash
-docker compose -f examples/screens/try/compose.yaml down --volumes
-```
-
-!!! warning "시험용 구성"
-    이 구성은 Hydra를 개발 모드(`--dev`)로 실행하고 Kratos와 Hydra의 데이터를 메모리에 저장합니다. 운영에는 사용하지 마세요.
 
 ## 요청
 
