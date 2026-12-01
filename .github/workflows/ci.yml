@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# 같은 PR에 새로 푸시하면 이전 실행을 취소한다. main의 실행은 실행마다 그룹이 달라 취소되거나 대기열에서 밀려나지 않는다
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   static:
     runs-on: ubuntu-latest
