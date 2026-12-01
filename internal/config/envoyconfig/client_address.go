@@ -7,6 +7,8 @@ import (
 	headermutationv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/http/early_header_mutation/header_mutation/v3"
 	customheaderv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/http/original_ip_detection/custom_header/v3"
 	"google.golang.org/protobuf/types/known/wrapperspb"
+
+	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig/internal/typedconfig"
 )
 
 // receivedHeaders는 Envoy가 연결한 쪽 주소를 쓰는 공개 리스너(use_remote_address)에서 받은 값을 지우거나 새로 쓰는 헤더다.
@@ -31,7 +33,7 @@ func clientAddress(manager *hcmv3.HttpConnectionManager, header string) {
 	}
 	manager.OriginalIpDetectionExtensions = []*corev3.TypedExtensionConfig{{
 		Name:        "envoy.http.original_ip_detection.custom_header",
-		TypedConfig: mustAny(&customheaderv3.CustomHeaderConfig{HeaderName: header}),
+		TypedConfig: typedconfig.Any(&customheaderv3.CustomHeaderConfig{HeaderName: header}),
 	}}
 	var mutations []*mutationrulesv3.HeaderMutation
 	for _, name := range receivedHeaders {
@@ -43,6 +45,6 @@ func clientAddress(manager *hcmv3.HttpConnectionManager, header string) {
 	}
 	manager.EarlyHeaderMutationExtensions = []*corev3.TypedExtensionConfig{{
 		Name:        "envoy.http.early_header_mutation.header_mutation",
-		TypedConfig: mustAny(&headermutationv3.HeaderMutation{Mutations: mutations}),
+		TypedConfig: typedconfig.Any(&headermutationv3.HeaderMutation{Mutations: mutations}),
 	}}
 }

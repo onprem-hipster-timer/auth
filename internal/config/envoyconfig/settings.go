@@ -12,6 +12,12 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 )
 
+// 관리 경로 토큰의 JWKS 주소와 CORS 출처가 받는 스킴.
+const (
+	schemeHTTP  = "http"
+	schemeHTTPS = "https"
+)
+
 // FromEnv는 Envoy 설정 환경 변수(envvar.Config)를 읽어 Settings를 반환한다. 값을 사용할 수 없으면 이유를 한 줄로 적은 오류를
 // 반환한다. 오류에는 헤더 값을 넣지 않는다.
 func FromEnv() (Settings, error) {

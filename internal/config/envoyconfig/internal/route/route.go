@@ -1,4 +1,6 @@
-package envoyconfig
+// Package route는 공개 리스너의 경로다. 요청을 Kratos, Hydra, 승인 서비스 중 어디로 보낼지, 경로마다 어느 필터를 거칠지,
+// 전달하기 전에 어떤 헤더를 지우고 넣을지 정한다.
+package route
 
 import (
 	"net"
@@ -10,34 +12,37 @@ import (
 
 	corev3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	routev3 "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
-	bufferv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/buffer/v3"
 	matcherv3 "github.com/envoyproxy/go-control-plane/envoy/type/matcher/v3"
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/durationpb"
 
+	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig/internal/cluster"
+	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig/internal/httpfilter"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
-func routes(s Settings) *routev3.RouteConfiguration {
-	hydra := route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: "/"}}, hydraName)
+// PublicHost는 공개 리스너의 모든 요청을 받는 가상 호스트다. admin은 layout.AdminPrefix 하위 요청을 받는 경로이고, 비어 있으면
+// 그 요청에 404로 응답한다(AdminNotFound).
+func PublicHost(o Options, admin []*routev3.Route) *routev3.VirtualHost {
+	hydra := route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: "/"}}, cluster.HydraName)
 	// Hydra로 가는 요청은 policy 서비스를 거치지 않고 본문을 모으지 않은 채 그대로 흘려 넘긴다
 	hydra.TypedPerFilterConfig = map[string]*anypb.Any{
-		extProcFilter: extProcDisabled(),
-		bufferFilter:  mustAny(&bufferv3.BufferPerRoute{Override: &bufferv3.BufferPerRoute_Disabled{Disabled: true}}),
+		httpfilter.ExtProcName: httpfilter.ExtProcDisabled(),
+		httpfilter.BufferName:  httpfilter.BufferDisabled(),
 	}
 	settings, kratos := settingsSubmitRoute(), kratosRoute()
-	if s.RateLimit != nil {
-		settings, kratos = limitedRoute(settings), limitedRoute(kratos)
+	if o.LimitAddresses {
+		settings.Metadata, kratos.Metadata = httpfilter.AddressLimitRoute(), httpfilter.AddressLimitRoute()
 	}
 	list := append(
 		[]*routev3.Route{settings, kratosUncheckedRoute(), kratos},
 		append(consentRoutes(), hydra)...,
 	)
 	// layout.AdminPrefix 하위 요청은 Kratos 공개 API로 전달하지 않는다
-	if s.AdminJWT != nil {
-		list = append(tokenAdminRoutes(s.AdminJWT), list...)
+	if len(admin) > 0 {
+		list = append(admin, list...)
 	} else {
-		list = append([]*routev3.Route{adminNotFound()}, list...)
+		list = append([]*routev3.Route{AdminNotFound()}, list...)
 	}
 	host := &routev3.VirtualHost{
 		Name:    "all",
@@ -45,34 +50,32 @@ func routes(s Settings) *routev3.RouteConfiguration {
 		Routes:  list,
 	}
 	host.RequestHeadersToRemove = slices.Clone(layout.ClientAddressHeaders)
-	if s.OriginHeader != "" {
-		host.RequestHeadersToRemove = append(host.RequestHeadersToRemove, s.OriginHeader)
+	if o.OriginHeader != "" {
+		host.RequestHeadersToRemove = append(host.RequestHeadersToRemove, o.OriginHeader)
 	}
 	host.RequestHeadersToAdd = []*corev3.HeaderValueOption{{
 		Header:       &corev3.HeaderValue{Key: layout.ClientAddressHeader, Value: "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%"},
 		AppendAction: corev3.HeaderValueOption_OVERWRITE_IF_EXISTS_OR_ADD,
 	}}
-	if len(s.CORSOrigins) > 0 {
-		host.TypedPerFilterConfig = map[string]*anypb.Any{corsFilter: mustAny(corsPolicy(s.CORSOrigins))}
+	if len(o.CORSOrigins) > 0 {
+		host.TypedPerFilterConfig = map[string]*anypb.Any{httpfilter.CORSName: httpfilter.CORSPolicy(o.CORSOrigins)}
 	}
-	return &routev3.RouteConfiguration{
-		Name:         ingressName,
-		VirtualHosts: []*routev3.VirtualHost{host},
-	}
+	return host
 }
 
-func route(match *routev3.RouteMatch, cluster string) *routev3.Route {
+func route(match *routev3.RouteMatch, name string) *routev3.Route {
 	return &routev3.Route{
 		Match: match,
 		Action: &routev3.Route_Route{Route: &routev3.RouteAction{
-			ClusterSpecifier: &routev3.RouteAction_Cluster{Cluster: cluster},
+			ClusterSpecifier: &routev3.RouteAction_Cluster{Cluster: name},
 		}},
 	}
 }
 
 // kratosRoute는 layout.IdentityPrefix 하위 요청을 접두사를 뗀 경로로 Kratos에 전달하는 경로다.
 func kratosRoute() *routev3.Route {
-	r := route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: layout.IdentityPrefix}}, kratosName)
+	prefix := &routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: layout.IdentityPrefix}}
+	r := route(prefix, cluster.KratosName)
 	action := r.GetRoute()
 	action.PrefixRewrite = "/"
 	action.HostRewriteSpecifier = &routev3.RouteAction_HostRewriteLiteral{
@@ -98,10 +101,10 @@ func kratosUncheckedRoute() *routev3.Route {
 	submit := regexp.QuoteMeta(layout.IdentityPrefix) + "(?i:" + strings.Join(submits, "|") + `)/*(\?(?s:.*))?`
 	r.Match.Headers = []*routev3.HeaderMatcher{
 		invert(regexHeader(":method", "POST|PUT|PATCH|DELETE")),
-		invert(regexHeader(pathHeader, submit)),
-		regexHeader(pathHeader, `[\x21-\x7e]*`),
+		invert(regexHeader(":path", submit)),
+		regexHeader(":path", `[\x21-\x7e]*`),
 	}
-	r.TypedPerFilterConfig = map[string]*anypb.Any{extProcFilter: extProcDisabled()}
+	r.TypedPerFilterConfig = map[string]*anypb.Any{httpfilter.ExtProcName: httpfilter.ExtProcDisabled()}
 	return r
 }
 
@@ -120,7 +123,7 @@ func settingsSubmitRoute() *routev3.Route {
 			InvertMatch: true,
 		},
 		{
-			Name: pathHeader,
+			Name: ":path",
 			HeaderMatchSpecifier: &routev3.HeaderMatcher_StringMatch{StringMatch: &matcherv3.StringMatcher{
 				MatchPattern: &matcherv3.StringMatcher_SafeRegex{SafeRegex: &matcherv3.RegexMatcher{Regex: settings}},
 			}},
@@ -133,13 +136,14 @@ func settingsSubmitRoute() *routev3.Route {
 // consentRoutes는 layout.ConsentPath(정확히 같은 경로)와 그 하위 경로를 경로 그대로 승인 서비스로 전달하는 경로다(대소문자 구분).
 // policy 서비스를 거치지 않는다.
 func consentRoutes() []*routev3.Route {
-	exact := route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Path{Path: layout.ConsentPath}}, consentName)
+	path := &routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Path{Path: layout.ConsentPath}}
+	exact := route(path, cluster.ConsentName)
 	below := route(
-		&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: layout.ConsentPath + "/"}}, consentName,
+		&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: layout.ConsentPath + "/"}}, cluster.ConsentName,
 	)
 	for _, r := range []*routev3.Route{exact, below} {
 		r.GetRoute().Timeout = durationpb.New(layout.ConsentResponseTimeout)
-		r.TypedPerFilterConfig = map[string]*anypb.Any{extProcFilter: extProcDisabled()}
+		r.TypedPerFilterConfig = map[string]*anypb.Any{httpfilter.ExtProcName: httpfilter.ExtProcDisabled()}
 	}
 	return []*routev3.Route{exact, below}
 }

@@ -1,9 +1,8 @@
-package envoyconfig
+package route
 
 import (
-	matcherv3 "github.com/envoyproxy/go-control-plane/envoy/type/matcher/v3"
-
 	routev3 "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
+	matcherv3 "github.com/envoyproxy/go-control-plane/envoy/type/matcher/v3"
 )
 
 func exactHeader(name, value string) *routev3.HeaderMatcher {

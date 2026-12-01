@@ -1,6 +1,10 @@
 package envoyconfig
 
-import "time"
+import (
+	"time"
+
+	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig/internal/accesslog"
+)
 
 // Settings는 배포마다 다른 Envoy 설정 값이다. RateLimit만 DefaultRateLimit인 값이면 deploy/envoy.json과 같은 설정을 만든다.
 type Settings struct {
@@ -35,7 +39,5 @@ type RateLimit struct {
 	Window                    time.Duration
 }
 
-// AccessLogField는 접근 로그 JSON의 필드 하나다. Format은 Envoy의 치환 형식이다.
-type AccessLogField struct {
-	Name, Format, Description string
-}
+// AccessLogField는 접근 로그 JSON의 필드 하나다.
+type AccessLogField = accesslog.Field

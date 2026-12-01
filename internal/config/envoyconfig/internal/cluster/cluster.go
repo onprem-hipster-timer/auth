@@ -1,4 +1,5 @@
-package envoyconfig
+// Package cluster는 Envoy가 요청을 전달하는 대상(클러스터)이다. 모든 대상은 layout의 주소 하나로 가는 정적 클러스터다.
+package cluster
 
 import (
 	clusterv3 "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
@@ -8,29 +9,50 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/durationpb"
 
+	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig/internal/typedconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
-func consentCluster() *clusterv3.Cluster {
-	c := cluster(consentName, layout.ConsentHost, layout.ConsentPort)
+// 클러스터 이름.
+const (
+	KratosName      = "kratos"
+	HydraName       = "hydra"
+	PolicyName      = "policy"
+	ConsentName     = "consent"
+	KratosAdminName = "kratos_admin"
+)
+
+// Consent는 승인 서비스다.
+func Consent() *clusterv3.Cluster {
+	c := Static(ConsentName, layout.ConsentHost, layout.ConsentPort)
 	c.HealthChecks = []*corev3.HealthCheck{httpHealthCheck()}
 	return c
 }
 
-func kratosCluster() *clusterv3.Cluster {
-	c := cluster(kratosName, layout.KratosHost, layout.KratosPort)
+// Kratos는 Kratos 공개 API다.
+func Kratos() *clusterv3.Cluster {
+	c := Static(KratosName, layout.KratosHost, layout.KratosPort)
 	c.ConnectTimeout = durationpb.New(layout.KratosConnectTimeout)
 	c.HealthChecks = []*corev3.HealthCheck{httpHealthCheck()}
 	return c
 }
 
-func hydraCluster() *clusterv3.Cluster {
-	c := cluster(hydraName, layout.HydraHost, layout.HydraPort)
+// Hydra는 Hydra 공개 API다.
+func Hydra() *clusterv3.Cluster {
+	c := Static(HydraName, layout.HydraHost, layout.HydraPort)
 	c.HealthChecks = []*corev3.HealthCheck{httpHealthCheck()}
 	return c
 }
 
-func cluster(name, host string, port uint32) *clusterv3.Cluster {
+// KratosAdmin은 Kratos 관리 API다.
+func KratosAdmin() *clusterv3.Cluster {
+	c := Static(KratosAdminName, layout.KratosAdminHost, layout.KratosAdminPort)
+	c.ConnectTimeout = durationpb.New(layout.KratosConnectTimeout)
+	return c
+}
+
+// Static은 host:port 하나로 가는 name 클러스터다.
+func Static(name, host string, port uint32) *clusterv3.Cluster {
 	return &clusterv3.Cluster{
 		Name:                 name,
 		ClusterDiscoveryType: &clusterv3.Cluster_Type{Type: clusterv3.Cluster_STATIC},
@@ -39,7 +61,7 @@ func cluster(name, host string, port uint32) *clusterv3.Cluster {
 			Endpoints: []*endpointv3.LocalityLbEndpoints{{
 				LbEndpoints: []*endpointv3.LbEndpoint{{
 					HostIdentifier: &endpointv3.LbEndpoint_Endpoint{Endpoint: &endpointv3.Endpoint{
-						Address: socketAddress(host, port),
+						Address: SocketAddress(host, port),
 					}},
 				}},
 			}},
@@ -47,14 +69,14 @@ func cluster(name, host string, port uint32) *clusterv3.Cluster {
 	}
 }
 
-// policy 서비스는 gRPC라 HTTP/2로만 붙고, gRPC 상태 확인 프로토콜로 검사한다.
-func policyCluster() *clusterv3.Cluster {
-	c := cluster(policyName, layout.PolicyHost, layout.PolicyPort)
+// Policy는 policy 서비스다. gRPC라 HTTP/2로만 붙고, gRPC 상태 확인 프로토콜로 검사한다.
+func Policy() *clusterv3.Cluster {
+	c := Static(PolicyName, layout.PolicyHost, layout.PolicyPort)
 	h := healthCheck()
 	h.HealthChecker = &corev3.HealthCheck_GrpcHealthCheck_{GrpcHealthCheck: &corev3.HealthCheck_GrpcHealthCheck{}}
 	c.HealthChecks = []*corev3.HealthCheck{h}
 	c.TypedExtensionProtocolOptions = map[string]*anypb.Any{
-		"envoy.extensions.upstreams.http.v3.HttpProtocolOptions": mustAny(&httpv3.HttpProtocolOptions{
+		"envoy.extensions.upstreams.http.v3.HttpProtocolOptions": typedconfig.Any(&httpv3.HttpProtocolOptions{
 			UpstreamProtocolOptions: &httpv3.HttpProtocolOptions_ExplicitHttpConfig_{
 				ExplicitHttpConfig: &httpv3.HttpProtocolOptions_ExplicitHttpConfig{
 					ProtocolConfig: &httpv3.HttpProtocolOptions_ExplicitHttpConfig_Http2ProtocolOptions{
@@ -67,7 +89,8 @@ func policyCluster() *clusterv3.Cluster {
 	return c
 }
 
-func socketAddress(host string, port uint32) *corev3.Address {
+// SocketAddress는 host:port 주소다.
+func SocketAddress(host string, port uint32) *corev3.Address {
 	return &corev3.Address{Address: &corev3.Address_SocketAddress{SocketAddress: &corev3.SocketAddress{
 		Address:       host,
 		PortSpecifier: &corev3.SocketAddress_PortValue{PortValue: port},

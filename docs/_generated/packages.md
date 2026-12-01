@@ -34,6 +34,12 @@
 | 패키지 |
 | --- |
 | `internal/config/envoyconfig` |
+| `internal/config/envoyconfig/internal/accesslog` |
+| `internal/config/envoyconfig/internal/adminlistener` |
+| `internal/config/envoyconfig/internal/cluster` |
+| `internal/config/envoyconfig/internal/httpfilter` |
+| `internal/config/envoyconfig/internal/route` |
+| `internal/config/envoyconfig/internal/typedconfig` |
 | `internal/config/envvar` |
 | `internal/config/hydraconfig` |
 | `internal/config/kratosconfig` |
@@ -101,7 +107,7 @@
 
 <!-- packages:shared-imports:start -->
 
-- `internal/config/envoyconfig` → `internal/apierror`
+- `internal/config/envoyconfig/internal/httpfilter` → `internal/apierror`
 - `internal/ory/whoami` → `internal/adapter/outbound`
 
 <!-- packages:shared-imports:end -->

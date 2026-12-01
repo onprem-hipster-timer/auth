@@ -2,14 +2,16 @@ package envoyconfig
 
 import (
 	"testing"
+	"time"
 
-	corev3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	hcmv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
 	headermutationv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/http/early_header_mutation/header_mutation/v3"
 	customheaderv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/http/original_ip_detection/custom_header/v3"
 	"github.com/stretchr/testify/require"
 
-	"github.com/onprem-hipster-timer/auth/internal/config/layout"
+	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig/internal/accesslog"
+	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig/internal/adminlistener"
+	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig/internal/httpfilter"
 )
 
 func publicManager(t *testing.T, s Settings) *hcmv3.HttpConnectionManager {
@@ -70,25 +72,58 @@ func TestListenerClientAddress(t *testing.T) {
 	})
 }
 
-func TestRoutesClientAddressHeaders(t *testing.T) {
-	for name, s := range map[string]Settings{
-		"기본 설정": {}, "클라이언트 주소 헤더를 정한 설정": {ClientIPHeader: "x-client-ip"},
-		"출처 확인 헤더를 정한 설정": {OriginHeader: "x-origin-verify", OriginValue: "v"},
-	} {
-		t.Run(name+"은 모든 경로에서 클라이언트 주소 헤더를 지우고 true-client-ip를 Envoy가 정한 주소로 바꾼다", func(t *testing.T) {
-			hosts := routes(s).GetVirtualHosts()
-			require.Len(t, hosts, 1)
-			host := hosts[0]
-			require.Subset(t, host.GetRequestHeadersToRemove(), layout.ClientAddressHeaders)
-			require.Contains(t, layout.ClientAddressHeaders, layout.ClientAddressHeader)
-			add := host.GetRequestHeadersToAdd()
-			require.Len(t, add, 1)
-			require.Equal(t, layout.ClientAddressHeader, add[0].GetHeader().GetKey())
-			require.Equal(t, "%DOWNSTREAM_REMOTE_ADDRESS_WITHOUT_PORT%", add[0].GetHeader().GetValue())
-			require.Equal(t, corev3.HeaderValueOption_OVERWRITE_IF_EXISTS_OR_ADD, add[0].GetAppendAction())
-			if s.OriginHeader != "" {
-				require.Contains(t, host.GetRequestHeadersToRemove(), s.OriginHeader)
-			}
-		})
+func filterNames(manager *hcmv3.HttpConnectionManager) []string {
+	var names []string
+	for _, f := range manager.GetHttpFilters() {
+		names = append(names, f.GetName())
 	}
+	return names
+}
+
+func TestListenerFilters(t *testing.T) {
+	jwt := &AdminJWT{Issuer: "https://i.example.com", JWKSURI: "https://i.example.com/jwks", Audience: "a", Subjects: []string{"s"}}
+	rl := &RateLimit{PerAddress: 7, PerIdentifier: 3, Window: 30 * time.Second}
+	t.Run("공개 리스너의 필터는 경로 기록, 상태 확인, 출처 확인, CORS, 토큰 확인, 본문, 주소별 제한, policy 서비스, 식별자별 제한, 전달 순서다", func(t *testing.T) {
+		names := filterNames(publicManager(t, Settings{
+			OriginHeader: "x-o", OriginValue: "v", CORSOrigins: []string{"https://a.example.com"}, AdminJWT: jwt, RateLimit: rl,
+		}))
+		require.Equal(t, []string{
+			accesslog.PathRecorder().GetName(), httpfilter.Health().GetName(), "origin", httpfilter.CORSName,
+			"envoy.filters.http.jwt_authn", "admin_subject", httpfilter.BufferName, httpfilter.AddressLimitName,
+			httpfilter.ExtProcName, httpfilter.IdentifierLimitName, httpfilter.Router().GetName(),
+		}, names)
+	})
+	t.Run("요청 제한을 켜면 두 제한 필터에 값을 넘기고, 제한 응답 본문을 바꾸고, policy 서비스가 넘긴 키를 받는다", func(t *testing.T) {
+		manager := publicManager(t, Settings{RateLimit: rl})
+		filters := map[string]string{}
+		for _, f := range manager.GetHttpFilters() {
+			filters[f.GetName()] = f.String()
+		}
+		require.Equal(t, httpfilter.AddressLimit(7, 30*time.Second).String(), filters[httpfilter.AddressLimitName])
+		require.Equal(t, httpfilter.IdentifierLimit(3, 30*time.Second).String(), filters[httpfilter.IdentifierLimitName])
+		require.Equal(t, httpfilter.ExtProc(true).String(), filters[httpfilter.ExtProcName])
+		require.Equal(t, httpfilter.RateLimitedReply().String(), manager.GetLocalReplyConfig().String())
+	})
+	t.Run("요청 제한을 끄면 제한 필터와 제한 응답 설정이 없고 policy 서비스가 넘긴 키를 받지 않는다", func(t *testing.T) {
+		manager := publicManager(t, Settings{})
+		require.NotContains(t, filterNames(manager), httpfilter.AddressLimitName)
+		require.NotContains(t, filterNames(manager), httpfilter.IdentifierLimitName)
+		require.Nil(t, manager.GetLocalReplyConfig())
+		require.Contains(t, filterNames(manager), httpfilter.ExtProcName)
+		for _, f := range manager.GetHttpFilters() {
+			if f.GetName() == httpfilter.ExtProcName {
+				require.Equal(t, httpfilter.ExtProc(false).String(), f.String())
+			}
+		}
+	})
+	t.Run("공개 리스너는 리스너 이름 ingress로 접근 로그를 남긴다", func(t *testing.T) {
+		require.Equal(t, accesslog.Config(ingressName)[0].String(), publicManager(t, Settings{}).GetAccessLog()[0].String())
+	})
+	t.Run("관리 경로 토큰을 정하면 공개 리스너의 경로가 토큰을 확인하는 관리 경로로 시작한다", func(t *testing.T) {
+		got := routes(Settings{AdminJWT: jwt}).GetVirtualHosts()[0].GetRoutes()
+		want := adminlistener.TokenRoutes(jwt.Subjects)
+		for i := range want {
+			require.Equal(t, want[i].String(), got[i].String())
+		}
+	})
 }
