@@ -27,7 +27,6 @@ policy 서비스와 Envoy 설정은 Kratos의 다음 동작에 의존합니다. 
 - API 플로우 계정 복구 응답의 `continue_with`(`set_ory_session_token`, `show_settings_ui`)
 - 식별자를 저장하고 조회할 때의 정규화(앞뒤 공백 제거, 소문자 변환). 식별자별 요청 제한의 키가 같은 방식으로 정규화합니다
 - 로그인, 회원 가입 성공을 알리는 info 수준 로그 줄과 그 줄의 `identity_id`, `session_id`, `http_request.headers.x-request-id`([로그](../reference/logs.md#로그인과-회원-가입))
-- 세션 기기 주소를 정하는 요청 헤더의 우선순위(`True-Client-IP`가 가장 먼저)
 - `oauth2_provider.url` 설정(Kratos가 Hydra의 로그인 요청을 수락하는 주소)
 
 승인 서비스는 Hydra와 Kratos의 다음 동작에 의존합니다.

@@ -116,11 +116,19 @@ policy 서비스는 셀프서비스 제출 경로로 들어온 GET 이외의 요
 
 ### Kratos와 Hydra로 전달하는 헤더
 
-Envoy는 공개 리스너로 받은 요청의 다음 헤더를 바꿔서 전달합니다. 그 외의 헤더는 그대로 전달됩니다.
+Envoy는 공개 리스너로 받은 요청의 헤더를 다음과 같이 처리하고, 그 외의 헤더는 그대로 전달합니다.
+
+| 요청 헤더 | Envoy의 처리 |
+| --- | --- |
+| `X-Forwarded-For` | 받은 값 끝에 Envoy에 연결한 쪽의 주소를 덧붙입니다 |
+| `X-Forwarded-Proto` | `TRUSTED_PROXY_HOPS`가 0이면 `http`로 설정하고, 1 이상이면 받은 값을 전달합니다 |
+| `X-Request-Id` | 새 값으로 바꿉니다. [접근 로그](../reference/logs.md#접근-로그)의 `request_id`와 같은 값입니다 |
+| `x-envoy-`로 시작하는 헤더 | 클라이언트가 보낸 것은 제거합니다. `X-Envoy-External-Address`에는 Envoy가 정한 [클라이언트 주소](../features/proxy.md#클라이언트-주소)를 넣습니다 |
 
 {% include-markdown "../_generated/headers.md" %}
 
-클라이언트 주소 헤더는 클라이언트가 임의로 보낼 수 있으므로 제거하고, Envoy가 정한 [클라이언트 주소](../features/proxy.md#클라이언트-주소)를 `True-Client-Ip`에 넣습니다. Kratos는 이 값을 세션의 기기 정보(`devices[].ip_address`)에 기록합니다. `X-Forwarded-Proto`와 `X-Request-Id`의 처리는 [앞단 프록시 요구 사항](../features/proxy.md#앞단-프록시-요구-사항)에 있습니다.
+!!! note "Kratos 세션의 기기 주소"
+    Kratos는 세션의 기기 정보(`devices[].ip_address`)를 `True-Client-IP`, `Cf-Connecting-IP`, `X-Real-IP`, `X-Forwarded-For` 순서로 읽어 기록합니다. Envoy는 이 헤더들을 그대로 전달하므로, 앞단 프록시가 걸러 내지 않으면 클라이언트가 보낸 값이 기록될 수 있습니다. 클라이언트 주소는 접근 로그의 `client`를 기준으로 확인하세요.
 
 ### Kratos 응답
 
@@ -128,7 +136,7 @@ Envoy는 Kratos 응답을 `Set-Cookie`를 포함해 그대로 반환합니다. �
 
 ### Hydra 요청
 
-Hydra로 가는 요청은 policy 서비스를 거치지 않으며, 본문을 버퍼링하지 않고 스트리밍으로 전달합니다. 헤더는 위 표와 같이 처리합니다. Kratos 요청에 적용되는 본문 크기 제한도 적용되지 않습니다.
+Hydra로 가는 요청은 policy 서비스를 거치지 않으며, 본문을 버퍼링하지 않고 스트리밍으로 전달합니다. 헤더는 위의 첫 번째 표와 같이 처리합니다. Kratos 요청에 적용되는 본문 크기 제한도 적용되지 않습니다.
 
 ### policy 서비스 장애
 
