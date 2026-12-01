@@ -61,6 +61,22 @@ internal/policy/: 코드가 750줄로 기준 465.5줄을 넘는다(패키지 26�
 
 패키지를 추가하거나 나누면 기준도 달라지므로, 변경하지 않은 패키지가 새로 실패할 수 있습니다. 그때도 메시지의 패키지를 나눕니다.
 
+### 저장소 구조 문서의 확인 표시
+
+[저장소 구조](structure.md)의 패키지 목록과 사용 표는 생성되지만, 그림과 묶음별 설명, `README.md`의 프로젝트 구조 표는 손으로 고칩니다. 구조가 바뀌었을 때 이 부분을 빠뜨리지 않도록 `docs/contribute/structure.md` 맨 위에 확인 표시가 있습니다.
+
+```
+<!-- structure-reviewed: b2ec889ddd0d -->
+```
+
+값은 패키지 경로의 집합과 묶음 사이의 import 관계에서 계산한 지문입니다. 패키지를 추가, 삭제, 이동하거나 다른 묶음의 패키지를 새로 import하면 지문이 달라져 `go test`의 `TestStructureReviewed`가 실패합니다.
+
+1. 실패 메시지의 "바뀐 것"을 확인합니다. `docs/_generated/structure-fingerprint.md`의 diff에서도 볼 수 있습니다.
+2. 구조 문서의 그림과 묶음별 설명, `README.md`의 프로젝트 구조 표를 고칩니다.
+3. 확인 표시의 값을 실패 메시지에 나온 값으로 바꿉니다.
+
+파일 내용이나 줄 수만 바뀐 변경에는 지문이 달라지지 않습니다. 최상위 디렉터리(`deploy/`, `docs/` 등)의 추가와 삭제는 이 검사에 들어가지 않습니다.
+
 한 패키지만 사용하는 패키지는 그 패키지의 `internal/` 아래에 둡니다(`internal/policy/internal/submission`, `internal/consent/internal/hydra`). 안쪽 `internal/`의 패키지는 그 바깥 패키지와 하위에서만 import할 수 있으며, 컴파일러가 확인합니다.
 
 ### 테스트 assertion
