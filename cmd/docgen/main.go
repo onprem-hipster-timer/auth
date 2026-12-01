@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/hydraconfig"
+	"github.com/onprem-hipster-timer/auth/internal/config/kratosconfig"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
@@ -81,5 +82,6 @@ func render(root fs.FS) (map[string][]byte, error) {
 	out["fixed-settings.md"] = []byte(header + fixed)
 	out["checks-flow.md"] = []byte(header + checksFlow(policy.CheckSteps))
 	out["submit-fields.md"] = []byte(header + submitFields())
+	out["hook-points.md"] = []byte(header + hookPoints(kratosconfig.HookPoints))
 	return out, nil
 }
