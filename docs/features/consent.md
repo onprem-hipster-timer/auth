@@ -46,7 +46,7 @@ flowchart TB
 | 계정 조회 | Kratos 관리 API(`127.0.0.1:4434`) | 승인 요청을 수락하기 전, 토큰을 갱신할 때 |
 | 세션 조회 | Kratos 공개 API(`127.0.0.1:4433`) | 승인 화면의 요청을 받을 때 |
 
-설정 항목은 `CONSENT_UI_URL` 하나입니다([환경 변수](../reference/env.md)). 승인 서비스는 상태를 저장하지 않으며, 승인 요청과 계정 정보는 요청마다 Hydra와 Kratos에서 읽습니다. 전체 순서에서 승인 서비스가 호출되는 위치는 [Kratos와 Hydra](../flow/kratos-hydra.md#로그인에서-토큰-발급까지)에 있습니다.
+설정 항목은 `CONSENT_UI_URL` 하나입니다([환경 변수](../reference/env.md)). 승인 요청과 계정 정보는 요청마다 Hydra와 Kratos에서 읽습니다. 전체 순서에서 승인 서비스가 호출되는 위치는 [Kratos와 Hydra](../flow/kratos-hydra.md#로그인에서-토큰-발급까지)에 있습니다.
 
 ## 승인 요청의 처리
 

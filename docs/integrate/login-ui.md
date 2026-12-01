@@ -45,8 +45,6 @@ Kratos의 세션 쿠키는 `Secure`, `HttpOnly`, `SameSite=Lax`이고 auth 호�
 | `<화면>.html`, `<화면>.js` | 화면별 페이지 |
 | `style.css` | 모양 |
 
-게스트 로그인은 애플리케이션 서버와 Turnstile이 필요해 예시에 없습니다([게스트 로그인](#게스트-로그인)).
-
 휴대폰 크기(390 × 844)에서 본 예시 화면입니다.
 
 | 로그인 | 로그인 오류 | 회원 가입 | 이메일 인증 |
@@ -91,7 +89,7 @@ docker compose -f examples/screens/try/compose.yaml down --volumes
 ```
 
 !!! warning "시험용 구성"
-    이 구성은 Hydra를 개발 모드(`--dev`)로 실행하고 Kratos와 Hydra의 데이터를 메모리에 저장합니다. http 주소에서 동작하는 것은 브라우저가 `localhost`를 보안 연결로 취급하기 때문입니다. 운영에는 사용하지 마세요.
+    이 구성은 Hydra를 개발 모드(`--dev`)로 실행하고 Kratos와 Hydra의 데이터를 메모리에 저장합니다. 운영에는 사용하지 마세요.
 
 ## 요청
 
