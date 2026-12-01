@@ -16,7 +16,7 @@ func TestEnvoyWithPolicyGuestLogin(t *testing.T) {
 	guestLogin := `{"method":"password","identifier":"g1@guest.invalid","password":"1234"}`
 	t.Run("통과하는 X-Turnstile-Token을 붙인 게스트 handle 로그인은 그 토큰을 siteverify에 보낸 뒤 Kratos로 전달된다", func(t *testing.T) {
 		resp := send(t, "POST", "/identity/self-service/login?flow=a", http.Header{
-			"Content-Type": {"application/json"}, "X-Turnstile-Token": {"accept-1"}, "X-Client-Ip": {"203.0.113.80"},
+			"Content-Type": {"application/json"}, "X-Turnstile-Token": {"accept-1"}, "X-Forwarded-For": {"203.0.113.80"},
 		}, guestLogin)
 		got := env.kratos.take()
 		tokens := env.turnstile.take()
@@ -29,7 +29,7 @@ func TestEnvoyWithPolicyGuestLogin(t *testing.T) {
 	})
 	t.Run("X-Turnstile-Token 헤더를 두 줄로 보낸 게스트 handle 로그인은 첫 줄의 토큰으로 확인한다", func(t *testing.T) {
 		resp := send(t, "POST", "/identity/self-service/login?flow=a", http.Header{
-			"Content-Type": {"application/json"}, "X-Turnstile-Token": {"accept-first", "accept-second"}, "X-Client-Ip": {"203.0.113.81"},
+			"Content-Type": {"application/json"}, "X-Turnstile-Token": {"accept-first", "accept-second"}, "X-Forwarded-For": {"203.0.113.81"},
 		}, guestLogin)
 		env.kratos.take()
 		tokens := env.turnstile.take()
@@ -43,7 +43,7 @@ func TestEnvoyWithPolicyGuestLogin(t *testing.T) {
 		token []string
 	}{{"토큰 없이 보낸", nil}, {"통과하지 못하는 토큰을 붙인", []string{"reject-1"}}} {
 		t.Run(c.name+" 게스트 handle 로그인은 Kratos에 닿지 않고 403 guest_verification_failed로 답한다", func(t *testing.T) {
-			header := http.Header{"Content-Type": {"application/json"}, "X-Client-Ip": {"203.0.113.82"}}
+			header := http.Header{"Content-Type": {"application/json"}, "X-Forwarded-For": {"203.0.113.82"}}
 			if c.token != nil {
 				header["X-Turnstile-Token"] = c.token
 			}

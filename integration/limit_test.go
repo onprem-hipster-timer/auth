@@ -44,9 +44,9 @@ func requireRateLimited(t *testing.T, resp reply) {
 func TestEnvoyWithPolicyRateLimit(t *testing.T) {
 	env := startPolicy(t)
 
-	t.Run("X-Client-Ip가 같은 POST는 X-Forwarded-For가 달라도 60번 남짓 Kratos에 닿은 뒤 Envoy가 429로 답하고 policy 서비스에 묻지 않는다", func(t *testing.T) {
+	t.Run("X-Forwarded-For의 맨 오른쪽 항목이 같은 POST는 왼쪽 항목이 달라도 60번 남짓 Kratos에 닿은 뒤 Envoy가 429로 답하고 policy 서비스에 묻지 않으며, 그 주소가 왼쪽 항목이면 세지 않는다", func(t *testing.T) {
 		passed, resp := untilLimited(t, "/identity/self-service/login/api", func(i int) http.Header {
-			return http.Header{"X-Client-Ip": {"203.0.113.50"}, "X-Forwarded-For": {"198.51.100." + strconv.Itoa(i)}}
+			return http.Header{"X-Forwarded-For": {"198.51.100." + strconv.Itoa(i) + ", 203.0.113.50"}}
 		})
 		got := env.kratos.take()
 		require.GreaterOrEqual(t, passed, addressLimit, "429 전에 넘긴 요청")
@@ -54,14 +54,17 @@ func TestEnvoyWithPolicyRateLimit(t *testing.T) {
 		require.Len(t, got, passed, "Kratos가 받은 요청")
 		requireRateLimited(t, resp)
 		streams := env.processStreams.Load()
-		again := send(t, "POST", "/identity/self-service/registration/api", http.Header{"X-Client-Ip": {"203.0.113.50"}}, "")
+		again := send(t, "POST", "/identity/self-service/registration/api", http.Header{"X-Forwarded-For": {"203.0.113.50"}}, "")
 		require.Equal(t, 429, again.status, "같은 주소의 다른 경로 응답: %+v", again)
 		require.Equal(t, streams, env.processStreams.Load(), "429로 답한 요청의 policy 서비스 스트림")
 		require.Empty(t, env.kratos.take(), "Kratos가 받은 요청")
+		left := send(t, "POST", "/identity/self-service/login/api", http.Header{"X-Forwarded-For": {"203.0.113.50, 203.0.113.52"}}, "")
+		require.Equal(t, 200, left.status, "같은 주소를 왼쪽 항목에 둔 응답: %+v", left)
+		env.kratos.take()
 	})
 	t.Run("다른 주소와 다른 메서드는 따로 세고, Hydra로 가는 요청과 세션 조회는 세지 않는다", func(t *testing.T) {
-		from := http.Header{"X-Client-Ip": {"203.0.113.50"}}
-		other := send(t, "POST", "/identity/self-service/login/api", http.Header{"X-Client-Ip": {"203.0.113.51"}}, "")
+		from := http.Header{"X-Forwarded-For": {"203.0.113.50"}}
+		other := send(t, "POST", "/identity/self-service/login/api", http.Header{"X-Forwarded-For": {"203.0.113.51"}}, "")
 		require.Equal(t, 200, other.status, "다른 주소의 응답: %+v", other)
 		put := send(t, "PUT", "/identity/self-service/login/api", from, "")
 		require.Equal(t, 200, put.status, "PUT 응답: %+v", put)
@@ -79,11 +82,11 @@ func TestEnvoyWithPolicyRateLimitSettings(t *testing.T) {
 
 	t.Run("설정 변경 제출도 같은 주소의 POST로 세어 Envoy가 policy 서비스에 묻기 전에 429로 답한다", func(t *testing.T) {
 		passed, resp := untilLimited(t, "/identity/self-service/settings?flow=a", func(int) http.Header {
-			return http.Header{"X-Client-Ip": {"203.0.113.60"}}
+			return http.Header{"X-Forwarded-For": {"203.0.113.60"}}
 		})
 		require.GreaterOrEqual(t, passed, addressLimit, "429 전에 넘긴 요청")
 		requireRateLimited(t, resp)
-		login := send(t, "POST", "/identity/self-service/login/api", http.Header{"X-Client-Ip": {"203.0.113.60"}}, "")
+		login := send(t, "POST", "/identity/self-service/login/api", http.Header{"X-Forwarded-For": {"203.0.113.60"}}, "")
 		require.Equal(t, 429, login.status, "같은 주소의 로그인 제출 응답: %+v", login)
 		env.kratos.take()
 	})
@@ -92,13 +95,14 @@ func TestEnvoyWithPolicyRateLimitSettings(t *testing.T) {
 func TestEnvoyWithPolicyRateLimitPeerAddress(t *testing.T) {
 	env := startPolicy(t)
 
-	t.Run("X-Client-Ip가 없거나 IP 하나가 아니면 X-Forwarded-For 등이 달라도 같은 연결 쪽 주소로 센다", func(t *testing.T) {
+	t.Run("X-Forwarded-For가 없거나 맨 오른쪽 항목이 IP 하나가 아니면 True-Client-Ip 등이 달라도 같은 연결 쪽 주소로 센다", func(t *testing.T) {
 		passed, resp := untilLimited(t, "/identity/self-service/login/api", func(i int) http.Header {
-			from := http.Header{
-				"X-Forwarded-For": {"198.51.100." + strconv.Itoa(i)}, "True-Client-Ip": {"198.51.101." + strconv.Itoa(i)}, "X-Client-Ip": nil,
-			}
-			if i%2 == 1 {
-				from.Set("X-Client-Ip", "203.0.113."+strconv.Itoa(i)+", 203.0.114.1")
+			from := http.Header{"True-Client-Ip": {"198.51.101." + strconv.Itoa(i)}, "X-Forwarded-For": nil}
+			switch i % 3 {
+			case 1:
+				from.Set("X-Forwarded-For", "198.51.100."+strconv.Itoa(i)+", unknown")
+			case 2:
+				from.Set("X-Forwarded-For", "198.51.100."+strconv.Itoa(i)+":443")
 			}
 			return from
 		})

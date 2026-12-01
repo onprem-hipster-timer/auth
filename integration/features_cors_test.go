@@ -72,7 +72,7 @@ func TestEnvoyWithFeaturesPolicyCORSResponses(t *testing.T) {
 	})
 
 	t.Run("식별자별 요청 제한으로 거부한 429 응답에도 CORS 헤더가 있다", func(t *testing.T) {
-		header := withOrigin(allowedOrigin, http.Header{"Content-Type": {"application/json"}, "X-Client-Ip": {"203.0.113.90"}})
+		header := withOrigin(allowedOrigin, http.Header{"Content-Type": {"application/json"}, "X-Forwarded-For": {"203.0.113.90"}})
 		body := `{"method":"password","identifier":"cors@example.com","password":"x"}`
 		var resp reply
 		for range 6 {
@@ -86,7 +86,7 @@ func TestEnvoyWithFeaturesPolicyCORSResponses(t *testing.T) {
 
 	t.Run("IP별 요청 제한으로 Envoy가 거부한 429 응답에도 CORS 헤더가 있다", func(t *testing.T) {
 		_, resp := untilLimited(t, "/identity/self-service/login/api", func(int) http.Header {
-			return withOrigin(allowedOrigin, http.Header{"X-Client-Ip": {"203.0.113.91"}})
+			return withOrigin(allowedOrigin, http.Header{"X-Forwarded-For": {"203.0.113.91"}})
 		})
 		env.kratos.take()
 		requireRateLimited(t, resp)

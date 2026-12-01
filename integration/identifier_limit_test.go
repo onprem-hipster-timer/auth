@@ -18,7 +18,7 @@ const identifierLimit = 5
 // loginAs는 ip에서 identifier로 로그인 제출 하나를 보낸다.
 func loginAs(t *testing.T, path, ip, identifier string) reply {
 	t.Helper()
-	return send(t, "POST", path, http.Header{"Content-Type": {"application/json"}, "X-Client-Ip": {ip}},
+	return send(t, "POST", path, http.Header{"Content-Type": {"application/json"}, "X-Forwarded-For": {ip}},
 		`{"method":"password","identifier":"`+identifier+`","password":"x"}`)
 }
 

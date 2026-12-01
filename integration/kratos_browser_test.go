@@ -64,7 +64,7 @@ func TestEnvoyWithHydraBrowserLogin(t *testing.T) {
 
 	var next string
 	t.Run("브라우저 로그인 제출에 Kratos는 세션 쿠키를 설정하고 422 browser_location_change_required로 Hydra 주소를 알린다", func(t *testing.T) {
-		resp := flow.submitJSON(t, b, http.Header{"X-Client-Ip": {"203.0.113.6"}},
+		resp := flow.submitJSON(t, b, http.Header{"X-Forwarded-For": {"203.0.113.6"}},
 			map[string]any{"method": "password", "identifier": email, "password": password})
 		next = locationChange(t, resp)
 		assertCookie(t, resp, "ory_kratos_session=")

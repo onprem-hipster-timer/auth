@@ -40,7 +40,7 @@ func TestEnvoyWithKratosPasswordLogin(t *testing.T) {
 	var token string
 	t.Run("API 플로우 비밀번호 로그인을 Envoy로 제출하면 세션 토큰을 받고, 그 토큰으로 whoami가 identity를 돌려준다", func(t *testing.T) {
 		flow := newFlow(t, "login")
-		resp := submit(t, "/identity/self-service/login?flow="+flow, http.Header{"X-Client-Ip": {"203.0.113.5"}},
+		resp := submit(t, "/identity/self-service/login?flow="+flow, http.Header{"X-Forwarded-For": {"203.0.113.5"}},
 			`{"method":"password","identifier":"`+email+`","password":"`+password+`"}`)
 		token = sessionToken(resp.body)
 		require.Equal(t, 200, resp.status, "로그인 응답: %s", resp.body)

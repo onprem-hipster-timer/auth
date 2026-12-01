@@ -44,7 +44,7 @@ func TestEnvoyWithPolicyHealth(t *testing.T) {
 	t.Run("모두 정상이면 /healthz는 200이고 policy 서비스, 승인 서비스, Kratos, Hydra로 전달하지 않는다", func(t *testing.T) {
 		before := env.processStreams.Load()
 		for _, method := range []string{"GET", "HEAD", "POST"} {
-			resp := send(t, method, layout.HealthPath, http.Header{"X-Client-Ip": {"203.0.113.9"}}, "")
+			resp := send(t, method, layout.HealthPath, http.Header{"X-Forwarded-For": {"203.0.113.9"}}, "")
 			require.NoError(t, resp.err, "%s 응답: %+v", method, resp)
 			require.Equal(t, 200, resp.status, "%s 응답: %+v", method, resp)
 		}

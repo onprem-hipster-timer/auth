@@ -97,7 +97,7 @@ func doQuietly(t *testing.T, method, path, contentType, body string) reply {
 var originHeader = envvar.OriginHeaderName.Value()
 
 // send는 header를 붙여 t의 컨텍스트로 Envoy에 요청한다. originHeader가 있고 header에 그 헤더가 없으면
-// ORIGIN_HEADER_VALUE 값으로 붙이고, header에 X-Client-Ip 키가 없으면 testAddress로 붙인다.
+// ORIGIN_HEADER_VALUE 값으로 붙이고, header에 X-Forwarded-For 키가 없으면 testAddress로 붙인다.
 func send(t *testing.T, method, path string, header http.Header, body string) reply {
 	header = withTestAddress(t, header)
 	if originHeader != "" && header.Values(originHeader) == nil {
@@ -106,16 +106,17 @@ func send(t *testing.T, method, path string, header http.Header, body string) re
 	return sendRaw(t, method, path, header, body)
 }
 
-// withTestAddress는 header의 복사본이다. X-Client-Ip 키가 없으면 testAddress(t)를 넣는다. 키가 있고 값이 없으면 헤더를 보내지
-// 않아 Envoy에 연결한 쪽 주소(127.0.0.1)로 센다. 그 주소의 POST는 TestEnvoyWithPolicyRateLimitPeerAddress가 한도까지 쓰므로,
+// withTestAddress는 header의 복사본이다. X-Forwarded-For 키가 없으면 testAddress(t) 하나를 넣는다. 테스트가 X-Forwarded-For에
+// 주소를 덧붙이는 앞단 프록시 자리이고(test.env의 TRUSTED_PROXY_HOPS=1), Envoy는 맨 오른쪽 항목을 클라이언트 주소로 쓴다. 키가 있고
+// 값이 없으면 헤더를 보내지 않아 Envoy에 연결한 쪽 주소(127.0.0.1)로 센다. 그 주소의 POST는 TestEnvoyWithPolicyRateLimitPeerAddress가 한도까지 쓰므로,
 // 연결한 쪽 주소를 확인하는 테스트만 그 주소로 보낸다.
 func withTestAddress(t *testing.T, header http.Header) http.Header {
 	header = header.Clone()
 	if header == nil {
 		header = http.Header{}
 	}
-	if _, ok := header["X-Client-Ip"]; !ok {
-		header.Set("X-Client-Ip", testAddress(t))
+	if _, ok := header["X-Forwarded-For"]; !ok {
+		header.Set("X-Forwarded-For", testAddress(t))
 	}
 	return header
 }

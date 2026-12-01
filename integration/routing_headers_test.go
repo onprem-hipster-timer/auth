@@ -3,24 +3,37 @@
 package integration
 
 import (
+	"net"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
+// forwardedFor는 Envoy가 X-Forwarded-For 끝에 주소 하나를 덧붙인 값인지 검사하고 덧붙이기 전 값을 돌려준다.
+func forwardedFor(t *testing.T, header http.Header) string {
+	t.Helper()
+	values := header.Values("X-Forwarded-For")
+	require.Len(t, values, 1, "X-Forwarded-For: %v", values)
+	i := strings.LastIndex(values[0], ",")
+	require.Positive(t, i, "X-Forwarded-For: %s", values[0])
+	require.NotNil(t, net.ParseIP(strings.TrimSpace(values[0][i+1:])), "X-Forwarded-For: %s", values[0])
+	return values[0][:i]
+}
+
 func TestEnvoyWithPolicyHeaders(t *testing.T) {
 	env := startPolicy(t)
 
-	t.Run("Kratos로 가는 요청은 X-Forwarded-Proto를 연결의 스킴으로 바꾸고 x-envoy-* 헤더와 클라이언트 주소 헤더를 지운 뒤 True-Client-Ip에 X-Client-Ip의 주소를 넣어 Kratos 주소의 Host로 전달한다", func(t *testing.T) {
+	t.Run("Kratos로 가는 요청은 Envoy가 X-Request-Id를 바꾸고 x-envoy-* 헤더를 다시 쓰고 X-Forwarded-For에 주소를 덧붙이며 나머지 헤더는 그대로 Kratos 주소의 Host로 전달한다", func(t *testing.T) {
 		resp := send(t, "GET", "/identity/sessions/whoami", http.Header{
 			"X-Session-Token":          {"ory_st_abc"},
 			"Authorization":            {"Bearer ory_st_abc"},
 			"Accept":                   {"application/json"},
 			"X-Forwarded-Host":         {"api.example.com"},
 			"X-Forwarded-Proto":        {"https"},
-			"X-Client-Ip":              {"203.0.113.7"},
+			"X-Forwarded-For":          {"198.51.100.6, 203.0.113.7"},
 			"Cookie":                   {"ory_kratos_session=s1"},
 			"X-Origin-Verify":          {"secret"},
 			"X-Turnstile-Token":        {"t1"},
@@ -41,18 +54,16 @@ func TestEnvoyWithPolicyHeaders(t *testing.T) {
 		require.Equal(t, "127.0.0.1:4433", got[0].host, "Kratos가 받은 요청: %+v", got)
 		for name, want := range map[string]string{
 			"X-Session-Token": "ory_st_abc", "Authorization": "Bearer ory_st_abc", "Accept": "application/json", "X-Forwarded-Host": "api.example.com",
-			"X-Forwarded-Proto": "http", "X-Client-Ip": "203.0.113.7", "X-Origin-Verify": "secret",
-			"User-Agent": "test", "Cookie": "ory_kratos_session=s1", "X-Turnstile-Token": "t1", "True-Client-Ip": "203.0.113.7",
+			"X-Forwarded-Proto": "https", "X-Origin-Verify": "secret", "User-Agent": "test", "Cookie": "ory_kratos_session=s1",
+			"X-Turnstile-Token": "t1", "True-Client-Ip": "203.0.113.10", "X-Real-Ip": "203.0.113.11", "Cf-Connecting-Ip": "203.0.113.12",
+			"Cf-Ipcity": "c", "Cf-Ipcountry": "k", "X-Envoy-External-Address": "203.0.113.7",
 		} {
 			if v := got[0].header.Values(name); assert.Len(t, v, 1, name) {
 				assert.Equal(t, want, v[0], name)
 			}
 		}
-		for _, name := range []string{
-			"X-Envoy-Original-Path", "X-Envoy-External-Address", "X-Forwarded-For", "X-Real-Ip", "Cf-Connecting-Ip", "Cf-Ipcity", "Cf-Ipcountry",
-		} {
-			assert.NotContains(t, got[0].header, name)
-		}
+		assert.Equal(t, "198.51.100.6, 203.0.113.7", forwardedFor(t, got[0].header))
+		assert.NotContains(t, got[0].header, "X-Envoy-Original-Path")
 		assert.Len(t, got[0].header.Values("X-Request-Id"), 1)
 		assert.NotEqual(t, "client-request-id", got[0].header.Get("X-Request-Id"))
 	})
@@ -69,18 +80,18 @@ func TestEnvoyWithPolicyHeaders(t *testing.T) {
 func TestEnvoyWithPolicyHydraHeaders(t *testing.T) {
 	env := startPolicy(t)
 
-	t.Run("Hydra로 가는 요청은 클라이언트 주소 헤더만 지우고 True-Client-Ip에 연결한 쪽 주소를 넣어 넘긴다", func(t *testing.T) {
+	t.Run("Hydra로 가는 요청은 X-Forwarded-For에 Envoy가 덧붙인 주소 말고는 클라이언트 주소 헤더를 그대로 넘긴다", func(t *testing.T) {
 		send(t, "POST", "/oauth2/token", http.Header{
 			"Cookie": {"c=1"}, "Authorization": {"Basic YTpi"}, "X-Real-Ip": {"203.0.113.11"}, "True-Client-Ip": {"203.0.113.10"},
-			"X-Client-Ip": nil,
 		}, "grant_type=x")
 		got := env.hydra.take()
 		t.Logf("Hydra가 받은 요청: %+v", got)
 		require.Len(t, got, 1, "Hydra가 받은 요청")
 		require.Equal(t, "c=1", got[0].header.Get("Cookie"), "Hydra가 받은 요청: %+v", got)
 		require.Equal(t, "Basic YTpi", got[0].header.Get("Authorization"), "Hydra가 받은 요청: %+v", got)
-		require.Empty(t, got[0].header.Values("X-Real-Ip"), "Hydra가 받은 요청: %+v", got)
-		require.Equal(t, []string{"127.0.0.1"}, got[0].header.Values("True-Client-Ip"), "Hydra가 받은 요청: %+v", got)
+		require.Equal(t, []string{"203.0.113.11"}, got[0].header.Values("X-Real-Ip"), "Hydra가 받은 요청: %+v", got)
+		require.Equal(t, []string{"203.0.113.10"}, got[0].header.Values("True-Client-Ip"), "Hydra가 받은 요청: %+v", got)
+		require.Equal(t, testAddress(t), forwardedFor(t, got[0].header), "Hydra가 받은 요청: %+v", got)
 	})
 }
 
