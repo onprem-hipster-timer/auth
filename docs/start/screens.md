@@ -35,21 +35,20 @@ sed -i "s|http://localhost:8080|$AUTH|" "$SCREENS/config.js" "$SCREENS"/*.html
 
 ## 3. 화면 주소 설정
 
-화면의 주소와 출처를 auth의 `$DEPLOY/.env`에 입력합니다. `DEPLOY`는 [설치](install.md#1-배포-파일-복사)에서 정한 배포 디렉터리, `APP`은 `SCREENS` 디렉터리가 제공되는 주소, `ORIGIN`은 그 주소의 출처(경로를 뺀 부분)입니다. 화면과 설정 항목의 대응은 [화면과 설정](../integrate/login-ui.md#화면과-설정)에 있습니다.
+auth의 배포 디렉터리([설치](install.md#1-배포-파일-복사)의 `DEPLOY`)에 있는 `.env`를 열어 화면의 주소와 출처를 입력합니다. 화면을 `https://app.example.com/auth/`에서 제공하는 경우의 값입니다.
 
 ```bash
-DEPLOY=../auth-deploy
-APP=https://app.example.com/auth
-ORIGIN=https://app.example.com
-sed -i "s|^KRATOS_LOGIN_UI_URL=.*|KRATOS_LOGIN_UI_URL=$APP/login.html|" "$DEPLOY/.env"
-sed -i "s|^KRATOS_REGISTRATION_UI_URL=.*|KRATOS_REGISTRATION_UI_URL=$APP/registration.html|" "$DEPLOY/.env"
-sed -i "s|^KRATOS_VERIFICATION_UI_URL=.*|KRATOS_VERIFICATION_UI_URL=$APP/verification.html|" "$DEPLOY/.env"
-sed -i "s|^KRATOS_RECOVERY_UI_URL=.*|KRATOS_RECOVERY_UI_URL=$APP/recovery.html|" "$DEPLOY/.env"
-sed -i "s|^KRATOS_SETTINGS_UI_URL=.*|KRATOS_SETTINGS_UI_URL=$APP/settings.html|" "$DEPLOY/.env"
-sed -i "s|^KRATOS_ERROR_UI_URL=.*|KRATOS_ERROR_UI_URL=$APP/error.html|" "$DEPLOY/.env"
-sed -i "s|^CONSENT_UI_URL=.*|CONSENT_UI_URL=$APP/consent.html|" "$DEPLOY/.env"
-sed -i "s|^CORS_ALLOWED_ORIGINS=.*|CORS_ALLOWED_ORIGINS=$ORIGIN|" "$DEPLOY/.env"
+KRATOS_LOGIN_UI_URL=https://app.example.com/auth/login.html
+KRATOS_REGISTRATION_UI_URL=https://app.example.com/auth/registration.html
+KRATOS_VERIFICATION_UI_URL=https://app.example.com/auth/verification.html
+KRATOS_RECOVERY_UI_URL=https://app.example.com/auth/recovery.html
+KRATOS_SETTINGS_UI_URL=https://app.example.com/auth/settings.html
+KRATOS_ERROR_UI_URL=https://app.example.com/auth/error.html
+CONSENT_UI_URL=https://app.example.com/auth/consent.html
+CORS_ALLOWED_ORIGINS=https://app.example.com
 ```
+
+`CORS_ALLOWED_ORIGINS`에는 화면 주소에서 경로를 뺀 출처를 입력합니다. 화면과 설정 항목의 대응은 [화면과 설정](../integrate/login-ui.md#화면과-설정)에 있습니다.
 
 !!! warning "CORS_ALLOWED_ORIGINS"
     화면과 auth는 같은 사이트라도 호스트가 다르면 출처가 다릅니다. 화면의 출처를 `CORS_ALLOWED_ORIGINS`에 지정하지 않으면 화면의 요청이 브라우저에서 차단됩니다.
@@ -57,6 +56,7 @@ sed -i "s|^CORS_ALLOWED_ORIGINS=.*|CORS_ALLOWED_ORIGINS=$ORIGIN|" "$DEPLOY/.env"
 ## 4. 적용
 
 ```bash
+DEPLOY=../auth-deploy
 docker compose -f "$DEPLOY/compose.yaml" run --rm config
 docker compose -f "$DEPLOY/compose.yaml" up -d
 ```
@@ -70,7 +70,7 @@ docker compose -f "$DEPLOY/compose.yaml" up -d
 ```bash
 docker compose -f "$DEPLOY/compose.yaml" exec hydra hydra create client -e http://127.0.0.1:4445 \
   --name "화면 확인" --grant-type authorization_code,refresh_token --response-type code \
-  --scope openid,offline_access --redirect-uri "$ORIGIN/callback" \
+  --scope openid,offline_access --redirect-uri https://app.example.com/callback \
   --token-endpoint-auth-method none --skip-consent --format json
 ```
 
@@ -78,6 +78,7 @@ docker compose -f "$DEPLOY/compose.yaml" exec hydra hydra create client -e http:
 
 ```bash
 AUTH=https://auth.example.com
+ORIGIN=https://app.example.com
 CLIENT_ID=<client_id>
 CHALLENGE=$(openssl rand -hex 32 | tr -d '\n' | openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')
 LOGIN="$AUTH/oauth2/auth?client_id=$CLIENT_ID&redirect_uri=$ORIGIN/callback&response_type=code&scope=openid&state=$(openssl rand -hex 8)&code_challenge=$CHALLENGE&code_challenge_method=S256"
