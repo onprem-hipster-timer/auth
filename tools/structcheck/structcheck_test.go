@@ -2,6 +2,7 @@ package structcheck_test
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"testing"
@@ -13,7 +14,8 @@ import (
 	"github.com/onprem-hipster-timer/auth/tools/structcheck"
 )
 
-// fixture는 cmd, internal, integration, tools가 모두 있는 모듈 루트에 files(경로 → 내용)를 더한 것이다.
+// fixture는 cmd, internal, integration, tools가 모두 있는 모듈 루트에 files(경로 → 내용)를 더한 것이다. cmd 아래 코드 100줄
+// 패키지 20개가 패키지 크기 기준을 100줄로 둔다.
 func fixture(files map[string]string) fstest.MapFS {
 	fsys := fstest.MapFS{
 		"cmd/tool/main.go":             {Data: []byte("package main\n\nfunc main() {}\n")},
@@ -22,6 +24,10 @@ func fixture(files map[string]string) fstest.MapFS {
 		"internal/other/other.go":      {Data: []byte("package other\n")},
 		"internal/other/other_test.go": {Data: []byte("package other\n\ntype fake struct{}\n")},
 		"tools/check/check.go":         {Data: []byte("package check\n")},
+	}
+	for i := range 20 {
+		name := fmt.Sprintf("pad%d", i)
+		fsys["cmd/"+name+"/"+name+".go"] = &fstest.MapFile{Data: []byte(source(name, 100))}
 	}
 	for name, data := range files {
 		fsys[name] = &fstest.MapFile{Data: []byte(data)}

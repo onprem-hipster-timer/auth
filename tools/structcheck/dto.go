@@ -27,6 +27,13 @@ type parsedFile struct {
 	lines int
 }
 
+// packageSize는 디렉터리 dir의 패키지 name 하나의 코드 줄 수다. shared는 그 디렉터리에 패키지가 둘 이상인지다.
+type packageSize struct {
+	dir, name string
+	lines     int
+	shared    bool
+}
+
 // typeDecl은 패키지 수준 타입 선언 하나와 그 선언이 있는 파일이다.
 type typeDecl struct {
 	file *parsedFile
