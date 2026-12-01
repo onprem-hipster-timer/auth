@@ -58,6 +58,15 @@ label {
   margin-top: 0.5rem;
 }
 
+a {
+  color: #0b6e63;
+}
+
+a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
 nav {
   display: flex;
   gap: 1rem;
@@ -79,6 +88,10 @@ nav {
 }
 
 @media (prefers-color-scheme: dark) {
+  a {
+    color: #5fcfbf;
+  }
+
   #notice.error {
     color: #f2b8b5;
   }
