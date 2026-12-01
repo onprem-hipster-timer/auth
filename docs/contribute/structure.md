@@ -27,7 +27,7 @@ flowchart TD
         direction LR
         apierror["apierror<br/>거절 응답 목록"]
         ory["ory/<br/>Kratos, Hydra 타입과 세션 조회"]
-        adapter["adapter/<br/>외부 호출과 기록"]
+        adapter["adapter/<br/>외부 호출"]
         config["config/<br/>설정 값"]
     end
 
@@ -82,7 +82,7 @@ flowchart TD
 
 ??? abstract "cmd/ | 실행 파일과 생성 명령"
 
-    `policy`는 서비스의 실행 파일이며 ext_proc gRPC 서버, 승인 서비스(`consent`), 설정 생성(`config`)을 하위 명령으로 실행합니다. 나머지는 저장소에 두는 파일을 생성하는 명령입니다. `envoyconfig`는 기본 Envoy 설정(`deploy/envoy.json`)을, `docgen`은 문서의 표(`docs/_generated/`)를, `apispec`은 타입 생성에 쓰는 Kratos, Hydra API 명세를 만듭니다.
+    `policy`는 서비스의 실행 파일이며 ext_proc gRPC 서버, 승인 서비스(`consent`), 설정 생성(`config`)을 하위 명령으로 실행합니다. 나머지는 저장소에 두는 파일을 생성하는 명령입니다. `envoyconfig`는 기본 Envoy 설정(`deploy/envoy.json`)을, `docgen`은 문서의 표(`docs/_generated/`)를, `apispec`은 타입 생성에 쓰는 Kratos, Hydra API 명세를 만듭니다. `docgen`의 표 생성 코드는 문서 영역별 안쪽 패키지에 있습니다.
 
     {% include-markdown "../_generated/packages.md" start="<!-- packages:cmd:start -->" end="<!-- packages:cmd:end -->" %}
 
@@ -114,15 +114,15 @@ flowchart TD
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/ory:start -->" end="<!-- packages:internal/ory:end -->" %}
 
-    ??? note "adapter/ | 외부 호출과 기록"
+    ??? note "adapter/ | 외부 호출"
 
-        외부 서비스를 호출하고 값을 저장하거나 기록하는 일만 합니다. 언제 호출할지, 무엇을 기록할지는 `policy`가 정합니다.
+        외부 서비스를 호출하는 일만 합니다. 언제 호출할지는 `policy`가 정합니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/adapter:start -->" end="<!-- packages:internal/adapter:end -->" %}
 
     ??? note "config/ | 설정 값과 설정 파일 생성"
 
-        환경 변수의 이름과 기본값(`envvar`), 주소와 포트 같은 고정 값(`layout`)을 두고, Envoy 설정과 Kratos, Hydra 추가 설정을 생성합니다. `operatorenv`는 운영자 설정 파일(`kratos.env`, `hydra.env`)을 검사합니다.
+        환경 변수의 이름과 기본값(`envvar`), 주소와 포트 같은 고정 값(`layout`)을 두고, Envoy 설정과 Kratos, Hydra 추가 설정을 생성합니다. `envoyconfig`는 설정 값을 읽어 전체를 조립하고, 필터, 경로, 프록시 대상, 관리 리스너, 접근 로그는 안쪽 패키지가 만듭니다. `operatorenv`는 운영자 설정 파일(`kratos.env`, `hydra.env`)을 검사합니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/config:start -->" end="<!-- packages:internal/config:end -->" %}
 
