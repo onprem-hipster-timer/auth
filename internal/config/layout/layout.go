@@ -124,7 +124,7 @@ const (
 // 상한(consent.RequestTimeout)보다 길다.
 const ConsentResponseTimeout = 15 * time.Second
 
-// MaxRequestBytes는 Envoy가 공개 리스너에서 Kratos, Hydra, 승인 서비스로 전달하는 요청 본문의 상한이다(AdminPrefix 하위 요청 제외).
+// MaxRequestBytes는 Envoy가 받는 요청 본문의 상한이다. 공개 리스너와 관리 리스너의 모든 경로에 적용한다.
 // policy 서비스가 본문을 모아 받는 Envoy 버퍼 한도(연결마다 1 MiB)와 같다. 본문을 policy 서비스에 묻기 전에 다 받아 두므로,
 // policy 서비스가 요청 헤더에 답하기 전에 한도를 넘는 본문이 와도 413으로 끝난다.
 const MaxRequestBytes = 1 << 20

@@ -51,8 +51,8 @@ const (
 	jwksRetryInterval = 2 * time.Second
 )
 
-// TokenRoutes는 공개 리스너의 관리 경로다. 토큰의 sub가 subjects 중 하나여야 한다. 전달하는 경로는 토큰을 확인하고(jwtFilter, subjectFilter) policy 서비스와
-// 본문 버퍼를 거치지 않는다.
+// TokenRoutes는 공개 리스너의 관리 경로다. 토큰의 sub가 subjects 중 하나여야 한다. 전달하는 경로는 토큰을 확인하고(jwtFilter, subjectFilter) policy 서비스를
+// 거치지 않는다.
 func TokenRoutes(subjects []string) []*routev3.Route {
 	var principals []*rbacconfigv3.Principal
 	for _, sub := range subjects {
@@ -81,7 +81,6 @@ func TokenRoutes(subjects []string) []*routev3.Route {
 			}},
 		}}}),
 		httpfilter.ExtProcName: httpfilter.ExtProcDisabled(),
-		httpfilter.BufferName:  httpfilter.BufferDisabled(),
 	})
 }
 
@@ -154,7 +153,8 @@ func JWKSCluster(uri string) *clusterv3.Cluster {
 }
 
 // Manager는 layout.AdminOperations의 요청만 Kratos 관리 API로 전달하고 그 밖의 요청에는 404로 응답하는 관리 리스너의 HTTP 처리다.
-// policy 서비스, 요청 제한, 헤더 값 확인을 거치지 않는다.
+// 요청 본문은 공개 리스너와 같은 상한(httpfilter.RequestBodyLimit)을 넘으면 413으로 응답한다. policy 서비스, 요청 제한, 헤더 값 확인을
+// 거치지 않는다.
 func Manager() *hcmv3.HttpConnectionManager {
 	routes := route.AdminOperations(nil)
 	// 관리 리스너에는 policy 서비스 필터가 없으므로 경로별 설정이 필요 없다
@@ -171,7 +171,7 @@ func Manager() *hcmv3.HttpConnectionManager {
 			Name:         Name,
 			VirtualHosts: []*routev3.VirtualHost{{Name: Name, Domains: []string{"*"}, Routes: routes}},
 		}},
-		HttpFilters: []*hcmv3.HttpFilter{accesslog.PathRecorder(), httpfilter.Router()},
+		HttpFilters: []*hcmv3.HttpFilter{accesslog.PathRecorder(), httpfilter.RequestBodyLimit(), httpfilter.Router()},
 		AccessLog:   accesslog.Config(Name),
 	}
 }

@@ -14,8 +14,10 @@
 //
 // Kratos로 가는 요청은 Host를 Kratos 주소로 바꾸고, 설정 변경의 GET 이외 요청은 layout.SettingsSubmitRemovedHeaders를
 // 제거한다. 연결은 3초, 응답은 15초까지 기다린다.
-// 리다이렉트는 따라가지 않고 그대로 반환한다. Kratos로 가는 요청은 본문을 1 MiB까지 모두 받은 뒤에 policy 서비스를 호출하고,
-// 초과하면 413으로 응답한다.
+// 리다이렉트는 따라가지 않고 그대로 반환한다.
+//
+// 모든 리스너는 모든 경로에서 요청 본문을 1 MiB(layout.MaxRequestBytes)까지 받고, 초과하면 413으로 응답한다. policy 서비스는
+// 본문을 다 받은 뒤에 호출한다.
 //
 // 요청은 수신 시작부터 Kratos·Hydra로 전달 완료까지(policy 서비스 대기 시간 포함) 60초 안에 끝나야 하고, 초과하면 408로 응답한다.
 //
@@ -109,7 +111,7 @@ func listener(s Settings) *listenerv3.Listener {
 	if j := s.AdminJWT; j != nil {
 		filters = append(filters, adminlistener.TokenFilters(j.Issuer, j.JWKSURI, j.Audience)...)
 	}
-	filters = append(filters, httpfilter.Buffer())
+	filters = append(filters, httpfilter.RequestBodyLimit())
 	if rl := s.RateLimit; rl != nil {
 		// 본문을 다 받은 뒤, policy 서비스에 묻기 전에 센다
 		filters = append(filters, httpfilter.AddressLimit(rl.PerAddress, rl.Window))

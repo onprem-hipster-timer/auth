@@ -13,13 +13,8 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
-func TestPublicHostBuffer(t *testing.T) {
+func TestPublicHostExtProc(t *testing.T) {
 	routes := PublicHost(Options{}, nil).GetRoutes()
-	t.Run("관리 접두사 밖의 경로는 본문 상한을 끄지 않는다", func(t *testing.T) {
-		for _, r := range routes {
-			require.NotContains(t, r.GetTypedPerFilterConfig(), httpfilter.BufferName, "경로 %v", r)
-		}
-	})
 	t.Run("Hydra 경로와 승인 서비스 경로는 policy 서비스를 거치지 않는다", func(t *testing.T) {
 		var got []string
 		for _, r := range routes {

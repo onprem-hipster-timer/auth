@@ -11,12 +11,15 @@ import (
 
 	bootstrapv3 "github.com/envoyproxy/go-control-plane/envoy/config/bootstrap/v3"
 	celv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/access_loggers/filters/cel/v3"
+	bufferv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/buffer/v3"
 	localratelimitv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/local_ratelimit/v3"
 	hcmv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/types/known/anypb"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 func TestRenderMatchesDeploy(t *testing.T) {
@@ -138,5 +141,45 @@ func TestRateLimitedReplyRetryAfter(t *testing.T) {
 				require.Zero(t, limits+mappers, "요청 제한을 끈 설정")
 			}
 		})
+	}
+}
+
+func TestRequestBodyLimit(t *testing.T) {
+	settings := maps.Clone(variants)
+	settings["deploy"] = envoyconfig.Settings{RateLimit: &envoyconfig.DefaultRateLimit}
+	for name, s := range settings {
+		t.Run(name+" 조합의 모든 리스너는 본문 상한 필터를 하나 두고 어떤 가상 호스트와 경로도 그 필터를 끄지 않는다", func(t *testing.T) {
+			managers := renderedManagers(t, s)
+			want := 1
+			if s.AdminListener {
+				want = 2
+			}
+			require.Len(t, managers, want, "리스너 수")
+			for _, m := range managers {
+				var limits []uint32
+				for _, f := range m.GetHttpFilters() {
+					var b bufferv3.Buffer
+					if f.GetTypedConfig().MessageIs(&b) {
+						require.NoError(t, f.GetTypedConfig().UnmarshalTo(&b))
+						limits = append(limits, b.GetMaxRequestBytes().GetValue())
+					}
+				}
+				require.Equal(t, []uint32{layout.MaxRequestBytes}, limits, "%s 리스너의 본문 상한", m.GetStatPrefix())
+				for _, host := range m.GetRouteConfig().GetVirtualHosts() {
+					requireNoBufferOverride(t, host.GetTypedPerFilterConfig(), "가상 호스트 "+host.GetName())
+					for _, r := range host.GetRoutes() {
+						requireNoBufferOverride(t, r.GetTypedPerFilterConfig(), "경로 "+r.GetMatch().String())
+					}
+				}
+			}
+		})
+	}
+}
+
+// requireNoBufferOverride는 경로별 필터 설정에 buffer 필터의 설정이 없는지 확인한다.
+func requireNoBufferOverride(t *testing.T, perFilter map[string]*anypb.Any, where string) {
+	t.Helper()
+	for name, config := range perFilter {
+		require.False(t, config.MessageIs(&bufferv3.BufferPerRoute{}), "%s의 %s 설정", where, name)
 	}
 }

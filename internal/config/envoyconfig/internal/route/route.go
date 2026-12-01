@@ -24,7 +24,7 @@ import (
 // 그 요청에 404로 응답한다(AdminNotFound).
 func PublicHost(o Options, admin []*routev3.Route) *routev3.VirtualHost {
 	hydra := route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: "/"}}, cluster.HydraName)
-	// Hydra로 가는 요청은 policy 서비스를 거치지 않는다. 본문은 Kratos 요청과 같이 상한까지 모아 받은 뒤 넘긴다
+	// Hydra로 가는 요청은 policy 서비스를 거치지 않는다
 	hydra.TypedPerFilterConfig = map[string]*anypb.Any{httpfilter.ExtProcName: httpfilter.ExtProcDisabled()}
 	settings, kratos := settingsSubmitRoute(), kratosRoute()
 	if o.LimitAddresses {
