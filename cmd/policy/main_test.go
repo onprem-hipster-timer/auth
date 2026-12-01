@@ -16,20 +16,20 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
 )
 
-// clearConfigEnv는 설정 생성 환경 변수와 policy 서비스 환경 변수를 모두 비우고, 운영자 설정 파일 자리를 파일이 없는 경로로 바꾼다.
+// clearConfigEnv는 config가 읽는 환경 변수를 필수 값(requiredEnv) 밖에는 모두 비우고, 운영자 설정 파일 자리를 파일이 없는 경로로 바꾼다.
 func clearConfigEnv(t *testing.T) {
 	t.Helper()
-	for _, v := range slices.Concat(envvar.Config, envvar.Policy, envvar.Consent) {
-		t.Setenv(v.Name, "")
+	for _, v := range slices.Concat(envvar.Config, envvar.Policy, envvar.Consent, serviceEnvVars) {
+		t.Setenv(v.Name, requiredEnv[v.Name])
 	}
 	setOperatorFiles(t, "", "")
 }
 
 func TestWriteConfig(t *testing.T) {
-	t.Run("환경 변수가 없으면 저장소의 deploy/envoy.json과 같은 envoy.json과 Kratos, Hydra 추가 설정을 쓴다", func(t *testing.T) {
+	t.Run("필수 값만 있으면 저장소의 deploy/envoy.json과 같은 envoy.json과 Kratos, Hydra 추가 설정만 쓴다", func(t *testing.T) {
 		clearConfigEnv(t)
 		dir := t.TempDir()
-		require.NoError(t, writeConfig(dir))
+		require.NoError(t, writeConfig(dir, environmentPaths{}))
 		want, err := os.ReadFile("../../deploy/envoy.json")
 		require.NoError(t, err)
 		got, err := os.ReadFile(dir + "/envoy.json")
@@ -50,7 +50,7 @@ func TestWriteConfig(t *testing.T) {
 	t.Run("hydra.json은 인가 서비스가 토큰에 넣는 클레임 이름(consent.ClaimNames)을 같은 순서로 최상위에 허용한다", func(t *testing.T) {
 		clearConfigEnv(t)
 		dir := t.TempDir()
-		require.NoError(t, writeConfig(dir))
+		require.NoError(t, writeConfig(dir, environmentPaths{}))
 		got, err := os.ReadFile(dir + "/hydra.json")
 		require.NoError(t, err)
 		var hydra struct {
@@ -65,7 +65,7 @@ func TestWriteConfig(t *testing.T) {
 		clearConfigEnv(t)
 		dir := t.TempDir()
 		require.NoError(t, os.WriteFile(dir+"/envoy.json", []byte("old"), 0o600))
-		require.NoError(t, writeConfig(dir))
+		require.NoError(t, writeConfig(dir, environmentPaths{}))
 		info, err := os.Stat(dir + "/envoy.json")
 		require.NoError(t, err)
 		require.Equal(t, os.FileMode(0o644), info.Mode().Perm())
@@ -85,7 +85,7 @@ func TestWriteConfigSettings(t *testing.T) {
 				t.Setenv(k, v)
 			}
 			dir := t.TempDir()
-			require.Error(t, writeConfig(dir))
+			require.Error(t, writeConfig(dir, environmentPaths{}))
 			entries, _ := os.ReadDir(dir)
 			require.Empty(t, entries)
 		})
@@ -107,7 +107,7 @@ func TestWriteConfigServerSettings(t *testing.T) {
 			for _, f := range []string{"envoy.json", "kratos.json", "hydra.json"} {
 				require.NoError(t, os.WriteFile(dir+"/"+f, []byte("old"), 0o644))
 			}
-			err := writeConfig(dir)
+			err := writeConfig(dir, environmentPaths{})
 			require.Error(t, err)
 			require.Error(t, want, "policy 서비스의 오류")
 			require.Equal(t, want.Error(), err.Error())
@@ -174,7 +174,7 @@ func TestCheckServiceEnv(t *testing.T) {
 		clearConfigEnv(t)
 		setServiceEnv(t, map[string]string{"KRATOS_SECRETS_CIPHER": "short"})
 		dir := t.TempDir()
-		require.Error(t, writeConfig(dir))
+		require.Error(t, writeConfig(dir, environmentPaths{}))
 		entries, _ := os.ReadDir(dir)
 		require.Empty(t, entries)
 	})
@@ -200,7 +200,7 @@ func TestWriteConfigConsentUIURL(t *testing.T) {
 		clearConfigEnv(t)
 		t.Setenv("CONSENT_UI_URL", "/consent")
 		dir := t.TempDir()
-		err := writeConfig(dir)
+		err := writeConfig(dir, environmentPaths{})
 		require.Error(t, err)
 		require.Contains(t, err.Error(), "CONSENT_UI_URL")
 		entries, _ := os.ReadDir(dir)

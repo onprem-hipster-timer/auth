@@ -34,6 +34,24 @@ var ComposeEnvironment = []string{
 	"COURIER_SMTP_CONNECTION_URI",
 }
 
+// EnvironmentKeys는 ComposeEnvironment의 변수마다 같은 설정을 가리키는 Kratos 설정 키다. config는 deploy/compose.yaml이 environment로
+// 넣는 값을 이 키에 둔 환경 파일(/config/kratos-environment.json)도 쓰고, deploy/kubernetes의 Kratos는 그 파일을 읽는다.
+var EnvironmentKeys = map[string]string{
+	"DSN":                                    "dsn",
+	"SERVE_PUBLIC_BASE_URL":                  "serve.public.base_url",
+	"SELFSERVICE_DEFAULT_BROWSER_RETURN_URL": "selfservice.default_browser_return_url",
+	"SELFSERVICE_FLOWS_LOGIN_UI_URL":         "selfservice.flows.login.ui_url",
+	"SELFSERVICE_FLOWS_REGISTRATION_UI_URL":  "selfservice.flows.registration.ui_url",
+	"SELFSERVICE_FLOWS_VERIFICATION_UI_URL":  "selfservice.flows.verification.ui_url",
+	"SELFSERVICE_FLOWS_RECOVERY_UI_URL":      "selfservice.flows.recovery.ui_url",
+	"SELFSERVICE_FLOWS_SETTINGS_UI_URL":      "selfservice.flows.settings.ui_url",
+	"SELFSERVICE_FLOWS_ERROR_UI_URL":         "selfservice.flows.error.ui_url",
+	"SECRETS_DEFAULT":                        "secrets.default",
+	"SECRETS_COOKIE":                         "secrets.cookie",
+	"SECRETS_CIPHER":                         "secrets.cipher",
+	"COURIER_SMTP_CONNECTION_URI":            "courier.smtp.connection_uri",
+}
+
 // Together는 함께, 같은 값으로 바꿔야 하는 설정 키의 짝이다. 계정 복구 플로우는 메일로 보낸 코드와 같은 시간 동안 유효하다.
 var Together = [][2]string{{"selfservice.flows.recovery.lifespan", "selfservice.methods.code.config.lifespan"}}
 

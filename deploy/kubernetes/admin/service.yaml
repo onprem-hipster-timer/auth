@@ -1,0 +1,13 @@
+# Envoy의 관리 리스너(8081)
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-admin
+  labels:
+    app.kubernetes.io/name: auth
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: auth
+  ports:
+    - {name: admin, port: 8081, targetPort: admin}

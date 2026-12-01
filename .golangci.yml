@@ -61,6 +61,8 @@ linters:
             - google.golang.org/protobuf
             - github.com/stretchr/testify
             - github.com/compose-spec/compose-go/v2/dotenv
+            - github.com/compose-spec/compose-go/v2/template
+            - sigs.k8s.io/yaml
         test-only:
           files:
             - $all

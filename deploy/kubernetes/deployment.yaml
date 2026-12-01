@@ -1,0 +1,216 @@
+# auth를 Pod 하나로 실행한다. 컨테이너는 127.0.0.1로 통신한다(deploy/compose.yaml의 network_mode: service:envoy)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth
+  labels:
+    app.kubernetes.io/name: auth
+spec:
+  replicas: 1
+  # 이전 ReplicaSet은 지워진 Secret을 가리키므로 남기지 않는다
+  revisionHistoryLimit: 0
+  # 인스턴스는 하나다
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: auth
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: auth
+    spec:
+      automountServiceAccountToken: false
+      # Kratos 이미지의 사용자(10000)가 config(65532)가 쓴 환경 파일(0640)을 그룹 권한으로 읽는다
+      securityContext:
+        fsGroup: 65532
+      # Kratos와 Hydra는 설정 키와 이름이 맞는 환경 변수를 설정으로 읽으므로 Service 주소 환경 변수를 넣지 않는다
+      enableServiceLinks: false
+      initContainers:
+        # Envoy 설정과 Kratos, Hydra 추가 설정을 /config에, 환경 파일(DSN, 비밀 값)을 서비스별 볼륨에 쓴다(deploy/compose.yaml의 config).
+        # 값이나 운영자의 kratos.env, hydra.env를 쓸 수 없으면 이유를 로그에 남기고 종료 코드 1로 끝난다
+        - name: config
+          image: policy
+          imagePullPolicy: IfNotPresent
+          args: ["config", "--kratos-environment", "/environment/kratos/environment.json", "--hydra-environment", "/environment/hydra/environment.json"]
+          securityContext:
+            capabilities:
+              drop: [NET_RAW]
+          env:
+            - {name: TRUSTED_PROXY_HOPS, valueFrom: {secretKeyRef: {name: auth-env, key: TRUSTED_PROXY_HOPS, optional: true}}}
+            - {name: RATE_LIMIT_PER_IP, valueFrom: {secretKeyRef: {name: auth-env, key: RATE_LIMIT_PER_IP, optional: true}}}
+            - {name: RATE_LIMIT_PER_IDENTIFIER, valueFrom: {secretKeyRef: {name: auth-env, key: RATE_LIMIT_PER_IDENTIFIER, optional: true}}}
+            - {name: RATE_LIMIT_WINDOW_SECONDS, valueFrom: {secretKeyRef: {name: auth-env, key: RATE_LIMIT_WINDOW_SECONDS, optional: true}}}
+            - {name: ORIGIN_HEADER_NAME, valueFrom: {secretKeyRef: {name: auth-env, key: ORIGIN_HEADER_NAME, optional: true}}}
+            - {name: ORIGIN_HEADER_VALUE, valueFrom: {secretKeyRef: {name: auth-env, key: ORIGIN_HEADER_VALUE, optional: true}}}
+            - {name: CORS_ALLOWED_ORIGINS, valueFrom: {secretKeyRef: {name: auth-env, key: CORS_ALLOWED_ORIGINS, optional: true}}}
+            - {name: AUTH_ADMIN_LISTEN, valueFrom: {secretKeyRef: {name: auth-env, key: AUTH_ADMIN_LISTEN, optional: true}}}
+            - {name: ADMIN_JWT_ISSUER, valueFrom: {secretKeyRef: {name: auth-env, key: ADMIN_JWT_ISSUER, optional: true}}}
+            - {name: ADMIN_JWT_JWKS_URI, valueFrom: {secretKeyRef: {name: auth-env, key: ADMIN_JWT_JWKS_URI, optional: true}}}
+            - {name: ADMIN_JWT_AUDIENCE, valueFrom: {secretKeyRef: {name: auth-env, key: ADMIN_JWT_AUDIENCE, optional: true}}}
+            - {name: ADMIN_JWT_SUBJECTS, valueFrom: {secretKeyRef: {name: auth-env, key: ADMIN_JWT_SUBJECTS, optional: true}}}
+            - {name: KRATOS_HOOK_URL, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_HOOK_URL, optional: true}}}
+            - {name: KRATOS_HOOK_AUTHORIZATION, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_HOOK_AUTHORIZATION, optional: true}}}
+            - {name: KRATOS_GUEST_SCHEMA_ID, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_GUEST_SCHEMA_ID, optional: true}}}
+            - {name: AUTH_PUBLIC_URL, valueFrom: {secretKeyRef: {name: auth-env, key: AUTH_PUBLIC_URL, optional: true}}}
+            - {name: RATE_LIMIT_ENABLED, valueFrom: {secretKeyRef: {name: auth-env, key: RATE_LIMIT_ENABLED, optional: true}}}
+            - {name: MAIL_SUBMIT_HOOK_URL, valueFrom: {secretKeyRef: {name: auth-env, key: MAIL_SUBMIT_HOOK_URL, optional: true}}}
+            - {name: MAIL_SUBMIT_HOOK_HEADER, valueFrom: {secretKeyRef: {name: auth-env, key: MAIL_SUBMIT_HOOK_HEADER, optional: true}}}
+            - {name: GUEST_ENABLED, valueFrom: {secretKeyRef: {name: auth-env, key: GUEST_ENABLED, optional: true}}}
+            - {name: TURNSTILE_SECRET_KEY, valueFrom: {secretKeyRef: {name: auth-env, key: TURNSTILE_SECRET_KEY, optional: true}}}
+            - {name: TURNSTILE_VERIFY_URL, valueFrom: {secretKeyRef: {name: auth-env, key: TURNSTILE_VERIFY_URL, optional: true}}}
+            - {name: CONSENT_UI_URL, valueFrom: {secretKeyRef: {name: auth-env, key: CONSENT_UI_URL, optional: true}}}
+            - {name: KRATOS_SECRETS_DEFAULT, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_SECRETS_DEFAULT, optional: true}}}
+            - {name: KRATOS_SECRETS_COOKIE, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_SECRETS_COOKIE, optional: true}}}
+            - {name: KRATOS_SECRETS_CIPHER, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_SECRETS_CIPHER, optional: true}}}
+            - {name: HYDRA_SECRETS_SYSTEM, valueFrom: {secretKeyRef: {name: auth-env, key: HYDRA_SECRETS_SYSTEM, optional: true}}}
+            - {name: ACCESS_TOKEN_TTL, valueFrom: {secretKeyRef: {name: auth-env, key: ACCESS_TOKEN_TTL, optional: true}}}
+            - {name: REFRESH_TOKEN_TTL, valueFrom: {secretKeyRef: {name: auth-env, key: REFRESH_TOKEN_TTL, optional: true}}}
+            - {name: KRATOS_SMTP_URI, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_SMTP_URI, optional: true}}}
+            - {name: KRATOS_LOGIN_UI_URL, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_LOGIN_UI_URL, optional: true}}}
+            - {name: KRATOS_REGISTRATION_UI_URL, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_REGISTRATION_UI_URL, optional: true}}}
+            - {name: KRATOS_VERIFICATION_UI_URL, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_VERIFICATION_UI_URL, optional: true}}}
+            - {name: KRATOS_RECOVERY_UI_URL, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_RECOVERY_UI_URL, optional: true}}}
+            - {name: KRATOS_SETTINGS_UI_URL, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_SETTINGS_UI_URL, optional: true}}}
+            - {name: KRATOS_ERROR_UI_URL, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_ERROR_UI_URL, optional: true}}}
+            - {name: DATABASE_URL, valueFrom: {secretKeyRef: {name: auth-env, key: DATABASE_URL, optional: true}}}
+            - {name: DATABASE_OPTIONS, valueFrom: {secretKeyRef: {name: auth-env, key: DATABASE_OPTIONS, optional: true}}}
+            - {name: KRATOS_DATABASE, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_DATABASE, optional: true}}}
+            - {name: HYDRA_DATABASE, valueFrom: {secretKeyRef: {name: auth-env, key: HYDRA_DATABASE, optional: true}}}
+            - {name: KRATOS_DATABASE_USER, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_DATABASE_USER, optional: true}}}
+            - {name: KRATOS_DATABASE_PASSWORD, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_DATABASE_PASSWORD, optional: true}}}
+            - {name: HYDRA_DATABASE_USER, valueFrom: {secretKeyRef: {name: auth-env, key: HYDRA_DATABASE_USER, optional: true}}}
+            - {name: HYDRA_DATABASE_PASSWORD, valueFrom: {secretKeyRef: {name: auth-env, key: HYDRA_DATABASE_PASSWORD, optional: true}}}
+          volumeMounts:
+            - {name: config, mountPath: /config}
+            - {name: kratos-environment, mountPath: /environment/kratos}
+            - {name: hydra-environment, mountPath: /environment/hydra}
+            # config가 검사하는 kratos.env, hydra.env 원문
+            - {name: kratos-env-file, mountPath: /etc/config/kratos, readOnly: true}
+            - {name: hydra-env-file, mountPath: /etc/config/hydra, readOnly: true}
+
+        - name: kratos-migrate
+          image: oryd/kratos:v26.2.0@sha256:2a13bb8d362c7a7ae33bd7c0f5168aee46921f15c916a06346db91c06dc76643
+          args: ["migrate", "sql", "-e", "--yes", "-c", "/environment/kratos/environment.json"]
+          securityContext:
+            capabilities:
+              drop: [NET_RAW]
+          volumeMounts:
+            - {name: kratos-environment, mountPath: /environment/kratos, readOnly: true}
+
+        - name: hydra-migrate
+          image: oryd/hydra:v26.2.0@sha256:ff67c7fb5f95074fa53374d41151713554960504b340cd3f95b09e65deaea2a9
+          args: ["migrate", "sql", "-e", "--yes", "-c", "/environment/hydra/environment.json"]
+          securityContext:
+            capabilities:
+              drop: [NET_RAW]
+          volumeMounts:
+            - {name: hydra-environment, mountPath: /environment/hydra, readOnly: true}
+
+      containers:
+        - name: envoy
+          image: envoyproxy/envoy:v1.40.2@sha256:8de97e654644827d62afdbf7e1d3dc9fee01a8690d410dd1c63a30dc6b6cecbb
+          # policy 서비스가 127.0.0.1:9000에서 연결을 받을 때까지 기다린다
+          command:
+            - bash
+            - -c
+            - 'until (exec 3<>/dev/tcp/127.0.0.1/9000) 2>/dev/null; do sleep 0.5; done; exec envoy -c /config/envoy.json --log-level warn'
+          ports:
+            - {name: http, containerPort: 8080}
+            # 관리 리스너(kubernetes/admin을 넣었을 때 연다)
+            - {name: admin, containerPort: 8081}
+          # /healthz는 policy 서비스, 인가 서비스, Kratos, Hydra가 모두 정상일 때 200이다
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          securityContext:
+            capabilities:
+              drop: [NET_RAW]
+          volumeMounts:
+            - {name: config, mountPath: /config, readOnly: true}
+
+        - name: policy
+          image: policy
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            capabilities:
+              drop: [NET_RAW]
+          env:
+            - {name: RATE_LIMIT_ENABLED, valueFrom: {secretKeyRef: {name: auth-env, key: RATE_LIMIT_ENABLED, optional: true}}}
+            - {name: MAIL_SUBMIT_HOOK_URL, valueFrom: {secretKeyRef: {name: auth-env, key: MAIL_SUBMIT_HOOK_URL, optional: true}}}
+            - {name: MAIL_SUBMIT_HOOK_HEADER, valueFrom: {secretKeyRef: {name: auth-env, key: MAIL_SUBMIT_HOOK_HEADER, optional: true}}}
+            - {name: GUEST_ENABLED, valueFrom: {secretKeyRef: {name: auth-env, key: GUEST_ENABLED, optional: true}}}
+            - {name: KRATOS_GUEST_SCHEMA_ID, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_GUEST_SCHEMA_ID, optional: true}}}
+            - {name: TURNSTILE_SECRET_KEY, valueFrom: {secretKeyRef: {name: auth-env, key: TURNSTILE_SECRET_KEY, optional: true}}}
+            - {name: TURNSTILE_VERIFY_URL, valueFrom: {secretKeyRef: {name: auth-env, key: TURNSTILE_VERIFY_URL, optional: true}}}
+
+        # Hydra가 로그인 뒤 브라우저를 보내는 /consent를 처리한다(127.0.0.1:9001)
+        - name: consent
+          image: policy
+          imagePullPolicy: IfNotPresent
+          args: ["consent"]
+          securityContext:
+            capabilities:
+              drop: [NET_RAW]
+          env:
+            - {name: CONSENT_UI_URL, valueFrom: {secretKeyRef: {name: auth-env, key: CONSENT_UI_URL, optional: true}}}
+
+        - name: kratos
+          image: oryd/kratos:v26.2.0@sha256:2a13bb8d362c7a7ae33bd7c0f5168aee46921f15c916a06346db91c06dc76643
+          # kratos.json은 고정된 설정, 환경 파일은 .env로 만든 값이다. 뒤의 파일이 앞 파일의 같은 키를 바꾼다
+          args:
+            - serve
+            - -c
+            - /etc/config/kratos/kratos.yml
+            - -c
+            - /config/kratos.json
+            - -c
+            - /environment/kratos/environment.json
+            - --watch-courier
+            - --sqa-opt-out
+          # 운영자의 kratos.env. 환경 변수가 설정 파일보다 우선한다
+          envFrom:
+            - secretRef: {name: kratos-env}
+          securityContext:
+            capabilities:
+              drop: [NET_RAW]
+          volumeMounts:
+            - {name: kratos-config, mountPath: /etc/config/kratos, readOnly: true}
+            - {name: config, mountPath: /config, readOnly: true}
+            - {name: kratos-environment, mountPath: /environment/kratos, readOnly: true}
+
+        - name: hydra
+          image: oryd/hydra:v26.2.0@sha256:ff67c7fb5f95074fa53374d41151713554960504b340cd3f95b09e65deaea2a9
+          # hydra.json은 고정된 설정, 환경 파일은 .env로 만든 값이다. 뒤의 파일이 앞 파일의 같은 키를 바꾼다
+          args:
+            - serve
+            - all
+            - -c
+            - /etc/config/hydra/hydra.yml
+            - -c
+            - /config/hydra.json
+            - -c
+            - /environment/hydra/environment.json
+            - --sqa-opt-out
+          # 운영자의 hydra.env. 환경 변수가 설정 파일보다 우선한다
+          envFrom:
+            - secretRef: {name: hydra-env}
+          securityContext:
+            capabilities:
+              drop: [NET_RAW]
+          volumeMounts:
+            - {name: hydra-config, mountPath: /etc/config/hydra, readOnly: true}
+            - {name: config, mountPath: /config, readOnly: true}
+            - {name: hydra-environment, mountPath: /environment/hydra, readOnly: true}
+
+      volumes:
+        - {name: config, emptyDir: {}}
+        # 환경 파일(DSN, 비밀 값). config와 그 서비스의 컨테이너만 연결하고 메모리에 둔다
+        - {name: kratos-environment, emptyDir: {medium: Memory}}
+        - {name: hydra-environment, emptyDir: {medium: Memory}}
+        - {name: kratos-env-file, secret: {secretName: kratos-env-file}}
+        - {name: hydra-env-file, secret: {secretName: hydra-env-file}}
+        - {name: kratos-config, configMap: {name: kratos-config}}
+        - {name: hydra-config, configMap: {name: hydra-config}}

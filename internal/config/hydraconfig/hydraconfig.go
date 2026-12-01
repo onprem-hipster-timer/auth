@@ -23,6 +23,19 @@ var ComposeEnvironment = []string{
 	"TTL_REFRESH_TOKEN",
 }
 
+// EnvironmentKeys는 ComposeEnvironment의 변수마다 같은 설정을 가리키는 Hydra 설정 키다. config는 deploy/compose.yaml이 environment로
+// 넣는 값을 이 키에 둔 환경 파일(/config/hydra-environment.json)도 쓰고, deploy/kubernetes의 Hydra는 그 파일을 읽는다.
+var EnvironmentKeys = map[string]string{ //nolint:gosec // 변수 이름과 설정 키이고 비밀 값이 아니다
+	"DSN":               "dsn",
+	"URLS_SELF_ISSUER":  "urls.self.issuer",
+	"SECRETS_SYSTEM":    "secrets.system",
+	"URLS_LOGIN":        "urls.login",
+	"URLS_CONSENT":      "urls.consent",
+	"TTL_ACCESS_TOKEN":  "ttl.access_token",
+	"TTL_ID_TOKEN":      "ttl.id_token",
+	"TTL_REFRESH_TOKEN": "ttl.refresh_token",
+}
+
 // refreshHookURL은 Hydra가 리프레시 토큰으로 토큰을 갱신할 때마다 POST하는 인가 서비스의 주소다.
 var refreshHookURL = "http://" + net.JoinHostPort(layout.ConsentHost, strconv.Itoa(layout.ConsentPort)) +
 	layout.RefreshHookPath

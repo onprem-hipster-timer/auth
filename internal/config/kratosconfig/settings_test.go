@@ -2,6 +2,7 @@ package kratosconfig_test
 
 import (
 	"encoding/json"
+	"maps"
 	"net"
 	"os"
 	"slices"
@@ -158,6 +159,12 @@ func TestComposeEnvironment(t *testing.T) {
 			}
 		})
 		require.Equal(t, names, slices.Sorted(slices.Values(kratosconfig.ComposeEnvironment)))
+	})
+	t.Run("EnvironmentKeys는 ComposeEnvironment의 변수마다 Kratos가 같은 설정으로 읽는 키다", func(t *testing.T) {
+		require.Equal(t, slices.Sorted(slices.Values(kratosconfig.ComposeEnvironment)), slices.Sorted(maps.Keys(kratosconfig.EnvironmentKeys)))
+		for name, key := range kratosconfig.EnvironmentKeys {
+			require.Equal(t, strings.ToLower(strings.ReplaceAll(name, "_", ".")), strings.ReplaceAll(key, "_", "."), name)
+		}
 	})
 	t.Run("SERVE_PUBLIC_BASE_URL은 AUTH_PUBLIC_URL 뒤에 layout.IdentityPrefix를 붙인 값이다", func(t *testing.T) {
 		require.Equal(t, "${AUTH_PUBLIC_URL:?AUTH_PUBLIC_URL이 필요함}"+layout.IdentityPrefix, env["SERVE_PUBLIC_BASE_URL"])

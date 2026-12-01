@@ -35,7 +35,7 @@ func refusedConfig(t *testing.T, kratos, hydra string) error {
 	t.Setenv("KRATOS_GUEST_SCHEMA_ID", "guest")
 	setOperatorFiles(t, kratos, hydra)
 	dir := t.TempDir()
-	err := writeConfig(dir)
+	err := writeConfig(dir, environmentPaths{})
 	entries, _ := os.ReadDir(dir)
 	require.Empty(t, entries, "설정 파일을 썼음")
 	return err
@@ -95,11 +95,11 @@ func TestWriteConfigOperatorExamples(t *testing.T) {
 		kratos := uncomment(t, "../../deploy/kratos/kratos.env.example")
 		require.Equal(t, 11, strings.Count(kratos, "\n"), "kratos.env.example의 설정 수")
 		setOperatorFiles(t, kratos, uncomment(t, "../../deploy/hydra/hydra.env.example"))
-		require.NoError(t, writeConfig(t.TempDir()))
+		require.NoError(t, writeConfig(t.TempDir(), environmentPaths{}))
 	})
 	t.Run("운영자 설정 파일이 없으면 통과한다", func(t *testing.T) {
 		clearConfigEnv(t)
-		require.NoError(t, writeConfig(t.TempDir()))
+		require.NoError(t, writeConfig(t.TempDir(), environmentPaths{}))
 	})
 	t.Run("복구 플로우와 코드의 유효 시간을 다르게 두면 거절한다", func(t *testing.T) {
 		err := refusedConfig(t, "SELFSERVICE_FLOWS_RECOVERY_LIFESPAN=1h\nSELFSERVICE_METHODS_CODE_CONFIG_LIFESPAN=15m\n", "")

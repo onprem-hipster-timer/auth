@@ -2,6 +2,7 @@ package hydraconfig_test
 
 import (
 	"encoding/json"
+	"maps"
 	"net"
 	"os"
 	"slices"
@@ -87,6 +88,12 @@ func TestComposeEnvironment(t *testing.T) {
 			names = append(names, name)
 		}
 		require.Equal(t, slices.Sorted(slices.Values(names)), slices.Sorted(slices.Values(hydraconfig.ComposeEnvironment)))
+	})
+	t.Run("EnvironmentKeys는 ComposeEnvironment의 변수마다 Hydra가 같은 설정으로 읽는 키다", func(t *testing.T) {
+		require.Equal(t, slices.Sorted(slices.Values(hydraconfig.ComposeEnvironment)), slices.Sorted(maps.Keys(hydraconfig.EnvironmentKeys)))
+		for name, key := range hydraconfig.EnvironmentKeys {
+			require.Equal(t, strings.ToLower(strings.ReplaceAll(name, "_", ".")), strings.ReplaceAll(key, "_", "."), name)
+		}
 	})
 	t.Run("URLS_CONSENT는 AUTH_PUBLIC_URL 뒤에 layout.ConsentPath를 붙인 값이다", func(t *testing.T) {
 		require.Equal(t, "${AUTH_PUBLIC_URL:?AUTH_PUBLIC_URL이 필요함}"+layout.ConsentPath, env["URLS_CONSENT"])

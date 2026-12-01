@@ -1,0 +1,56 @@
+# auth의 Kubernetes 배포 구성. compose.yaml과 같은 운영자 설정 파일(.env, kratos/kratos.env, hydra/hydra.env)을 읽는다.
+# 설정 파일의 값은 따옴표와 ${...} 없이 적는다. 따옴표도 값의 일부로 전달된다
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- kubernetes/deployment.yaml
+- kubernetes/service.yaml
+# 선택 구성. 쓸 줄과 components 줄의 주석을 지운다
+# components:
+# 관리 리스너
+# - kubernetes/admin
+# 만료된 행을 지우는 CronJob
+# - kubernetes/cleanup
+# 이전 설정의 객체를 지울 때 고르는 레이블
+labels:
+- pairs:
+    app.kubernetes.io/part-of: auth
+  includeTemplates: true
+configMapGenerator:
+- files:
+  - kratos/kratos.yml
+  - kratos/identity.schema.json
+  - kratos/guest.schema.json
+  name: kratos-config
+- files:
+  - hydra/hydra.yml
+  name: hydra-config
+# policy 이미지. 빌드한 이미지 이름으로 바꾼다
+images:
+- name: policy
+  newName: ko.local/policy
+  newTag: latest
+secretGenerator:
+# config, policy, consent 컨테이너가 각자 읽는 변수만 받는다
+- envs:
+  - .env
+  name: auth-env
+  type: Opaque
+# kratos, hydra 컨테이너의 환경 변수
+- envs:
+  - kratos/kratos.env
+  name: kratos-env
+  type: Opaque
+- envs:
+  - hydra/hydra.env
+  name: hydra-env
+  type: Opaque
+# config가 검사하는 운영자 설정 파일 원문
+- files:
+  - kratos/kratos.env
+  name: kratos-env-file
+  type: Opaque
+- files:
+  - hydra/hydra.env
+  name: hydra-env-file
+  type: Opaque

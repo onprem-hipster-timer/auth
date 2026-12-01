@@ -1,0 +1,10 @@
+# 관리 리스너(8081)를 연다. .env의 AUTH_ADMIN_LISTEN 값은 쓰지 않는다
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - service.yaml
+secretGenerator:
+  - name: auth-env
+    behavior: merge
+    literals:
+      - AUTH_ADMIN_LISTEN=auth-admin:8081

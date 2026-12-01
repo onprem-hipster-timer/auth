@@ -9,7 +9,8 @@
 // envvar.Consent다. 값을 사용할 수 없으면 종료 코드 1로 종료한다.
 //
 // policy config는 서버를 실행하지 않고 환경 변수로 읽은 Envoy 설정과 Kratos, Hydra 추가 설정을 configDir/envoy.json,
-// configDir/kratos.json, configDir/hydra.json에 쓰고 종료한다. 쓰기 전에 envvar.Policy를 서버 시작과 같은 함수(extproc.ServerFromEnv)로 검사하고,
+// configDir/kratos.json, configDir/hydra.json에 쓰고 종료한다. --kratos-environment, --hydra-environment에 경로를 주면 그 경로에
+// Kratos, Hydra 환경 파일(environment.go)도 쓴다. 쓰기 전에 envvar.Policy를 서버 시작과 같은 함수(extproc.ServerFromEnv)로 검사하고,
 // Kratos, Hydra가 읽는 값 중 실행되지 않는 값(checkServiceEnv)과 인가 서비스의 envvar.Consent, 운영자의 Kratos, Hydra 설정
 // 파일(checkOperatorFiles)도 검사한다. 값 하나라도 사용할 수 없으면 파일을 쓰지 않고
 // 종료 코드 1로 종료한다.
@@ -33,8 +34,12 @@ import (
 )
 
 func main() {
-	if len(os.Args) == 2 && os.Args[1] == "config" {
-		if err := writeConfig(configDir); err != nil {
+	if len(os.Args) >= 2 && os.Args[1] == "config" {
+		out, err := configArgs(os.Args[2:])
+		if err == nil {
+			err = writeConfig(configDir, out)
+		}
+		if err != nil {
 			log.Fatal(err)
 		}
 		return
@@ -61,9 +66,10 @@ func main() {
 // configDir는 policy config가 설정 파일을 쓰는 디렉터리다. deploy/compose.yaml이 Envoy와 공유하는 볼륨을 이 경로에 연결한다.
 const configDir = "/config"
 
-// writeConfig는 Envoy 설정을 dir/envoy.json에, Kratos, Hydra 추가 설정을 dir/kratos.json, dir/hydra.json에 쓴다. 모든 값을 검사한 뒤에 쓰고,
+// writeConfig는 Envoy 설정을 dir/envoy.json에, Kratos, Hydra 추가 설정을 dir/kratos.json, dir/hydra.json에 쓰고, out에 경로가
+// 있으면 Kratos, Hydra 환경 파일을 그 경로에 쓴다. 모든 값을 검사한 뒤에 쓰고,
 // 같은 디렉터리의 임시 파일에 쓴 뒤 이름을 바꿔 읽는 쪽이 쓰는 중인 파일을 읽지 않게 한다.
-func writeConfig(dir string) error {
+func writeConfig(dir string, out environmentPaths) error {
 	if _, err := extproc.ServerFromEnv(); err != nil {
 		return err
 	}
@@ -96,19 +102,31 @@ func writeConfig(dir string) error {
 	if err := checkOperatorFiles(kratos, hydra); err != nil {
 		return err
 	}
+	kratosEnvironment, hydraEnvironment, err := renderEnvironments()
+	if err != nil {
+		return err
+	}
 	for _, f := range []struct {
-		name string
+		path string
 		data []byte
-	}{{"envoy.json", envoy}, {"kratos.json", kratos}, {"hydra.json", hydra}} {
-		if err := writeFile(filepath.Join(dir, f.name), f.data); err != nil {
+		perm os.FileMode
+	}{
+		{filepath.Join(dir, "envoy.json"), envoy, 0o644}, {filepath.Join(dir, "kratos.json"), kratos, 0o644},
+		{filepath.Join(dir, "hydra.json"), hydra, 0o644},
+		{out.kratos, kratosEnvironment, environmentPerm}, {out.hydra, hydraEnvironment, environmentPerm},
+	} {
+		if f.path == "" {
+			continue
+		}
+		if err := writeFile(f.path, f.data, f.perm); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// writeFile은 data를 path에 0644 권한으로 쓴다. 임시 파일에 쓴 뒤 이름을 바꾼다.
-func writeFile(path string, data []byte) error {
+// writeFile은 data를 path에 perm 권한으로 쓴다. 임시 파일에 쓴 뒤 이름을 바꾼다.
+func writeFile(path string, data []byte, perm os.FileMode) error {
 	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*")
 	if err != nil {
 		return err
@@ -118,7 +136,7 @@ func writeFile(path string, data []byte) error {
 		_ = tmp.Close()
 		return err
 	}
-	if err := tmp.Chmod(0o644); err != nil {
+	if err := tmp.Chmod(perm); err != nil {
 		_ = tmp.Close()
 		return err
 	}
