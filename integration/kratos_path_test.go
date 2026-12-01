@@ -3,8 +3,6 @@
 package integration
 
 import (
-	"net/http"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -34,12 +32,11 @@ func TestEnvoyWithKratosPathSpellings(t *testing.T) {
 		{"//identity/self-service/login", false},
 		{"/Identity/self-service/login", false},
 	}
-	for i, s := range spellings {
+	for _, s := range spellings {
 		want := map[bool]string{true: "policy 서비스가 400으로 거절한다", false: "로그인 제출로 처리되지 않는다"}[s.checked]
 		t.Run(s.path+"로 맞는 비밀번호와 flow 밖의 쿼리 키를 보내면 "+want, func(t *testing.T) {
 			flow := newFlow(t, "login")
-			// 표기마다 IP를 달리해 같은 식별자의 요청 한도에 닿지 않게 한다
-			resp := submit(t, s.path+"?flow="+flow+"&x=1", http.Header{"X-Client-Ip": {"198.51.100." + strconv.Itoa(i+1)}},
+			resp := submit(t, s.path+"?flow="+flow+"&x=1", nil,
 				`{"method":"password","identifier":"`+email+`","password":"`+newPassword+`"}`)
 			t.Logf("%s → %d Location=%q %s", s.path, resp.status, resp.header.Get("Location"), resp.body)
 			refused := resp.status == 400 && resp.body == unreadableBodyJSON
