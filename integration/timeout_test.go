@@ -67,7 +67,7 @@ func TestEnvoyWithPolicyEnvoyTimeouts(t *testing.T) {
 		go func() { _, _ = writer.Write([]byte(`{"method":"password",`)) }()
 		req, err := http.NewRequestWithContext(t.Context(), "POST", envoyURL+"/identity/self-service/login?flow=a", body)
 		require.NoError(t, err)
-		req.Header.Set("Content-Type", "application/json")
+		req.Header = withTestAddress(t, http.Header{"Content-Type": {"application/json"}})
 		sent := time.Now()
 		resp, err := client.Do(req)
 		took := time.Since(sent)

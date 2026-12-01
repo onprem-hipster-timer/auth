@@ -12,14 +12,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// sendChunked는 길이를 모르는 본문으로 Transfer-Encoding: chunked 제출을 header와 함께 path로 보낸다.
+// sendChunked는 길이를 모르는 본문으로 Transfer-Encoding: chunked 제출을 header와 함께 path로 보낸다. send와 같이 header에
+// X-Client-Ip 키가 없으면 testAddress로 붙인다.
 func sendChunked(t *testing.T, path, payload string, header http.Header) reply {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), "POST", envoyURL+path, io.MultiReader(strings.NewReader(payload)))
 	require.NoError(t, err)
-	if header != nil {
-		req.Header = header
-	}
+	req.Header = withTestAddress(t, header)
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := client.Do(req)
 	require.NoError(t, err)

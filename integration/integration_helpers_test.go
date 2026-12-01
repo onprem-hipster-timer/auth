@@ -107,7 +107,8 @@ func send(t *testing.T, method, path string, header http.Header, body string) re
 }
 
 // withTestAddress는 header의 복사본이다. X-Client-Ip 키가 없으면 testAddress(t)를 넣는다. 키가 있고 값이 없으면 헤더를 보내지
-// 않아 Envoy에 연결한 쪽 주소(127.0.0.1)로 센다.
+// 않아 Envoy에 연결한 쪽 주소(127.0.0.1)로 센다. 그 주소의 POST는 TestEnvoyWithPolicyRateLimitPeerAddress가 한도까지 쓰므로,
+// 연결한 쪽 주소를 확인하는 테스트만 그 주소로 보낸다.
 func withTestAddress(t *testing.T, header http.Header) http.Header {
 	header = header.Clone()
 	if header == nil {
