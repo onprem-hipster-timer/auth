@@ -44,7 +44,22 @@ CI의 `static` 작업입니다. 각 단계의 `run` 명령을 위에서부터 �
 | 메서드가 없는 구조체 타입은 그 패키지의 `dto.go`에 선언 | `tools/structcheck`(`go test`) | 타입을 `dto.go`로 옮깁니다 |
 | `dto.go`는 입출력 패키지(`net`, `os`, `io`, `log`, `context` 등)와 외부 호출 패키지를 import하지 않음 | golangci-lint의 `depguard` | 입출력이 필요한 코드는 다른 파일에 둡니다 |
 | `internal/`, 묶음 디렉터리, 안쪽 `internal/`은 바로 아래 디렉터리를 8개까지 | `tools/structcheck`(`go test`) | 하위 패키지를 묶거나 줄입니다 |
+| 패키지 하나의 코드는 기준 줄 수까지(테스트 파일과 생성된 파일 제외) | `tools/structcheck`(`go test`) | 패키지를 나눕니다. 한 패키지만 사용하는 패키지는 그 패키지의 `internal/` 아래에 둡니다 |
 | `//nolint`에는 린터 이름과 까닭을 적음 | golangci-lint의 `nolintlint` | `//nolint:<린터> // 까닭` |
+
+패키지 크기의 기준은 고정된 값이 아니라 검사할 때마다 저장소의 모든 패키지에서 계산합니다. 줄 수는 파일 길이 규칙과 같은 방식으로 셉니다.
+
+```
+기준 = 중앙값 + 3 × (1.4826 × MAD)
+```
+
+MAD는 각 패키지의 줄 수가 중앙값에서 떨어진 거리의 중앙값입니다. 실패 메시지에 그때의 중앙값과 기준이 함께 출력됩니다.
+
+```
+internal/policy/: 코드가 750줄로 기준 465.5줄을 넘는다(패키지 26개의 중앙값 107.5줄 + 3 × 흩어짐 119.3줄). ...
+```
+
+패키지를 추가하거나 나누면 기준도 달라지므로, 변경하지 않은 패키지가 새로 실패할 수 있습니다. 그때도 메시지의 패키지를 나눕니다.
 
 한 패키지만 사용하는 패키지는 그 패키지의 `internal/` 아래에 둡니다(`internal/policy/internal/submission`, `internal/consent/internal/hydra`). 안쪽 `internal/`의 패키지는 그 바깥 패키지와 하위에서만 import할 수 있으며, 컴파일러가 확인합니다.
 
