@@ -73,13 +73,13 @@ flowchart TB
 | `integration/` | 실제 Envoy, Kratos, Hydra로 확인하는 통합 테스트 |
 | `docs/` | 문서 |
 
-패키지별 내용은 [저장소 구조](docs/contribute/structure.md)에 있습니다.
+패키지별 내용은 [저장소 구조](https://onprem-hipster-timer.github.io/auth/contribute/structure/)에 있습니다.
 
 ## 문서
 
 문서 사이트는 <https://onprem-hipster-timer.github.io/auth/>입니다.
 
-- [설치](docs/start/install.md), [화면 배포](docs/start/screens.md)
-- [연동](docs/integrate/client.md) (클라이언트 앱, 로그인 화면, 애플리케이션 서버)
-- [참조](docs/reference/env.md) (환경 변수, 포트, 응답, 로그, 설정 파일)
-- [기여 가이드](docs/contribute/structure.md) (저장소 구조, 검사 실행, 규칙 추가)
+- [설치](https://onprem-hipster-timer.github.io/auth/start/install/), [화면 배포](https://onprem-hipster-timer.github.io/auth/start/screens/)
+- [연동](https://onprem-hipster-timer.github.io/auth/integrate/client/) (클라이언트 앱, 로그인 화면, 애플리케이션 서버)
+- [참조](https://onprem-hipster-timer.github.io/auth/reference/env/) (환경 변수, 포트, 응답, 로그, 설정 파일)
+- [기여 가이드](https://onprem-hipster-timer.github.io/auth/contribute/structure/) (저장소 구조, 검사 실행, 규칙 추가)
