@@ -64,6 +64,8 @@ func settings(h Hooks) (map[string]any, error) {
 		"selfservice.flows.verification.use": "code",
 		// API 플로우 계정 복구 응답의 continue_with에 세션 토큰과 설정 플로우를 담는다. 끄면 복구 코드 제출이 422로 실패한다
 		"feature_flags.use_continue_with_transitions": true,
+		// 계정 복구 플로우는 email을 받는 상태로 시작한다. 복구할 주소를 고르는 단계의 필드는 policy 서비스가 받지 않는다
+		"feature_flags.choose_recovery_address": false,
 	}
 	// 훅 목록은 HookPoints가 정한다
 	for key, list := range hooks {

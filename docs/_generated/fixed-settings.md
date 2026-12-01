@@ -4,6 +4,7 @@
 
 | 설정 키 | 값 |
 | --- | --- |
+| `feature_flags.choose_recovery_address` | `false` |
 | `feature_flags.use_continue_with_transitions` | `true` |
 | `identity.default_schema_id` | `default` |
 | `identity.schemas` | config가 만드는 목록 |

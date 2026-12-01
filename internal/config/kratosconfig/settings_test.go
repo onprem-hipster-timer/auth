@@ -61,6 +61,7 @@ func TestRenderSettings(t *testing.T) {
 		"selfservice.flows.recovery.use":              "code",
 		"selfservice.flows.verification.use":          "code",
 		"feature_flags.use_continue_with_transitions": true,
+		"feature_flags.choose_recovery_address":       false,
 		"identity.default_schema_id":                  kratosconfig.DefaultSchemaID,
 	} {
 		t.Run(key+"는 "+toString(want)+"이다", func(t *testing.T) {

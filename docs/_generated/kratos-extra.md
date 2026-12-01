@@ -5,6 +5,7 @@
     ```json
     {
       "feature_flags": {
+        "choose_recovery_address": false,
         "use_continue_with_transitions": true
       },
       "identity": {
