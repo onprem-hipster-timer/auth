@@ -131,10 +131,16 @@ CI는 이 명령을 실행하지 않습니다.
 
 ## 통합 테스트
 
-CI의 `integration` 작업입니다. Docker와 Docker Compose가 필요하며, 호스트의 포트는 사용하지 않습니다.
+CI의 `envoy-config`, `integration`, `integration-features`, `integration-ory`, `integration-features-ory` 작업입니다. Docker와 Docker Compose가 필요하며, 호스트의 포트는 사용하지 않습니다.
+
+CI는 다섯 작업을 각각 다른 러너에서 동시에 실행합니다. 로컬에서는 아래 순서대로 실행합니다.
 
 ```yaml
-{% include "../../.github/workflows/ci.yml" start="# docs:integration:start" end="# docs:integration:end" %}
+{% include "../../.github/workflows/ci.yml" start="# docs:integration-envoy:start" end="# docs:integration-envoy:end" %}
+{% include "../../.github/workflows/ci.yml" start="# docs:integration-test:start" end="# docs:integration-test:end" %}
+{% include "../../.github/workflows/ci.yml" start="# docs:integration-test-features:start" end="# docs:integration-test-features:end" %}
+{% include "../../.github/workflows/ci.yml" start="# docs:integration-test-ory:start" end="# docs:integration-test-ory:end" %}
+{% include "../../.github/workflows/ci.yml" start="# docs:integration-test-features-ory:start" end="# docs:integration-test-features-ory:end" %}
 ```
 
 각 테스트는 같은 포트를 사용하므로 사이에 반드시 `down`을 실행해야 합니다.

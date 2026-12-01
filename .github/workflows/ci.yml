@@ -54,7 +54,8 @@ jobs:
         run: if git grep -n -I -i -P '(cloud[ -]?run|\bgc[p]\b|\bgk[e]\b|googl[e][ -]?cloud|(?<![./\w])googl[e](?![./\w])|(?<!challenges\.)cloudflar[e]|cloudflar[e](?!\.com/turnstile/v0/siteverify)|\baw[s]\b|amazo[n]|azur[e]|metadata\.googl[e]\.internal|169\.254\.169\.254|fd00:ec[2]::254)'; then false; else test $? -eq 1; fi
       # docs:static:end
 
-  integration:
+  # 통합 테스트는 작업마다 다른 러너에서 동시에 실행한다
+  envoy-config:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -63,31 +64,78 @@ jobs:
           persist-credentials: false
 
       # deploy/compose.yaml에 적힌 Envoy 이미지로 검사한다
-      # docs:integration:start
+      # docs:integration-envoy:start
       - name: 환경 변수 조합별 Envoy 설정 생성
         run: docker compose -p auth-skel -f integration/compose.yaml run --rm envoy-variants
 
       - name: envoy --mode validate
         run: docker compose -p auth-skel -f integration/compose.yaml run --rm --no-deps envoy bash -c 'for f in /committed/envoy.json /variants/*.json; do echo "$f"; envoy --mode validate -c "$f" || exit 1; done'
 
+      - name: down
+        if: always()
+        run: docker compose -p auth-skel -f integration/compose.yaml down --volumes
+      # docs:integration-envoy:end
+
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # docs:integration-test:start
       - name: 통합 테스트(기록용 서버)
         run: docker compose -p auth-skel -f integration/compose.yaml run --rm test
 
       - name: down
+        if: always()
         run: docker compose -p auth-skel -f integration/compose.yaml down --volumes
+      # docs:integration-test:end
 
+  integration-features:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # docs:integration-test-features:start
       - name: 통합 테스트(선택 기능, 기록용 서버)
         run: docker compose -p auth-skel -f integration/compose.features.yaml run --rm test-features
 
       - name: down
+        if: always()
         run: docker compose -p auth-skel -f integration/compose.features.yaml down --volumes
+      # docs:integration-test-features:end
 
+  integration-ory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # docs:integration-test-ory:start
       - name: 통합 테스트(실제 Kratos·Hydra)
         run: docker compose -p auth-skel -f integration/compose.yaml run --rm test-ory
 
       - name: down
+        if: always()
         run: docker compose -p auth-skel -f integration/compose.yaml down --volumes
+      # docs:integration-test-ory:end
 
+  integration-features-ory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # docs:integration-test-features-ory:start
       - name: 통합 테스트(선택 기능, 실제 Kratos·Hydra)
         run: docker compose -p auth-skel -f integration/compose.features.yaml run --rm test-features-ory
 
@@ -96,8 +144,8 @@ jobs:
 
       - name: down
         if: always()
-        run: docker compose -p auth-skel -f integration/compose.features.yaml down --volumes && docker compose -p auth-skel -f integration/compose.yaml down --volumes
-      # docs:integration:end
+        run: docker compose -p auth-skel -f integration/compose.features.yaml down --volumes
+      # docs:integration-test-features-ory:end
 
   kubernetes:
     runs-on: ubuntu-latest
