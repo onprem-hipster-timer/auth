@@ -61,6 +61,7 @@ nav:
   - Flow:
     - 요청 경로: flow/request.md
     - 로그인: flow/login.md
+    - Kratos와 Hydra: flow/kratos-hydra.md
     - 검사 순서: flow/checks.md
   - 연동:
     - 클라이언트 앱: integrate/client.md
