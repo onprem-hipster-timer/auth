@@ -1,13 +1,15 @@
-package main
+package checks
 
 import (
 	"strings"
 
+	"github.com/onprem-hipster-timer/auth/cmd/docgen/internal/docformat"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
-func submitPaths() [][]string {
+// SubmitPaths는 셀프서비스 제출 경로와 그 method 표다.
+func SubmitPaths() [][]string {
 	return [][]string{
 		{"플로우", "Kratos 경로"},
 		{"로그인", code(layout.LoginSubmitPath)},
@@ -27,9 +29,9 @@ var submitFlows = []struct{ path, name, marker string }{
 	{layout.RecoverySubmitPath, "계정 복구", "recovery"},
 }
 
-// submitFields는 플로우마다 method와 그 method가 받는 최상위 필드(policy.SubmitMethods)의 표다. 표마다
+// SubmitFields는 플로우마다 method와 그 method가 받는 최상위 필드(policy.SubmitMethods)의 표다. 표마다
 // <!-- submit-fields:<구역>:start -->와 end 표시로 감싸 따로 포함할 수 있다. 문자열이 아닌 필드는 형식을 붙인다.
-func submitFields() string {
+func SubmitFields() string {
 	var b strings.Builder
 	for i, flow := range submitFlows {
 		if i > 0 {
@@ -49,7 +51,7 @@ func submitFields() string {
 		}
 		b.WriteString("<!-- " + flow.name + " " + flow.path + " -->\n")
 		b.WriteString("<!-- submit-fields:" + flow.marker + ":start -->\n\n")
-		b.WriteString(table(rows))
+		b.WriteString(docformat.Table(rows))
 		b.WriteString("\n<!-- submit-fields:" + flow.marker + ":end -->\n")
 	}
 	return b.String()

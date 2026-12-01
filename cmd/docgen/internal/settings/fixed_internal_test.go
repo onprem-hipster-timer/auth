@@ -1,4 +1,4 @@
-package main
+package settings
 
 import (
 	"strings"
@@ -12,7 +12,7 @@ import (
 )
 
 func TestFixedSettings(t *testing.T) {
-	got, err := fixedSettings()
+	got, err := FixedSettings()
 	require.NoError(t, err)
 	kratos, err := kratosconfig.Render(kratosconfig.Hooks{SchemaID: "guest"})
 	require.NoError(t, err)

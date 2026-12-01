@@ -1,30 +1,34 @@
-package main
+// Package routing은 Envoy가 받는 주소와 경로, 헤더 처리, 관리 경로, 접근 로그, 상태 검사, 외부 호출의 표를 만든다.
+package routing
 
 import (
-	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig"
 	"net"
 	"strconv"
 	"strings"
 
+	"github.com/onprem-hipster-timer/auth/cmd/docgen/internal/docformat"
+	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
-func ports() [][]string {
+// Ports는 프로세스마다 받는 주소 표다.
+func Ports() [][]string {
 	kratos := "http://" + net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort))
 	return [][]string{
 		{"프로세스", "수신 주소", "수신하는 요청"},
-		{envoyName, address(layout.ListenHost, layout.ListenPort), "클라이언트의 모든 HTTP 요청"},
-		{policyName, address(layout.PolicyHost, layout.PolicyPort), "Envoy의 ext_proc gRPC(HTTP/2)"},
+		{docformat.EnvoyName, address(layout.ListenHost, layout.ListenPort), "클라이언트의 모든 HTTP 요청"},
+		{docformat.PolicyName, address(layout.PolicyHost, layout.PolicyPort), "Envoy의 ext_proc gRPC(HTTP/2)"},
 		{"Kratos 공개 API", address(layout.KratosHost, layout.KratosPort),
 			code(layout.IdentityPrefix) + "로 시작하는 요청(접두사 제거), policy 서비스의 " + code(kratos+"/sessions/whoami")},
-		{consentName, address(layout.ConsentHost, layout.ConsentPort),
+		{docformat.ConsentName, address(layout.ConsentHost, layout.ConsentPort),
 			code(layout.ConsentPath) + " 요청과 " + code(layout.ConsentPath+"/") + "로 시작하는 요청(경로 유지), Hydra의 " +
 				code("POST "+layout.RefreshHookPath) + "(리프레시 토큰 갱신)"},
 		{"Hydra 공개 API", address(layout.HydraHost, layout.HydraPort), "나머지 요청(경로 유지)"},
 	}
 }
 
-func paths() [][]string {
+// Paths는 요청 경로마다 전달하는 대상 표다.
+func Paths() [][]string {
 	rows := [][]string{{"요청 경로", "전달 대상", "전달되는 경로"}}
 	for _, path := range []string{
 		"/identity/self-service/login/api",
@@ -47,7 +51,7 @@ func paths() [][]string {
 		} else if kratos, ok := layout.KratosPath(path); ok {
 			rows = append(rows, []string{code(path), "Kratos", code(kratos)})
 		} else if layout.ToConsent(path) {
-			rows = append(rows, []string{code(path), consentName, code(path)})
+			rows = append(rows, []string{code(path), docformat.ConsentName, code(path)})
 		} else {
 			rows = append(rows, []string{code(path), "Hydra", code(path)})
 		}
@@ -55,7 +59,8 @@ func paths() [][]string {
 	return rows
 }
 
-func headers() [][]string {
+// Headers는 Envoy가 지우거나 바꾸는 요청 헤더 표다.
+func Headers() [][]string {
 	rows := [][]string{{"요청 헤더", "Envoy의 처리", "대상 요청"}}
 	for _, name := range layout.SettingsSubmitRemovedHeaders {
 		rows = append(rows, []string{code(name), "제거", "Kratos로 가는 설정 변경의 GET 이외 요청"})
@@ -70,7 +75,8 @@ func headers() [][]string {
 	return rows
 }
 
-func admin() [][]string {
+// Admin은 관리 경로가 전달하는 요청 표다.
+func Admin() [][]string {
 	rows := [][]string{{"메서드", "요청 경로", "Kratos 관리 API 경로", "쿼리 문자열", "요청"}}
 	for _, op := range layout.AdminOperations {
 		query := map[bool]string{true: "허용", false: "거부"}[op.Query]
@@ -80,7 +86,8 @@ func admin() [][]string {
 	return rows
 }
 
-func accessLog() [][]string {
+// AccessLog는 Envoy 접근 로그의 필드 표다.
+func AccessLog() [][]string {
 	rows := [][]string{{"필드", "값", "Envoy 형식"}}
 	listener := "리스너 이름(공개 리스너 " + code("ingress") + ", 관리 리스너 " + code("admin") + ")"
 	rows = append(rows, []string{code("listener"), listener, "고정 값"})

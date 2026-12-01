@@ -1,20 +1,21 @@
-package main
+package settings
 
 import (
 	"encoding/json"
 	"strconv"
 	"strings"
 
+	"github.com/onprem-hipster-timer/auth/cmd/docgen/internal/docformat"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/config/hydraconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/kratosconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/operatorenv"
 )
 
-// fixedSettings는 config가 Kratos, Hydra 추가 설정으로 정하는 설정 키와 값, deploy/compose.yaml이 environment로 정하는 변수를
+// FixedSettings는 config가 Kratos, Hydra 추가 설정으로 정하는 설정 키와 값, deploy/compose.yaml이 environment로 정하는 변수를
 // 서비스마다 표로 적은 것이다. 운영자 설정 파일 검사(operatorenv.Check)가 쓰는 것과 같은 값으로 만든다. 추가 설정은 훅 주소 없이
 // 기본 게스트 schema id로 만들며, 목록은 내용 대신 설명을 적는다.
-func fixedSettings() (string, error) {
+func FixedSettings() (string, error) {
 	kratos, err := kratosconfig.Render(kratosconfig.Hooks{SchemaID: envvar.GuestSchemaID.Default})
 	if err != nil {
 		return "", err
@@ -68,7 +69,7 @@ func fixedSection(config []byte) (string, error) {
 		}
 		rows = append(rows, []string{code(key), fixedValue(node)})
 	}
-	return table(rows), nil
+	return docformat.Table(rows), nil
 }
 
 // fixedValue는 표에 적는 설정 값이다. 목록은 내용 대신 설명을 적는다.

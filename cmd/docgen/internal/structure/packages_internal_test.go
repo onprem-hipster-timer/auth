@@ -1,4 +1,4 @@
-package main
+package structure
 
 import (
 	"strings"
@@ -17,7 +17,7 @@ func TestDecodePackages(t *testing.T) {
 `
 		got, err := decodePackages(strings.NewReader(out), "example.com/m")
 		require.NoError(t, err)
-		require.Equal(t, []goPackage{
+		require.Equal(t, []Package{
 			{Path: "internal/a", Imports: []string{}},
 			{Path: "internal/b", Imports: []string{"internal/a", "internal/c"}},
 		}, got)
@@ -39,7 +39,7 @@ func section(t *testing.T, doc, name string) string {
 }
 
 // fakePackages는 사용 표의 행과 열 묶음에 패키지를 둔 모듈이다. tools에는 패키지가 없다.
-var fakePackages = []goPackage{
+var fakePackages = []Package{
 	{Path: "cmd/policy", Imports: []string{"internal/config/layout", "internal/extproc"}},
 	{Path: "internal/adapter/outbound", Imports: []string{}},
 	{Path: "internal/apierror", Imports: []string{}},
@@ -53,7 +53,7 @@ var fakePackages = []goPackage{
 }
 
 func TestPackagesDoc(t *testing.T) {
-	doc, err := packagesDoc(fakePackages)
+	doc, err := PackagesDoc(fakePackages)
 	require.NoError(t, err)
 	t.Run("묶음마다 그 묶음의 패키지를 적고 안쪽 internal/ 패키지는 바깥 패키지의 묶음에 둔다", func(t *testing.T) {
 		require.Equal(t, "| 패키지 |\n| --- |\n| `internal/consent` |\n| `internal/consent/internal/hydra` |\n", section(t, doc, "internal/consent"))
@@ -75,12 +75,12 @@ func TestPackagesDoc(t *testing.T) {
 		require.Equal(t, "- `internal/ory/whoami` → `internal/adapter/outbound`\n", section(t, doc, "shared-imports"))
 	})
 	t.Run("공용 묶음끼리 import가 없으면 없다고 적는다", func(t *testing.T) {
-		doc, err := packagesDoc(fakePackages[:3])
+		doc, err := PackagesDoc(fakePackages[:3])
 		require.NoError(t, err)
 		require.Equal(t, "없음\n", section(t, doc, "shared-imports"))
 	})
 	t.Run("사용 표의 행에도 열에도 없는 internal/ 묶음이 있으면 묶음 이름을 적은 오류다", func(t *testing.T) {
-		_, err := packagesDoc(append([]goPackage{{Path: "internal/cache/store", Imports: []string{}}}, fakePackages...))
+		_, err := PackagesDoc(append([]Package{{Path: "internal/cache/store", Imports: []string{}}}, fakePackages...))
 		require.EqualError(t, err, "internal/cache가 사용 표(usageRows, usageColumns)에 없음")
 	})
 }

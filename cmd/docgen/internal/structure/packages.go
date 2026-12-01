@@ -1,4 +1,5 @@
-package main
+// Package structure는 go list로 읽은 묶음별 패키지 목록과 공용 패키지 사용 표를 만든다.
+package structure
 
 import (
 	"bufio"
@@ -12,6 +13,8 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+
+	"github.com/onprem-hipster-timer/auth/cmd/docgen/internal/docformat"
 )
 
 // 사용 표의 행(서비스 쪽)과 열(공용 패키지). internal/ 아래 묶음은 둘 중 하나에 있어야 한다.
@@ -23,8 +26,8 @@ var (
 // 패키지 목록을 묶음마다 나누는 최상위 디렉터리. internal/은 그 아래 디렉터리마다 묶음이다.
 var packageRoots = []string{"cmd", "tools"}
 
-// goList는 go list로 읽은 모듈의 cmd, internal, tools 패키지다. 모듈 경로는 root의 go.mod에서 읽는다.
-func goList(ctx context.Context, root fs.FS) ([]goPackage, error) {
+// GoList는 go list로 읽은 모듈의 cmd, internal, tools 패키지다. 모듈 경로는 root의 go.mod에서 읽는다.
+func GoList(ctx context.Context, root fs.FS) ([]Package, error) {
 	mod, err := fs.ReadFile(root, "go.mod")
 	if err != nil {
 		return nil, err
@@ -52,8 +55,8 @@ func goList(ctx context.Context, root fs.FS) ([]goPackage, error) {
 
 // decodePackages는 go list -json 출력 r에서 module 안의 패키지와 그 패키지가 import하는 module 안 패키지를 읽는다.
 // 테스트 파일의 import(TestImports, XTestImports)는 보지 않는다.
-func decodePackages(r io.Reader, module string) ([]goPackage, error) {
-	var pkgs []goPackage
+func decodePackages(r io.Reader, module string) ([]Package, error) {
+	var pkgs []Package
 	dec := json.NewDecoder(bufio.NewReader(r))
 	for {
 		var p struct {
@@ -69,7 +72,7 @@ func decodePackages(r io.Reader, module string) ([]goPackage, error) {
 		if !ok {
 			continue
 		}
-		pkg := goPackage{Path: path, Imports: []string{}}
+		pkg := Package{Path: path, Imports: []string{}}
 		for _, imp := range p.Imports {
 			if rel, ok := strings.CutPrefix(imp, module+"/"); ok {
 				pkg.Imports = append(pkg.Imports, rel)
@@ -78,7 +81,7 @@ func decodePackages(r io.Reader, module string) ([]goPackage, error) {
 		slices.Sort(pkg.Imports)
 		pkgs = append(pkgs, pkg)
 	}
-	slices.SortFunc(pkgs, func(a, b goPackage) int { return strings.Compare(a.Path, b.Path) })
+	slices.SortFunc(pkgs, func(a, b Package) int { return strings.Compare(a.Path, b.Path) })
 	return pkgs, nil
 }
 
@@ -96,10 +99,10 @@ func inTree(p, tree string) bool {
 	return p == tree || strings.HasPrefix(p, tree+"/")
 }
 
-// packagesDoc은 묶음마다 패키지 목록, 서비스 쪽이 공용 패키지를 쓰는지 적은 표, 공용 패키지끼리의 import 목록이다. 구역마다
+// PackagesDoc은 묶음마다 패키지 목록, 서비스 쪽이 공용 패키지를 쓰는지 적은 표, 공용 패키지끼리의 import 목록이다. 구역마다
 // <!-- packages:<묶음>:start -->, <!-- packages:usage:start -->, <!-- packages:shared-imports:start -->와 end 표시로 감싼다.
 // internal/ 아래 묶음이 사용 표의 행에도 열에도 없으면 오류다.
-func packagesDoc(pkgs []goPackage) (string, error) {
+func PackagesDoc(pkgs []Package) (string, error) {
 	areas := slices.Clone(packageRoots)
 	for _, p := range pkgs {
 		if a := area(p.Path); !slices.Contains(areas, a) {
@@ -124,7 +127,7 @@ func block(name, body string) string {
 }
 
 // packageList는 묶음 a의 패키지 표다. 패키지가 없으면 그렇다고 적는다.
-func packageList(pkgs []goPackage, a string) string {
+func packageList(pkgs []Package, a string) string {
 	rows := [][]string{{"패키지"}}
 	for _, p := range pkgs {
 		if area(p.Path) == a {
@@ -134,17 +137,17 @@ func packageList(pkgs []goPackage, a string) string {
 	if len(rows) == 1 {
 		return "패키지 없음\n"
 	}
-	return table(rows)
+	return docformat.Table(rows)
 }
 
 // usageTable은 usageRows의 패키지(그 아래 패키지 포함)가 usageColumns 묶음의 패키지를 import하면 ●를 적은 표다. 묶음 경로에
 // 패키지가 없으면 열 이름 끝에 /를 붙인다.
-func usageTable(pkgs []goPackage) string {
+func usageTable(pkgs []Package) string {
 	var b strings.Builder
 	b.WriteString("| 사용하는 쪽 |")
 	for _, col := range usageColumns {
 		name := col
-		if !slices.ContainsFunc(pkgs, func(p goPackage) bool { return p.Path == col }) {
+		if !slices.ContainsFunc(pkgs, func(p Package) bool { return p.Path == col }) {
 			name += "/"
 		}
 		b.WriteString(" " + code(name) + " |")
@@ -165,7 +168,7 @@ func usageTable(pkgs []goPackage) string {
 }
 
 // imports는 from 아래 패키지 가운데 to 아래 패키지를 import하는 것이 있는지 답한다.
-func imports(pkgs []goPackage, from, to string) bool {
+func imports(pkgs []Package, from, to string) bool {
 	for _, p := range pkgs {
 		if inTree(p.Path, from) && slices.ContainsFunc(p.Imports, func(imp string) bool { return inTree(imp, to) }) {
 			return true
@@ -175,7 +178,7 @@ func imports(pkgs []goPackage, from, to string) bool {
 }
 
 // sharedImports는 usageColumns의 한 묶음 패키지가 다른 묶음 패키지를 import하는 것을 한 줄씩 적은 목록이다.
-func sharedImports(pkgs []goPackage) string {
+func sharedImports(pkgs []Package) string {
 	var lines []string
 	for _, p := range pkgs {
 		if !slices.Contains(usageColumns, area(p.Path)) {

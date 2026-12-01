@@ -6,6 +6,11 @@
 | --- |
 | `cmd/apispec` |
 | `cmd/docgen` |
+| `cmd/docgen/internal/checks` |
+| `cmd/docgen/internal/docformat` |
+| `cmd/docgen/internal/routing` |
+| `cmd/docgen/internal/settings` |
+| `cmd/docgen/internal/structure` |
 | `cmd/envoyconfig` |
 | `cmd/policy` |
 

@@ -2,6 +2,9 @@
 // deploy/의 파일은 현재 디렉터리를 저장소 루트로 보고 읽으므로 저장소 루트에서 실행한다.
 //
 //	go run ./cmd/docgen docs/_generated
+//
+// 표는 문서 영역마다 internal 아래 패키지가 만든다: 요청 경로와 대상(routing), 검사와 제출(checks), 설정과 환경 변수(settings),
+// 저장소 구조(structure). main은 파일 이름을 정해 쓴다.
 package main
 
 import (
@@ -11,19 +14,15 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/onprem-hipster-timer/auth/cmd/docgen/internal/checks"
+	"github.com/onprem-hipster-timer/auth/cmd/docgen/internal/docformat"
+	"github.com/onprem-hipster-timer/auth/cmd/docgen/internal/routing"
+	"github.com/onprem-hipster-timer/auth/cmd/docgen/internal/settings"
+	"github.com/onprem-hipster-timer/auth/cmd/docgen/internal/structure"
 	"github.com/onprem-hipster-timer/auth/internal/config/hydraconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/kratosconfig"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
-
-// 표에 적는 프로세스 이름.
-const (
-	envoyName   = "Envoy"
-	policyName  = "policy 서비스"
-	consentName = "승인 서비스"
-)
-
-const header = "<!-- go run ./cmd/docgen docs/_generated 가 만든다. 손으로 고치지 않는다 -->\n\n"
 
 func main() {
 	if len(os.Args) != 2 {
@@ -42,57 +41,57 @@ func main() {
 
 // render는 파일 이름마다 그 내용이다. root는 저장소 루트다.
 func render(root fs.FS) (map[string][]byte, error) {
-	dotenvRows, err := dotenv(root)
+	dotenvRows, err := settings.Dotenv(root)
 	if err != nil {
 		return nil, err
 	}
 	files := map[string][][]string{
 		"dotenv.md":       dotenvRows,
-		"ports.md":        ports(),
-		"headers.md":      headers(),
-		"paths.md":        paths(),
-		"submit-paths.md": submitPaths(),
-		"env.md":          env(),
-		"envoy.md":        envoy(),
-		"health.md":       health(),
-		"outbound.md":     outbound(),
-		"rate-limits.md":  rateLimits(),
-		"turnstile.md":    turnstileValues(),
-		"checks.md":       checks(),
-		"admin.md":        admin(),
-		"responses.md":    responses(),
-		"access-log.md":   accessLog(),
+		"ports.md":        routing.Ports(),
+		"headers.md":      routing.Headers(),
+		"paths.md":        routing.Paths(),
+		"submit-paths.md": checks.SubmitPaths(),
+		"env.md":          settings.Env(),
+		"envoy.md":        routing.Envoy(),
+		"health.md":       routing.Health(),
+		"outbound.md":     routing.Outbound(),
+		"rate-limits.md":  checks.RateLimits(),
+		"turnstile.md":    checks.TurnstileValues(),
+		"checks.md":       checks.Checks(),
+		"admin.md":        routing.Admin(),
+		"responses.md":    checks.Responses(),
+		"access-log.md":   routing.AccessLog(),
 	}
 	out := map[string][]byte{}
 	for name, rows := range files {
-		out[name] = []byte(header + table(rows))
+		out[name] = []byte(docformat.Header + docformat.Table(rows))
 	}
-	extra, err := kratosExtra()
+	extra, err := settings.KratosExtra()
 	if err != nil {
 		return nil, err
 	}
-	out["kratos-extra.md"] = []byte(header + extra)
+	out["kratos-extra.md"] = []byte(docformat.Header + extra)
 	hydra, err := hydraconfig.Render()
 	if err != nil {
 		return nil, err
 	}
-	out["hydra-extra.md"] = []byte(header + collapsed("Hydra 추가 설정(JSON)", nil, "json", string(hydra)))
-	fixed, err := fixedSettings()
+	out["hydra-extra.md"] = []byte(docformat.Header + docformat.Collapsed("Hydra 추가 설정(JSON)", nil, "json", string(hydra)))
+	fixed, err := settings.FixedSettings()
 	if err != nil {
 		return nil, err
 	}
-	out["fixed-settings.md"] = []byte(header + fixed)
-	out["checks-flow.md"] = []byte(header + checksFlow(policy.CheckSteps))
-	out["submit-fields.md"] = []byte(header + submitFields())
-	out["hook-points.md"] = []byte(header + hookPoints(kratosconfig.HookPoints))
-	pkgs, err := goList(context.Background(), root)
+	out["fixed-settings.md"] = []byte(docformat.Header + fixed)
+	out["checks-flow.md"] = []byte(docformat.Header + checks.Flow(policy.CheckSteps))
+	out["submit-fields.md"] = []byte(docformat.Header + checks.SubmitFields())
+	out["hook-points.md"] = []byte(docformat.Header + settings.HookPoints(kratosconfig.HookPoints))
+	pkgs, err := structure.GoList(context.Background(), root)
 	if err != nil {
 		return nil, err
 	}
-	packages, err := packagesDoc(pkgs)
+	packages, err := structure.PackagesDoc(pkgs)
 	if err != nil {
 		return nil, err
 	}
-	out["packages.md"] = []byte(header + packages)
+	out["packages.md"] = []byte(docformat.Header + packages)
 	return out, nil
 }

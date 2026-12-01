@@ -1,4 +1,5 @@
-package main
+// Package settings는 환경 변수, deploy/env.example, Kratos·Hydra 추가 설정, 고정 설정, 훅 시점의 표를 만든다.
+package settings
 
 import (
 	"errors"
@@ -9,16 +10,20 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/onprem-hipster-timer/auth/cmd/docgen/internal/docformat"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 )
 
-func env() [][]string {
+// Env는 policy 이미지가 읽는 환경 변수 표다.
+func Env() [][]string {
 	rows := [][]string{{"이름", "읽는 곳", "기본값", "설명"}}
 	for _, list := range []struct {
 		reader string
 		vars   []envvar.Var
 	}{
-		{policyName, envvar.Policy}, {"config(Envoy 설정 생성)", envvar.Config}, {consentName, envvar.Consent},
+		{docformat.PolicyName, envvar.Policy},
+		{"config(Envoy 설정 생성)", envvar.Config},
+		{docformat.ConsentName, envvar.Consent},
 	} {
 		for _, v := range list.vars {
 			def := "없음"
@@ -34,10 +39,10 @@ func env() [][]string {
 // composeRef는 Compose 파일의 변수 참조(${NAME, ${NAME:-, ${NAME:? 등)다.
 var composeRef = regexp.MustCompile(`\$\{(\w+)(:\?)?`)
 
-// dotenv는 deploy/env.example의 변수 표다. 설명은 변수 바로 위의 주석 줄, 기본값은 env.example의 값이고,
+// Dotenv는 deploy/env.example의 변수 표다. 설명은 변수 바로 위의 주석 줄, 기본값은 env.example의 값이고,
 // deploy/compose.yaml이 ${NAME:?로 참조하는 변수를 필수로 표시한다.
 // 설명 주석이 없는 변수, Compose 파일이 참조하지 않는 변수, Compose 파일이 참조하지만 env.example에 없는 변수가 있으면 오류를 반환한다.
-func dotenv(root fs.FS) ([][]string, error) {
+func Dotenv(root fs.FS) ([][]string, error) {
 	example, err := fs.ReadFile(root, "deploy/env.example")
 	if err != nil {
 		return nil, err

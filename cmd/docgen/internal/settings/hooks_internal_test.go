@@ -1,4 +1,4 @@
-package main
+package settings
 
 import (
 	"testing"
@@ -22,6 +22,6 @@ func TestHookPoints(t *testing.T) {
 			"| `login` | 모든 method(`after.hooks`) | 빈 목록 | config가 정함 |\n" +
 			"| `login` | `saml` | - | config가 정하지 않음 |\n" +
 			"\n<!-- hook-points:end -->\n"
-		require.Equal(t, want, hookPoints(points))
+		require.Equal(t, want, HookPoints(points))
 	})
 }

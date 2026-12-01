@@ -1,9 +1,10 @@
-package main
+package routing
 
 import (
 	"net"
 	"strconv"
 
+	"github.com/onprem-hipster-timer/auth/cmd/docgen/internal/docformat"
 	"github.com/onprem-hipster-timer/auth/internal/adapter/mailhook"
 	"github.com/onprem-hipster-timer/auth/internal/adapter/turnstile"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
@@ -12,7 +13,8 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/ory/whoami"
 )
 
-func envoy() [][]string {
+// Envoy는 Envoy의 시간·본문 상한 표다.
+func Envoy() [][]string {
 	return [][]string{
 		{"구간", "제한", "초과 시 응답"},
 		{"요청 수신 시작부터 Kratos, Hydra로 전달 완료까지(policy 서비스 대기 시간 포함)", seconds(layout.RequestTimeout), "408"},
@@ -23,23 +25,25 @@ func envoy() [][]string {
 	}
 }
 
-func health() [][]string {
+// Health는 Envoy가 대상을 검사하는 방법 표다.
+func Health() [][]string {
 	interval, timeout := seconds(layout.HealthCheckInterval), seconds(layout.HealthCheckTimeout)
 	failures := "연결 실패 또는 제한 시간 초과 연속 " + strconv.Itoa(layout.HealthCheckUnhealthyAt) + "회"
 	healthy := "연속 " + strconv.Itoa(layout.HealthCheckHealthyAt) + "회 성공"
 	rows := [][]string{
 		{"검사 대상", "검사 요청", "간격", "응답 제한 시간", "비정상 판정", "정상 판정"},
-		{policyName, "gRPC 상태 확인(" + code("grpc.health.v1.Health/Check") + ", 전체 서비스)",
+		{docformat.PolicyName, "gRPC 상태 확인(" + code("grpc.health.v1.Health/Check") + ", 전체 서비스)",
 			interval, timeout, failures, healthy},
 	}
-	for _, name := range []string{consentName, "Kratos", "Hydra"} {
+	for _, name := range []string{docformat.ConsentName, "Kratos", "Hydra"} {
 		rows = append(rows, []string{name, code("GET " + layout.UpstreamHealthPath), interval, timeout,
 			failures + ", 또는 200이 아닌 응답 1회", healthy})
 	}
 	return rows
 }
 
-func outbound() [][]string {
+// Outbound는 policy 서비스와 승인 서비스가 외부를 호출하는 표다.
+func Outbound() [][]string {
 	kratos := "http://" + net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort))
 	whoamiCall := code("GET " + kratos + "/sessions/whoami")
 	upstreams := consent.LocalUpstreams()
@@ -47,11 +51,11 @@ func outbound() [][]string {
 	return [][]string{
 		{"호출", "호출 시점", "제한 시간", "실패 시 처리"},
 		{whoamiCall + "(X-Session-Token, Cookie)", "설정 변경의 GET 이외 요청", whoamiLimit, "요청을 전달하지 않음"},
-		{consentName + "의 " + code(upstreams.HydraAdmin+"/admin/oauth2/auth/requests/consent") + "(조회, 수락, 거부), " +
+		{docformat.ConsentName + "의 " + code(upstreams.HydraAdmin+"/admin/oauth2/auth/requests/consent") + "(조회, 수락, 거부), " +
 			code("GET "+upstreams.KratosAdmin+"/admin/identities/<subject>") + ", " + whoamiCall + "(X-Session-Token, Cookie)",
 			code(layout.ConsentPath) + " 요청",
 			"연결 " + seconds(consent.ConnectTimeout) + ", 요청 하나의 호출 전체 " + seconds(consent.RequestTimeout), "502로 응답"},
-		{consentName + "의 " + code("GET "+upstreams.KratosAdmin+"/admin/identities/<subject>"),
+		{docformat.ConsentName + "의 " + code("GET "+upstreams.KratosAdmin+"/admin/identities/<subject>"),
 			"Hydra의 리프레시 토큰 갱신(" + code("POST "+layout.RefreshHookPath) + ")",
 			"연결을 포함한 호출 전체 " + seconds(consent.RefreshTimeout),
 			"502로 응답(Hydra는 두 번 더 요청한 뒤 토큰 요청에 500 " + code("server_error") + "로 응답), identity가 없거나(404) " +

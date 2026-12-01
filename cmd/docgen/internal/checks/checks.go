@@ -1,7 +1,8 @@
-package main
+// Package checks는 policy 서비스의 검사 순서, 응답, 요청 제한, Turnstile 값, 제출 경로와 제출 본문 필드의 표를 만든다.
+package checks
 
 import (
-	"encoding/json/v2"
+	"encoding/json"
 	"strconv"
 	"strings"
 
@@ -12,7 +13,8 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
-func rateLimits() [][]string {
+// RateLimits는 요청 제한의 집계 단위, 대상 요청, 기본 허용 횟수 표다.
+func RateLimits() [][]string {
 	l := envoyconfig.DefaultRateLimit
 	refill := func(n int) string {
 		return strconv.Itoa(n) + "회까지 연달아, " + seconds(l.Window) + "마다 " + strconv.Itoa(n) + "회씩 고르게 다시 채움"
@@ -28,7 +30,8 @@ func rateLimits() [][]string {
 	}
 }
 
-func turnstileValues() [][]string {
+// TurnstileValues는 Turnstile 확인의 값 표다.
+func TurnstileValues() [][]string {
 	return [][]string{
 		{"항목", "값"},
 		{"X-Turnstile-Token 최대 길이", count(policy.TurnstileTokenMaxLength) + "바이트"},
@@ -51,7 +54,8 @@ func status(r policy.Response) string {
 	return s
 }
 
-func checks() [][]string {
+// Checks는 policy 서비스의 검사 단계 표다.
+func Checks() [][]string {
 	rows := [][]string{{"순서", "단계", "대상 요청과 처리", "거부 응답", "관련 환경 변수"}}
 	for i, step := range policy.CheckSteps {
 		var refusals []string
@@ -70,10 +74,10 @@ func checks() [][]string {
 // checksFlowRow는 순서도의 한 줄에 놓는 단계 수다.
 const checksFlowRow = 4
 
-// checksFlow는 steps의 순서를 Mermaid 순서도로 그린 코드 블록이다. 단계를 checksFlowRow개씩 왼쪽에서 오른쪽으로 잇고, 그 줄을
+// Flow는 steps의 순서를 Mermaid 순서도로 그린 코드 블록이다. 단계를 checksFlowRow개씩 왼쪽에서 오른쪽으로 잇고, 그 줄을
 // 위에서 아래로 쌓는다. 줄마다 테두리와 제목이 보이지 않는 subgraph로 두고 subgraph끼리 이어야 Mermaid가 줄 안의 방향을 따른다.
 // 단계마다 이름, 거부 응답(한 줄에 하나), 관련 환경 변수를 적는다.
-func checksFlow(steps []policy.CheckStep) string {
+func Flow(steps []policy.CheckStep) string {
 	lines := []string{"flowchart TB", `start(["Kratos로 가는 요청"])`}
 	var stepIDs, rowIDs []string
 	for i, step := range steps {
@@ -118,7 +122,8 @@ func checksFlow(steps []policy.CheckStep) string {
 	return "```mermaid\n" + lines[0] + "\n    " + strings.Join(lines[1:], "\n    ") + "\n```\n"
 }
 
-func responses() [][]string {
+// Responses는 policy 서비스와 Envoy 요청 제한이 답하는 오류 응답 표다.
+func Responses() [][]string {
 	rows := [][]string{{"상태", "본문"}}
 	seen := map[policy.Response]bool{}
 	for _, step := range policy.CheckSteps {
