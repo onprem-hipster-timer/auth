@@ -19,39 +19,52 @@ flowchart TB
     client(["클라이언트"])
     subgraph instance["네트워크 네임스페이스"]
         envoy["<b>Envoy</b><br/>요청 수신과 전달"]
-        policy["<b>policy 서비스</b><br/>요청 검사"]
-        consent["<b>승인 서비스</b><br/>승인 처리"]
-        kratos["<b>Kratos</b><br/>공개 API"]
-        hydra["<b>Hydra</b><br/>공개 API"]
-        admin["<b>Hydra</b><br/>관리 API"]
+        subgraph own["auth의 서비스"]
+            direction LR
+            policy["<b>policy 서비스</b><br/>Kratos 요청 검사"]
+            consent["<b>승인 서비스</b><br/>승인 처리"]
+        end
+        subgraph ory["Ory"]
+            direction LR
+            kratos["<b>Kratos</b><br/>공개 API · 관리 API"]
+            hydra["<b>Hydra</b><br/>공개 API · 관리 API"]
+        end
     end
     subgraph external["외부 서비스"]
+        direction LR
         turnstile{{"<b>Turnstile</b><br/>siteverify · 선택"}}
         hook{{"<b>메일 제출 훅</b><br/>메일 발송 알림 · 선택"}}
     end
 
     client --> envoy
-    envoy -->|"나머지 경로"| hydra
+    envoy <-->|"ext_proc gRPC"| policy
     envoy -->|"/consent"| consent
     envoy -->|"/identity/ 하위 경로"| kratos
-    envoy <-->|"ext_proc gRPC"| policy
-    policy -->|"whoami"| kratos
-    kratos -->|"로그인 수락"| admin
-    consent -->|"승인 요청 수락, 거부"| admin
+    envoy -->|"나머지 경로"| hydra
+    policy -->|"세션 조회"| kratos
+    consent -->|"세션 조회, 계정 조회"| kratos
+    consent -->|"승인 요청 조회, 수락, 거부"| hydra
+    kratos -->|"로그인 요청 수락"| hydra
+    hydra -->|"토큰 갱신 훅"| consent
     policy -.-> turnstile
     policy -.-> hook
 
     classDef proxy fill:transparent,stroke:#AC6199,stroke-width:2px
     classDef go fill:transparent,stroke:#00ADD8,stroke-width:2px
     classDef ory fill:transparent,stroke:#5528FF,stroke-width:2px
+    classDef infra fill:transparent,stroke:#607D8B,stroke-width:2px
     classDef opt fill:transparent,stroke:#F38020,stroke-width:2px,stroke-dasharray:5 4
     class envoy proxy
     class policy,consent go
-    class kratos,hydra,admin ory
+    class kratos,hydra ory
     class turnstile,hook opt
     style instance fill:transparent,stroke:#2496ED,stroke-width:2px,stroke-dasharray:6 4
+    style own fill:transparent,stroke:#00ADD8,stroke-width:1px,stroke-dasharray:3 3
+    style ory fill:transparent,stroke:#5528FF,stroke-width:1px,stroke-dasharray:3 3
     style external fill:transparent,stroke:#B0BEC5,stroke-width:1px,stroke-dasharray:3 3
 ```
+
+요청은 위에서 아래로 전달됩니다. Envoy가 모든 요청을 받고, auth의 두 서비스가 그 요청을 검사하거나 처리하며, 계정과 토큰은 Kratos와 Hydra가 관리합니다. Kratos, Hydra, 승인 서비스가 서로 주고받는 호출은 [Kratos와 Hydra](kratos-hydra.md)에 있습니다.
 
 점선은 게스트 기능을 활성화했거나 `MAIL_SUBMIT_HOOK_URL`을 설정했을 때만 발생하는 호출입니다. 자세한 내용은 [외부 호출](../reference/outbound.md)을 참고하세요.
 

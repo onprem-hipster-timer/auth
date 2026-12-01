@@ -21,20 +21,27 @@ Hydra는 사용자를 확인하지 않습니다. 인가 요청을 받으면 로�
 화살표는 호출하는 쪽에서 받는 쪽을 가리킵니다. 모든 호출은 컨테이너가 공유하는 네트워크 네임스페이스 안에서 이루어지며 Envoy를 거치지 않습니다.
 
 ```mermaid
-flowchart TD
-    hydra["Hydra<br/>관리 API :4445"]
-    kratos["Kratos<br/>공개 API :4433, 관리 API :4434"]
-    consent["승인 서비스<br/>:9001"]
+flowchart TB
+    subgraph own["auth의 서비스"]
+        consent["<b>승인 서비스</b><br/>:9001"]
+    end
+    subgraph ory["Ory"]
+        direction LR
+        kratos["<b>Kratos</b><br/>공개 API :4433 · 관리 API :4434"]
+        hydra["<b>Hydra</b><br/>관리 API :4445"]
+    end
 
     kratos -- "① 로그인 요청 조회, 수락" --> hydra
     consent -- "② 승인 요청 조회, 수락, 거부" --> hydra
     consent -- "③ 세션 조회, 계정 조회" --> kratos
     hydra -- "④ 토큰 갱신 훅" --> consent
 
-    classDef ory fill:#e0f2f1,stroke:#00897b,color:#004d40
-    classDef own fill:#00695c,stroke:#004d40,color:#ffffff
-    class hydra,kratos ory
-    class consent own
+    classDef go fill:transparent,stroke:#00ADD8,stroke-width:2px
+    classDef ory fill:transparent,stroke:#5528FF,stroke-width:2px
+    class consent go
+    class kratos,hydra ory
+    style own fill:transparent,stroke:#00ADD8,stroke-width:1px,stroke-dasharray:3 3
+    style ory fill:transparent,stroke:#5528FF,stroke-width:1px,stroke-dasharray:3 3
 ```
 
 | | 호출 | 요청 | 시점 |

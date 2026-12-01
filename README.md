@@ -13,31 +13,38 @@ flowchart TB
     client(["클라이언트"])
     subgraph compose["Docker Compose"]
         envoy["<b>Envoy</b><br/>요청 수신과 전달<br/>요청 제한 · 접근 로그"]
-        policy["<b>policy 서비스 · Go</b><br/>요청 검사"]
-        consent["<b>승인 서비스 · Go</b><br/>승인 처리 · 토큰 클레임"]
-        hydra["<b>Ory Hydra</b><br/>OAuth 2.0 · OpenID Connect"]
-        kratos["<b>Ory Kratos</b><br/>회원 가입 · 로그인<br/>세션 · 메일 발송"]
+        subgraph own["auth의 서비스 · Go"]
+            direction LR
+            policy["<b>policy 서비스</b><br/>Kratos 요청 검사"]
+            consent["<b>승인 서비스</b><br/>승인 처리 · 토큰 클레임"]
+        end
+        subgraph ory["Ory"]
+            direction LR
+            kratos["<b>Kratos</b><br/>회원 가입 · 로그인<br/>세션 · 메일 발송"]
+            hydra["<b>Hydra</b><br/>OAuth 2.0 · OpenID Connect"]
+        end
     end
     subgraph external["외부 서비스"]
+        direction LR
         turnstile{{"<b>Turnstile</b><br/>게스트 검증 · 선택"}}
         hook{{"<b>메일 제출 훅</b><br/>메일 발송 알림 · 선택"}}
         smtp[/"<b>SMTP 서버</b><br/>인증 · 복구 메일"/]
         db[("<b>데이터베이스</b><br/>계정 · 세션 · 토큰")]
     end
 
-    client -->|"1. 요청"| envoy
-    envoy -->|"3. 전달(나머지 경로)"| hydra
-    envoy -->|"3. 전달(/consent)"| consent
-    envoy -->|"3. 전달(/identity/ 하위 경로)"| kratos
-    envoy <-->|"2. 요청 허용 여부 확인"| policy
-    policy ~~~ hydra
+    client -->|"요청"| envoy
+    envoy <-->|"검사(ext_proc)"| policy
+    envoy -->|"/consent"| consent
+    envoy -->|"/identity/"| kratos
+    envoy -->|"나머지 경로"| hydra
     policy -->|"세션 조회"| kratos
+    consent -->|"계정 조회"| kratos
+    consent -->|"승인 요청 처리"| hydra
     policy -.-> turnstile
     policy -.-> hook
-    kratos ~~~ hook
-    hydra --> db
-    kratos --> db
     kratos --> smtp
+    kratos --> db
+    hydra --> db
 
     classDef proxy fill:transparent,stroke:#AC6199,stroke-width:2px
     classDef go fill:transparent,stroke:#00ADD8,stroke-width:2px
@@ -50,11 +57,13 @@ flowchart TB
     class db,smtp infra
     class turnstile,hook opt
     style compose fill:transparent,stroke:#2496ED,stroke-width:2px,stroke-dasharray:6 4
+    style own fill:transparent,stroke:#00ADD8,stroke-width:1px,stroke-dasharray:3 3
+    style ory fill:transparent,stroke:#5528FF,stroke-width:1px,stroke-dasharray:3 3
     style external fill:transparent,stroke:#B0BEC5,stroke-width:1px,stroke-dasharray:3 3
 ```
 
 - **게스트 계정**(이메일 없이 만드는 임시 계정)을 지원합니다. 게스트 로그인에는 Turnstile 검증을 요구하고, 게스트는 이름만 변경할 수 있으며, 게스트 주소로는 이메일 인증이나 계정 복구를 요청할 수 없습니다.
-- **회원 계정**의 비밀번호는 메일로 받은 복구 코드로 본인 확인을 마친 세션에서만 변경할 수 있습니다. IP, 식별자, 계정 단위로 요청 횟수를 제한하고, 로그인과 회원 가입 기록을 남깁니다.
+- **회원 계정**의 비밀번호는 메일로 받은 복구 코드로 본인 확인을 마친 세션에서만 변경할 수 있습니다. 클라이언트 주소와 식별자 단위로 요청 횟수를 제한하고, 요청마다 접근 로그를 남깁니다.
 - **OAuth 2.0 인가 코드 Flow**(PKCE)로 로그인합니다. 회원, 게스트, 외부 클라이언트가 같은 순서로 토큰을 받고, 애플리케이션 서버는 issuer 하나로 토큰을 검증합니다.
 
 ## 프로젝트 구조

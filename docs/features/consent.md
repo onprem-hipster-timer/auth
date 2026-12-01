@@ -2,6 +2,54 @@
 
 클라이언트 승인은 사용자의 계정으로 클라이언트가 토큰을 받아도 되는지 정하는 단계입니다(Hydra의 consent). 주소와 설정 이름에는 Hydra의 용어인 `consent`가 그대로 쓰입니다.
 
+## 승인 서비스
+
+승인 서비스는 Hydra가 맡기는 클라이언트 승인을 처리하는 프로세스입니다. policy 서비스와 같은 이미지를 `consent` 명령으로 실행하며, `127.0.0.1:9001`에서 요청을 받습니다. 사용자를 확인하는 일은 Kratos에, 토큰을 발급하는 일은 Hydra에 맡기고, 그 사이에서 승인 여부와 토큰에 넣을 계정 클레임을 정합니다.
+
+```mermaid
+flowchart TB
+    subgraph callers["요청하는 쪽"]
+        direction LR
+        browser(["브라우저, 승인 화면<br/>Envoy의 /consent"])
+        hook(["Hydra<br/>토큰 갱신 훅"])
+    end
+    consent["<b>승인 서비스</b><br/>승인 여부 · 계정 클레임"]
+    subgraph ory["호출하는 대상"]
+        direction LR
+        hydra["<b>Hydra 관리 API</b><br/>승인 요청 조회, 수락, 거부"]
+        kratosadmin["<b>Kratos 관리 API</b><br/>계정 조회"]
+        kratos["<b>Kratos 공개 API</b><br/>세션 조회"]
+    end
+    browser --> consent
+    hook --> consent
+    consent --> hydra
+    consent --> kratosadmin
+    consent --> kratos
+
+    classDef go fill:transparent,stroke:#00ADD8,stroke-width:2px
+    classDef ory fill:transparent,stroke:#5528FF,stroke-width:2px
+    class consent go
+    class hydra,kratosadmin,kratos ory
+    style callers fill:transparent,stroke:#B0BEC5,stroke-width:1px,stroke-dasharray:3 3
+    style ory fill:transparent,stroke:#5528FF,stroke-width:1px,stroke-dasharray:3 3
+```
+
+| 받는 요청 | 보내는 쪽 | 경로 | 하는 일 |
+| --- | --- | --- | --- |
+| `GET /consent` | 브라우저(Hydra가 이동시킴) | Envoy | 승인 요청을 바로 수락하거나 승인 화면으로 보냅니다([화면 없는 수락](#화면-없는-수락)) |
+| `GET /consent/request`, `POST /consent` | 승인 화면 | Envoy | 승인 요청의 내용을 반환하고, 사용자의 결정을 Hydra에 전달합니다([승인 화면](#승인-화면)) |
+| `POST /hooks/refresh-token` | Hydra | 네임스페이스 안에서 직접 | 토큰을 갱신할 때 계정을 확인하고 클레임을 다시 정합니다([토큰 갱신](#토큰-갱신)) |
+
+| 보내는 호출 | 대상 | 시점 |
+| --- | --- | --- |
+| 승인 요청 조회, 수락, 거부 | Hydra 관리 API(`127.0.0.1:4445`) | 위의 세 요청 중 `/consent` 요청을 받을 때 |
+| 계정 조회 | Kratos 관리 API(`127.0.0.1:4434`) | 승인 요청을 수락하기 전, 토큰을 갱신할 때 |
+| 세션 조회 | Kratos 공개 API(`127.0.0.1:4433`) | 승인 화면의 요청을 받을 때 |
+
+설정 항목은 `CONSENT_UI_URL` 하나입니다([환경 변수](../reference/env.md)). 승인 서비스는 상태를 저장하지 않으며, 승인 요청과 계정 정보는 요청마다 Hydra와 Kratos에서 읽습니다. 전체 순서에서 승인 서비스가 호출되는 위치는 [Kratos와 Hydra](../flow/kratos-hydra.md#로그인에서-토큰-발급까지)에 있습니다.
+
+## 승인 요청의 처리
+
 로그인이 끝나면 Hydra는 브라우저를 `/consent`로 보냅니다. 승인 서비스는 이 요청을 받아 클라이언트에 줄 scope와 audience를 확정하고, 토큰에 넣을 계정 클레임을 Kratos의 계정 정보로 정합니다.
 
 ```mermaid
