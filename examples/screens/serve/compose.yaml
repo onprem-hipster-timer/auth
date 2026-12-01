@@ -1,0 +1,11 @@
+# 예시 화면을 내보내는 웹 서버. auth와 따로 실행한다(docs/start/screens.md의 "예시 웹 서버")
+name: auth-screens
+services:
+  screens:
+    image: nginx/nginx-unprivileged:1.30.8-alpine@sha256:00dd7b9d89a7683b2681184cbaa9535aa98d93d3a138ddd9ad323a16f000e35c
+    cap_drop: [NET_RAW]
+    ports:
+      - "${SCREENS_LISTEN:?SCREENS_LISTEN이 필요함}:8080"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./html:/usr/share/nginx/html/auth:ro

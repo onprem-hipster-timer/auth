@@ -1,0 +1,29 @@
+# 예시 화면을 내보내는 웹 서버를 더한다(docs/start/screens.md의 "예시 웹 서버")
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - deployment.yaml
+  - service.yaml
+configMapGenerator:
+  - name: screens-nginx
+    files:
+      - default.conf=nginx.conf
+  - name: screens-files
+    files:
+      - html/auth.js
+      - html/config.js
+      - html/consent.html
+      - html/consent.js
+      - html/error.html
+      - html/error.js
+      - html/login.html
+      - html/login.js
+      - html/recovery.html
+      - html/recovery.js
+      - html/registration.html
+      - html/registration.js
+      - html/settings.html
+      - html/settings.js
+      - html/style.css
+      - html/verification.html
+      - html/verification.js

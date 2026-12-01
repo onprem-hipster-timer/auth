@@ -1,0 +1,35 @@
+# 예시 화면을 내보내는 웹 서버
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: screens
+  labels:
+    app.kubernetes.io/name: screens
+spec:
+  replicas: 1
+  # 이전 ReplicaSet은 지워진 ConfigMap을 가리키므로 남기지 않는다
+  revisionHistoryLimit: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: screens
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: screens
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: screens
+          image: nginx/nginx-unprivileged:1.30.8-alpine@sha256:00dd7b9d89a7683b2681184cbaa9535aa98d93d3a138ddd9ad323a16f000e35c
+          ports:
+            - {name: http, containerPort: 8080}
+          securityContext:
+            capabilities:
+              drop: [NET_RAW]
+          volumeMounts:
+            - {name: nginx, mountPath: /etc/nginx/conf.d, readOnly: true}
+            - {name: files, mountPath: /usr/share/nginx/html/auth, readOnly: true}
+      volumes:
+        - {name: nginx, configMap: {name: screens-nginx}}
+        - {name: files, configMap: {name: screens-files}}
