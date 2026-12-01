@@ -13,7 +13,7 @@ import (
 func TestEnvoyWithPolicyHeaders(t *testing.T) {
 	env := startPolicy(t)
 
-	t.Run("Kratos로 가는 요청은 헤더를 그대로 Kratos 주소의 Host로 전달한다", func(t *testing.T) {
+	t.Run("Kratos로 가는 요청은 X-Forwarded-Proto를 연결의 스킴으로 바꾸고 x-envoy-* 헤더를 지운 뒤 나머지 헤더를 그대로 Kratos 주소의 Host로 전달한다", func(t *testing.T) {
 		resp := send(t, "GET", "/identity/sessions/whoami", http.Header{
 			"X-Session-Token":       {"ory_st_abc"},
 			"Authorization":         {"Bearer ory_st_abc"},
@@ -39,8 +39,8 @@ func TestEnvoyWithPolicyHeaders(t *testing.T) {
 		require.Equal(t, "127.0.0.1:4433", got[0].host, "Kratos가 받은 요청: %+v", got)
 		for name, want := range map[string]string{
 			"X-Session-Token": "ory_st_abc", "Authorization": "Bearer ory_st_abc", "Accept": "application/json", "X-Forwarded-Host": "api.example.com",
-			"X-Forwarded-Proto": "https", "X-Client-Ip": "203.0.113.7", "X-Origin-Verify": "secret",
-			"User-Agent": "test", "X-Envoy-Original-Path": "/x", "Cookie": "ory_kratos_session=s1",
+			"X-Forwarded-Proto": "http", "X-Client-Ip": "203.0.113.7", "X-Origin-Verify": "secret",
+			"User-Agent": "test", "X-Envoy-External-Address": "127.0.0.1", "Cookie": "ory_kratos_session=s1",
 			"X-Turnstile-Token": "t1", "True-Client-Ip": "203.0.113.10", "X-Real-Ip": "203.0.113.11", "Cf-Connecting-Ip": "203.0.113.12",
 			"Cf-Ipcity": "c", "Cf-Ipcountry": "k",
 		} {
@@ -48,6 +48,7 @@ func TestEnvoyWithPolicyHeaders(t *testing.T) {
 				assert.Equal(t, want, v[0], name)
 			}
 		}
+		assert.NotContains(t, got[0].header, "X-Envoy-Original-Path")
 	})
 
 	t.Run("X-Forwarded-Proto 없이 보낸 요청은 Envoy가 붙인 X-Forwarded-Proto: http로 Kratos에 전달된다", func(t *testing.T) {

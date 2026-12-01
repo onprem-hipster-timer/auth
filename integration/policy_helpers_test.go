@@ -114,6 +114,13 @@ type policyEnv struct {
 // 서비스를 거쳐 답할 때까지 기다린다. 테스트가 끝나면 모두 닫는다.
 func startPolicy(t *testing.T) *policyEnv {
 	t.Helper()
+	return startPolicyWithClientIPHeader(t, "x-client-ip")
+}
+
+// startPolicyWithClientIPHeader는 클라이언트 주소 헤더를 name으로 둔 startPolicy다. name이 비어 있으면 policy 서비스는 Envoy에
+// 연결한 쪽 주소를 쓴다.
+func startPolicyWithClientIPHeader(t *testing.T, name string) *policyEnv {
+	t.Helper()
 	env := &policyEnv{kratos: &upstream{}, hydra: &upstream{}, consent: &upstream{}, mail: newCourier(), access: &lines{}}
 	env.kratosServer = serve(t, layout.KratosPort, env.kratos)
 	env.hydraServer = serve(t, layout.HydraPort, env.hydra)
@@ -125,7 +132,7 @@ func startPolicy(t *testing.T) *policyEnv {
 		Courier:        env.mail,
 		Rules:          policyRules(verifyURL),
 		AccessLog:      env.access,
-		ClientIPHeader: "x-client-ip",
+		ClientIPHeader: name,
 	}
 	env.servePolicy(t)
 

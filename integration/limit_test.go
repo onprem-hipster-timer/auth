@@ -43,3 +43,20 @@ func TestEnvoyWithPolicyRateLimit(t *testing.T) {
 		env.kratos.take()
 	})
 }
+
+func TestEnvoyWithPolicyRateLimitPeerAddress(t *testing.T) {
+	env := startPolicyWithClientIPHeader(t, "")
+
+	t.Run("클라이언트 주소 헤더를 정하지 않으면 X-Forwarded-For와 X-Client-Ip가 달라도 같은 연결 쪽 주소로 세어 61번째는 429로 답한다", func(t *testing.T) {
+		for i := range 60 {
+			from := http.Header{"X-Forwarded-For": {"198.51.100." + strconv.Itoa(i)}, "X-Client-Ip": {"203.0.113." + strconv.Itoa(i)}}
+			resp := send(t, "POST", "/identity/self-service/login/api", from, "")
+			require.NoError(t, resp.err, "%d번째 응답: %+v", i+1, resp)
+			require.Equal(t, 200, resp.status, "%d번째 응답: %+v", i+1, resp)
+		}
+		resp := send(t, "POST", "/identity/self-service/login/api", http.Header{"X-Forwarded-For": {"198.51.100.200"}}, "")
+		got := env.kratos.take()
+		require.Equal(t, 429, resp.status, "61번째 응답 %v %s, Kratos가 받은 요청 %d개", resp.header, resp.body, len(got))
+		require.Len(t, got, 60, "Kratos가 받은 요청")
+	})
+}
