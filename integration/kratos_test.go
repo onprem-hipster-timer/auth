@@ -12,7 +12,7 @@ import (
 )
 
 func TestEnvoyWithKratosPasswordLogin(t *testing.T) {
-	access, _ := startKratosPolicy(t)
+	startKratosPolicy(t)
 	email := memberEmail()
 
 	t.Run("API 플로우로 비밀번호 가입을 제출하면 세션 토큰 없이 이메일 인증 플로우를 받는다", func(t *testing.T) {
@@ -38,8 +38,7 @@ func TestEnvoyWithKratosPasswordLogin(t *testing.T) {
 	})
 
 	var token string
-	t.Run("API 플로우 비밀번호 로그인을 Envoy로 제출하면 세션 토큰을 받고, whoami의 identity id로 접근 기록 한 줄이 남는다", func(t *testing.T) {
-		access.take()
+	t.Run("API 플로우 비밀번호 로그인을 Envoy로 제출하면 세션 토큰을 받고, 그 토큰으로 whoami가 identity를 돌려준다", func(t *testing.T) {
 		flow := newFlow(t, "login")
 		resp := submit(t, "/identity/self-service/login?flow="+flow, http.Header{"X-Client-Ip": {"203.0.113.5"}},
 			`{"method":"password","identifier":"`+email+`","password":"`+password+`"}`)
@@ -55,10 +54,6 @@ func TestEnvoyWithKratosPasswordLogin(t *testing.T) {
 		require.Contains(t, whoami.body, email, "whoami")
 		require.NoError(t, json.Unmarshal([]byte(whoami.body), &session), "whoami 응답: %+v", whoami)
 		require.NotEmpty(t, session.Identity.ID, "whoami 응답: %+v", whoami)
-		got := access.take()
-		t.Logf("접근 기록: %q", got)
-		require.Len(t, got, 1, "접근 기록")
-		require.Contains(t, got[0], `"event":"login","identity_id":"`+session.Identity.ID+`","ip":"203.0.113.5"`, "접근 기록")
 	})
 }
 

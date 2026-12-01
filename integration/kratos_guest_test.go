@@ -15,7 +15,7 @@ import (
 )
 
 func TestEnvoyWithKratosGuest(t *testing.T) {
-	_, turnstile := startKratosPolicy(t)
+	turnstile := startKratosPolicy(t)
 	email := newMember(t, newPassword)
 
 	handle := strconv.FormatInt(time.Now().UnixNano(), 36) + "@guest.invalid"
@@ -70,7 +70,7 @@ func TestEnvoyWithKratosGuest(t *testing.T) {
 }
 
 func TestEnvoyWithKratosGuestHandle(t *testing.T) {
-	_, turnstile := startKratosPolicy(t)
+	turnstile := startKratosPolicy(t)
 	handle := strconv.FormatInt(time.Now().UnixNano(), 36) + "@guest.invalid"
 	newGuestIdentity(t, handle, "영희")
 	guestLogin := `{"method":"password","identifier":"` + handle + `","password":"` + password + `"}`

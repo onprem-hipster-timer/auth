@@ -29,29 +29,17 @@ func TestEnvoyWithPolicySettings(t *testing.T) {
 	})
 }
 
-func TestEnvoyWithPolicyAccessRecord(t *testing.T) {
+func TestEnvoyWithPolicyLoginResponses(t *testing.T) {
 	env := startPolicy(t)
 
 	for _, flow := range []string{"identity", "big", "huge", "text", "rejected"} {
-		want := map[string]string{"identity": "identity-1", "big": "identity-big"}[flow]
-		name := map[bool]string{true: "접근 기록 한 줄을 " + want + "로 남긴다", false: "접근 기록을 남기지 않는다"}[want != ""]
-		t.Run("Kratos가 "+flow+" 응답으로 답한 로그인 제출은 클라이언트에 같은 바이트가 가고 "+name, func(t *testing.T) {
-			env.access.take()
-			resp := send(t, "POST", "/identity/self-service/login?flow="+flow, http.Header{
-				"Content-Type": {"application/json"}, "X-Client-Ip": {"203.0.113.77"},
-			}, `{"method":"password","identifier":"`+flow+`@example.com","password":"x"}`)
+		t.Run("Kratos가 "+flow+" 응답으로 답한 로그인 제출은 클라이언트에 같은 바이트가 간다", func(t *testing.T) {
+			resp := send(t, "POST", "/identity/self-service/login?flow="+flow, http.Header{"Content-Type": {"application/json"}},
+				`{"method":"password","identifier":"`+flow+`@example.com","password":"x"}`)
 			env.kratos.take()
-			got := env.access.take()
-			t.Logf("응답 %d, 본문 %d바이트, 기록 %q", resp.status, len(resp.body), got)
+			t.Logf("응답 %d, 본문 %d바이트", resp.status, len(resp.body))
 			require.NoError(t, resp.err, "응답 본문이 다름: %d, %d바이트", resp.status, len(resp.body))
 			require.Equal(t, loginResponses[flow], resp.body, "응답 본문이 다름: %d, %d바이트", resp.status, len(resp.body))
-			if want == "" {
-				require.Empty(t, got, "기록")
-			} else {
-				require.Len(t, got, 1, "기록")
-				require.Contains(t, got[0], `"identity_id":"`+want+`"`, "기록: %q", got)
-				require.Contains(t, got[0], `"ip":"203.0.113.77"`, "기록: %q", got)
-			}
 		})
 	}
 }

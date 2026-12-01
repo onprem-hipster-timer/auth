@@ -39,7 +39,7 @@ func consentChallenge(t *testing.T, b *browser, address string) string {
 }
 
 func TestEnvoyWithHydraBrowserLogin(t *testing.T) {
-	access, _ := startKratosPolicy(t)
+	startKratosPolicy(t)
 	waitForEnvoy(t, "/health/ready")
 	email := newMember(t, password)
 	a := newAuthorization(t, true)
@@ -63,18 +63,14 @@ func TestEnvoyWithHydraBrowserLogin(t *testing.T) {
 	})
 
 	var next string
-	t.Run("브라우저 로그인 제출에 Kratos는 세션 쿠키를 설정하고 422 browser_location_change_required로 Hydra 주소를 알리며, 세션의 identity로 접근 기록 한 줄이 남는다", func(t *testing.T) {
-		access.take()
+	t.Run("브라우저 로그인 제출에 Kratos는 세션 쿠키를 설정하고 422 browser_location_change_required로 Hydra 주소를 알린다", func(t *testing.T) {
 		resp := flow.submitJSON(t, b, http.Header{"X-Client-Ip": {"203.0.113.6"}},
 			map[string]any{"method": "password", "identifier": email, "password": password})
 		next = locationChange(t, resp)
 		assertCookie(t, resp, "ory_kratos_session=")
 		require.True(t, strings.HasPrefix(next, envoyURL+"/oauth2/auth?"), "redirect_browser_to %q", next)
 		require.Contains(t, next, "login_verifier=", "redirect_browser_to")
-		id := browserIdentityID(t, b)
-		got := access.take()
-		require.Len(t, got, 1, "접근 기록")
-		require.Contains(t, got[0], `"event":"login","identity_id":"`+id+`","ip":"203.0.113.6"`, "접근 기록")
+		require.NotEmpty(t, browserIdentityID(t, b), "브라우저 세션의 identity")
 	})
 
 	t.Run("Hydra 주소로 이동하면 승인 화면 주소로 다시 이동하고, 승인 요청의 subject는 로그인한 identity다", func(t *testing.T) {
@@ -88,7 +84,7 @@ func TestEnvoyWithHydraBrowserLogin(t *testing.T) {
 }
 
 func TestEnvoyWithHydraBrowserGuestLogin(t *testing.T) {
-	_, turnstile := startKratosPolicy(t)
+	turnstile := startKratosPolicy(t)
 	waitForEnvoy(t, "/health/ready")
 	handle := strconv.FormatInt(time.Now().UnixNano(), 36) + "@guest.invalid"
 	guestID := newGuestIdentity(t, handle, "민수")
@@ -160,7 +156,7 @@ func TestEnvoyWithKratosBrowserSettings(t *testing.T) {
 }
 
 func TestEnvoyWithKratosBrowserGuestSettings(t *testing.T) {
-	_, turnstile := startKratosPolicy(t)
+	turnstile := startKratosPolicy(t)
 	handle := strconv.FormatInt(time.Now().UnixNano(), 36) + "@guest.invalid"
 	newGuestIdentity(t, handle, "영희")
 	guest := newBrowser(t)

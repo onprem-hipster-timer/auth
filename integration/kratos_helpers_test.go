@@ -44,22 +44,20 @@ func getJSON(t *testing.T, url string, out any) {
 }
 
 // startKratosPolicy는 게스트 규칙을 켠 policy 서비스와 CONSENT_UI_URL 없는 승인 서비스(startConsent)를 띄우고 Envoy가
-// policy 서비스를 거쳐 Kratos로 답할 때까지 기다린다. 접근 기록과 기록용 siteverify를 돌려준다. 테스트가 끝나면 모두 멈춘다.
-func startKratosPolicy(t *testing.T) (*lines, *siteverify) {
+// policy 서비스를 거쳐 Kratos로 답할 때까지 기다린다. 기록용 siteverify를 돌려준다. 테스트가 끝나면 모두 멈춘다.
+func startKratosPolicy(t *testing.T) *siteverify {
 	t.Helper()
 	startConsent(t)
-	access := &lines{}
 	turnstile, verifyURL := newSiteverify(t)
 	policyServer := extproc.NewGRPCServer(&extproc.Server{
-		Courier:   &mailhook.Hook{},
-		Rules:     policyRules(verifyURL),
-		AccessLog: access,
+		Courier: &mailhook.Hook{},
+		Rules:   policyRules(verifyURL),
 	})
 	policyListener := listen(t, layout.PolicyPort)
 	go func() { _ = policyServer.Serve(policyListener) }()
 	t.Cleanup(policyServer.Stop)
 	waitForEnvoy(t, "/identity/health/ready")
-	return access, turnstile
+	return turnstile
 }
 
 const unreadableBodyJSON = `{"error":{"id":"invalid_request_body","code":400,"status":"Bad Request","reason":"요청 본문을 읽을 수 없습니다."}}`

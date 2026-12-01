@@ -144,7 +144,7 @@ func TestEnvoyWithKratosBrowserFormSubmits(t *testing.T) {
 }
 
 func TestEnvoyWithKratosGuestFormProfile(t *testing.T) {
-	_, turnstile := startKratosPolicy(t)
+	turnstile := startKratosPolicy(t)
 	handle := strconv.FormatInt(time.Now().UnixNano(), 36) + "@guest.invalid"
 	newGuestIdentity(t, handle, "민수")
 	logged := submit(t, "/identity/self-service/login?flow="+newFlow(t, "login"), http.Header{"X-Turnstile-Token": {"accept-1"}},

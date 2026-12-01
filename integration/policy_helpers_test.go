@@ -101,7 +101,6 @@ type policyEnv struct {
 	kratos, hydra, consent                   *upstream
 	kratosServer, hydraServer, consentServer *http.Server
 	mail                                     *courier
-	access                                   *lines
 	turnstile                                *siteverify
 	policy                                   *extproc.Server
 	policyServer                             *grpc.Server
@@ -113,7 +112,7 @@ type policyEnv struct {
 // 서비스를 거쳐 답할 때까지 기다린다. 테스트가 끝나면 모두 닫는다.
 func startPolicy(t *testing.T) *policyEnv {
 	t.Helper()
-	env := &policyEnv{kratos: &upstream{}, hydra: &upstream{}, consent: &upstream{}, mail: newCourier(), access: &lines{}}
+	env := &policyEnv{kratos: &upstream{}, hydra: &upstream{}, consent: &upstream{}, mail: newCourier()}
 	env.kratosServer = serve(t, layout.KratosPort, env.kratos)
 	env.hydraServer = serve(t, layout.HydraPort, env.hydra)
 	env.consentServer = serve(t, layout.ConsentPort, env.consent)
@@ -121,9 +120,8 @@ func startPolicy(t *testing.T) *policyEnv {
 	sv, verifyURL := newSiteverify(t)
 	env.turnstile = sv
 	env.policy = &extproc.Server{
-		Courier:   env.mail,
-		Rules:     policyRules(verifyURL),
-		AccessLog: env.access,
+		Courier: env.mail,
+		Rules:   policyRules(verifyURL),
 	}
 	env.servePolicy(t)
 

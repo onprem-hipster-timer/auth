@@ -28,27 +28,6 @@ import (
 
 var envoyURL = "http://127.0.0.1:" + strconv.Itoa(layout.ListenPort)
 
-// lines는 접근 기록을 줄 단위로 모은다.
-type lines struct {
-	mu  sync.Mutex
-	buf strings.Builder
-}
-
-func (l *lines) Write(p []byte) (int, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.buf.Write(p)
-}
-
-// take는 지금까지 받은 줄을 돌려주고 비운다.
-func (l *lines) take() []string {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	got := strings.Fields(l.buf.String())
-	l.buf.Reset()
-	return got
-}
-
 // siteverify는 Turnstile siteverify 자리의 서버다. 받은 토큰을 기록하고, reject로 시작하는 토큰은 통과시키지 않고,
 // slow로 시작하는 토큰은 4.7초 뒤에 통과시킨다.
 type siteverify struct {
