@@ -1,0 +1,74 @@
+# compose.yaml이 deploy/compose.yaml에 덧씌우는 것
+#
+# - config, policy, consent: policy 이미지 대신 저장소의 소스로 실행한다(go run ./cmd/policy)
+# - 메일 수신 서버(mail)와 화면을 내보내는 정적 파일 서버(screens)를 Envoy의 네트워크 네임스페이스에 띄우고 포트를 연다
+# - http issuer를 받도록 Hydra를 --dev로 띄우고, Kratos와 Hydra의 저장소를 메모리로 바꾼다
+#
+# 이 파일의 상대 경로는 include의 첫 파일(deploy/compose.yaml)이 있는 디렉터리를 기준으로 한다
+x-go: &go
+  image: golang:1.27.4@sha256:6c84d962396dfb090cedb41e7ec9e9f979888641bb159a317a2bcb11c4f99bd5
+  working_dir: /src
+  environment:
+    GOFLAGS: -buildvcs=false
+  volumes:
+    - ../:/src:ro
+    - gocache:/root/.cache/go-build
+    - gomod:/go/pkg/mod
+
+services:
+  config:
+    <<: *go
+    # 모듈을 받을 수 있도록 기본 네트워크를 사용한다
+    network_mode: !reset null
+    command: ["go", "run", "./cmd/policy", "config"]
+  policy:
+    <<: *go
+    command: ["go", "run", "./cmd/policy"]
+  consent:
+    <<: *go
+    command: ["go", "run", "./cmd/policy", "consent"]
+  envoy:
+    ports:
+      # 화면, 받은 메일, hydra perform authorization-code의 예시 클라이언트
+      - "127.0.0.1:8088:8088"
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:4446:4446"
+  mail:
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    network_mode: service:envoy
+    depends_on:
+      envoy:
+        condition: service_started
+        restart: true
+  screens:
+    image: python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e
+    network_mode: service:envoy
+    depends_on:
+      envoy:
+        condition: service_started
+        restart: true
+    command: ["python", "-m", "http.server", "8088", "--directory", "/srv"]
+    volumes:
+      - ../examples/screens:/srv:ro
+    # 이 디렉터리(try)는 내보내지 않는다
+    tmpfs: ["/srv/try:ro"]
+  kratos-migrate:
+    environment:
+      DSN: memory
+  kratos:
+    depends_on:
+      mail:
+        condition: service_started
+    environment:
+      DSN: memory
+  hydra-migrate:
+    environment:
+      DSN: memory
+  hydra:
+    command: ["serve", "all", "-c", "/etc/config/hydra/hydra.yml", "-c", "/config/hydra.json", "--dev", "--sqa-opt-out"]
+    environment:
+      DSN: memory
+
+volumes:
+  gocache:
+  gomod:

@@ -1,0 +1,21 @@
+# 예시 화면(examples/screens)을 로컬에서 실제 Kratos, Hydra와 함께 실행한다. 저장소의 소스로 policy 서비스와 승인 서비스를 실행하고,
+# Kratos와 Hydra는 메모리 저장소를 쓰며, Kratos가 보내는 메일은 메일 수신 서버가 받는다. 시험용 구성이므로 운영에 쓰지 않는다.
+# 저장소 루트에서 실행한다.
+#
+#   docker compose -f examples/screens/try/compose.yaml up -d --wait
+#
+# 브라우저 주소
+#   화면       http://localhost:8088/
+#   auth       http://localhost:8080 (AUTH_PUBLIC_URL)
+#   받은 메일  http://localhost:8025 (인증 코드, 복구 코드)
+#
+# 종료
+#
+#   docker compose -f examples/screens/try/compose.yaml down --volumes
+name: screens-try
+
+include:
+  - path:
+      - ../../../deploy/compose.yaml
+      - override.yaml
+    env_file: try.env
