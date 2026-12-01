@@ -57,7 +57,7 @@ var (
 	GuestSchemaID = Var{
 		Name:    "KRATOS_GUEST_SCHEMA_ID",
 		Default: "guest",
-		Effect:  "게스트 계정의 Kratos identity schema id. 게스트 기능을 활성화한 상태에서 빈 값으로 지정하면 실행되지 않는다",
+		Effect:  "게스트 계정의 Kratos identity schema id",
 	}
 	TurnstileSecretKey = Var{
 		Name:   "TURNSTILE_SECRET_KEY",
@@ -181,9 +181,10 @@ var Config = []Var{
 	GuestSchemaID,
 }
 
-// Value는 환경 변수의 값이다. 없으면 Default다(빈 값으로 두면 빈 값이다).
+// Value는 환경 변수의 값이다. 없거나 비었으면 Default다. deploy/compose.yaml의 ${이름:-기본값}과 같고, 빈 값을 그대로 넘기는
+// 배포(Kubernetes의 Secret)에서도 같은 값을 읽는다.
 func (v Var) Value() string {
-	if value, ok := os.LookupEnv(v.Name); ok {
+	if value := os.Getenv(v.Name); value != "" {
 		return value
 	}
 	return v.Default
@@ -191,20 +192,12 @@ func (v Var) Value() string {
 
 // Bool은 환경 변수를 strconv.ParseBool로 읽는다. 없거나 비었으면 Default를 읽는다.
 func (v Var) Bool() (bool, error) {
-	return strconv.ParseBool(v.valueOrDefault())
-}
-
-// valueOrDefault는 환경 변수의 값이다. 없거나 비었으면 Default다.
-func (v Var) valueOrDefault() string {
-	if value := os.Getenv(v.Name); value != "" {
-		return value
-	}
-	return v.Default
+	return strconv.ParseBool(v.Value())
 }
 
 // PositiveInt는 환경 변수를 10진 정수로 읽는다. 없거나 비었으면 Default를 읽는다. 1보다 작으면 오류를 반환한다.
 func (v Var) PositiveInt() (int, error) {
-	value := v.valueOrDefault()
+	value := v.Value()
 	n, err := strconv.Atoi(value)
 	if err != nil {
 		return 0, err

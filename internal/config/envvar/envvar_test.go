@@ -17,9 +17,9 @@ func TestVarValue(t *testing.T) {
 	t.Run("변수가 없으면 Default를 돌려준다", func(t *testing.T) {
 		require.Equal(t, "기본", v.Value())
 	})
-	t.Run("변수를 빈 값으로 두면 빈 값을 돌려준다", func(t *testing.T) {
+	t.Run("변수를 빈 값으로 두면 Default를 돌려준다", func(t *testing.T) {
 		t.Setenv(v.Name, "")
-		require.Empty(t, v.Value())
+		require.Equal(t, "기본", v.Value())
 	})
 	t.Run("변수에 값이 있으면 그 값을 돌려준다", func(t *testing.T) {
 		t.Setenv(v.Name, "x")

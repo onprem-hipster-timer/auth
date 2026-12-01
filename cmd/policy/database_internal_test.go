@@ -27,12 +27,13 @@ func setDatabaseEnv(t *testing.T, change map[string]string) {
 
 func TestCheckDatabaseAccepts(t *testing.T) {
 	for name, change := range map[string]map[string]string{
-		"기본 이름과 빈 옵션":         nil,
-		"연결 옵션":               {"DATABASE_OPTIONS": secretOptions},
-		"다른 이름":               {"KRATOS_DATABASE": "auth_kratos", "HYDRA_DATABASE": "auth-hydra.v1"},
-		"포트와 계정이 없는 주소":       {"DATABASE_URL": "postgres://db"},
-		"퍼센트 인코딩한 비밀번호의 주소":   {"DATABASE_URL": "postgres://user:p%2Fw%40x@db:5432"},
-		"DATABASE_URL이 비어 있음": {"DATABASE_URL": ""},
+		"기본 이름과 빈 옵션":          nil,
+		"연결 옵션":                {"DATABASE_OPTIONS": secretOptions},
+		"다른 이름":                {"KRATOS_DATABASE": "auth_kratos", "HYDRA_DATABASE": "auth-hydra.v1"},
+		"포트와 계정이 없는 주소":        {"DATABASE_URL": "postgres://db"},
+		"퍼센트 인코딩한 비밀번호의 주소":    {"DATABASE_URL": "postgres://user:p%2Fw%40x@db:5432"},
+		"DATABASE_URL이 비어 있음":  {"DATABASE_URL": ""},
+		"두 이름이 비어 있어 기본 이름을 씀": {"KRATOS_DATABASE": "", "HYDRA_DATABASE": ""},
 	} {
 		t.Run(name+"이면 오류가 없다", func(t *testing.T) {
 			setDatabaseEnv(t, change)
@@ -59,8 +60,6 @@ func TestCheckDatabaseRefuses(t *testing.T) {
 		{"옵션에 공백이 있음", "DATABASE_OPTIONS", "sslmode=require password=s3cret-pw", "DATABASE_OPTIONS에 쿼리 문자열로 쓸 수 없는 문자(#, 공백, 제어 문자)가 있음"},
 		{"옵션을 쿼리 문자열로 읽을 수 없음", "DATABASE_OPTIONS", "password=s3cret-pw%zz", "DATABASE_OPTIONS를 쿼리 문자열로 읽을 수 없음"},
 		{"옵션에 세미콜론이 있음", "DATABASE_OPTIONS", "sslmode=require;password=s3cret-pw", "DATABASE_OPTIONS를 쿼리 문자열로 읽을 수 없음"},
-		{"Kratos 이름이 비어 있음", "KRATOS_DATABASE", "", "KRATOS_DATABASE가 비어 있음"},
-		{"Hydra 이름이 비어 있음", "HYDRA_DATABASE", "", "HYDRA_DATABASE가 비어 있음"},
 	} {
 		t.Run(c.name+"이면 값을 담지 않은 이유를 반환한다", func(t *testing.T) {
 			setDatabaseEnv(t, map[string]string{c.variable: c.value})

@@ -34,6 +34,12 @@ func TestFromEnv(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, kratosconfig.Hooks{SchemaID: "guest"}, h)
 	})
+	t.Run("게스트 schema id를 비워 두면 기본값 guest를 쓴다", func(t *testing.T) {
+		setEnv(t, map[string]string{"KRATOS_GUEST_SCHEMA_ID": ""})
+		h, err := kratosconfig.FromEnv()
+		require.NoError(t, err)
+		require.Equal(t, "guest", h.SchemaID)
+	})
 	t.Run("게스트 schema id가 회원 schema id와 같으면 오류를 반환한다", func(t *testing.T) {
 		setEnv(t, map[string]string{"KRATOS_GUEST_SCHEMA_ID": kratosconfig.DefaultSchemaID})
 		_, err := kratosconfig.FromEnv()
@@ -53,7 +59,6 @@ func TestFromEnv(t *testing.T) {
 		{"주소가 http, https가 아니면", "KRATOS_HOOK_URL", "ftp://app/hooks", "KRATOS_HOOK_URL"},
 		{"주소에 쿼리 문자열이 있으면", "KRATOS_HOOK_URL", "http://app/hooks?x=1", "KRATOS_HOOK_URL"},
 		{"Authorization 값에 줄바꿈이 있으면", "KRATOS_HOOK_AUTHORIZATION", "Bearer hook-secret\n1", "KRATOS_HOOK_AUTHORIZATION"},
-		{"게스트 schema id가 비어 있으면", "KRATOS_GUEST_SCHEMA_ID", "", "KRATOS_GUEST_SCHEMA_ID"},
 	} {
 		t.Run(c.name+" 헤더 값이 들어 있지 않은 오류를 반환한다", func(t *testing.T) {
 			values := map[string]string{}

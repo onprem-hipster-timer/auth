@@ -23,9 +23,6 @@ func ServerFromEnv() (*Server, error) {
 		return nil, err
 	}
 	if guest {
-		if envvar.GuestSchemaID.Value() == "" {
-			return nil, fmt.Errorf("%s=true에는 %s를 빈 값으로 둘 수 없음", envvar.GuestEnabled.Name, envvar.GuestSchemaID.Name)
-		}
 		if envvar.TurnstileSecretKey.Value() == "" {
 			return nil, fmt.Errorf("%s=true에는 %s 값이 필요함", envvar.GuestEnabled.Name, envvar.TurnstileSecretKey.Name)
 		}

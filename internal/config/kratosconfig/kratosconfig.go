@@ -41,9 +41,6 @@ func FromEnv() (Hooks, error) {
 	if !httpguts.ValidHeaderFieldValue(h.Authorization) || strings.TrimSpace(h.Authorization) != h.Authorization {
 		return Hooks{}, errors.New(envvar.KratosHookAuthorization.Name + "를 헤더 값으로 사용할 수 없음")
 	}
-	if h.SchemaID == "" {
-		return Hooks{}, errors.New(envvar.GuestSchemaID.Name + "가 비어 있음")
-	}
 	return h, nil
 }
 

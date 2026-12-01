@@ -35,7 +35,7 @@ func TestWriteConfig(t *testing.T) {
 		got, err := os.ReadFile(dir + "/envoy.json")
 		require.NoError(t, err)
 		require.Equal(t, want, got, "envoy.json이 deploy/envoy.json과 다름")
-		wantKratos, err := kratosconfig.Render(kratosconfig.Hooks{})
+		wantKratos, err := kratosconfig.Render(kratosconfig.Hooks{SchemaID: envvar.GuestSchemaID.Default})
 		require.NoError(t, err)
 		wantHydra, err := hydraconfig.Render(consent.ClaimNames)
 		require.NoError(t, err)

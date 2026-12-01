@@ -43,10 +43,7 @@ func checkDatabase() error {
 	}
 	kratos, hydra := kratosDatabase.Value(), hydraDatabase.Value()
 	for _, c := range []struct{ name, value string }{{kratosDatabase.Name, kratos}, {hydraDatabase.Name, hydra}} {
-		switch {
-		case c.value == "":
-			return errors.New(c.name + "가 비어 있음")
-		case strings.ContainsFunc(c.value, unsafeInName):
+		if strings.ContainsFunc(c.value, unsafeInName) {
 			return fmt.Errorf("%s에 데이터베이스 이름으로 쓸 수 없는 문자(/, ?, #, %%, \\, 공백, 제어 문자)가 있음", c.name)
 		}
 	}

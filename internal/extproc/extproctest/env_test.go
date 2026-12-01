@@ -31,9 +31,6 @@ func TestServerFromEnvError(t *testing.T) {
 			`GUEST_ENABLED를 읽을 수 없음: strconv.ParseBool: parsing "on": invalid syntax`},
 		{"게스트 기능을 켜고 TURNSTILE_SECRET_KEY가 없으면", map[string]string{"GUEST_ENABLED": "true"},
 			`GUEST_ENABLED=true에는 TURNSTILE_SECRET_KEY 값이 필요함`},
-		{"게스트 기능을 켜고 KRATOS_GUEST_SCHEMA_ID가 비어 있으면",
-			map[string]string{"GUEST_ENABLED": "1", "TURNSTILE_SECRET_KEY": "key", "KRATOS_GUEST_SCHEMA_ID": ""},
-			`GUEST_ENABLED=true에는 KRATOS_GUEST_SCHEMA_ID를 빈 값으로 둘 수 없음`},
 		{"MAIL_SUBMIT_HOOK_HEADER에 콜론이 없으면", map[string]string{"MAIL_SUBMIT_HOOK_HEADER": "X-Key"},
 			`MAIL_SUBMIT_HOOK_HEADER를 읽을 수 없음: 헤더는 "이름: 값" 꼴이어야 함`},
 	} {
