@@ -78,6 +78,7 @@ sequenceDiagram
     participant K as Kratos
     C->>E: POST /identity/self-service/login?flow=...
     E->>E: 경로 정규화, 본문 수신(크기 제한 적용)
+    E->>E: 클라이언트 주소별 요청 제한
     E->>P: 요청 헤더
     P-->>E: 본문 요청
     E->>P: 요청 본문
@@ -86,10 +87,11 @@ sequenceDiagram
         P-->>E: 즉시 응답
         E-->>C: JSON 오류 응답
     else 모든 검사 통과
-        P-->>E: 제거할 헤더, 수정한 본문
+        P-->>E: 수정한 본문, 식별자별 요청 제한의 키
+        E->>E: 식별자별 요청 제한
         E->>K: 접두사를 제거한 경로, Host는 Kratos 주소
         K-->>E: 응답
-        E->>P: 응답 헤더와 본문(메일 발송 요청, 로그인, 회원 가입만)
+        E->>P: 응답 헤더(메일 발송 요청만)
         P-->>E: 변경 없음
         E-->>C: 응답
     end
@@ -97,13 +99,15 @@ sequenceDiagram
 
 policy 서비스는 셀프서비스 제출 경로로 들어온 GET 이외의 요청만 본문까지 받아 검사하고, 나머지 요청은 헤더만으로 검사합니다. 검사 단계와 순서는 [검사 순서](checks.md)를 참고하세요.
 
-### Kratos로 전달하지 않는 헤더
+[요청 제한](../features/rate-limits.md)은 Envoy가 적용합니다. 클라이언트 주소별 제한을 초과한 요청은 policy 서비스를 호출하지 않고 429로 응답하며, 식별자별 제한은 policy 서비스의 검사를 모두 통과한 요청에만 적용됩니다. Kratos의 응답 본문은 policy 서비스로 보내지 않습니다.
 
-다음 요청 헤더는 Kratos로 전달하기 전에 제거됩니다. 그 외의 헤더는 그대로 전달됩니다.
+### Kratos와 Hydra로 전달하는 헤더
+
+Envoy는 공개 리스너로 받은 요청의 다음 헤더를 바꿔서 전달합니다. 그 외의 헤더는 그대로 전달됩니다.
 
 {% include-markdown "../_generated/headers.md" %}
 
-Kratos는 세션의 기기 정보(`devices[].ip_address`)에 `X-Forwarded-For`, `True-Client-IP`, `X-Real-IP` 등 클라이언트 주소 헤더의 값을 기록합니다. 이 헤더들은 클라이언트가 임의로 보낼 수 있으므로 기본적으로 제거하며, 헤더가 없으면 Kratos는 Envoy의 주소(`127.0.0.1:<포트>`)를 기록합니다. Kratos에 클라이언트 주소를 기록하려면 앞단 프록시가 설정하는 헤더의 이름을 `KRATOS_FORWARD_HEADERS`에 지정하세요.
+클라이언트 주소 헤더는 클라이언트가 임의로 보낼 수 있으므로 제거하고, Envoy가 정한 [클라이언트 주소](../features/proxy.md#클라이언트-주소)를 `True-Client-Ip`에 넣습니다. Kratos는 이 값을 세션의 기기 정보(`devices[].ip_address`)에 기록합니다. `X-Forwarded-Proto`와 `X-Request-Id`의 처리는 [앞단 프록시 요구 사항](../features/proxy.md#앞단-프록시-요구-사항)에 있습니다.
 
 ### Kratos 응답
 
@@ -111,7 +115,7 @@ Envoy는 Kratos 응답을 `Set-Cookie`를 포함해 그대로 반환합니다. �
 
 ### Hydra 요청
 
-Hydra로 가는 요청은 policy 서비스를 거치지 않고 헤더를 제거하지 않으며, 본문을 버퍼링하지 않고 스트리밍으로 전달합니다. Kratos 요청에 적용되는 본문 크기 제한도 적용되지 않습니다.
+Hydra로 가는 요청은 policy 서비스를 거치지 않으며, 본문을 버퍼링하지 않고 스트리밍으로 전달합니다. 헤더는 위 표와 같이 처리합니다. Kratos 요청에 적용되는 본문 크기 제한도 적용되지 않습니다.
 
 ### policy 서비스 장애
 
