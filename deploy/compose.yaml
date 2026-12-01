@@ -214,6 +214,18 @@ services:
     # /config/kratos.json은 policy 서비스와 승인 서비스가 기대는 설정과 KRATOS_HOOK_URL을 설정했을 때의 훅을 담는다.
     # kratos.yml 뒤에 읽어 kratos.yml의 같은 키를 바꾼다
     command: ["serve", "-c", "/etc/config/kratos/kratos.yml", "-c", "/config/kratos.json", "--watch-courier", "--sqa-opt-out"]
+
+  # 만료된 세션과 셀프서비스 플로우의 행을 데이터베이스에서 지운 뒤 종료한다. up으로는 실행되지 않으며(profiles) 서비스가
+  # 실행 중일 때 아래 명령으로 실행한다. --no-deps로 실행하면 config를 다시 실행하지 않고 kratos와 같은 /config/kratos.json을 읽는다.
+  # 실행 한 번에 표마다 최대 10000행을 지우고, 표 하나를 정리한 뒤 1초 기다린다. 지운 행은 되돌릴 수 없다
+  #
+  #   docker compose run --rm --no-deps kratos-cleanup
+  kratos-cleanup:
+    # kratos 서비스의 이미지, 환경 변수, env_file, 설정 파일을 그대로 쓴다
+    extends: kratos
+    profiles: [cleanup]
+    depends_on: !reset [envoy]
+    command: ["cleanup", "sql", "-e", "-c", "/etc/config/kratos/kratos.yml", "-c", "/config/kratos.json", "--database.cleanup.batch_size", "10000", "--database.cleanup.sleep.tables", "1s"]
   # docs:kratos:end
 
   # docs:hydra:start
@@ -269,6 +281,19 @@ services:
       - config:/config:ro
     # /config/hydra.json은 policy 서비스와 승인 서비스가 기대는 설정을 담는다. hydra.yml 뒤에 읽어 hydra.yml의 같은 키를 바꾼다
     command: ["serve", "all", "-c", "/etc/config/hydra/hydra.yml", "-c", "/config/hydra.json", "--sqa-opt-out"]
+
+  # 유효 시간이 지난 액세스 토큰, 리프레시 토큰과 로그인·승인 요청의 행을 데이터베이스에서 지운 뒤 종료한다. up으로는 실행되지
+  # 않으며(profiles) 서비스가 실행 중일 때 아래 명령으로 실행한다. --no-deps로 실행하면 config를 다시 실행하지 않고 hydra와 같은
+  # /config/hydra.json을 읽는다. 실행 한 번에 종류마다 최대 10000행을 지운다(--limit 기본값). 지운 행은 되돌릴 수 없다
+  #
+  #   docker compose run --rm --no-deps hydra-janitor
+  hydra-janitor:
+    # hydra 서비스의 이미지, 환경 변수, env_file, 설정 파일을 그대로 쓴다. 토큰의 유효 시간(TTL_ACCESS_TOKEN, TTL_REFRESH_TOKEN)도
+    # hydra 서비스와 같다
+    extends: hydra
+    profiles: [cleanup]
+    depends_on: !reset [envoy]
+    command: ["janitor", "--tokens", "--requests", "-e", "-c", "/etc/config/hydra/hydra.yml", "-c", "/config/hydra.json"]
 
   # docs:hydra:end
 
