@@ -65,3 +65,10 @@
 
 ??? note "자동 완성"
     새 비밀번호 입력에 `autocomplete="new-password"`를 지정합니다. 예시 화면은 비밀번호 관리자가 계정을 알 수 있도록 숨긴 이메일 입력(`autocomplete="username"`)을 함께 둡니다.
+
+## 참조
+
+| 자료 | 다루는 내용 | 기준 |
+| --- | --- | --- |
+| [Self-service flows](https://www.ory.com/docs/kratos/self-service) | 셀프서비스 플로우의 공통 동작 | Ory 문서 최신판 |
+| [Kratos API 명세](https://github.com/ory/kratos/blob/v26.2.0/spec/api.json) | `updateSettingsFlow`의 요청과 응답 | Kratos v26.2.0 |

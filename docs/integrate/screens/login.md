@@ -107,3 +107,11 @@ const response = await fetch(flow.ui.action, {
 
 ??? note "로그인 시도 횟수"
     같은 이메일로 보낸 로그인 제출은 클라이언트 주소와 상관없이 함께 세어 [요청 제한](../../features/rate-limits.md)이 적용됩니다. 제한을 넘으면 그 이메일의 로그인은 횟수가 다시 채워질 때까지 429로 응답합니다.
+
+## 참조
+
+| 자료 | 다루는 내용 | 기준 |
+| --- | --- | --- |
+| [User login](https://www.ory.com/docs/kratos/self-service/flows/user-login) | 로그인 플로우 | Ory 문서 최신판 |
+| [Custom UI advanced integration](https://www.ory.com/docs/kratos/bring-your-own-ui/custom-ui-advanced-integration) | `refresh=true`, 422 응답의 처리 | Ory 문서 최신판 |
+| [Kratos API 명세](https://github.com/ory/kratos/blob/v26.2.0/spec/api.json) | `updateLoginFlow`의 요청과 응답 | Kratos v26.2.0 |

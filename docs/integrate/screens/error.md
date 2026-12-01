@@ -54,3 +54,10 @@ Kratos가 플로우를 진행할 수 없을 때 사용자에게 알리고 처음
 
 ??? note "오류 id"
     오류 id는 Kratos가 만든 임의의 값이며 주소의 `id`와 같습니다. 같은 값으로 `GET /identity/self-service/errors?id=<값>`을 요청하면 오류 내용을 다시 읽을 수 있습니다.
+
+## 참조
+
+| 자료 | 다루는 내용 | 기준 |
+| --- | --- | --- |
+| [User-facing errors](https://www.ory.com/docs/kratos/self-service/flows/user-facing-errors) | 오류 화면과 오류 조회 | Ory 문서 최신판 |
+| [Kratos API 명세](https://github.com/ory/kratos/blob/v26.2.0/spec/api.json) | `getFlowError`의 응답 | Kratos v26.2.0 |

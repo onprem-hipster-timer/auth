@@ -68,3 +68,11 @@ flowchart TD
 | `auth.js` | 화면들이 함께 쓰는 요청과 응답 처리, 메시지 문구 |
 | `<화면>.html`, `<화면>.js` | 화면별 페이지 |
 | `style.css` | 모양 |
+
+## 참조
+
+| 자료 | 다루는 내용 | 기준 |
+| --- | --- | --- |
+| [Bring your own UI](https://www.ory.com/docs/kratos/bring-your-own-ui/custom-ui-basic-integration) | Kratos 화면을 직접 만드는 방법 | Ory 문서 최신판 |
+| [ory/elements](https://github.com/ory/elements) | Ory의 화면 구성 요소 라이브러리(React) | 저장소 |
+| [ory/kratos-selfservice-ui-node](https://github.com/ory/kratos-selfservice-ui-node) | Ory의 참조 구현(Node.js) | 저장소 |

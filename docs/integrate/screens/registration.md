@@ -68,3 +68,10 @@
 
 ??? note "가입 직후의 상태"
     가입한 계정은 이메일을 인증하기 전까지 로그인할 수 없습니다. 가입 응답에는 세션이 없습니다.
+
+## 참조
+
+| 자료 | 다루는 내용 | 기준 |
+| --- | --- | --- |
+| [Self-service flows](https://www.ory.com/docs/kratos/self-service) | 셀프서비스 플로우의 공통 동작 | Ory 문서 최신판 |
+| [Kratos API 명세](https://github.com/ory/kratos/blob/v26.2.0/spec/api.json) | `updateRegistrationFlow`의 요청과 응답 | Kratos v26.2.0 |

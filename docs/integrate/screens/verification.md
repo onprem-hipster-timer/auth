@@ -76,3 +76,10 @@
 
 ??? note "코드 다시 받기"
     코드 요청은 식별자별 [요청 제한](../../features/rate-limits.md)에 포함됩니다. 버튼을 연달아 눌러도 제한을 넘는 요청은 429로 응답합니다.
+
+## 참조
+
+| 자료 | 다루는 내용 | 기준 |
+| --- | --- | --- |
+| [Custom UI basic integration](https://www.ory.com/docs/kratos/bring-your-own-ui/custom-ui-basic-integration) | 코드로 하는 이메일 인증 | Ory 문서 최신판 |
+| [Kratos API 명세](https://github.com/ory/kratos/blob/v26.2.0/spec/api.json) | `updateVerificationFlow`의 요청과 응답 | Kratos v26.2.0 |

@@ -70,3 +70,10 @@
 
 ??? note "코드 확인 횟수"
     코드 하나는 다섯 번까지 확인할 수 있고, 그 뒤에는 Kratos가 플로우를 거부합니다.
+
+## 참조
+
+| 자료 | 다루는 내용 | 기준 |
+| --- | --- | --- |
+| [Account recovery and password reset](https://www.ory.com/docs/kratos/self-service/flows/account-recovery-password-reset) | 계정 복구 플로우, 복구 뒤 설정 변경으로의 이동 | Ory 문서 최신판 |
+| [Kratos API 명세](https://github.com/ory/kratos/blob/v26.2.0/spec/api.json) | `updateRecoveryFlow`의 요청과 응답 | Kratos v26.2.0 |
