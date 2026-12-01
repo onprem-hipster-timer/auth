@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -35,10 +36,11 @@ func FromEnv() (Settings, error) {
 	default:
 		s.OriginHeader, s.OriginValue = name, value
 	}
-	s.ClientIPHeader = strings.ToLower(strings.TrimSpace(envvar.ClientIPHeader.Value()))
-	if s.ClientIPHeader != "" && !httpguts.ValidHeaderFieldName(s.ClientIPHeader) {
-		return Settings{}, fmt.Errorf("%s가 헤더 이름이 아님: %q", envvar.ClientIPHeader.Name, s.ClientIPHeader)
+	hops, err := trustedProxyHops()
+	if err != nil {
+		return Settings{}, err
 	}
+	s.TrustedProxyHops = hops
 	origins, err := corsOrigins(envvar.CORSAllowedOrigins.Value())
 	if err != nil {
 		return Settings{}, fmt.Errorf("%s를 읽을 수 없음: %w", envvar.CORSAllowedOrigins.Name, err)
@@ -53,6 +55,22 @@ func FromEnv() (Settings, error) {
 		return Settings{}, err
 	}
 	return s, nil
+}
+
+// maxTrustedProxyHops는 TRUSTED_PROXY_HOPS의 최댓값이다.
+const maxTrustedProxyHops = 10
+
+// trustedProxyHops는 TRUSTED_PROXY_HOPS를 읽는다. 비어 있으면 0이다.
+func trustedProxyHops() (uint32, error) {
+	value := envvar.TrustedProxyHops.Value()
+	if value == "" {
+		return 0, nil
+	}
+	hops, err := strconv.ParseUint(value, 10, 32)
+	if err != nil || hops > maxTrustedProxyHops {
+		return 0, fmt.Errorf("%s가 0부터 %d까지의 정수가 아님", envvar.TrustedProxyHops.Name, maxTrustedProxyHops)
+	}
+	return uint32(hops), nil
 }
 
 // adminJWT는 관리 경로 토큰 변수를 읽는다. 모두 비어 있으면 nil이다.

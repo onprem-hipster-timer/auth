@@ -122,13 +122,14 @@ var (
 		Effect: "훅 요청의 Authorization 헤더 값(예: `Bearer <키>`). Kratos는 로그에 이 헤더의 값을 남기지 않는다. " +
 			"헤더 값으로 사용할 수 없는 값이면 실행되지 않는다",
 	}
-	ClientIPHeader = Var{
-		Name: "CLIENT_IP_HEADER",
-		Effect: "앞단 프록시가 클라이언트 주소를 담아 보내는 요청 헤더의 이름. 설정하면 Envoy가 이 헤더의 첫 값이 IP 하나일 때 그 IP를 " +
-			"클라이언트 주소로 사용한다(요청 제한, Kratos와 Hydra로 보내는 클라이언트 주소). 헤더가 없거나 값이 IP 하나가 아니면(쉼표로 " +
-			"이은 목록, 포트가 붙은 값 등) Envoy에 연결한 상대의 주소를 사용한다. 앞단 프록시는 클라이언트가 보낸 같은 이름의 헤더를 " +
-			"덧붙이지 않고 바꿔야 한다. 설정하지 않으면 요청 헤더를 신뢰하지 않고 Envoy에 연결한 상대의 주소를 사용한다. " +
-			"헤더 이름으로 사용할 수 없는 값이면 실행되지 않는다",
+	TrustedProxyHops = Var{
+		Name:    "TRUSTED_PROXY_HOPS",
+		Default: "0",
+		Effect: "Envoy 앞에서 `X-Forwarded-For`에 연결한 상대의 주소를 덧붙이는 프록시의 수. Envoy가 `X-Forwarded-For`를 " +
+			"오른쪽부터 세어 1이면 맨 오른쪽 항목, 2이면 그 왼쪽 항목을 클라이언트 주소로 사용한다(요청 제한, 접근 로그, Kratos와 Hydra로 보내는 클라이언트 주소). " +
+			"예: 1이면 `1.1.1.1, 203.0.113.7`에서 `203.0.113.7`. 항목이 이 수보다 적거나 그 항목이 IP 하나가 아니면 Envoy에 " +
+			"연결한 상대의 주소를 사용한다. 0이면 `X-Forwarded-For`를 읽지 않고 Envoy에 연결한 상대의 주소를 사용한다. " +
+			"Envoy에는 이 수만큼의 프록시를 거쳐서만 연결할 수 있어야 한다. 0부터 10까지의 정수가 아니면 실행되지 않는다",
 	}
 	CORSAllowedOrigins = Var{
 		Name: "CORS_ALLOWED_ORIGINS",
@@ -162,7 +163,7 @@ var Policy = []Var{
 
 // Config는 policy 이미지가 Envoy 설정과 Kratos 추가 설정을 생성할 때(cmd/policy config) 읽는 환경 변수 전부다.
 var Config = []Var{
-	ClientIPHeader,
+	TrustedProxyHops,
 	RateLimitEnabled,
 	RateLimitPerIP,
 	RateLimitPerIdentifier,

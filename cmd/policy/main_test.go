@@ -59,9 +59,9 @@ func TestWriteConfig(t *testing.T) {
 
 func TestWriteConfigSettings(t *testing.T) {
 	for name, env := range map[string]map[string]string{
-		"훅 설정 값이 잘못되면":                 {"KRATOS_HOOK_URL": "http://app/hooks"},
-		"CLIENT_IP_HEADER가 헤더 이름이 아니면": {"CLIENT_IP_HEADER": "x client"},
-		"RATE_LIMIT_PER_IP가 숫자가 아니면":   {"RATE_LIMIT_PER_IP": "abc"},
+		"훅 설정 값이 잘못되면":                {"KRATOS_HOOK_URL": "http://app/hooks"},
+		"TRUSTED_PROXY_HOPS가 정수가 아니면": {"TRUSTED_PROXY_HOPS": "abc"},
+		"RATE_LIMIT_PER_IP가 숫자가 아니면":  {"RATE_LIMIT_PER_IP": "abc"},
 	} {
 		t.Run(name+" 파일을 쓰지 않고 오류를 반환한다", func(t *testing.T) {
 			clearConfigEnv(t)

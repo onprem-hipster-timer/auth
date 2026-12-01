@@ -532,7 +532,6 @@
                     }
                   ],
                   "useRemoteAddress": true,
-                  "skipXffAppend": true,
                   "normalizePath": true,
                   "localReplyConfig": {
                     "mappers": [

@@ -83,25 +83,29 @@ func TestFromEnvCORS(t *testing.T) {
 	}
 }
 
-func TestFromEnvClientIPHeader(t *testing.T) {
-	t.Run("설정하지 않으면 헤더 이름이 비어 있다", func(t *testing.T) {
+func TestFromEnvTrustedProxyHops(t *testing.T) {
+	t.Run("설정하지 않으면 앞단 프록시 수는 0이다", func(t *testing.T) {
 		setEnv(t, nil)
+		for _, v := range envvar.Config {
+			require.NoError(t, os.Unsetenv(v.Name))
+		}
 		s, err := envoyconfig.FromEnv()
 		require.NoError(t, err)
-		require.Empty(t, s.ClientIPHeader)
+		require.Zero(t, s.TrustedProxyHops)
 	})
-	t.Run("헤더 이름은 앞뒤 공백을 빼고 소문자로 바꾼다", func(t *testing.T) {
-		setEnv(t, map[string]string{"CLIENT_IP_HEADER": " X-Client-IP "})
-		s, err := envoyconfig.FromEnv()
-		require.NoError(t, err)
-		require.Equal(t, "x-client-ip", s.ClientIPHeader)
-	})
-	for _, value := range []string{"x client", ":authority", "x-a,x-b"} {
-		t.Run(value+"는 헤더 이름이 아니므로 변수 이름이 담긴 오류를 반환한다", func(t *testing.T) {
-			setEnv(t, map[string]string{"CLIENT_IP_HEADER": value})
+	for value, want := range map[string]uint32{"": 0, "0": 0, "1": 1, "2": 2, "10": 10} {
+		t.Run("TRUSTED_PROXY_HOPS="+value+"이면 앞단 프록시 수를 읽는다", func(t *testing.T) {
+			setEnv(t, map[string]string{"TRUSTED_PROXY_HOPS": value})
+			s, err := envoyconfig.FromEnv()
+			require.NoError(t, err)
+			require.Equal(t, want, s.TrustedProxyHops)
+		})
+	}
+	for _, value := range []string{"11", "-1", "+1", " 1", "1.5", "abc", "4294967296"} {
+		t.Run("TRUSTED_PROXY_HOPS="+value+"이면 오류를 반환한다", func(t *testing.T) {
+			setEnv(t, map[string]string{"TRUSTED_PROXY_HOPS": value})
 			_, err := envoyconfig.FromEnv()
-			require.Error(t, err)
-			require.Contains(t, err.Error(), "CLIENT_IP_HEADER가 헤더 이름이 아님")
+			require.EqualError(t, err, "TRUSTED_PROXY_HOPS가 0부터 10까지의 정수가 아님")
 		})
 	}
 }

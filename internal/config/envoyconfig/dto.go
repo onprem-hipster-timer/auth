@@ -14,9 +14,9 @@ type Settings struct {
 	OriginHeader, OriginValue string
 	// CORSOrigins가 비어 있지 않으면 이 출처의 교차 출처 요청을 허용한다(corsPolicy). 비어 있으면 CORS 응답 헤더를 붙이지 않는다
 	CORSOrigins []string
-	// ClientIPHeader가 비어 있지 않으면 공개 리스너는 이 헤더의 값(IP 하나)을 클라이언트 주소로 쓴다(clientAddress). 비어 있으면
-	// Envoy에 연결한 쪽 주소를 쓴다. 소문자다
-	ClientIPHeader string
+	// TrustedProxyHops는 Envoy 앞에서 X-Forwarded-For에 주소를 덧붙이는 프록시의 수다(xff_num_trusted_hops). 0이면 공개
+	// 리스너는 Envoy에 연결한 쪽 주소를 클라이언트 주소로 쓴다
+	TrustedProxyHops uint32
 	// RateLimit이 nil이 아니면 Kratos로 가는 제출을 클라이언트 주소마다(addressLimit), 식별자 키마다(identifierLimit) 센다.
 	// nil이면 세지 않는다
 	RateLimit *RateLimit
