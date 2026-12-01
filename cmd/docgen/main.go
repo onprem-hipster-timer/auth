@@ -94,5 +94,6 @@ func render(root fs.FS) (map[string][]byte, error) {
 		return nil, err
 	}
 	out["packages.md"] = []byte(docformat.Header + packages)
+	out["structure-fingerprint.md"] = []byte(docformat.Header + structure.FingerprintDoc(pkgs))
 	return out, nil
 }

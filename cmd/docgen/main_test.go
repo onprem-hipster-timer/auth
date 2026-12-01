@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/onprem-hipster-timer/auth/cmd/docgen/internal/structure"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -29,5 +30,17 @@ func TestRenderMatchesDocs(t *testing.T) {
 		}
 		slices.Sort(want)
 		assert.Equal(t, want, names, "docs/_generated의 파일이 생성 결과와 다르다")
+	})
+}
+
+func TestStructureReviewed(t *testing.T) {
+	t.Run("docs/contribute/structure.md의 structure-reviewed 값이 현재 저장소 구조의 지문과 같다", func(t *testing.T) {
+		page, err := os.ReadFile("../../docs/contribute/structure.md")
+		require.NoError(t, err)
+		committed, err := os.ReadFile("../../docs/_generated/structure-fingerprint.md")
+		require.NoError(t, err)
+		pkgs, err := structure.GoList(t.Context(), os.DirFS("../.."))
+		require.NoError(t, err)
+		require.NoError(t, structure.CheckReviewed(string(page), string(committed), pkgs))
 	})
 }
