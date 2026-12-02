@@ -153,9 +153,10 @@ CI는 다섯 작업을 각각 다른 러너에서 동시에 실행합니다. 로
 | --- | --- | --- |
 | `envoy-variants` | 없음 | 환경 변수 조합별 Envoy 설정을 생성합니다. 이어지는 단계에서 `envoy --mode validate`로 검사합니다 |
 | `test` | 요청을 기록하는 테스트용 HTTP 서버 | Envoy와 policy 서비스가 Kratos, Hydra로 전달하는 요청, 제한과 응답 |
-| `test-features` | 요청을 기록하는 테스트용 HTTP 서버 | 출처 확인, CORS, 관리 API 접근 |
+| `test-features` | 요청을 기록하는 테스트용 HTTP 서버 | 출처 확인, CORS, 관리 API 접근, 훅 리스너의 토큰 요청 |
 | `test-ory` | `deploy/`의 실제 Kratos, Hydra | 회원 가입부터 로그인까지의 흐름, 게스트, 메일 발송 |
 | `test-features-ory` | `deploy/`의 실제 Kratos, Hydra | 관리 API 접근, 애플리케이션 훅 |
+| `test-features-ory-hook-token` | `deploy/`의 실제 Kratos, Hydra | 액세스 토큰 유효 시간을 짧게 바꾼 뒤 훅 요청 토큰의 갱신 |
 
 `test`는 시간 제한이 실제로 만료될 때까지 기다리는 테스트가 포함되어 있어 3분 정도 걸립니다.
 

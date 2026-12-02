@@ -18,7 +18,7 @@ go run github.com/google/ko@v0.19.1 build --local --base-import-paths ./cmd/poli
 | --- | --- |
 | (기본) | policy 서비스. Envoy의 ext_proc 호출을 받습니다 |
 | `consent` | 인가 서비스. Hydra의 인가 요청을 처리합니다 |
-| `config` | 환경 변수와 `kratos.env`, `hydra.env`를 검사하고, Envoy 설정과 Kratos, Hydra 추가 설정을 생성한 뒤 종료합니다. `--kratos-environment <경로>`, `--hydra-environment <경로>`를 지정하면 `.env`의 값으로 만든 Kratos, Hydra 설정(데이터베이스 주소, 비밀 값, 주소, 토큰 유효 시간)을 그 경로에 파일로 씁니다 |
+| `config` | 환경 변수와 `kratos.env`, `hydra.env`를 검사하고, Envoy 설정과 Kratos, Hydra 추가 설정, 훅 클라이언트 파일(`/hook-client`)을 생성한 뒤 종료합니다. `--kratos-environment <경로>`, `--hydra-environment <경로>`를 지정하면 `.env`의 값으로 만든 Kratos, Hydra 설정(데이터베이스 주소, 비밀 값, 주소, 토큰 유효 시간)을 그 경로에 파일로 씁니다 |
 
 !!! tip "설정 값 검증"
     네트워크 없이 컨테이너를 실행하면 환경 변수 값이 올바른지 확인할 수 있습니다. 값이 잘못되어 있으면 원인을 한 줄 출력하고 즉시 종료합니다.
@@ -61,13 +61,18 @@ go run github.com/google/ko@v0.19.1 build --local --base-import-paths ./cmd/poli
     {% include "../../deploy/compose.yaml" start="# docs:hydra:start" end="# docs:hydra:end" %}
     ```
 
+??? note "hook-client"
+    ```yaml
+    {% include "../../deploy/compose.yaml" start="# docs:hook-client:start" end="# docs:hook-client:end" %}
+    ```
+
 ## Kubernetes 구성
 
 `deploy/kustomization.yaml`이 `deploy/kubernetes/`의 매니페스트와 운영자 설정 파일로 다음 객체를 만듭니다. 모든 객체에는 `app.kubernetes.io/part-of: auth` 레이블이 붙습니다.
 
 | 객체 | 내용 |
 | --- | --- |
-| Deployment `auth` | Pod 하나. init 컨테이너 `config`, `kratos-migrate`, `hydra-migrate`가 차례로 실행된 뒤 `envoy`, `policy`, `consent`, `kratos`, `hydra` 컨테이너가 실행됩니다 |
+| Deployment `auth` | Pod 하나. init 컨테이너 `config`, `kratos-migrate`, `hydra-migrate`가 차례로 실행된 뒤 `envoy`, `policy`, `consent`, `kratos`, `hydra`, `hook-client` 컨테이너가 실행됩니다 |
 | Service `auth` | Envoy의 8080 포트 |
 | Secret `auth-env` | `.env`. `config`, `policy`, `consent` 컨테이너가 각자 읽는 변수만 받습니다 |
 | Secret `kratos-env`, `hydra-env` | `kratos.env`, `hydra.env`. `kratos`, `hydra` 컨테이너의 환경 변수 |
@@ -156,6 +161,6 @@ Envoy를 제외한 컨테이너는 Envoy의 네트워크 네임스페이스를 �
 | 앞단 프록시 → Envoy | `AUTH_LISTEN`(Kubernetes는 Service `auth`) | Envoy는 평문 HTTP로 받습니다. 프록시가 다른 호스트에 있으면 프록시와 Envoy 사이를 TLS를 종료하는 프록시나 암호화된 터널로 연결하고, `AUTH_LISTEN`은 그 연결만 닿는 주소로 지정합니다. `ORIGIN_HEADER_VALUE`는 요청의 출처를 확인하는 값이며 통신을 암호화하지 않습니다 |
 | Kratos, Hydra → PostgreSQL | `DATABASE_OPTIONS` | `sslmode=verify-full`. 서버 인증서를 검증할 수 없으면 `sslmode=require` |
 | Kratos → SMTP 서버 | `KRATOS_SMTP_URI` | `smtps://` 주소, 또는 STARTTLS를 지원하는 서버의 `smtp://` 주소. `smtp://` 주소의 서버가 STARTTLS를 지원하지 않으면 Kratos는 메일을 보내지 않습니다 |
-| Kratos → 애플리케이션 훅 | `KRATOS_HOOK_URL` | `https://` 주소 |
+| Envoy → 애플리케이션 훅 | `KRATOS_HOOK_URL` | `https://` 주소 |
 | policy 서비스 → 메일 제출 훅 | `MAIL_SUBMIT_HOOK_URL` | `https://` 주소 |
 | Envoy → 관리 토큰의 JWKS | `ADMIN_JWT_JWKS_URI` | `https://` 주소 |

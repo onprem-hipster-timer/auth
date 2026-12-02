@@ -123,7 +123,7 @@ flowchart TD
 
     ??? note "config/ | 설정 값과 설정 파일 생성"
 
-        환경 변수의 이름과 기본값(`envvar`), 주소와 포트 같은 고정 값(`layout`)을 두고, Envoy 설정과 Kratos, Hydra 추가 설정을 생성합니다. `envoyconfig`는 설정 값을 읽어 전체를 조립하고, 필터, 경로, 프록시 대상, 관리 리스너, 접근 로그는 안쪽 패키지가 만듭니다. `operatorenv`는 운영자 설정 파일(`kratos.env`, `hydra.env`)을 검사합니다.
+        환경 변수의 이름과 기본값(`envvar`), 주소와 포트 같은 고정 값(`layout`)을 두고, Envoy 설정과 Kratos, Hydra 추가 설정을 생성합니다. `envoyconfig`는 설정 값을 읽어 전체를 조립하고 훅 리스너와 훅 클라이언트 파일을 만들며, 필터, 경로, 프록시 대상, 관리 리스너, 접근 로그는 안쪽 패키지가 만듭니다. `operatorenv`는 운영자 설정 파일(`kratos.env`, `hydra.env`)을 검사합니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/config:start -->" end="<!-- packages:internal/config:end -->" %}
 

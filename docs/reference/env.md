@@ -25,5 +25,9 @@
 
 서비스별 계정 항목의 값은 접속 주소의 쿼리 문자열에 들어갑니다. `&`, `#`, `+`, `;`, 공백은 `%26`, `%23`, `%2B`, `%3B`, `%20`으로 적어야 하며, 그대로 적으면 `config`가 종료합니다. 서비스별 계정을 사용할 때는 `DATABASE_OPTIONS`에 `user`, `password`를 넣을 수 없습니다.
 
+### 지원하지 않는 변수
+
+`KRATOS_HOOK_AUTHORIZATION`에 값이 있으면 `config`가 변수 이름과 안내를 출력하고 종료합니다. 훅 요청의 `Authorization` 헤더는 auth가 발급한 액세스 토큰이므로, 이 변수를 `.env`에서 지우고 `KRATOS_HOOK_AUDIENCE`를 설정합니다([애플리케이션 훅](../features/guest.md#애플리케이션-훅)).
+
 !!! warning "잘못된 값과 실행 실패"
     표에서 "실행되지 않는다"고 표시한 값이 잘못되어 있으면 `config`나 policy 서비스가 원인을 한 줄 출력하고 종료 코드 1로 종료합니다. policy 서비스만 종료된 경우 Envoy는 policy 서비스가 검사하는 Kratos 요청에 500으로 응답합니다([policy 서비스 장애](../flow/request.md#policy-서비스-장애)).

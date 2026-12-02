@@ -1,6 +1,6 @@
 # 요청 경로
 
-auth는 프로세스 다섯 개로 구성됩니다. 다섯 프로세스는 네트워크 네임스페이스 하나를 공유하고 루프백 주소로 통신합니다. 주소와 포트는 코드에 고정되어 있어 변경할 수 없습니다.
+auth는 프로세스 다섯 개와 훅 클라이언트를 등록하는 컨테이너 하나로 구성됩니다. 모든 컨테이너는 네트워크 네임스페이스 하나를 공유하고 루프백 주소로 통신합니다. 주소와 포트는 코드에 고정되어 있어 변경할 수 없습니다.
 
 ## 컨테이너
 
@@ -11,6 +11,7 @@ auth는 프로세스 다섯 개로 구성됩니다. 다섯 프로세스는 네�
 | 인가 서비스 | policy 서비스와 같은 이미지(`consent` 명령) | Hydra의 인가 요청을 처리합니다([인가](../features/consent.md)) |
 | Kratos | `oryd/kratos` | 회원 가입, 로그인, 이메일 인증, 계정 복구, 설정 변경, 세션을 처리합니다 |
 | Hydra | `oryd/hydra` | OAuth 2.0과 OpenID Connect를 처리합니다 |
+| hook-client | `oryd/hydra` | `KRATOS_HOOK_URL`을 설정했을 때 Envoy가 훅 요청 토큰을 받는 OAuth 2.0 클라이언트를 Hydra에 등록합니다([훅 요청 토큰](../features/guest.md#훅-요청-토큰)) |
 
 이미지 버전은 [Compose 서비스](../reference/containers.md#compose-서비스)에서 확인할 수 있습니다.
 
@@ -98,7 +99,9 @@ flowchart TB
 | 인가 서비스 → Kratos, Hydra 관리 API | 없음. 관리 API는 네임스페이스 안에서만 접근할 수 있습니다 |
 | Kratos → Hydra 관리 API | 없음. 관리 API는 네임스페이스 안에서만 접근할 수 있습니다 |
 | Hydra → 인가 서비스(토큰 갱신 훅) | 없음. 훅 경로는 네임스페이스 안에서만 접근할 수 있습니다 |
-| Kratos → 애플리케이션 훅 | `KRATOS_HOOK_AUTHORIZATION`의 값을 `Authorization` 헤더로 보냅니다 |
+| Kratos → Envoy 훅 리스너 | 없음. 훅 리스너는 네임스페이스 안에서만 접근할 수 있습니다 |
+| Envoy 훅 리스너 → Hydra(`/oauth2/token`) | 훅 클라이언트의 id와 비밀 값(`client_secret_post`) |
+| Envoy 훅 리스너 → 애플리케이션 훅 | Hydra가 발급한 액세스 토큰(JWT). 애플리케이션이 JWKS로 검증합니다([훅 요청 확인](../features/guest.md#훅-요청-확인)) |
 
 ## 경로 구분
 
