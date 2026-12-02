@@ -24,6 +24,14 @@ type Settings struct {
 	AdminListener bool
 	// AdminJWT가 nil이 아니면 공개 리스너에 토큰을 확인하는 관리 경로(tokenAdminRoutes)를 둔다
 	AdminJWT *AdminJWT
+	// KratosHook이 nil이 아니면 Kratos가 애플리케이션 훅을 보내는 훅 리스너를 둔다
+	KratosHook *KratosHook
+}
+
+// KratosHook은 훅 리스너의 값이다. 훅 리스너는 Kratos가 보낸 훅 요청을 URL 뒤에 같은 경로를 붙인 주소로 전달하고, Authorization
+// 헤더를 Hydra가 ClientID 클라이언트에 발급한 액세스 토큰(aud에 Audience)으로 바꾼다.
+type KratosHook struct {
+	URL, Audience, ClientID string
 }
 
 // AdminJWT는 공개 리스너의 관리 경로가 요구하는 토큰의 조건이다. Authorization: Bearer 토큰의 서명을 JWKSURI의 키로 확인하고
@@ -41,3 +49,14 @@ type RateLimit struct {
 
 // AccessLogField는 접근 로그 JSON의 필드 하나다.
 type AccessLogField = accesslog.Field
+
+// hydraClient는 hook-client 컨테이너가 Hydra에 등록하는 훅 클라이언트다(hydra import oauth2-client).
+type hydraClient struct {
+	ID                      string   `json:"client_id"`
+	Secret                  string   `json:"client_secret"`
+	Name                    string   `json:"client_name"`
+	GrantTypes              []string `json:"grant_types"`
+	ResponseTypes           []string `json:"response_types"`
+	Audience                []string `json:"audience"`
+	TokenEndpointAuthMethod string   `json:"token_endpoint_auth_method"`
+}

@@ -40,6 +40,24 @@ const (
 	// 인가 요청을 이곳에서 처리한다.
 	HydraAdminHost = "127.0.0.1"
 	HydraAdminPort = 4445
+
+	// KratosHookListenHost와 KratosHookListenPort는 Kratos가 애플리케이션 훅을 보내는 Envoy 훅 리스너(KRATOS_HOOK_URL을 설정했을 때)의
+	// 주소다. 루프백 주소라 같은 네트워크 네임스페이스의 프로세스만 연결할 수 있다.
+	KratosHookListenHost = "127.0.0.1"
+	KratosHookListenPort = 8082
+)
+
+// HydraTokenPath는 Hydra 공개 API의 토큰 엔드포인트 경로다. Envoy 훅 리스너가 훅 클라이언트의 액세스 토큰을 이곳에서 받는다.
+const HydraTokenPath = "/oauth2/token" //nolint:gosec // 경로이고 비밀 값이 아니다
+
+// 훅 클라이언트 파일. config가 KRATOS_HOOK_URL을 설정했을 때 HookClientDir에 쓰고, 설정하지 않았을 때 지운다. Envoy 훅 리스너는
+// HookClientSecretFile(SDS 형식)에서 클라이언트 비밀 값을 읽고, hook-client 컨테이너는 HookClientIDFile의 id로 HookClientFile의
+// 클라이언트를 Hydra에 등록한다.
+const (
+	HookClientDir        = "/hook-client"
+	HookClientSecretFile = "client-secret.json"
+	HookClientFile       = "client.json"
+	HookClientIDFile     = "client-id"
 )
 
 // AdminPrefix로 시작하는 경로 중 AdminOperations에 있는 요청만 관리 리스너와 토큰을 확인하는 공개 리스너의 관리 경로가
@@ -118,6 +136,18 @@ const MessageTimeout = 27 * time.Second
 const (
 	KratosConnectTimeout  = 3 * time.Second
 	KratosResponseTimeout = 15 * time.Second
+)
+
+// Envoy 훅 리스너가 애플리케이션에 연결하는 시간과 응답을 기다리는 시간.
+const (
+	KratosHookConnectTimeout  = 3 * time.Second
+	KratosHookResponseTimeout = 10 * time.Second
+)
+
+// Envoy 훅 리스너가 Hydra의 토큰 응답을 기다리는 시간과, 토큰을 받지 못했을 때 다시 요청하는 간격.
+const (
+	HookTokenTimeout       = 5 * time.Second
+	HookTokenRetryInterval = 1 * time.Second
 )
 
 // ConsentResponseTimeout은 Envoy가 인가 서비스의 응답을 기다리는 시간이다. 인가 서비스가 Hydra, Kratos 호출에 쓰는 시간의

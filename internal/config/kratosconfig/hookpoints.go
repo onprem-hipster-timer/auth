@@ -160,6 +160,17 @@ const (
 	urlKey  = "url"
 )
 
+// WebHookPaths는 HookPoints의 WebHook 경로다. 같은 경로는 한 번만 적는다.
+func WebHookPaths() []string {
+	var paths []string
+	for _, p := range HookPoints {
+		if p.WebHook != nil && !slices.Contains(paths, p.WebHook.Path) {
+			paths = append(paths, p.WebHook.Path)
+		}
+	}
+	return paths
+}
+
 // hookLists는 HookPoints 가운데 관리하는 시점마다 h로 만든 훅 목록이다. 키는 HookPoint.Key다. h.URL이 있으면 WebHook이 있는
 // 시점의 목록 맨 앞에 web hook을 둔다.
 func hookLists(h Hooks) (map[string][]map[string]any, error) {
