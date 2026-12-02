@@ -78,6 +78,10 @@ Envoy는 Hydra의 OAuth 2.0 클라이언트(`KRATOS_HOOK_CLIENT_ID`)로 client c
 
 auth가 시작된 직후 Envoy가 첫 토큰을 받기 전의 게스트 요청과, Hydra에 연결할 수 없어 받아 둔 토큰이 만료된 뒤의 게스트 요청은 애플리케이션을 호출하지 않고 실패합니다. Hydra가 다시 응답하면 Envoy는 다시 시작하지 않아도 1초 남짓 안에 토큰을 받습니다.
 
+Hydra가 토큰이 없는 200으로 응답하면 Envoy는 토큰을 다시 요청하지 않습니다. 이때는 Envoy를 다시 시작해야 합니다.
+
+Envoy는 토큰을 받는 확장(`envoy.http.injected_credentials.oauth2`)을 alpha로 분류합니다. Envoy 버전을 올리면 이 확장의 설정 형식이 바뀔 수 있습니다.
+
 ### 응답
 
 애플리케이션은 다음과 같이 응답해야 합니다.
