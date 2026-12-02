@@ -8,6 +8,7 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/cmd/docgen/internal/docformat"
 	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig"
+	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
@@ -23,7 +24,9 @@ func Ports() [][]string {
 		{docformat.ConsentName, address(layout.ConsentHost, layout.ConsentPort),
 			code(layout.ConsentPath) + " 요청과 " + code(layout.ConsentPath+"/") + "로 시작하는 요청(경로 유지), Hydra의 " +
 				code("POST "+layout.RefreshHookPath) + "(리프레시 토큰 갱신)"},
-		{"Hydra 공개 API", address(layout.HydraHost, layout.HydraPort), "나머지 요청(경로 유지)"},
+		{"Hydra 공개 API", address(layout.HydraHost, layout.HydraPort), "나머지 요청(경로 유지), 훅 리스너의 토큰 요청"},
+		{docformat.EnvoyName + " 훅 리스너", address(layout.KratosHookListenHost, layout.KratosHookListenPort),
+			"Kratos의 애플리케이션 훅 요청(" + code(envvar.KratosHookURL.Name) + " 설정 시)"},
 	}
 }
 
@@ -82,7 +85,7 @@ func Admin() [][]string {
 // AccessLog는 Envoy 접근 로그의 필드 표다.
 func AccessLog() [][]string {
 	rows := [][]string{{"필드", "값", "Envoy 형식"}}
-	listener := "리스너 이름(공개 리스너 " + code("ingress") + ", 관리 리스너 " + code("admin") + ")"
+	listener := "리스너 이름(공개 리스너 " + code("ingress") + ", 관리 리스너 " + code("admin") + ", 훅 리스너 " + code("kratos_hook") + ")"
 	rows = append(rows, []string{code("listener"), listener, "고정 값"})
 	for _, f := range envoyconfig.AccessLogFields {
 		rows = append(rows, []string{code(f.Name), f.Description, code(f.Format)})

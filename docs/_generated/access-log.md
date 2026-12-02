@@ -2,7 +2,7 @@
 
 | 필드 | 값 | Envoy 형식 |
 | --- | --- | --- |
-| `listener` | 리스너 이름(공개 리스너 `ingress`, 관리 리스너 `admin`) | 고정 값 |
+| `listener` | 리스너 이름(공개 리스너 `ingress`, 관리 리스너 `admin`, 훅 리스너 `kratos_hook`) | 고정 값 |
 | `time` | 요청을 받기 시작한 시각(UTC, 밀리초) | `%START_TIME(%Y-%m-%dT%H:%M:%S.%3fZ)%` |
 | `method` | 메서드 | `%REQ(:METHOD)%` |
 | `path` | 클라이언트가 보낸 경로. 쿼리 문자열은 남기지 않는다 | `%DYNAMIC_METADATA(auth.access_log:path)%` |

@@ -62,6 +62,7 @@ func render(root fs.FS) (map[string][]byte, error) {
 		"admin.md":        routing.Admin(),
 		"responses.md":    checks.Responses(),
 		"access-log.md":   routing.AccessLog(),
+		"hook-token.md":   routing.HookToken(),
 	}
 	out := map[string][]byte{}
 	for name, rows := range files {
