@@ -42,6 +42,7 @@ var composeRef = regexp.MustCompile(`\$\{(\w+)(:\?)?`)
 // Dotenv는 deploy/env.example의 변수 표다. 설명은 변수 바로 위의 주석 줄, 기본값은 env.example의 값이고,
 // deploy/compose.yaml이 ${NAME:?로 참조하는 변수를 필수로 표시한다.
 // 설명 주석이 없는 변수, Compose 파일이 참조하지 않는 변수, Compose 파일이 참조하지만 env.example에 없는 변수가 있으면 오류를 반환한다.
+// 지원하지 않는 변수(envvar.Removed)는 Compose 파일이 참조해도 표에 넣지 않는다.
 func Dotenv(root fs.FS) ([][]string, error) {
 	example, err := fs.ReadFile(root, "deploy/env.example")
 	if err != nil {
@@ -54,6 +55,9 @@ func Dotenv(root fs.FS) ([][]string, error) {
 	required := map[string]bool{}
 	for _, m := range composeRef.FindAllStringSubmatch(string(compose), -1) {
 		required[m[1]] = required[m[1]] || m[2] != ""
+	}
+	for _, v := range envvar.Removed {
+		delete(required, v.Name)
 	}
 	rows := [][]string{{"변수", "필수", "기본값", "설명"}}
 	listed := map[string]bool{}

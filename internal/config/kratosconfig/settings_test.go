@@ -87,7 +87,7 @@ func TestRenderSettings(t *testing.T) {
 		})
 	}
 	t.Run("훅 주소가 있으면 훅 목록은 web hook 다음에 같은 훅을 담는다", func(t *testing.T) {
-		withHooks := rendered(t, kratosconfig.Hooks{URL: "http://app/hooks", Authorization: "Bearer k", SchemaID: "guest"})
+		withHooks := rendered(t, kratosconfig.Hooks{Enabled: true, SchemaID: "guest"})
 		require.Equal(t, []string{"web_hook", "require_verified_address"}, hookNames(t, withHooks, "selfservice.flows.login.after.password.hooks"))
 		require.Equal(t, []string{"web_hook", "revoke_active_sessions"}, hookNames(t, withHooks, "selfservice.flows.settings.after.password.hooks"))
 		require.Equal(t, []string{"web_hook"}, hookNames(t, withHooks, "selfservice.flows.settings.after.profile.hooks"))

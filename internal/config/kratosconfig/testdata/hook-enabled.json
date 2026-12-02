@@ -28,20 +28,12 @@
             "hooks": [
               {
                 "config": {
-                  "auth": {
-                    "config": {
-                      "in": "header",
-                      "name": "Authorization",
-                      "value": "Bearer hook-secret-1"
-                    },
-                    "type": "api_key"
-                  },
                   "body": "base64://ZnVuY3Rpb24oY3R4KSBpZiBjdHguaWRlbnRpdHkuc2NoZW1hX2lkICE9ICJndWVzdCIgdGhlbiBlcnJvciAnY2FuY2VsJyBlbHNlIHsKICBpZGVudGl0eV9pZDogY3R4LmlkZW50aXR5LmlkLAogIHNjaGVtYV9pZDogY3R4LmlkZW50aXR5LnNjaGVtYV9pZCwKfQo=",
                   "method": "POST",
                   "response": {
                     "parse": true
                   },
-                  "url": "http://app:8000/internal/kratos/hooks/login"
+                  "url": "http://127.0.0.1:8082/login"
                 },
                 "hook": "web_hook"
               },
@@ -88,20 +80,12 @@
             "hooks": [
               {
                 "config": {
-                  "auth": {
-                    "config": {
-                      "in": "header",
-                      "name": "Authorization",
-                      "value": "Bearer hook-secret-1"
-                    },
-                    "type": "api_key"
-                  },
                   "body": "base64://ZnVuY3Rpb24oY3R4KSBpZiBjdHguaWRlbnRpdHkuc2NoZW1hX2lkICE9ICJndWVzdCIgdGhlbiBlcnJvciAnY2FuY2VsJyBlbHNlIHsKICBpZGVudGl0eV9pZDogY3R4LmlkZW50aXR5LmlkLAogIHNjaGVtYV9pZDogY3R4LmlkZW50aXR5LnNjaGVtYV9pZCwKICB0cmFpdHM6IGN0eC5pZGVudGl0eS50cmFpdHMsCn0K",
                   "method": "POST",
                   "response": {
                     "parse": true
                   },
-                  "url": "http://app:8000/internal/kratos/hooks/settings/oidc"
+                  "url": "http://127.0.0.1:8082/settings/oidc"
                 },
                 "hook": "web_hook"
               }
@@ -111,20 +95,12 @@
             "hooks": [
               {
                 "config": {
-                  "auth": {
-                    "config": {
-                      "in": "header",
-                      "name": "Authorization",
-                      "value": "Bearer hook-secret-1"
-                    },
-                    "type": "api_key"
-                  },
                   "body": "base64://ZnVuY3Rpb24oY3R4KSBpZiBjdHguaWRlbnRpdHkuc2NoZW1hX2lkICE9ICJndWVzdCIgdGhlbiBlcnJvciAnY2FuY2VsJyBlbHNlIHsKICBpZGVudGl0eV9pZDogY3R4LmlkZW50aXR5LmlkLAogIHNjaGVtYV9pZDogY3R4LmlkZW50aXR5LnNjaGVtYV9pZCwKICB0cmFpdHM6IGN0eC5pZGVudGl0eS50cmFpdHMsCn0K",
                   "method": "POST",
                   "response": {
                     "parse": true
                   },
-                  "url": "http://app:8000/internal/kratos/hooks/settings/password"
+                  "url": "http://127.0.0.1:8082/settings/password"
                 },
                 "hook": "web_hook"
               },
@@ -137,20 +113,12 @@
             "hooks": [
               {
                 "config": {
-                  "auth": {
-                    "config": {
-                      "in": "header",
-                      "name": "Authorization",
-                      "value": "Bearer hook-secret-1"
-                    },
-                    "type": "api_key"
-                  },
                   "body": "base64://ZnVuY3Rpb24oY3R4KSBpZiBjdHguaWRlbnRpdHkuc2NoZW1hX2lkICE9ICJndWVzdCIgdGhlbiBlcnJvciAnY2FuY2VsJyBlbHNlIHsKICBpZGVudGl0eV9pZDogY3R4LmlkZW50aXR5LmlkLAogIHNjaGVtYV9pZDogY3R4LmlkZW50aXR5LnNjaGVtYV9pZCwKICB0cmFpdHM6IGN0eC5pZGVudGl0eS50cmFpdHMsCn0K",
                   "method": "POST",
                   "response": {
                     "parse": true
                   },
-                  "url": "http://app:8000/internal/kratos/hooks/settings/profile"
+                  "url": "http://127.0.0.1:8082/settings/profile"
                 },
                 "hook": "web_hook"
               }

@@ -10,7 +10,8 @@
 //
 // policy config는 서버를 실행하지 않고 환경 변수로 읽은 Envoy 설정과 Kratos, Hydra 추가 설정을 configDir/envoy.json,
 // configDir/kratos.json, configDir/hydra.json에 쓰고 종료한다. --kratos-environment, --hydra-environment에 경로를 주면 그 경로에
-// Kratos, Hydra 환경 파일(environment.go)도 쓴다. 쓰기 전에 envvar.Policy를 서버 시작과 같은 함수(extproc.ServerFromEnv)로 검사하고,
+// Kratos, Hydra 환경 파일(environment.go)과 훅 클라이언트 파일(envoyconfig.HookClientFiles, KRATOS_HOOK_URL을 설정하지 않았으면 빈
+// 파일)도 쓴다. 쓰기 전에 envvar.Policy를 서버 시작과 같은 함수(extproc.ServerFromEnv)로 검사하고,
 // Kratos, Hydra가 읽는 값 중 실행되지 않는 값(checkServiceEnv)과 인가 서비스의 envvar.Consent, 운영자의 Kratos, Hydra 설정
 // 파일(checkOperatorFiles)도 검사한다. 값 하나라도 사용할 수 없으면 파일을 쓰지 않고
 // 종료 코드 1로 종료한다.
@@ -106,6 +107,10 @@ func writeConfig(dir string, out environmentPaths) error {
 	if err != nil {
 		return err
 	}
+	hookClient, err := envoyconfig.HookClientFiles(settings.KratosHook, out.previousHookClient())
+	if err != nil {
+		return err
+	}
 	for _, f := range []struct {
 		path string
 		data []byte
@@ -114,6 +119,9 @@ func writeConfig(dir string, out environmentPaths) error {
 		{filepath.Join(dir, "envoy.json"), envoy, 0o644}, {filepath.Join(dir, "kratos.json"), kratos, 0o644},
 		{filepath.Join(dir, "hydra.json"), hydra, 0o644},
 		{out.kratos, kratosEnvironment, environmentPerm}, {out.hydra, hydraEnvironment, environmentPerm},
+		{out.hookClientFile(layout.HookClientSecretFile), hookClient[layout.HookClientSecretFile], 0o644},
+		{out.hookClientFile(layout.HookClientFile), hookClient[layout.HookClientFile], 0o644},
+		{out.hookClientFile(layout.HookClientIDFile), hookClient[layout.HookClientIDFile], 0o644},
 	} {
 		if f.path == "" {
 			continue

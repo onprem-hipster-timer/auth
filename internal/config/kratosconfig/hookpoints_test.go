@@ -67,7 +67,7 @@ func TestHookPointsTable(t *testing.T) {
 }
 
 func TestRenderHookPoints(t *testing.T) {
-	withURL := rendered(t, kratosconfig.Hooks{URL: "http://app/hooks", Authorization: "Bearer k", SchemaID: "guest"})
+	withURL := rendered(t, kratosconfig.Hooks{Enabled: true, SchemaID: "guest"})
 	withoutURL := rendered(t, kratosconfig.Hooks{SchemaID: "guest"})
 	for _, p := range kratosconfig.HookPoints {
 		if !p.Managed {

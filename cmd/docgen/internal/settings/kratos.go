@@ -13,9 +13,7 @@ import (
 )
 
 // exampleHooks는 예시 Kratos 추가 설정에 쓰는 훅 설정이다.
-var exampleHooks = kratosconfig.Hooks{
-	URL: "https://app.example.com/kratos-hooks", Authorization: "(KRATOS_HOOK_AUTHORIZATION)", SchemaID: "guest",
-}
+var exampleHooks = kratosconfig.Hooks{Enabled: true, SchemaID: "guest"}
 
 const base64Prefix = "base64://"
 

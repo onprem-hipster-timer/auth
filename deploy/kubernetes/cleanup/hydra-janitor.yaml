@@ -25,7 +25,8 @@ spec:
             fsGroup: 65532
           enableServiceLinks: false
           initContainers:
-            # Envoy 설정과 Kratos, Hydra 추가 설정을 /config에, 환경 파일(DSN, 비밀 값)을 서비스별 볼륨에 쓴다(deploy/compose.yaml의 config).
+            # Envoy 설정과 Kratos, Hydra 추가 설정을 /config에, 환경 파일(DSN, 비밀 값)을 서비스별 볼륨에, 훅 클라이언트 파일을 /hook-client에
+            # 쓴다(deploy/compose.yaml의 config).
             # 값이나 운영자의 kratos.env, hydra.env를 쓸 수 없으면 이유를 로그에 남기고 종료 코드 1로 끝난다
             - name: config
               image: policy
@@ -48,7 +49,8 @@ spec:
                 - {name: ADMIN_JWT_AUDIENCE, valueFrom: {secretKeyRef: {name: auth-env, key: ADMIN_JWT_AUDIENCE, optional: true}}}
                 - {name: ADMIN_JWT_SUBJECTS, valueFrom: {secretKeyRef: {name: auth-env, key: ADMIN_JWT_SUBJECTS, optional: true}}}
                 - {name: KRATOS_HOOK_URL, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_HOOK_URL, optional: true}}}
-                - {name: KRATOS_HOOK_AUTHORIZATION, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_HOOK_AUTHORIZATION, optional: true}}}
+                - {name: KRATOS_HOOK_AUDIENCE, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_HOOK_AUDIENCE, optional: true}}}
+                - {name: KRATOS_HOOK_CLIENT_ID, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_HOOK_CLIENT_ID, optional: true}}}
                 - {name: KRATOS_GUEST_SCHEMA_ID, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_GUEST_SCHEMA_ID, optional: true}}}
                 - {name: AUTH_PUBLIC_URL, valueFrom: {secretKeyRef: {name: auth-env, key: AUTH_PUBLIC_URL, optional: true}}}
                 - {name: RATE_LIMIT_ENABLED, valueFrom: {secretKeyRef: {name: auth-env, key: RATE_LIMIT_ENABLED, optional: true}}}
@@ -79,8 +81,11 @@ spec:
                 - {name: KRATOS_DATABASE_PASSWORD, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_DATABASE_PASSWORD, optional: true}}}
                 - {name: HYDRA_DATABASE_USER, valueFrom: {secretKeyRef: {name: auth-env, key: HYDRA_DATABASE_USER, optional: true}}}
                 - {name: HYDRA_DATABASE_PASSWORD, valueFrom: {secretKeyRef: {name: auth-env, key: HYDRA_DATABASE_PASSWORD, optional: true}}}
+                # 지원하지 않는 변수. 값이 있으면 config가 실행되지 않는다
+                - {name: KRATOS_HOOK_AUTHORIZATION, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_HOOK_AUTHORIZATION, optional: true}}}
               volumeMounts:
                 - {name: config, mountPath: /config}
+                - {name: hook-client, mountPath: /hook-client}
                 - {name: kratos-environment, mountPath: /environment/kratos}
                 - {name: hydra-environment, mountPath: /environment/hydra}
                 # config가 검사하는 kratos.env, hydra.env 원문
@@ -116,6 +121,8 @@ spec:
             # 환경 파일(DSN, 비밀 값). config와 그 서비스의 컨테이너만 연결하고 메모리에 둔다
             - {name: kratos-environment, emptyDir: {medium: Memory}}
             - {name: hydra-environment, emptyDir: {medium: Memory}}
+            # config가 쓰는 훅 클라이언트 파일. 이 Job은 읽지 않는다
+            - {name: hook-client, emptyDir: {medium: Memory}}
             - {name: kratos-env-file, secret: {secretName: kratos-env-file}}
             - {name: hydra-env-file, secret: {secretName: hydra-env-file}}
             - {name: hydra-config, configMap: {name: hydra-config}}

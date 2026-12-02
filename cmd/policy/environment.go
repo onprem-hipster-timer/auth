@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"os"
 	"strings"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
@@ -19,9 +20,10 @@ import (
 // environmentPerm은 환경 파일의 권한이다. 소유자와 그룹만 읽는다(deploy/kubernetes는 Pod의 fsGroup으로 Kratos에 그룹 권한을 준다).
 const environmentPerm = 0o640
 
-// configArgs는 policy config의 인수에서 환경 파일을 쓸 경로를 읽는다. 경로를 주지 않은 파일은 쓰지 않는다.
+// configArgs는 policy config의 인수에서 환경 파일을 쓸 경로를 읽는다. 경로를 주지 않은 파일은 쓰지 않는다. 훅 클라이언트 파일은
+// 언제나 layout.HookClientDir에 쓴다.
 func configArgs(args []string) (environmentPaths, error) {
-	var out environmentPaths
+	out := environmentPaths{hookClient: layout.HookClientDir}
 	fs := flag.NewFlagSet("config", flag.ContinueOnError)
 	fs.StringVar(&out.kratos, "kratos-environment", "", "Kratos 환경 파일을 쓸 경로")
 	fs.StringVar(&out.hydra, "hydra-environment", "", "Hydra 환경 파일을 쓸 경로")
@@ -32,6 +34,12 @@ func configArgs(args []string) (environmentPaths, error) {
 		return environmentPaths{}, errors.New("config가 받지 않는 인수: " + strings.Join(fs.Args(), " "))
 	}
 	return out, nil
+}
+
+// previousHookClient는 지금 있는 훅 클라이언트 파일(layout.HookClientFile)의 내용이다. 없거나 읽을 수 없으면 nil이다.
+func (p environmentPaths) previousHookClient() []byte {
+	data, _ := os.ReadFile(p.hookClientFile(layout.HookClientFile)) //nolint:gosec // config가 정한 디렉터리의 고정된 파일 이름이다
+	return data
 }
 
 // composeEnvironment는 deploy/compose.yaml의 kratos, hydra 서비스가 environment로 넣는 값(변수 이름 → 값)을 같은 기본값과

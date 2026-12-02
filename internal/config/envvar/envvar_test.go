@@ -87,7 +87,8 @@ func TestComposePassesEnvVars(t *testing.T) {
 	compose, err := os.ReadFile("../../../deploy/compose.yaml")
 	require.NoError(t, err)
 	// config는 policy 서비스가 읽는 값도 검사하므로 둘 다 전달받는다
-	config := append(slices.Clone(envvar.Policy), envvar.Config...)
+	// 지원하지 않는 변수도 전달받아 값이 있으면 실행되지 않는다
+	config := slices.Concat(envvar.Policy, envvar.Config, envvar.Removed)
 	for service, vars := range map[string][]envvar.Var{"policy": envvar.Policy, "config": config} {
 		environment := composeService(string(compose), service)
 		for _, v := range vars {

@@ -22,11 +22,6 @@ func setEnv(t *testing.T, values map[string]string) {
 	}
 }
 
-var hookEnv = map[string]string{
-	"KRATOS_HOOK_URL": "http://app:8000/internal/kratos/hooks/", "KRATOS_HOOK_AUTHORIZATION": "Bearer hook-secret-1",
-	"KRATOS_GUEST_SCHEMA_ID": "guest",
-}
-
 func TestFromEnv(t *testing.T) {
 	t.Run("훅 변수가 모두 비어 있으면 게스트 schema id만 있는 Hooks를 반환한다", func(t *testing.T) {
 		setEnv(t, map[string]string{"KRATOS_GUEST_SCHEMA_ID": "guest"})
@@ -45,34 +40,12 @@ func TestFromEnv(t *testing.T) {
 		_, err := kratosconfig.FromEnv()
 		require.EqualError(t, err, "KRATOS_GUEST_SCHEMA_ID가 회원 identity schema id(default)와 같음")
 	})
-	t.Run("주소 끝의 슬래시를 제거하고 값을 읽는다", func(t *testing.T) {
-		setEnv(t, hookEnv)
+	t.Run("KRATOS_HOOK_URL이 있으면 훅을 둔다", func(t *testing.T) {
+		setEnv(t, map[string]string{"KRATOS_HOOK_URL": "http://app:8000/internal/kratos/hooks/", "KRATOS_GUEST_SCHEMA_ID": "guest"})
 		h, err := kratosconfig.FromEnv()
 		require.NoError(t, err)
-		require.Equal(t, "http://app:8000/internal/kratos/hooks", h.URL)
-		require.Equal(t, "Bearer hook-secret-1", h.Authorization)
-		require.Equal(t, "guest", h.SchemaID)
+		require.Equal(t, kratosconfig.Hooks{Enabled: true, SchemaID: "guest"}, h)
 	})
-	for _, c := range []struct{ name, key, value, mention string }{
-		{"주소만 비우면", "KRATOS_HOOK_URL", "", "함께"},
-		{"Authorization 값만 비우면", "KRATOS_HOOK_AUTHORIZATION", "", "함께"},
-		{"주소가 http, https가 아니면", "KRATOS_HOOK_URL", "ftp://app/hooks", "KRATOS_HOOK_URL"},
-		{"주소에 쿼리 문자열이 있으면", "KRATOS_HOOK_URL", "http://app/hooks?x=1", "KRATOS_HOOK_URL"},
-		{"Authorization 값에 줄바꿈이 있으면", "KRATOS_HOOK_AUTHORIZATION", "Bearer hook-secret\n1", "KRATOS_HOOK_AUTHORIZATION"},
-	} {
-		t.Run(c.name+" 헤더 값이 들어 있지 않은 오류를 반환한다", func(t *testing.T) {
-			values := map[string]string{}
-			for k, v := range hookEnv {
-				values[k] = v
-			}
-			values[c.key] = c.value
-			setEnv(t, values)
-			_, err := kratosconfig.FromEnv()
-			require.Error(t, err)
-			require.Contains(t, err.Error(), c.mention)
-			require.NotContains(t, err.Error(), "hook-secret")
-		})
-	}
 }
 
 // hookList는 Render 결과에서 key(점으로 구분한 설정 키)의 hooks 목록이다.
@@ -92,7 +65,7 @@ func hookList(t *testing.T, config map[string]any, key string) []map[string]any 
 }
 
 func TestRender(t *testing.T) {
-	out, err := kratosconfig.Render(kratosconfig.Hooks{URL: "http://app/hooks", Authorization: "Bearer hook-secret-1", SchemaID: "guest-schema"})
+	out, err := kratosconfig.Render(kratosconfig.Hooks{Enabled: true, SchemaID: "guest-schema"})
 	require.NoError(t, err)
 	var config map[string]any
 	require.NoError(t, json.Unmarshal(out, &config))
@@ -101,17 +74,14 @@ func TestRender(t *testing.T) {
 			continue
 		}
 		key, path := strings.TrimSuffix(p.Key(), ".hooks"), p.WebHook.Path
-		t.Run(key+"의 첫 훅은 "+path+"로 Authorization 헤더를 붙여 호출하는 web hook이다", func(t *testing.T) {
+		t.Run(key+"의 첫 훅은 Envoy 훅 리스너의 "+path+"로 인증 설정 없이 POST하는 web hook이다", func(t *testing.T) {
 			list := hookList(t, config, key)
 			require.NotEmpty(t, list)
 			require.Equal(t, "web_hook", list[0]["hook"])
 			c := list[0]["config"].(map[string]any)
-			auth := c["auth"].(map[string]any)["config"].(map[string]any)
-			require.Equal(t, "http://app/hooks"+path, c["url"])
+			require.Equal(t, "http://127.0.0.1:8082"+path, c["url"])
 			require.Equal(t, "POST", c["method"])
-			require.Equal(t, "Authorization", auth["name"])
-			require.Equal(t, "Bearer hook-secret-1", auth["value"])
-			require.Equal(t, "header", auth["in"])
+			require.NotContains(t, c, "auth")
 			require.Equal(t, true, c["response"].(map[string]any)["parse"])
 			body, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(c["body"].(string), "base64://"))
 			require.NoError(t, err)

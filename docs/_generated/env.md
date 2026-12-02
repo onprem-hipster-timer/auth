@@ -22,7 +22,8 @@
 | `ADMIN_JWT_JWKS_URI` | config(Envoy 설정 생성) | 없음 | 관리 경로의 토큰 서명을 확인할 JWKS 주소(http 또는 https). Envoy가 시작할 때와 10분마다 받는다. https 주소의 인증서는 Envoy 이미지의 CA 인증서로 확인한다. 주소 형식이 아니면 실행되지 않는다 |
 | `ADMIN_JWT_AUDIENCE` | config(Envoy 설정 생성) | 없음 | 관리 경로의 토큰 aud에 있어야 하는 값 |
 | `ADMIN_JWT_SUBJECTS` | config(Envoy 설정 생성) | 없음 | 관리 경로를 호출할 수 있는 토큰의 sub(쉼표로 구분). 빈 항목이 있으면 실행되지 않는다 |
-| `KRATOS_HOOK_URL` | config(Envoy 설정 생성) | 없음 | Kratos가 게스트 identity의 로그인 직후와 설정 변경 저장 전에 호출할 애플리케이션 훅 주소의 기준(예: `http://app:8000/internal/kratos/hooks`). 뒤에 `/login`, `/settings/profile`, `/settings/password`, `/settings/oidc`를 붙여 POST로 호출한다. `KRATOS_HOOK_AUTHORIZATION`과 함께 설정해야 하며 설정하지 않으면 훅을 호출하지 않는다. http, https 주소가 아니면 실행되지 않는다 |
-| `KRATOS_HOOK_AUTHORIZATION` | config(Envoy 설정 생성) | 없음 | 훅 요청의 Authorization 헤더 값(예: `Bearer <키>`). Kratos는 로그에 이 헤더의 값을 남기지 않는다. 헤더 값으로 사용할 수 없는 값이면 실행되지 않는다 |
+| `KRATOS_HOOK_URL` | config(Envoy 설정 생성) | 없음 | Kratos가 게스트 identity의 로그인 직후와 설정 변경 저장 전에 호출할 애플리케이션 훅 주소의 기준(예: `http://app:8000/internal/kratos/hooks`). 뒤에 `/login`, `/settings/profile`, `/settings/password`, `/settings/oidc`를 붙여 POST로 호출하며, 요청의 `Authorization` 헤더는 auth가 발급한 액세스 토큰(`Bearer`)이다. `KRATOS_HOOK_AUDIENCE`와 함께 설정해야 하며 설정하지 않으면 훅을 호출하지 않는다. 사용자 정보, 쿼리 문자열이 없는 http, https 주소가 아니면 실행되지 않는다 |
+| `KRATOS_HOOK_AUDIENCE` | config(Envoy 설정 생성) | 없음 | 훅 요청 토큰의 aud. 애플리케이션 API가 검증하는 audience와 다른 값을 지정한다. `KRATOS_HOOK_URL`을 설정하고 이 값을 비워 두거나, 공백이 있는 값이면 실행되지 않는다 |
+| `KRATOS_HOOK_CLIENT_ID` | config(Envoy 설정 생성) | `kratos-hook` | 훅 요청 토큰을 발급받는 Hydra OAuth 2.0 클라이언트의 id이자 토큰의 sub. 영문자, 숫자, `.`, `_`, `-`가 아닌 문자가 있으면 실행되지 않는다 |
 | `KRATOS_GUEST_SCHEMA_ID` | config(Envoy 설정 생성) | `guest` | 게스트 계정의 Kratos identity schema id |
 | `CONSENT_UI_URL` | 인가 서비스 | 없음 | 인가 화면이 필요한 클라이언트의 인가 요청에서 브라우저를 보낼 인가 화면 주소(http 또는 https). 인가 서비스가 쿼리 문자열에 `consent_challenge`를 추가해 이 주소로 303 응답한다. 설정하지 않으면 그런 인가 요청을 `access_denied`로 거부한다. `skip_consent` 클라이언트의 인가 요청에는 사용하지 않는다. http, https 주소가 아니면 실행되지 않는다 |

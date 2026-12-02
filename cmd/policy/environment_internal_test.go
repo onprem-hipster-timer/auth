@@ -90,6 +90,7 @@ func TestWriteConfigEnvironmentFiles(t *testing.T) {
 	dir, envDir := t.TempDir(), t.TempDir()
 	out, err := configArgs([]string{"--kratos-environment", envDir + "/kratos.json", "--hydra-environment", envDir + "/hydra.json"})
 	require.NoError(t, err)
+	out.hookClient = t.TempDir()
 	require.NoError(t, writeConfig(dir, out))
 	read := func(path string) map[string]any {
 		data, err := os.ReadFile(path)
@@ -126,15 +127,15 @@ func TestWriteConfigEnvironmentFiles(t *testing.T) {
 }
 
 func TestConfigArgs(t *testing.T) {
-	t.Run("인수가 없으면 환경 파일을 쓰지 않는다", func(t *testing.T) {
+	t.Run("인수가 없으면 환경 파일을 쓰지 않고 훅 클라이언트 파일은 /hook-client에 쓴다", func(t *testing.T) {
 		out, err := configArgs(nil)
 		require.NoError(t, err)
-		require.Equal(t, environmentPaths{}, out)
+		require.Equal(t, environmentPaths{hookClient: "/hook-client"}, out)
 	})
 	t.Run("한 서비스의 경로만 주면 그 파일만 쓴다", func(t *testing.T) {
 		out, err := configArgs([]string{"--hydra-environment", "/h/e.json"})
 		require.NoError(t, err)
-		require.Equal(t, environmentPaths{hydra: "/h/e.json"}, out)
+		require.Equal(t, environmentPaths{hydra: "/h/e.json", hookClient: "/hook-client"}, out)
 	})
 	for _, args := range [][]string{{"extra"}, {"--unknown", "x"}} {
 		t.Run(strings.Join(args, " ")+"이면 오류를 반환한다", func(t *testing.T) {
