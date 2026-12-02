@@ -46,19 +46,18 @@ func outsideAddress(t *testing.T) string {
 
 func TestEnvoyWithFeaturesKratosHookListenerForwarding(t *testing.T) {
 	startKratosPolicy(t)
-	waitForHookToken(t)
 	hooks := startHooks(t)
 
 	t.Run("받은 Authorization과 Host는 auth가 발급한 토큰과 KRATOS_HOOK_URL의 호스트로 바꿔 전달한다", func(t *testing.T) {
 		status := hookListenerStatus(t, "POST", "/settings/profile", http.Header{
-			"Authorization": {"Bearer forged"}, "Content-Type": {"application/json"},
+			"Authorization": {"Bearer other"}, "Content-Type": {"application/json"},
 		})
 		got := hooks.take()
 		require.Equal(t, http.StatusOK, status)
 		require.Len(t, got, 1)
 		require.Equal(t, "/hooks/settings/profile", got[0].path)
 		require.Equal(t, "127.0.0.1:9200", got[0].host)
-		require.NotEqual(t, "Bearer forged", got[0].key)
+		require.NotEqual(t, "Bearer other", got[0].key)
 		requireHookToken(t, got[0])
 	})
 
@@ -91,7 +90,6 @@ func TestEnvoyWithFeaturesKratosHookListenerForwarding(t *testing.T) {
 
 func TestEnvoyWithFeaturesKratosHookListenerRefusals(t *testing.T) {
 	startKratosPolicy(t)
-	waitForHookToken(t)
 	hooks := startHooks(t)
 
 	t.Run("훅 경로가 아니거나 POST가 아닌 요청은 애플리케이션에 전달하지 않고 404로 응답한다", func(t *testing.T) {

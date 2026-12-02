@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/adapter/mailhook"
+	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
 )
@@ -44,7 +45,8 @@ func getJSON(t *testing.T, url string, out any) {
 }
 
 // startKratosPolicy는 게스트 규칙을 켠 policy 서비스와 CONSENT_UI_URL 없는 인가 서비스(startConsent)를 띄우고 Envoy가
-// policy 서비스를 거쳐 Kratos로 답할 때까지 기다린다. 기록용 siteverify를 돌려준다. 테스트가 끝나면 모두 멈춘다.
+// policy 서비스를 거쳐 Kratos로 답할 때까지 기다린다. KRATOS_HOOK_URL이 있으면 훅 리스너가 토큰을 받을 때까지도 기다린다.
+// 기록용 siteverify를 돌려준다. 테스트가 끝나면 모두 멈춘다.
 func startKratosPolicy(t *testing.T) *siteverify {
 	t.Helper()
 	startConsent(t)
@@ -57,6 +59,9 @@ func startKratosPolicy(t *testing.T) *siteverify {
 	go func() { _ = policyServer.Serve(policyListener) }()
 	t.Cleanup(policyServer.Stop)
 	waitForEnvoy(t, "/identity/health/ready")
+	if envvar.KratosHookURL.Value() != "" {
+		waitForHookToken(t)
+	}
 	return turnstile
 }
 

@@ -54,7 +54,6 @@ func TestEnvoyWithHookTokenTTL(t *testing.T) {
 	require.NoError(t, err, "ACCESS_TOKEN_TTL")
 	require.Less(t, ttl, time.Minute, "짧은 ACCESS_TOKEN_TTL로 실행한다")
 	startKratosPolicy(t)
-	waitForHookToken(t)
 	hooks := startHooks(t)
 	handle := uniqueHandle("hookttl")
 	newGuestIdentity(t, handle, "민수")

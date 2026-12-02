@@ -114,14 +114,23 @@ func TestEnvoyWithFeaturesPolicyHookToken(t *testing.T) {
 	t.Run("토큰 엔드포인트에 연결할 수 없으면 받아 둔 토큰을 만료까지 쓰고, 만료 뒤에는 401로 응답한다", func(t *testing.T) {
 		testHookTokenEndpointClosed(t, env, hooks, endpoint.expiresIn)
 	})
+	parent := t
 	t.Run("토큰 엔드포인트가 다시 응답하면 Envoy를 다시 시작하지 않아도 1초 남짓 안에 새 토큰을 받는다", func(t *testing.T) {
 		start := time.Now()
-		env.hydraServer = serve(t, layout.HydraPort, env.hydra)
+		// 이 테스트가 끝날 때까지 둔다
+		env.hydraServer = serve(parent, layout.HydraPort, env.hydra)
 		attempts := postHookUntil(t, hooks, 5*time.Second, func(a hookAttempt) bool { return a.status == http.StatusOK })
 		last := attempts[len(attempts)-1]
 		t.Logf("다시 연 뒤 첫 성공까지 %v, 토큰 %s", last.at.Sub(start), last.key)
 		require.Less(t, last.at.Sub(start), layout.HookTokenRetryInterval+time.Second)
 	})
+	// 다음 테스트를 위해 Envoy가 다시 연 Hydra 자리를 정상으로 볼 때까지 기다린다
+	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
+		if resp := send(t, "GET", layout.HealthPath, nil, ""); resp.err == nil && resp.status == http.StatusOK {
+			return
+		}
+	}
+	require.Fail(t, "/healthz가 200으로 돌아오지 않음")
 }
 
 // testHookTokenRenewal은 8초 동안 0.25초마다 훅 요청을 보내 모두 성공하고 토큰이 세 번 이상 바뀌는지 확인한다(유효 시간 6초).

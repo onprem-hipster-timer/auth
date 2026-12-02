@@ -13,7 +13,6 @@ import (
 
 func TestEnvoyWithFeaturesKratosHooks(t *testing.T) {
 	startKratosPolicy(t)
-	waitForHookToken(t)
 	hooks := startHooks(t)
 	handle := uniqueHandle("hook")
 	guestID := newGuestIdentity(t, handle, "민수")
@@ -62,7 +61,6 @@ func TestEnvoyWithFeaturesKratosHooks(t *testing.T) {
 
 func TestEnvoyWithFeaturesKratosHookReplies(t *testing.T) {
 	startKratosPolicy(t)
-	waitForHookToken(t)
 	hooks := startHooks(t)
 	handle := uniqueHandle("hookreply")
 	newGuestIdentity(t, handle, "민수")
@@ -115,7 +113,6 @@ func TestEnvoyWithFeaturesKratosHookReplies(t *testing.T) {
 
 func TestEnvoyWithFeaturesKratosHookLoginRefused(t *testing.T) {
 	startKratosPolicy(t)
-	waitForHookToken(t)
 	hooks := startHooks(t)
 	handle := uniqueHandle("hooklogin")
 	id := newGuestIdentity(t, handle, "민수")
@@ -133,7 +130,6 @@ func TestEnvoyWithFeaturesKratosHookLoginRefused(t *testing.T) {
 
 func TestEnvoyWithFeaturesKratosHookUnreachable(t *testing.T) {
 	startKratosPolicy(t)
-	waitForHookToken(t)
 	handle := uniqueHandle("hookdown")
 	id := newGuestIdentity(t, handle, "민수")
 

@@ -3,14 +3,17 @@
 package integration
 
 import (
+	"bytes"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
@@ -31,8 +34,8 @@ type received struct {
 }
 
 // upstream은 기록용 Kratos·Hydra·인가 서비스다. Envoy의 상태 검사 요청(User-Agent: Envoy/HC)은 기록하지 않고, unhealthy를 켜면
-// layout.UpstreamHealthPath에 503으로 응답한다. 훅 리스너의 토큰 요청(layout.HydraTokenPath)은 기록하지 않고 token이 있으면 token이,
-// 없으면 503으로 응답한다.
+// layout.UpstreamHealthPath에 503으로 응답한다. 훅 리스너의 토큰 요청(KRATOS_HOOK_CLIENT_ID의 client_credentials 요청)은
+// 기록하지 않고 token이 있으면 token이, 없으면 503으로 응답한다.
 type upstream struct {
 	mu        sync.Mutex
 	requests  []received
@@ -95,12 +98,23 @@ func (u *upstream) unrecorded(w http.ResponseWriter, r *http.Request) bool {
 	case r.URL.Path == layout.UpstreamHealthPath && u.unhealthy.Load():
 		w.WriteHeader(http.StatusServiceUnavailable)
 	case r.UserAgent() == "Envoy/HC":
-	case r.URL.Path == layout.HydraTokenPath:
+	case hookTokenRequest(r):
 		u.serveToken(w, r)
 	default:
 		return false
 	}
 	return true
+}
+
+// hookTokenRequest는 r이 훅 리스너의 토큰 요청인지 답한다. 본문은 다시 읽을 수 있게 돌려 둔다.
+func hookTokenRequest(r *http.Request) bool {
+	if r.URL.Path != layout.HydraTokenPath || r.Method != http.MethodPost {
+		return false
+	}
+	body, _ := io.ReadAll(r.Body)
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	form, _ := url.ParseQuery(string(body))
+	return form.Get("grant_type") == "client_credentials" && form.Get("client_id") == envvar.KratosHookClientID.Value()
 }
 
 // serveToken은 훅 리스너의 토큰 요청에 token으로, token이 없으면 503으로 응답한다.
