@@ -212,6 +212,30 @@ spec:
             - {name: config, mountPath: /config, readOnly: true}
             - {name: hydra-environment, mountPath: /environment/hydra, readOnly: true}
 
+        # KRATOS_HOOK_URL을 설정했으면(config가 쓴 client.json이 비어 있지 않으면) Hydra가 준비된 뒤 같은 id의 클라이언트를 지우고
+        # config가 쓴 훅 클라이언트(client_credentials, 새 비밀 값)를 등록한 뒤 대기한다(deploy/compose.yaml의 hook-client).
+        # 클라이언트의 비밀 값은 출력하지 않는다
+        - name: hook-client
+          image: oryd/hydra:v26.2.0@sha256:ff67c7fb5f95074fa53374d41151713554960504b340cd3f95b09e65deaea2a9
+          command:
+            - sh
+            - -c
+            - |
+              trap 'exit 0' TERM INT
+              d=/hook-client e=http://127.0.0.1:4445
+              if [ -s $d/client.json ]; then
+                until wget -q -O /dev/null $e/health/ready 2>/dev/null; do sleep 1; done
+                until hydra delete oauth2-client "$(cat $d/client-id)" -e $e >/dev/null 2>&1
+                  hydra import oauth2-client $d/client.json -e $e >/dev/null; do sleep 5; done
+                echo "훅 클라이언트 $(cat $d/client-id) 준비됨"
+              fi
+              while :; do sleep 86400 & wait $!; done
+          securityContext:
+            capabilities:
+              drop: [NET_RAW]
+          volumeMounts:
+            - {name: hook-client, mountPath: /hook-client, readOnly: true}
+
       volumes:
         - {name: config, emptyDir: {}}
         # 환경 파일(DSN, 비밀 값). config와 그 서비스의 컨테이너만 연결하고 메모리에 둔다

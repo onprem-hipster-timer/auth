@@ -304,6 +304,42 @@ services:
 
   # docs:hydra:end
 
+  # docs:hook-client:start
+  # KRATOS_HOOK_URL을 설정했으면(config가 쓴 client.json이 비어 있지 않으면) Hydra가 준비된 뒤 같은 id의 클라이언트를 지우고
+  # config가 쓴 훅 클라이언트(client_credentials, 새 비밀 값)를 등록한 뒤 대기한다. 설정하지 않았으면 아무것도 하지 않고 대기한다.
+  # 클라이언트의 비밀 값은 출력하지 않는다
+  hook-client:
+    image: oryd/hydra:v26.2.0@sha256:ff67c7fb5f95074fa53374d41151713554960504b340cd3f95b09e65deaea2a9
+    cap_drop: [NET_RAW]
+    network_mode: service:envoy
+    depends_on:
+      # envoy, hydra가 재시작되거나 config가 다시 생성되면 함께 재시작해 클라이언트를 다시 등록한다
+      envoy:
+        condition: service_started
+        restart: true
+      hydra:
+        condition: service_started
+        restart: true
+      config:
+        condition: service_completed_successfully
+        restart: true
+    volumes:
+      - hook-client:/hook-client:ro
+    entrypoint:
+      - sh
+      - -c
+      - |
+        trap 'exit 0' TERM INT
+        d=/hook-client e=http://127.0.0.1:4445
+        if [ -s $$d/client.json ]; then
+          until wget -q -O /dev/null $$e/health/ready 2>/dev/null; do sleep 1; done
+          until hydra delete oauth2-client "$$(cat $$d/client-id)" -e $$e >/dev/null 2>&1
+            hydra import oauth2-client $$d/client.json -e $$e >/dev/null; do sleep 5; done
+          echo "훅 클라이언트 $$(cat $$d/client-id) 준비됨"
+        fi
+        while :; do sleep 86400 & wait $$!; done
+  # docs:hook-client:end
+
 volumes:
   # config가 생성한 Envoy 설정과 Kratos, Hydra 추가 설정
   config:
