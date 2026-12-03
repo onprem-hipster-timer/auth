@@ -99,31 +99,30 @@ sed -i "s|^HYDRA_SECRETS_SYSTEM=.*|HYDRA_SECRETS_SYSTEM=$(openssl rand -hex 32)|
 !!! warning "https 주소 필수"
     Hydra는 issuer가 `http`로 시작하면 실행되지 않습니다(`issuer URL scheme must be HTTPS unless development mode is enabled`). TLS는 Envoy 앞단의 프록시에서 처리합니다.
 
-## 3. policy 이미지 빌드
+## 3. policy 이미지
 
-!!! warning "policy 이미지 직접 빌드"
-    policy 이미지는 공개 레지스트리에 배포되어 있지 않습니다. 아래 명령으로 빌드한 뒤 이미지 이름을 지정합니다.
-
-저장소 루트에서 실행합니다.
-
-{% include-markdown "../reference/containers.md" start="<!-- docs:ko-build:start -->" end="<!-- docs:ko-build:end -->" %}
-
-빌드한 이미지는 로컬 Docker에 `ko.local/policy:latest`로 등록됩니다.
+policy 이미지는 `ghcr.io/onprem-hipster-timer/auth/policy`에 게시되어 있습니다. 태그는 main 브랜치의 커밋 해시와 `latest`입니다.
 
 === "Compose"
 
-    같은 호스트에서 실행한다면 `.env`에 `POLICY_IMAGE=ko.local/policy:latest`로 설정합니다. 다른 호스트에서 실행하려면 그 호스트가 접근할 수 있는 레지스트리에 이미지를 푸시합니다.
+    `.env`의 `POLICY_IMAGE`에 이미지 이름과 태그를 입력합니다.
+
+    ```
+    POLICY_IMAGE=ghcr.io/onprem-hipster-timer/auth/policy:<커밋 해시>
+    ```
 
 === "Kubernetes"
 
-    클러스터가 받을 수 있는 레지스트리에 이미지를 푸시하고, `$DEPLOY/kustomization.yaml`의 `images` 항목에 그 이름과 태그를 입력합니다.
+    `$DEPLOY/kustomization.yaml`의 `images` 항목에 이미지 이름과 태그를 입력합니다.
 
     ```yaml
     images:
     - name: policy
-      newName: registry.example.com/auth/policy
-      newTag: "1"
+      newName: ghcr.io/onprem-hipster-timer/auth/policy
+      newTag: "<커밋 해시>"
     ```
+
+이미지를 직접 빌드하는 명령은 [policy 이미지](../reference/containers.md#policy-이미지)에 있습니다.
 
 ## 4. 실행
 

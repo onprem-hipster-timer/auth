@@ -2,13 +2,13 @@
 
 ## policy 이미지
 
-policy 서비스 이미지는 ko로 빌드합니다. 저장소 루트에서 실행합니다.
+policy 서비스 이미지는 `ghcr.io/onprem-hipster-timer/auth/policy`에 게시되어 있습니다. `.github/workflows/image.yml`이 main 브랜치의 커밋마다 ko로 빌드해 커밋 해시와 `latest` 태그로 게시합니다.
 
-<!-- docs:ko-build:start -->
+직접 빌드하려면 저장소 루트에서 다음 명령을 실행합니다.
+
 ```bash
 go run github.com/google/ko@v0.19.1 build --local --base-import-paths ./cmd/policy
 ```
-<!-- docs:ko-build:end -->
 
 `--local` 옵션을 사용하면 이미지가 로컬 Docker에 `ko.local/policy:<digest>`와 `ko.local/policy:latest`로 등록됩니다.
 
