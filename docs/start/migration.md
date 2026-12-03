@@ -43,6 +43,8 @@ COURIER_SMTP_FROM_NAME=Example
 
 기존 Kratos가 소셜 로그인을 쓰고 있다면 그 설정의 `selfservice.methods.oidc` 항목을 `$DEPLOY/kratos/kratos.yml`에 옮기고, 클라이언트 비밀 값은 `$DEPLOY/kratos/kratos.env`에 입력합니다. 제공자의 `id`는 기존 값을 그대로 씁니다.
 
+기존 Kratos 설정에 `ciphers` 항목이 있다면 함께 옮깁니다. 옮기지 않으면 Kratos는 오류 없이 실행되지만, 제공자에게서 받아 저장한 토큰을 올바르게 읽지 못합니다.
+
 제공자의 콘솔에는 다음 주소를 리디렉션 주소로 등록합니다. `<id>`는 제공자의 `id`입니다.
 
 ```
