@@ -47,6 +47,14 @@ golangci-lint, actionlint의 버전은 `.github/workflows/ci.yml`, govulncheck�
 
 golangci-lint의 버전은 [golangci-lint 설정](checks.md#golangci-lint-설정)의 `config verify` 명령에도 있으므로 함께 변경합니다.
 
+### policy 이미지의 기본 이미지
+
+기본 이미지의 digest는 `.ko.yaml`에 있고 Dependabot이 갱신하지 않습니다. ko 버전을 갱신할 때 함께 갱신합니다. 갱신한 뒤 빌드한 이미지의 사용자가 `cmd/policy`의 `TestKubernetesFSGroup`이 확인하는 값(`65532`)과 같은지 확인합니다.
+
+```bash
+docker image inspect ko.local/policy:latest --format '{{.Config.User}}'
+```
+
 ### Kratos, Hydra API 타입
 
 `internal/ory/kratosapi`, `internal/ory/hydraapi`의 타입은 `deploy/compose.yaml`에 고정한 Kratos, Hydra 버전의 OpenAPI 명세에서 생성합니다. 각 패키지의 `api.json`은 `cmd/apispec`으로 원본 명세에서 사용하는 스키마만 남기고 스키마의 `description`, `title`을 뺀 명세이고, `*.gen.go`는 `api.json`에서 oapi-codegen으로 생성한 파일입니다. 두 파일 모두 직접 수정하지 않습니다.
