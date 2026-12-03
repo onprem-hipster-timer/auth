@@ -1,6 +1,8 @@
 package main
 
 import (
+	"io/fs"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -65,6 +67,53 @@ func TestKubernetesImages(t *testing.T) {
 				require.Contains(t, c.SecurityContext.Capabilities.Drop, "NET_RAW")
 			})
 		}
+	}
+}
+
+// policyImageUser는 policy 이미지의 사용자(uid)다. .ko.yaml의 기본 이미지가 정한다.
+const policyImageUser = 65532
+
+// fsGroups는 v 안의 모든 fsGroup 값이다.
+func fsGroups(v any) []any {
+	var out []any
+	switch v := v.(type) {
+	case map[string]any:
+		for k, e := range v {
+			if k == "fsGroup" {
+				out = append(out, e)
+				continue
+			}
+			out = append(out, fsGroups(e)...)
+		}
+	case []any:
+		for _, e := range v {
+			out = append(out, fsGroups(e)...)
+		}
+	}
+	return out
+}
+
+func TestKubernetesFSGroup(t *testing.T) {
+	found := map[string][]any{}
+	require.NoError(t, filepath.WalkDir("../../deploy/kubernetes", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		var doc any
+		file := strings.TrimPrefix(path, "../../")
+		readYAML(t, file, &doc)
+		if groups := fsGroups(doc); len(groups) > 0 {
+			found[file] = groups
+		}
+		return nil
+	}))
+	require.Contains(t, found, "deploy/kubernetes/deployment.yaml")
+	for file, groups := range found {
+		t.Run(file+"의 fsGroup은 policy 이미지의 사용자라서 config가 쓴 파일을 그룹 권한으로 읽는다", func(t *testing.T) {
+			for _, g := range groups {
+				require.EqualValues(t, policyImageUser, g)
+			}
+		})
 	}
 }
 
