@@ -19,7 +19,7 @@ import (
 // clearConfigEnv는 config가 읽는 환경 변수를 필수 값(requiredEnv) 밖에는 모두 비우고, 운영자 설정 파일 자리를 파일이 없는 경로로 바꾼다.
 func clearConfigEnv(t *testing.T) {
 	t.Helper()
-	for _, v := range slices.Concat(envvar.Config, envvar.Policy, envvar.Consent, serviceEnvVars) {
+	for _, v := range slices.Concat(envvar.Config, envvar.Policy, envvar.Consent, serviceEnvVars, envvar.Removed) {
 		t.Setenv(v.Name, requiredEnv[v.Name])
 	}
 	setOperatorFiles(t, "", "")
@@ -75,9 +75,10 @@ func TestWriteConfig(t *testing.T) {
 
 func TestWriteConfigSettings(t *testing.T) {
 	for name, env := range map[string]map[string]string{
-		"훅 설정 값이 잘못되면":                {"KRATOS_HOOK_URL": "http://app/hooks"},
-		"TRUSTED_PROXY_HOPS가 정수가 아니면": {"TRUSTED_PROXY_HOPS": "abc"},
-		"RATE_LIMIT_PER_IP가 숫자가 아니면":  {"RATE_LIMIT_PER_IP": "abc"},
+		"훅 주소만 있고 훅 토큰의 aud가 없으면":                {"KRATOS_HOOK_URL": "http://app/hooks"},
+		"지원하지 않는 KRATOS_HOOK_AUTHORIZATION이 있으면": {"KRATOS_HOOK_AUTHORIZATION": "Bearer k"},
+		"TRUSTED_PROXY_HOPS가 정수가 아니면":            {"TRUSTED_PROXY_HOPS": "abc"},
+		"RATE_LIMIT_PER_IP가 숫자가 아니면":             {"RATE_LIMIT_PER_IP": "abc"},
 	} {
 		t.Run(name+" 파일을 쓰지 않고 오류를 반환한다", func(t *testing.T) {
 			clearConfigEnv(t)

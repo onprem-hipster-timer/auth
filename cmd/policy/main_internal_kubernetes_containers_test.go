@@ -33,8 +33,8 @@ func TestKubernetesPod(t *testing.T) {
 	t.Run("init 컨테이너는 config, kratos-migrate, hydra-migrate 순서다", func(t *testing.T) {
 		require.Equal(t, []string{"config", "kratos-migrate", "hydra-migrate"}, containerNames(pod.InitContainers))
 	})
-	t.Run("Pod는 envoy, policy, consent, kratos, hydra를 함께 실행한다", func(t *testing.T) {
-		require.Equal(t, []string{"envoy", "policy", "consent", "kratos", "hydra"}, containerNames(pod.Containers))
+	t.Run("Pod는 envoy, policy, consent, kratos, hydra, hook-client를 함께 실행한다", func(t *testing.T) {
+		require.Equal(t, []string{"envoy", "policy", "consent", "kratos", "hydra", "hook-client"}, containerNames(pod.Containers))
 	})
 }
 
@@ -114,5 +114,31 @@ func TestKubernetesRevisionHistory(t *testing.T) {
 	t.Run("auth Deployment는 이전 ReplicaSet을 남기지 않는다", func(t *testing.T) {
 		require.NotNil(t, d.Spec.RevisionHistoryLimit)
 		require.Zero(t, *d.Spec.RevisionHistoryLimit)
+	})
+}
+
+func TestKubernetesHookClient(t *testing.T) {
+	var compose struct {
+		Services map[string]struct {
+			Entrypoint []string `json:"entrypoint"`
+		} `json:"services"`
+	}
+	readYAML(t, "deploy/compose.yaml", &compose)
+	pod := deploymentPod(t)
+	t.Run("hook-client 컨테이너는 deploy/compose.yaml의 hook-client 서비스와 같은 명령을 실행한다", func(t *testing.T) {
+		// Compose 파일에서는 $를 $$로 적는다
+		want := compose.Services["hook-client"].Entrypoint
+		require.Len(t, want, 3)
+		want[2] = strings.ReplaceAll(want[2], "$$", "$")
+		require.Equal(t, want, byName(pod)["hook-client"].Command)
+	})
+	t.Run("훅 클라이언트 파일의 볼륨은 config, envoy, hook-client만 연결하고 메모리에 둔다", func(t *testing.T) {
+		require.Equal(t, []string{"config", "envoy", "hook-client"}, mountedBy(t, pod, "config", "/hook-client"))
+		for _, v := range pod.Volumes {
+			if v.Name == "hook-client" {
+				require.NotNil(t, v.EmptyDir)
+				require.Equal(t, "Memory", v.EmptyDir.Medium)
+			}
+		}
 	})
 }

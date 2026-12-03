@@ -152,7 +152,7 @@ func TestKubernetesPassesEnvVars(t *testing.T) {
 	containers := byName(deploymentPod(t))
 	compose := composeServices(t)
 	for name, want := range map[string][]string{
-		"config":  varNames(envvar.Policy, envvar.Config, serviceEnvVars, envvar.Consent),
+		"config":  varNames(envvar.Policy, envvar.Config, serviceEnvVars, envvar.Consent, envvar.Removed),
 		"policy":  varNames(envvar.Policy),
 		"consent": varNames(envvar.Consent),
 	} {
@@ -171,7 +171,7 @@ func TestKubernetesPassesEnvVars(t *testing.T) {
 			require.Equal(t, secret, c.EnvFrom[0].SecretRef.Name)
 		})
 	}
-	for _, name := range []string{"envoy", "kratos-migrate", "hydra-migrate"} {
+	for _, name := range []string{"envoy", "kratos-migrate", "hydra-migrate", "hook-client"} {
 		t.Run(name+" 컨테이너는 환경 변수를 받지 않는다", func(t *testing.T) {
 			require.Empty(t, containers[name].Env)
 			require.Empty(t, containers[name].EnvFrom)

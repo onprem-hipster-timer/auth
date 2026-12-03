@@ -56,4 +56,14 @@
 
 `KRATOS_HOOK_URL`을 설정하면 Kratos가 게스트의 로그인 직후와 설정 변경 저장 전에 서버를 호출하고, 서버는 그 요청을 허용하거나 거부할 수 있습니다. 요청과 응답 형식은 [애플리케이션 훅](../features/guest.md#애플리케이션-훅)을 참고하세요.
 
+훅 요청의 `Authorization: Bearer` 토큰은 [토큰 검증](#토큰-검증)과 같은 순서로 검증합니다. 서버에는 다음 값을 설정합니다.
+
+| 값 | 내용 |
+| --- | --- |
+| issuer | `AUTH_PUBLIC_URL` 뒤에 `/`를 붙인 값 |
+| audience | `KRATOS_HOOK_AUDIENCE`. 클라이언트 등록의 `--audience`와 다른 값입니다 |
+| subject | `KRATOS_HOOK_CLIENT_ID`(기본값 `kratos-hook`) |
+
+토큰의 `sub`가 subject와 같은지도 확인합니다. 토큰이 없거나 서명, 발급자, 만료 시각이 올바르지 않으면 401, 대상이나 주체가 일치하지 않으면 403으로 응답합니다([훅 요청 확인](../features/guest.md#훅-요청-확인)).
+
 메일 발송 시점을 알아야 한다면 [메일 제출 훅](../features/mail.md#메일-제출-훅)을 사용합니다.

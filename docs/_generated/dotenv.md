@@ -47,4 +47,5 @@
 | `ADMIN_JWT_AUDIENCE` | 아니요 | 없음 | 관리 경로 토큰의 aud에 있어야 하는 값 |
 | `ADMIN_JWT_SUBJECTS` | 아니요 | 없음 | 관리 경로를 호출할 수 있는 토큰의 sub(쉼표로 구분) |
 | `KRATOS_HOOK_URL` | 아니요 | 없음 | Kratos가 게스트 로그인 직후와 설정 변경 저장 전에 호출할 애플리케이션 훅 주소의 기준. 비워 두면 호출하지 않는다 |
-| `KRATOS_HOOK_AUTHORIZATION` | 아니요 | 없음 | 훅 요청의 Authorization 헤더 값(예: Bearer <키>) |
+| `KRATOS_HOOK_AUDIENCE` | 아니요 | 없음 | 훅 요청 토큰의 aud. KRATOS_HOOK_URL을 설정하면 필요하다. 애플리케이션 API가 검증하는 audience와 다른 값을 지정한다 |
+| `KRATOS_HOOK_CLIENT_ID` | 아니요 | `kratos-hook` | 훅 요청 토큰을 발급받는 OAuth 2.0 클라이언트의 id이자 토큰의 sub |

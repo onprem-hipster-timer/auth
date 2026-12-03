@@ -54,6 +54,9 @@ func FromEnv() (Settings, error) {
 	if err != nil {
 		return Settings{}, err
 	}
+	if s.KratosHook, err = kratosHook(); err != nil {
+		return Settings{}, err
+	}
 	return s, nil
 }
 

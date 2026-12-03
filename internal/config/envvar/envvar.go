@@ -114,13 +114,20 @@ var (
 		Name: "KRATOS_HOOK_URL",
 		Effect: "Kratos가 게스트 identity의 로그인 직후와 설정 변경 저장 전에 호출할 애플리케이션 훅 주소의 기준(예: " +
 			"`http://app:8000/internal/kratos/hooks`). 뒤에 `/login`, `/settings/profile`, `/settings/password`, " +
-			"`/settings/oidc`를 붙여 POST로 호출한다. `KRATOS_HOOK_AUTHORIZATION`과 함께 설정해야 하며 " +
-			"설정하지 않으면 훅을 호출하지 않는다. http, https 주소가 아니면 실행되지 않는다",
+			"`/settings/oidc`를 붙여 POST로 호출하며, 요청의 `Authorization` 헤더는 auth가 발급한 액세스 토큰(`Bearer`)이다. " +
+			"`KRATOS_HOOK_AUDIENCE`와 함께 설정해야 하며 설정하지 않으면 훅을 호출하지 않는다. " +
+			"사용자 정보, 쿼리 문자열이 없는 http, https 주소가 아니면 실행되지 않는다",
 	}
-	KratosHookAuthorization = Var{
-		Name: "KRATOS_HOOK_AUTHORIZATION",
-		Effect: "훅 요청의 Authorization 헤더 값(예: `Bearer <키>`). Kratos는 로그에 이 헤더의 값을 남기지 않는다. " +
-			"헤더 값으로 사용할 수 없는 값이면 실행되지 않는다",
+	KratosHookAudience = Var{
+		Name: "KRATOS_HOOK_AUDIENCE",
+		Effect: "훅 요청 토큰의 aud. 애플리케이션 API가 검증하는 audience와 다른 값을 지정한다. `KRATOS_HOOK_URL`을 설정하고 " +
+			"이 값을 비워 두거나, 공백이 있는 값이면 실행되지 않는다",
+	}
+	KratosHookClientID = Var{
+		Name:    "KRATOS_HOOK_CLIENT_ID",
+		Default: "kratos-hook",
+		Effect: "훅 요청 토큰을 발급받는 Hydra OAuth 2.0 클라이언트의 id이자 토큰의 sub. 영문자, 숫자, `.`, `_`, `-`가 아닌 " +
+			"문자가 있으면 실행되지 않는다",
 	}
 	TrustedProxyHops = Var{
 		Name:    "TRUSTED_PROXY_HOPS",
@@ -177,7 +184,8 @@ var Config = []Var{
 	AdminJWTAudience,
 	AdminJWTSubjects,
 	KratosHookURL,
-	KratosHookAuthorization,
+	KratosHookAudience,
+	KratosHookClientID,
 	GuestSchemaID,
 }
 

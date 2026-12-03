@@ -20,14 +20,69 @@
 
 ## 애플리케이션 훅
 
-`KRATOS_HOOK_URL`을 설정하면 Kratos가 게스트 계정의 로그인 직후와 설정 변경 저장 전에 애플리케이션을 호출합니다. 애플리케이션이 거부하면 Kratos는 해당 요청을 거부합니다. 회원 계정에는 호출하지 않습니다.
+`KRATOS_HOOK_URL`과 `KRATOS_HOOK_AUDIENCE`를 설정하면 Kratos가 게스트 계정의 로그인 직후와 설정 변경 저장 전에 애플리케이션을 호출합니다. 애플리케이션이 거부하면 Kratos는 해당 요청을 거부합니다. 회원 계정에는 호출하지 않습니다.
 
 | 시점 | 호출 주소 | 요청 본문 |
 | --- | --- | --- |
 | 게스트 로그인 직후 | `<KRATOS_HOOK_URL>/login` | `identity_id`, `schema_id` |
 | 게스트 설정 변경 저장 전 | `<KRATOS_HOOK_URL>/settings/profile`, `/settings/password`, `/settings/oidc` | `identity_id`, `schema_id`, `traits` |
 
-훅 요청에는 `KRATOS_HOOK_AUTHORIZATION`의 값이 `Authorization` 헤더로 포함됩니다. 애플리케이션은 이 값으로 요청을 확인해야 합니다.
+훅 요청은 Envoy의 훅 리스너(`127.0.0.1:8082`)를 거쳐 애플리케이션에 전달됩니다. 훅 리스너는 같은 네트워크 네임스페이스 안에서만 연결할 수 있습니다.
+
+훅 리스너는 위 표의 경로로 온 POST 요청만 `KRATOS_HOOK_URL`의 호스트로 전달합니다. 그 밖의 요청에는 본문 없이 404로 응답합니다.
+
+훅 리스너는 받은 `Authorization` 헤더를 지우고 auth가 발급한 액세스 토큰을 `Authorization: Bearer <토큰>`으로 넣습니다. `Host` 헤더는 `KRATOS_HOOK_URL`의 호스트로 바뀝니다.
+
+### 훅 요청 확인
+
+애플리케이션은 훅 요청의 토큰을 JWT로 검증합니다. 서명은 JWKS의 키로 확인하고, 다음 값이 일치해야 합니다.
+
+| 값 | 설정 |
+| --- | --- |
+| 발급자(`iss`) | `AUTH_PUBLIC_URL` 뒤에 `/`를 붙인 값 |
+| JWKS 주소 | `AUTH_PUBLIC_URL` 뒤에 `/.well-known/jwks.json`을 붙인 값. issuer의 OpenID Connect discovery 문서의 `jwks_uri`와 같습니다 |
+| 대상(`aud`) | `KRATOS_HOOK_AUDIENCE` |
+| 주체(`sub`) | `KRATOS_HOOK_CLIENT_ID`(기본값 `kratos-hook`) |
+
+애플리케이션은 토큰이 없거나 서명, 발급자, 만료 시각이 올바르지 않으면 401, 대상이나 주체가 일치하지 않으면 403으로 응답합니다. 이 응답에는 아래 거부 형식의 본문이 없으므로 클라이언트는 [응답 형식 오류](#훅-응답-형식-오류)와 같은 응답을 받습니다.
+
+`KRATOS_HOOK_AUDIENCE`에는 애플리케이션 API가 검증하는 audience와 다른 값을 지정합니다. 두 값이 다르면 훅 요청 토큰은 애플리케이션 API의 audience 검증을 통과하지 않고, 사용자의 액세스 토큰은 훅 요청 확인을 통과하지 않습니다.
+
+토큰의 헤더는 `alg`가 `RS256`이고 `kid`가 JWKS의 키 하나를 가리킵니다. 내용은 다음과 같습니다(`AUTH_PUBLIC_URL=https://auth.example.com`, `KRATOS_HOOK_AUDIENCE=app-kratos-hook`).
+
+```json
+{
+  "iss": "https://auth.example.com/",
+  "aud": ["app-kratos-hook"],
+  "sub": "kratos-hook",
+  "client_id": "kratos-hook",
+  "scp": [],
+  "iat": 1796234872,
+  "nbf": 1796234872,
+  "exp": 1796235472,
+  "jti": "786047de-139d-4a67-bc59-094972dbf2a8"
+}
+```
+
+토큰의 유효 시간은 `ACCESS_TOKEN_TTL`(기본값 10분)입니다.
+
+### 훅 요청 토큰
+
+Envoy는 Hydra의 OAuth 2.0 클라이언트(`KRATOS_HOOK_CLIENT_ID`)로 client credentials grant를 요청해 토큰을 받습니다. 이 클라이언트는 `client_credentials`만 사용할 수 있고, `KRATOS_HOOK_AUDIENCE`만 대상으로 요청할 수 있습니다.
+
+`hook-client` 컨테이너가 Hydra가 준비된 뒤 이 클라이언트를 Hydra에 등록합니다. 같은 id의 클라이언트가 있으면 지우고 다시 등록합니다.
+
+클라이언트의 비밀 값은 `config`가 만들어 `hook-client` 볼륨에 두고, 볼륨에 이미 있으면 그 값을 그대로 씁니다. Envoy와 `hook-client` 컨테이너만 이 볼륨을 읽으며, 애플리케이션에는 비밀 값을 설정하지 않습니다.
+
+{% include-markdown "../_generated/hook-token.md" %}
+
+auth가 시작된 직후 Envoy가 첫 토큰을 받기 전의 게스트 요청과, Hydra에 연결할 수 없어 받아 둔 토큰이 만료된 뒤의 게스트 요청은 애플리케이션을 호출하지 않고 실패합니다. Hydra가 다시 응답하면 Envoy는 다시 시작하지 않아도 1초 남짓 안에 토큰을 받습니다.
+
+Hydra가 토큰이 없는 200으로 응답하면 Envoy는 토큰을 다시 요청하지 않습니다. 이때는 Envoy를 다시 시작해야 합니다.
+
+Envoy는 토큰을 받는 확장(`envoy.http.injected_credentials.oauth2`)을 alpha로 분류합니다. Envoy 버전을 올리면 이 확장의 설정 형식이 바뀔 수 있습니다.
+
+### 응답
 
 애플리케이션은 다음과 같이 응답해야 합니다.
 
@@ -42,8 +97,16 @@
 
 거부하면 Kratos는 로그인이나 설정 변경을 처리하지 않고, 클라이언트에 상태 400과 함께 위 메시지가 담긴 플로우를 반환합니다.
 
-!!! warning "훅 응답 형식 오류"
-    상태 200에 본문이 비어 있거나 JSON이 아닌 경우, 거부 응답에 위 형식의 본문이 없는 경우, 애플리케이션이 5xx로 응답하는 경우에는 로그인이나 설정 변경이 처리되지 않고 클라이언트가 상태 400과 오류 본문(`error.code`가 500)을 받습니다. 5xx의 경우 Kratos는 세 번까지 다시 호출하며, 오류 본문에 훅 주소가 포함됩니다.
+### 훅 응답 형식 오류
+
+다음 경우에는 로그인이나 설정 변경이 처리되지 않습니다.
+
+| 상황 | 클라이언트가 받는 응답 |
+| --- | --- |
+| 본문이 비어 있거나 JSON이 아닌 200, 위 형식의 본문이 없는 4xx | 400과 오류 본문(`error.code` 500) |
+| 5xx 응답, 또는 애플리케이션에 연결할 수 없음 | Kratos가 같은 요청을 모두 세 번 보낸 뒤 400과 오류 본문(`error.code` 500). 오류 본문에 훅 리스너의 주소가 들어 있습니다 |
+| 10초 안에 응답하지 않음 | Envoy가 Kratos에 504로 응답하고 Kratos가 다시 호출합니다. 클라이언트는 요청 15초 뒤 Envoy의 504를 받습니다 |
+| Envoy에 넣을 토큰이 없음 | 애플리케이션을 호출하지 않고 400과 오류 본문(`error.code` 500) |
 
 ## Turnstile
 

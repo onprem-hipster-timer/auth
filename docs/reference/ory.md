@@ -119,9 +119,9 @@ policy 서비스는 요청 본문의 정해진 필드에서 식별자를 읽습�
 
 ### config의 추가 설정
 
-`config`는 `kratos.yml` 뒤에 읽는 추가 설정(`/config/kratos.json`)을 만듭니다. [고정된 설정](#고정된-설정)이 여기에 들어 있으며, `KRATOS_HOOK_URL`을 설정하면 애플리케이션 훅도 훅 목록에 들어갑니다. Jsonnet은 base64로 들어가며, 아래 상자에서 원문을 확인할 수 있습니다.
+`config`는 `kratos.yml` 뒤에 읽는 추가 설정(`/config/kratos.json`)을 만듭니다. [고정된 설정](#고정된-설정)이 여기에 들어 있으며, `KRATOS_HOOK_URL`을 설정하면 Envoy 훅 리스너로 보내는 애플리케이션 훅도 훅 목록에 들어갑니다. Jsonnet은 base64로 들어가며, 아래 상자에서 원문을 확인할 수 있습니다.
 
-아래는 훅을 설정했을 때의 예시입니다(`KRATOS_HOOK_URL=https://app.example.com/kratos-hooks`, `KRATOS_GUEST_SCHEMA_ID=guest`).
+아래는 `KRATOS_HOOK_URL`을 설정했을 때의 예시입니다(`KRATOS_GUEST_SCHEMA_ID=guest`). 훅 주소는 `KRATOS_HOOK_URL`과 관계없이 훅 리스너의 주소입니다.
 
 {% include-markdown "../_generated/kratos-extra.md" %}
 

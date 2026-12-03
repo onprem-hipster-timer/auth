@@ -2,6 +2,7 @@ package envoyconfig_test
 
 import (
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -15,7 +16,7 @@ import (
 // setEnv는 Envoy 설정 환경 변수를 모두 비우고 values로 설정한다.
 func setEnv(t *testing.T, values map[string]string) {
 	t.Helper()
-	for _, v := range envvar.Config {
+	for _, v := range slices.Concat(envvar.Config, envvar.Removed) {
 		t.Setenv(v.Name, values[v.Name])
 	}
 }

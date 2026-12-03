@@ -6,40 +6,21 @@ package kratosconfig
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
-	"net/url"
 	"strings"
-
-	"golang.org/x/net/http/httpguts"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 )
 
-// FromEnv는 훅 환경 변수(envvar.Config)를 읽는다. 훅 주소와 Authorization 값이 둘 다 비어 있으면 SchemaID만 있는 Hooks다.
-// 값을 사용할 수 없으면 이유를 한 줄로 적은 오류를 반환한다. 오류에는 헤더 값을 넣지 않는다.
+// FromEnv는 훅 환경 변수(envvar.Config)를 읽는다. KRATOS_HOOK_URL이 비어 있지 않으면 훅을 둔다. 주소와 토큰 설정의 검사는
+// envoyconfig.FromEnv가 한다.
 func FromEnv() (Hooks, error) {
 	h := Hooks{
-		URL:           strings.TrimSpace(envvar.KratosHookURL.Value()),
-		Authorization: envvar.KratosHookAuthorization.Value(),
-		SchemaID:      envvar.GuestSchemaID.Value(),
+		Enabled:  strings.TrimSpace(envvar.KratosHookURL.Value()) != "",
+		SchemaID: envvar.GuestSchemaID.Value(),
 	}
 	if h.SchemaID == DefaultSchemaID {
 		return Hooks{}, fmt.Errorf("%s가 회원 identity schema id(%s)와 같음", envvar.GuestSchemaID.Name, DefaultSchemaID)
-	}
-	switch {
-	case h.URL == "" && h.Authorization == "":
-		return Hooks{SchemaID: h.SchemaID}, nil
-	case h.URL == "" || h.Authorization == "":
-		return Hooks{}, fmt.Errorf("%s와 %s는 함께 설정해야 함", envvar.KratosHookURL.Name, envvar.KratosHookAuthorization.Name)
-	}
-	u, err := url.Parse(h.URL)
-	if err != nil || u.Scheme != "http" && u.Scheme != "https" || u.Host == "" || u.RawQuery != "" || u.Fragment != "" {
-		return Hooks{}, errors.New(envvar.KratosHookURL.Name + "가 http, https 주소가 아님")
-	}
-	h.URL = strings.TrimSuffix(h.URL, "/")
-	if !httpguts.ValidHeaderFieldValue(h.Authorization) || strings.TrimSpace(h.Authorization) != h.Authorization {
-		return Hooks{}, errors.New(envvar.KratosHookAuthorization.Name + "를 헤더 값으로 사용할 수 없음")
 	}
 	return h, nil
 }

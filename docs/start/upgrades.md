@@ -6,7 +6,7 @@ Envoy, Kratos, Hydra의 버전은 `deploy/compose.yaml`과 `deploy/kubernetes/`�
 diff -r deploy "$DEPLOY"
 ```
 
-변경된 부분이 없으면 배포 디렉터리에만 있는 파일(`.env`, 만들어 둔 경우 `kratos/kratos.env`와 `hydra/hydra.env`)만 출력됩니다. `env.example`에 변수가 추가되었다면 `.env`에도 추가하세요. Kubernetes에서는 `kustomization.yaml`에서 직접 고친 `images`와 `components`도 출력되며, 이 부분은 그대로 둡니다. [예시 웹 서버](screens.md#예시-웹-서버)를 쓰고 있다면 `examples/screens/serve`와 `$DEPLOY/screens`도 같은 방법으로 비교합니다.
+변경된 부분이 없으면 배포 디렉터리에만 있는 파일(`.env`, 만들어 둔 경우 `kratos/kratos.env`와 `hydra/hydra.env`)만 출력됩니다. `env.example`에 변수가 추가되었다면 `.env`에도 추가하세요. `.env`에 지원하지 않는 변수가 남아 있으면 `config`가 그 이름을 출력하고 종료합니다([지원하지 않는 변수](../reference/env.md#지원하지-않는-변수)). Kubernetes에서는 `kustomization.yaml`에서 직접 고친 `images`와 `components`도 출력되며, 이 부분은 그대로 둡니다. [예시 웹 서버](screens.md#예시-웹-서버)를 쓰고 있다면 `examples/screens/serve`와 `$DEPLOY/screens`도 같은 방법으로 비교합니다.
 
 반영한 뒤 다시 실행합니다.
 

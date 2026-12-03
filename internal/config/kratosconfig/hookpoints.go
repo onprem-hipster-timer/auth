@@ -5,7 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"net"
 	"slices"
+	"strconv"
+
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 // FlowWide는 method와 상관없이 플로우 뒤에 실행하는 훅 목록(after.hooks)을 가리키는 HookPoint.Method다.
@@ -160,8 +164,23 @@ const (
 	urlKey  = "url"
 )
 
-// hookLists는 HookPoints 가운데 관리하는 시점마다 h로 만든 훅 목록이다. 키는 HookPoint.Key다. h.URL이 있으면 WebHook이 있는
-// 시점의 목록 맨 앞에 web hook을 둔다.
+// HookListenerURL은 Kratos가 web hook을 보내는 Envoy 훅 리스너의 주소다.
+var HookListenerURL = "http://" +
+	net.JoinHostPort(layout.KratosHookListenHost, strconv.Itoa(layout.KratosHookListenPort))
+
+// WebHookPaths는 HookPoints의 WebHook 경로다. 같은 경로는 한 번만 적는다.
+func WebHookPaths() []string {
+	var paths []string
+	for _, p := range HookPoints {
+		if p.WebHook != nil && !slices.Contains(paths, p.WebHook.Path) {
+			paths = append(paths, p.WebHook.Path)
+		}
+	}
+	return paths
+}
+
+// hookLists는 HookPoints 가운데 관리하는 시점마다 h로 만든 훅 목록이다. 키는 HookPoint.Key다. h.Enabled가 true이면 WebHook이
+// 있는 시점의 목록 맨 앞에 web hook을 둔다.
 func hookLists(h Hooks) (map[string][]map[string]any, error) {
 	schema, err := json.Marshal(h.SchemaID)
 	if err != nil {
@@ -173,8 +192,8 @@ func hookLists(h Hooks) (map[string][]map[string]any, error) {
 			continue
 		}
 		list := []map[string]any{}
-		if p.WebHook != nil && h.URL != "" {
-			list = append(list, webHook(h, p.WebHook.Path, fmt.Sprintf(p.WebHook.Body, schema)))
+		if p.WebHook != nil && h.Enabled {
+			list = append(list, webHook(p.WebHook.Path, fmt.Sprintf(p.WebHook.Body, schema)))
 		}
 		for _, name := range p.Hooks {
 			list = append(list, map[string]any{hookKey: name})
@@ -184,16 +203,13 @@ func hookLists(h Hooks) (map[string][]map[string]any, error) {
 	return lists, nil
 }
 
-// webHook은 body(Jsonnet)를 h.URL+path로 POST하는 web hook이다.
-func webHook(h Hooks, path, body string) map[string]any {
+// webHook은 body(Jsonnet)를 HookListenerURL+path로 POST하는 web hook이다. Authorization 헤더는 Envoy 훅 리스너가 넣는다.
+func webHook(path, body string) map[string]any {
 	return map[string]any{hookKey: "web_hook", "config": map[string]any{
-		urlKey:   h.URL + path,
+		urlKey:   HookListenerURL + path,
 		"method": "POST",
 		"body":   "base64://" + base64.StdEncoding.EncodeToString([]byte(body)),
 		// 애플리케이션의 거부 응답(messages)을 플로우의 오류로 반환한다
 		"response": map[string]any{"parse": true},
-		"auth": map[string]any{"type": "api_key", "config": map[string]any{
-			"name": "Authorization", "value": h.Authorization, "in": "header",
-		}},
 	}}
 }

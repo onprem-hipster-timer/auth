@@ -33,20 +33,12 @@
                 "hooks": [
                   {
                     "config": {
-                      "auth": {
-                        "config": {
-                          "in": "header",
-                          "name": "Authorization",
-                          "value": "(KRATOS_HOOK_AUTHORIZATION)"
-                        },
-                        "type": "api_key"
-                      },
                       "body": "base64://<Jsonnet 1>",
                       "method": "POST",
                       "response": {
                         "parse": true
                       },
-                      "url": "https://app.example.com/kratos-hooks/login"
+                      "url": "http://127.0.0.1:8082/login"
                     },
                     "hook": "web_hook"
                   },
@@ -93,20 +85,12 @@
                 "hooks": [
                   {
                     "config": {
-                      "auth": {
-                        "config": {
-                          "in": "header",
-                          "name": "Authorization",
-                          "value": "(KRATOS_HOOK_AUTHORIZATION)"
-                        },
-                        "type": "api_key"
-                      },
                       "body": "base64://<Jsonnet 2>",
                       "method": "POST",
                       "response": {
                         "parse": true
                       },
-                      "url": "https://app.example.com/kratos-hooks/settings/oidc"
+                      "url": "http://127.0.0.1:8082/settings/oidc"
                     },
                     "hook": "web_hook"
                   }
@@ -116,20 +100,12 @@
                 "hooks": [
                   {
                     "config": {
-                      "auth": {
-                        "config": {
-                          "in": "header",
-                          "name": "Authorization",
-                          "value": "(KRATOS_HOOK_AUTHORIZATION)"
-                        },
-                        "type": "api_key"
-                      },
                       "body": "base64://<Jsonnet 2>",
                       "method": "POST",
                       "response": {
                         "parse": true
                       },
-                      "url": "https://app.example.com/kratos-hooks/settings/password"
+                      "url": "http://127.0.0.1:8082/settings/password"
                     },
                     "hook": "web_hook"
                   },
@@ -142,20 +118,12 @@
                 "hooks": [
                   {
                     "config": {
-                      "auth": {
-                        "config": {
-                          "in": "header",
-                          "name": "Authorization",
-                          "value": "(KRATOS_HOOK_AUTHORIZATION)"
-                        },
-                        "type": "api_key"
-                      },
                       "body": "base64://<Jsonnet 2>",
                       "method": "POST",
                       "response": {
                         "parse": true
                       },
-                      "url": "https://app.example.com/kratos-hooks/settings/profile"
+                      "url": "http://127.0.0.1:8082/settings/profile"
                     },
                     "hook": "web_hook"
                   }

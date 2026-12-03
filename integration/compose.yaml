@@ -44,7 +44,9 @@ services:
       - gocache:/root/.cache/go-build
       - gomod:/go/pkg/mod
       - variants:/variants
-    command: ["go", "test", "-count=1", "-run", "^TestVariants$$", "./internal/config/envoyconfig/", "-args", "-variants", "/variants"]
+      # 훅 리스너를 둔 조합이 읽는 훅 클라이언트 비밀 값 파일(deploy/compose.yaml의 hook-client 볼륨)
+      - hook-client:/hook-client
+    command: ["go", "test", "-count=1", "-run", "^TestVariants$$", "./internal/config/envoyconfig/", "-args", "-variants", "/variants", "-hook-secret", "/hook-client/client-secret.json"]
 
   test:
     <<: *test

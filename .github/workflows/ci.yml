@@ -153,6 +153,9 @@ jobs:
       - name: 통합 테스트(선택 기능, 출처 확인 헤더 값을 바꾼 뒤)
         run: ORIGIN_HEADER_VALUE=integration-origin-value-2 docker compose -p auth-skel -f integration/compose.features.yaml run --rm test-features-ory-reconfigured
 
+      - name: 통합 테스트(선택 기능, 액세스 토큰 유효 시간을 6초로 바꾼 뒤)
+        run: ACCESS_TOKEN_TTL=6s docker compose -p auth-skel -f integration/compose.features.yaml run --rm test-features-ory-hook-token
+
       - name: down
         if: always()
         run: docker compose -p auth-skel -f integration/compose.features.yaml down --volumes

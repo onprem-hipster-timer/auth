@@ -2,10 +2,8 @@
 package adminlistener
 
 import (
-	"net"
 	"net/http"
 	"net/url"
-	"strconv"
 	"time"
 
 	clusterv3 "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
@@ -15,7 +13,6 @@ import (
 	jwtv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/jwt_authn/v3"
 	rbacv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/rbac/v3"
 	hcmv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
-	tlsv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/transport_sockets/tls/v3"
 	matcherv3 "github.com/envoyproxy/go-control-plane/envoy/type/matcher/v3"
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/durationpb"
@@ -31,8 +28,6 @@ import (
 
 // 이름.
 const (
-	schemeHTTP  = "http"
-	schemeHTTPS = "https"
 	// Name은 관리 리스너와 그 HTTP 통계, 경로 설정의 이름이다.
 	Name          = "admin"
 	jwksName      = "admin_jwks"
@@ -40,8 +35,6 @@ const (
 	subjectFilter = "admin_subject"
 	// jwtPayload는 jwt_authn이 확인한 토큰의 내용을 담는 동적 메타데이터 키다.
 	jwtPayload = "jwt_payload"
-	// systemCAFile은 Envoy 이미지의 CA 인증서 묶음이다. https JWKS 주소의 인증서를 이것으로 확인한다.
-	systemCAFile = "/etc/ssl/certs/ca-certificates.crt"
 )
 
 // JWKS 요청의 제한 시간, 키를 다시 받는 간격, 받지 못했을 때 다시 시도하는 간격.
@@ -118,37 +111,12 @@ func TokenFilters(issuer, jwksURI, audience string) []*hcmv3.HttpFilter {
 	}
 }
 
-// JWKSCluster는 JWKS 주소의 호스트로 가는 클러스터다. https이면 TLS로 연결하고 systemCAFile로 인증서를 확인한다.
+// JWKSCluster는 JWKS 주소의 호스트로 가는 클러스터다. https이면 TLS로 연결하고 Envoy 이미지의 CA 인증서로 확인한다.
 // uri는 envoyconfig.FromEnv가 확인한 http, https 주소다.
 func JWKSCluster(uri string) *clusterv3.Cluster {
 	u, _ := url.Parse(uri)
-	port := u.Port()
-	if port == "" {
-		port = map[string]string{schemeHTTP: "80", schemeHTTPS: "443"}[u.Scheme]
-	}
-	n, _ := strconv.ParseUint(port, 10, 16)
-	c := cluster.Static(jwksName, u.Hostname(), uint32(n))
+	c := cluster.URL(jwksName, u)
 	c.ConnectTimeout = durationpb.New(jwksTimeout)
-	if net.ParseIP(u.Hostname()) == nil {
-		c.ClusterDiscoveryType = &clusterv3.Cluster_Type{Type: clusterv3.Cluster_LOGICAL_DNS}
-	}
-	if u.Scheme == schemeHTTPS {
-		c.TransportSocket = &corev3.TransportSocket{
-			Name: "envoy.transport_sockets.tls",
-			ConfigType: &corev3.TransportSocket_TypedConfig{TypedConfig: typedconfig.Any(&tlsv3.UpstreamTlsContext{
-				Sni: u.Hostname(),
-				CommonTlsContext: &tlsv3.CommonTlsContext{ValidationContextType: &tlsv3.CommonTlsContext_ValidationContext{
-					ValidationContext: &tlsv3.CertificateValidationContext{
-						TrustedCa: &corev3.DataSource{Specifier: &corev3.DataSource_Filename{Filename: systemCAFile}},
-						MatchTypedSubjectAltNames: []*tlsv3.SubjectAltNameMatcher{{
-							SanType: tlsv3.SubjectAltNameMatcher_DNS,
-							Matcher: &matcherv3.StringMatcher{MatchPattern: &matcherv3.StringMatcher_Exact{Exact: u.Hostname()}},
-						}},
-					},
-				}},
-			}),
-			}}
-	}
 	return c
 }
 
