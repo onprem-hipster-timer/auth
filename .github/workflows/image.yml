@@ -58,4 +58,4 @@ jobs:
         run: |
           export KO_DOCKER_REPO="ghcr.io/${GITHUB_REPOSITORY,,}"
           ref=$(go run github.com/google/ko@v0.19.1 build --base-import-paths --platform=linux/amd64,linux/arm64 --tags "$GITHUB_SHA,latest" --image-label "org.opencontainers.image.source=$SOURCE_URL" ./cmd/policy)
-          printf '```\n%s\n```\n' "$ref" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$ref" >> "$GITHUB_STEP_SUMMARY"
