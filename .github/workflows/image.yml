@@ -1,0 +1,61 @@
+name: Image
+
+# policy 이미지를 ko로 빌드해 이 저장소의 GitHub 컨테이너 레지스트리(ghcr.io/<소유자>/<저장소>/policy)에 올린다.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 올리는 순서가 커밋 순서와 같도록 한 번에 하나씩 실행하고, 실행 중인 게시는 취소하지 않는다
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  policy:
+    # latest는 main에서만 올린다
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # go run으로 빌드하는 도구가 작업마다 달라 모듈과 빌드 캐시를 작업별 키로 둔다
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ steps.go.outputs.GOMODCACHE }}
+            ${{ steps.go.outputs.GOCACHE }}
+          key: go-${{ runner.os }}-${{ github.job }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum', '.github/workflows/image.yml') }}
+          restore-keys: go-${{ runner.os }}-${{ github.job }}-${{ steps.go.outputs.go-version }}-
+
+      # 워크플로 토큰은 표준 입력으로만 넘긴다
+      - name: ko login
+        env:
+          USERNAME: ${{ github.actor }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$TOKEN" | go run github.com/google/ko@v0.19.1 login ghcr.io --username "$USERNAME" --password-stdin
+
+      # 레지스트리 이름은 소문자만 받으므로 저장소 이름을 소문자로 바꾼다. 출력한 digest 주소를 작업 요약에 남긴다
+      - name: ko build
+        env:
+          SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          export KO_DOCKER_REPO="ghcr.io/${GITHUB_REPOSITORY,,}"
+          ref=$(go run github.com/google/ko@v0.19.1 build --base-import-paths --platform=linux/amd64,linux/arm64 --tags "$GITHUB_SHA,latest" --image-label "org.opencontainers.image.source=$SOURCE_URL" ./cmd/policy)
+          printf '```\n%s\n```\n' "$ref" >> "$GITHUB_STEP_SUMMARY"
