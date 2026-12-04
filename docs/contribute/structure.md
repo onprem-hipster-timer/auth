@@ -1,6 +1,6 @@
 # 저장소 구조
 
-<!-- structure-reviewed: 69034a709eaa -->
+<!-- structure-reviewed: a9e30c50df39 -->
 
 ## 한눈에 보기
 
@@ -15,7 +15,9 @@ flowchart TD
         extproc["extproc<br/>Envoy와 주고받는 gRPC"]
         policy["policy<br/>검사 규칙"]
         submission["submission<br/>제출 본문 읽기"]
+        inspect["inspect<br/>경로, 식별자, 세션 값"]
         extproc --> policy --> submission
+        policy --> inspect
     end
 
     subgraph approve["인가"]
@@ -44,7 +46,7 @@ flowchart TD
     classDef common fill:#eceff1,stroke:#78909c,color:#263238
     class cmd entry
     class extproc,policy,consent service
-    class submission,admin inner
+    class submission,inspect,admin inner
     class apierror,ory,adapter,config common
     style check fill:#f4fbfa,stroke:#b2dfdb,color:#004d40
     style approve fill:#f4fbfa,stroke:#b2dfdb,color:#004d40
@@ -93,7 +95,7 @@ flowchart TD
 
     ??? note "policy | 요청 검사 규칙"
 
-        Kratos로 가는 요청을 넘길지, 거절할지, 본문을 바꿔 넘길지 정합니다. Envoy와 외부 호출을 알지 못하며, 필요한 것은 인터페이스로 받습니다. 검사 단계의 순서는 `check.go`의 `CheckSteps`에, 단계별 규칙은 `steps_*.go`에 있습니다. 안쪽의 `submission`은 제출 본문을 `method`의 정의대로 읽고 다시 만듭니다.
+        Kratos로 가는 요청을 넘길지, 거절할지, 본문을 바꿔 넘길지 정합니다. Envoy와 외부 호출을 알지 못하며, 필요한 것은 인터페이스로 받습니다. 검사 단계의 순서는 `check.go`의 `CheckSteps`에, 단계별 규칙은 `steps_*.go`에 있습니다. 안쪽의 `submission`은 제출 본문을 `method`의 정의대로 읽고 다시 만들고, `inspect`는 규칙이 보는 경로와 쿼리 문자열, 제출의 식별자, whoami 세션의 값을 읽습니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/policy:start -->" end="<!-- packages:internal/policy:end -->" %}
 

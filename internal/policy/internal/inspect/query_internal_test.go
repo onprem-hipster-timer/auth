@@ -1,4 +1,4 @@
-package policy
+package inspect
 
 import (
 	"testing"
@@ -41,7 +41,7 @@ func TestQueryRefused(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			require.Equal(t, c.refused, queryRefused(c.method, c.path), "queryRefused(%q, %q)", c.method, c.path)
+			require.Equal(t, c.refused, QueryRefused(c.method, c.path), "QueryRefused(%q, %q)", c.method, c.path)
 		})
 	}
 }

@@ -9,9 +9,9 @@ package policy
 
 import (
 	"net/http"
-	"strings"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
+	"github.com/onprem-hipster-timer/auth/internal/policy/internal/inspect"
 	"github.com/onprem-hipster-timer/auth/internal/policy/internal/submission"
 )
 
@@ -43,16 +43,11 @@ func newRequest(req *Request, body []byte) *request {
 		method:         req.Method,
 		path:           req.Path,
 		contentType:    req.ContentType,
-		submitPath:     submitPath(pathOnly(req.Path)),
+		submitPath:     inspect.SubmitPath(inspect.PathOnly(req.Path)),
 		sessionToken:   req.SessionToken,
 		cookie:         req.Cookie,
 		turnstileToken: req.TurnstileToken,
 	}
-}
-
-// pathOnly는 경로에서 쿼리 문자열을 뗀 것이다.
-func pathOnly(path string) string {
-	return strings.SplitN(path, "?", 2)[0]
 }
 
 // settingsSubmit은 GET 밖의 설정 제출인지 답한다.
@@ -62,5 +57,5 @@ func (r *request) settingsSubmit() bool {
 
 // readsBody는 본문을 다 받은 뒤에 검사할 요청인지 답한다.
 func (r *request) readsBody() bool {
-	return r.method != http.MethodGet && inspectedSubmitPaths[r.submitPath]
+	return r.method != http.MethodGet && inspect.Inspected(r.submitPath)
 }

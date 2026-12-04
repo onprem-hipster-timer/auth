@@ -87,6 +87,7 @@
 | 패키지 |
 | --- |
 | `internal/policy` |
+| `internal/policy/internal/inspect` |
 | `internal/policy/internal/submission` |
 
 <!-- packages:internal/policy:end -->

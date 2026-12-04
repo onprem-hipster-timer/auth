@@ -91,10 +91,11 @@ linters:
               desc: 메일 제출 훅은 internal/extproc가 부른다
             - pkg: github.com/onprem-hipster-timer/auth/internal/adapter/outbound
               desc: 외부 호출은 규칙이 둔 인터페이스를 채우는 패키지가 한다
-        # 제출 본문은 Kratos 제출 본문 타입과 경로만 안다. 응답과 기록은 internal/policy가 정한다.
+        # 제출 본문 읽기와 검사 값은 Kratos 제출 본문 타입과 경로, 세션만 안다. 응답과 기록은 internal/policy가 정한다.
         submission:
           files:
             - "**/internal/policy/internal/submission/*.go"
+            - "**/internal/policy/internal/inspect/*.go"
             - "!$test"
           deny:
             - pkg: github.com/envoyproxy/go-control-plane
