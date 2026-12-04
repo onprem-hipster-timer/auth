@@ -9,6 +9,7 @@
 | `KRATOS_GUEST_SCHEMA_ID` | policy 서비스 | `guest` | 게스트 계정의 Kratos identity schema id |
 | `TURNSTILE_SECRET_KEY` | policy 서비스 | 없음 | Turnstile siteverify에 전송하는 비밀 키. 게스트 기능을 활성화한 상태에서 설정하지 않으면 실행되지 않는다 |
 | `TURNSTILE_VERIFY_URL` | policy 서비스 | `https://challenges.cloudflare.com/turnstile/v0/siteverify` | Turnstile 토큰을 검증하는 siteverify 주소. 게스트 기능을 활성화했을 때만 사용한다. 시작 시 검증하지 않는다. 연결할 수 없는 주소이면 게스트 요청마다 `guest_verification_unavailable`로 응답하고 `Turnstile 확인 실패` 로그를 남긴다 |
+| `AUTH_PUBLIC_URL` | policy 서비스 | 없음 | 클라이언트가 접속하는 외부 주소. policy 서비스는 이 값 뒤에 `/`를 붙인 Hydra의 issuer를 Hydra가 클라이언트에 보내는 인가 응답에 `iss`로 더한다. 설정하지 않으면 실행되지 않는다 |
 | `TRUSTED_PROXY_HOPS` | config(Envoy 설정 생성) | `0` | Envoy 앞에서 `X-Forwarded-For`에 연결한 상대의 주소를 덧붙이는 프록시의 수. Envoy가 `X-Forwarded-For`를 오른쪽부터 세어 1이면 맨 오른쪽 항목, 2이면 그 왼쪽 항목을 클라이언트 주소로 사용한다(요청 제한, 접근 로그). 예: 1이면 `1.1.1.1, 203.0.113.7`에서 `203.0.113.7`. 항목이 이 수보다 적거나 그 항목이 IP 하나가 아니면 Envoy에 연결한 상대의 주소를 사용한다. 0이면 `X-Forwarded-For`를 읽지 않고 Envoy에 연결한 상대의 주소를 사용한다. Envoy에는 이 수만큼의 프록시를 거쳐서만 연결할 수 있어야 한다. 0부터 10까지의 정수가 아니면 실행되지 않는다 |
 | `RATE_LIMIT_ENABLED` | config(Envoy 설정 생성) | `true` | 요청 제한 사용 여부. `true`, `false`, `1`, `0` 등을 지정한다. 해석할 수 없는 값이면 실행되지 않는다 |
 | `RATE_LIMIT_PER_IP` | config(Envoy 설정 생성) | `60` | Envoy가 클라이언트 IP 단위로 세는 요청 제한의 허용 횟수. 메서드와 상관없이 IP마다 이 횟수까지 연달아 받고, 집계 기간마다 이 횟수만큼 고르게 다시 채운다. 1 이상의 정수를 지정한다. 해석할 수 없거나 1보다 작은 값이면 실행되지 않는다 |

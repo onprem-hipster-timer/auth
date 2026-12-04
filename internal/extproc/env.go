@@ -13,6 +13,11 @@ import (
 // 한 줄로 적은 오류를 반환한다. policy 서비스의 시작과 설정 생성(cmd/policy config)의 검사가 함께 사용한다.
 func ServerFromEnv() (*Server, error) {
 	s := &Server{}
+	if envvar.AuthPublicURL.Value() == "" {
+		return nil, fmt.Errorf("%s 값이 필요함", envvar.AuthPublicURL.Name)
+	}
+	// Hydra의 issuer(urls.self.issuer)는 AUTH_PUBLIC_URL 뒤에 /를 붙인 값이다(deploy/compose.yaml의 URLS_SELF_ISSUER)
+	s.Issuer = envvar.AuthPublicURL.Value() + "/"
 	rateLimit, err := envFlag(envvar.RateLimitEnabled)
 	if err != nil {
 		return nil, err

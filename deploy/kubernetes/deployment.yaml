@@ -152,6 +152,7 @@ spec:
             - {name: KRATOS_GUEST_SCHEMA_ID, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_GUEST_SCHEMA_ID, optional: true}}}
             - {name: TURNSTILE_SECRET_KEY, valueFrom: {secretKeyRef: {name: auth-env, key: TURNSTILE_SECRET_KEY, optional: true}}}
             - {name: TURNSTILE_VERIFY_URL, valueFrom: {secretKeyRef: {name: auth-env, key: TURNSTILE_VERIFY_URL, optional: true}}}
+            - {name: AUTH_PUBLIC_URL, valueFrom: {secretKeyRef: {name: auth-env, key: AUTH_PUBLIC_URL, optional: true}}}
 
         # Hydra가 로그인 뒤 브라우저를 보내는 /consent를 처리한다(127.0.0.1:9001)
         - name: consent

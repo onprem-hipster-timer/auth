@@ -10,13 +10,14 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
 )
 
-// clearServerEnv는 policy 서비스 환경 변수를 모두 제거한다(테스트가 끝나면 되돌린다).
+// clearServerEnv는 policy 서비스 환경 변수를 필수 값인 AUTH_PUBLIC_URL만 남기고 모두 제거한다(테스트가 끝나면 되돌린다).
 func clearServerEnv(t *testing.T) {
 	t.Helper()
 	for _, v := range envvar.Policy {
 		t.Setenv(v.Name, "")
 		require.NoError(t, os.Unsetenv(v.Name))
 	}
+	t.Setenv(envvar.AuthPublicURL.Name, "https://auth.example.com")
 }
 
 func TestServerFromEnvError(t *testing.T) {
@@ -31,6 +32,7 @@ func TestServerFromEnvError(t *testing.T) {
 			`GUEST_ENABLED를 읽을 수 없음: strconv.ParseBool: parsing "on": invalid syntax`},
 		{"게스트 기능을 켜고 TURNSTILE_SECRET_KEY가 없으면", map[string]string{"GUEST_ENABLED": "true"},
 			`GUEST_ENABLED=true에는 TURNSTILE_SECRET_KEY 값이 필요함`},
+		{"AUTH_PUBLIC_URL이 비어 있으면", map[string]string{"AUTH_PUBLIC_URL": ""}, `AUTH_PUBLIC_URL 값이 필요함`},
 		{"MAIL_SUBMIT_HOOK_HEADER에 콜론이 없으면", map[string]string{"MAIL_SUBMIT_HOOK_HEADER": "X-Key"},
 			`MAIL_SUBMIT_HOOK_HEADER를 읽을 수 없음: 헤더는 "이름: 값" 꼴이어야 함`},
 	} {
@@ -54,6 +56,12 @@ func TestServerFromEnv(t *testing.T) {
 		require.True(t, s.Rules.LimitIdentifiers, "설정 %+v", s)
 		require.Nil(t, s.Rules.Guest, "설정 %+v", s)
 		require.NotNil(t, s.Courier, "설정 %+v", s)
+	})
+	t.Run("인가 응답의 iss는 AUTH_PUBLIC_URL 뒤에 /를 붙인 값이다", func(t *testing.T) {
+		clearServerEnv(t)
+		s, err := extproc.ServerFromEnv()
+		require.NoError(t, err)
+		require.Equal(t, "https://auth.example.com/", s.Issuer)
 	})
 	t.Run("RATE_LIMIT_ENABLED=false면 식별자 키를 넘기지 않는다", func(t *testing.T) {
 		clearServerEnv(t)

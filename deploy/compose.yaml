@@ -138,6 +138,8 @@ services:
       KRATOS_GUEST_SCHEMA_ID: ${KRATOS_GUEST_SCHEMA_ID:-guest}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       TURNSTILE_VERIFY_URL: ${TURNSTILE_VERIFY_URL:-https://challenges.cloudflare.com/turnstile/v0/siteverify}
+      # 인가 응답에 더하는 iss(Hydra의 issuer)는 이 값 뒤에 /를 붙인 값이다
+      AUTH_PUBLIC_URL: ${AUTH_PUBLIC_URL:-}
   # docs:policy:end
 
   # docs:consent:start
