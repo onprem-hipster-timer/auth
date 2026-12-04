@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | Envoy → 애플리케이션 훅 | `KRATOS_HOOK_URL`(`https://` 주소) | X25519MLKEM768을 제안합니다. 받는 서버가 TLS 1.3과 X25519MLKEM768을 지원하면 X25519MLKEM768로 연결하고, 지원하지 않으면 고전 키 교환으로 연결합니다 |
 | Envoy → 관리 토큰의 JWKS | `ADMIN_JWT_JWKS_URI`(`https://` 주소) | X25519MLKEM768을 제안합니다. 받는 서버가 TLS 1.3과 X25519MLKEM768을 지원하면 X25519MLKEM768로 연결하고, 지원하지 않으면 고전 키 교환으로 연결합니다 |
-| Kratos, Hydra → PostgreSQL | `DATABASE_OPTIONS`(`sslmode=require` 또는 `verify-full`) | X25519MLKEM768을 제안합니다. 서버가 지원하면(OpenSSL 3.5 이상으로 빌드한 PostgreSQL) X25519MLKEM768로 연결하고, 지원하지 않으면 고전 키 교환으로 연결합니다 |
+| Kratos, Hydra → PostgreSQL | `DATABASE_OPTIONS`(`sslmode=require` 또는 `verify-full`) | X25519MLKEM768을 제안합니다. 서버가 지원하면(OpenSSL 3.5 이상으로 빌드하고 `ssl_groups`에 X25519MLKEM768을 넣은 PostgreSQL) X25519MLKEM768로 연결하고, 지원하지 않으면 고전 키 교환으로 연결합니다 |
 | policy 서비스 → Turnstile siteverify, 메일 제출 훅 | `TURNSTILE_VERIFY_URL`, `MAIL_SUBMIT_HOOK_URL` | X25519MLKEM768을 제안합니다. 서버가 지원하지 않으면 고전 키 교환으로 연결합니다 |
 
 Envoy, Kratos, Hydra, policy 서비스가 연결하는 구간에서는 X25519MLKEM768을 강제하지 않습니다. 이 구간을 X25519MLKEM768로만 연결하려면 받는 서버가 허용하는 그룹을 X25519MLKEM768로 제한합니다.
