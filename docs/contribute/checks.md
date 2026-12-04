@@ -131,9 +131,9 @@ CI는 이 명령을 실행하지 않습니다.
 
 ## 통합 테스트
 
-CI의 `envoy-config`, `integration`, `integration-features`, `integration-ory`, `integration-features-ory` 작업입니다. Docker와 Docker Compose가 필요하며, 호스트의 포트는 사용하지 않습니다.
+CI의 `envoy-config`, `integration`, `integration-features`, `integration-ory`, `integration-features-ory`, `integration-postquantum` 작업입니다. Docker와 Docker Compose가 필요하며, 호스트의 포트는 사용하지 않습니다.
 
-CI는 다섯 작업을 각각 다른 러너에서 동시에 실행합니다. 로컬에서는 아래 순서대로 실행합니다.
+CI는 여섯 작업을 각각 다른 러너에서 동시에 실행합니다. 로컬에서는 아래 순서대로 실행합니다.
 
 ```yaml
 {% include "../../.github/workflows/ci.yml" start="# docs:integration-envoy:start" end="# docs:integration-envoy:end" %}
@@ -141,13 +141,14 @@ CI는 다섯 작업을 각각 다른 러너에서 동시에 실행합니다. 로
 {% include "../../.github/workflows/ci.yml" start="# docs:integration-test-features:start" end="# docs:integration-test-features:end" %}
 {% include "../../.github/workflows/ci.yml" start="# docs:integration-test-ory:start" end="# docs:integration-test-ory:end" %}
 {% include "../../.github/workflows/ci.yml" start="# docs:integration-test-features-ory:start" end="# docs:integration-test-features-ory:end" %}
+{% include "../../.github/workflows/ci.yml" start="# docs:integration-test-postquantum:start" end="# docs:integration-test-postquantum:end" %}
 ```
 
 각 테스트는 같은 포트를 사용하므로 사이에 반드시 `down`을 실행해야 합니다.
 
 ### 실행 방식
 
-`integration/compose.yaml`은 `deploy/compose.yaml`을 `include`한 뒤 테스트용 값(`integration/test.env`)과 변경 사항(`integration/compose.override.yaml`)을 적용합니다. 선택 기능을 모두 활성화한 테스트는 여기에 `integration/compose.features.yaml`과 `integration/features.env`를 추가로 적용합니다.
+`integration/compose.yaml`은 `deploy/compose.yaml`을 `include`한 뒤 테스트용 값(`integration/test.env`)과 변경 사항(`integration/compose.override.yaml`)을 적용합니다. 선택 기능을 모두 활성화한 테스트는 여기에 `integration/compose.features.yaml`과 `integration/features.env`를 추가로 적용합니다. 양자내성 키 교환 테스트는 `integration/compose.postquantum.yaml`과 `integration/postquantum.env`를 적용하고, 실행할 때마다 새로 만든 인증서로 TLS 1.3과 X25519MLKEM768만 받는 PostgreSQL과 https 서버를 띄웁니다.
 
 | 서비스 | Kratos, Hydra | 검증 내용 |
 | --- | --- | --- |
@@ -157,6 +158,7 @@ CI는 다섯 작업을 각각 다른 러너에서 동시에 실행합니다. 로
 | `test-ory` | `deploy/`의 실제 Kratos, Hydra | 회원 가입부터 로그인까지의 흐름, 게스트, 메일 발송 |
 | `test-features-ory` | `deploy/`의 실제 Kratos, Hydra | 관리 API 접근, 애플리케이션 훅 |
 | `test-features-ory-hook-token` | `deploy/`의 실제 Kratos, Hydra | 액세스 토큰 유효 시간을 짧게 바꾼 뒤 훅 요청 토큰의 갱신 |
+| `test-postquantum` | `deploy/`의 실제 Kratos, Hydra(저장소는 X25519MLKEM768만 받는 PostgreSQL) | Kratos와 Hydra → PostgreSQL, Envoy 훅 리스너 → https 훅 주소, policy 서비스의 HTTP 클라이언트 → https 서버가 X25519MLKEM768만 받는 서버에 연결되는지. 먼저 X25519만 제안하는 연결이 거절되는지 확인하고, 실패하면 연결하지 못한 구간을 출력합니다 |
 
 `test`는 시간 제한이 실제로 만료될 때까지 기다리는 테스트가 포함되어 있어 3분 정도 걸립니다.
 
