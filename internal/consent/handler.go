@@ -3,8 +3,9 @@
 // consent 명령(cmd/policy consent)이 layout.ConsentHost:ConsentPort에서 실행하고, Envoy가 공개 리스너의 layout.ConsentPath와
 // 그 하위 경로를 전달한다. 상태를 저장하지 않는다.
 //
-//   - GET ConsentPath?consent_challenge=: Hydra 관리 API에서 인가 요청을 읽는다. Hydra가 skip으로 답하거나 클라이언트의
-//     skip_consent가 true이면 요청한 scope와 audience를 그대로 수락하고 Hydra가 반환한 redirect_to로 303 응답한다. 그 밖의
+//   - GET ConsentPath?consent_challenge=: Hydra 관리 API에서 인가 요청을 읽는다. 클라이언트에 audience로 등록되지 않은
+//     resource가 있으면 invalid_target으로 거부한 뒤 redirect_to로 303 응답한다. Hydra가 skip으로 답하거나 클라이언트의
+//     skip_consent가 true이면 요청한 scope와 audience(resource 포함)로 수락하고 Hydra가 반환한 redirect_to로 303 응답한다. 그 밖의
 //     인가 요청은 UIURL이 있으면 consent_challenge를 붙인 UIURL로 303 응답하고, 없으면 access_denied로 거부한 뒤 redirect_to로
 //     303 응답한다
 //   - POST ConsentPath(JSON {"consent_challenge", "accept"}): 요청의 X-Session-Token이나 Cookie로 찾은 Kratos 세션의 identity가

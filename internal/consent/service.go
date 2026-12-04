@@ -63,20 +63,26 @@ func value[T any](p *T) T {
 	return *p
 }
 
-// Start는 challenge의 인가 요청을 처음 받았을 때 브라우저를 보낼 주소다. Hydra가 skip으로 답하거나 클라이언트의 skip_consent가
-// true이면 수락하고(accept), 그 밖에는 UIURL이 있으면 consent_challenge를 붙인 UIURL, 없으면 거부한(reject) redirect_to다.
+// Start는 challenge의 인가 요청을 처음 받았을 때 브라우저를 보낼 주소다. 클라이언트에 등록되지 않은 resource가 있으면
+// invalid_target으로 거부한(reject) redirect_to다. Hydra가 skip으로 답하거나 클라이언트의 skip_consent가 true이면
+// 수락하고(accept), 그 밖에는 UIURL이 있으면 consent_challenge를 붙인 UIURL, 없으면 거부한(reject) redirect_to다.
 func (s *Service) Start(ctx context.Context, challenge string) (string, error) {
 	req, err := s.Requests.ConsentRequest(ctx, challenge)
 	if err != nil {
 		return "", err
 	}
+	_, registered, err := audience(req)
 	switch {
+	case err != nil:
+		return "", err
+	case !registered:
+		return s.reject(ctx, challenge, invalidTarget)
 	case value(req.Skip) || value(value(req.Client).SkipConsent):
 		return s.accept(ctx, req)
 	case s.UIURL != "":
 		return withChallenge(s.UIURL, challenge)
 	default:
-		return s.reject(ctx, challenge)
+		return s.reject(ctx, challenge, rejection)
 	}
 }
 
@@ -90,20 +96,24 @@ func (s *Service) Decide(ctx context.Context, session Session, challenge string,
 	if accept {
 		return s.accept(ctx, req)
 	}
-	return s.reject(ctx, challenge)
+	return s.reject(ctx, challenge, rejection)
 }
 
-// Describe는 인가 화면이 보여 줄 challenge의 인가 요청 값이다. session이 인가 요청의 subject가 아니면
-// apierror.ConsentForbidden이다(authorized).
+// Describe는 인가 화면이 보여 줄 challenge의 인가 요청 값이다. audience는 수락할 때 줄 값(audience)이다. session이 인가 요청의
+// subject가 아니면 apierror.ConsentForbidden이다(authorized).
 func (s *Service) Describe(ctx context.Context, session Session, challenge string) (Description, error) {
 	req, err := s.authorized(ctx, session, challenge)
+	if err != nil {
+		return Description{}, err
+	}
+	granted, _, err := audience(req)
 	if err != nil {
 		return Description{}, err
 	}
 	return Description{
 		ClientID:          value(value(req.Client).ClientId),
 		ClientName:        value(value(req.Client).ClientName),
-		RequestedAudience: nonNil(value(req.RequestedAccessTokenAudience)),
+		RequestedAudience: granted,
 		RequestedScope:    nonNil(value(req.RequestedScope)),
 	}, nil
 }
@@ -163,21 +173,29 @@ func (s *Service) authorized(
 	return req, nil
 }
 
-// accept는 req를 요청한 scope와 audience, subject identity의 클레임으로 수락하고 redirect_to를 반환한다. subject identity가
-// 없거나(Kratos 404) state가 active가 아니면 수락하지 않고 reject로 거부한다.
+// accept는 req를 요청한 scope, audience(audience), subject identity의 클레임으로 수락하고 redirect_to를 반환한다. 클라이언트에
+// 등록되지 않은 resource가 있으면 invalid_target으로, subject identity가 없거나(Kratos 404) state가 active가 아니면
+// access_denied로 거부한다(reject).
 func (s *Service) accept(ctx context.Context, req *hydraapi.OAuth2ConsentRequest) (string, error) {
+	granted, registered, err := audience(req)
+	switch {
+	case err != nil:
+		return "", err
+	case !registered:
+		return s.reject(ctx, req.Challenge, invalidTarget)
+	}
 	identity, found, err := s.identity(ctx, value(req.Subject))
 	switch {
 	case err == nil && (!found || value(identity.State) != kratosapi.Active):
 		// 리프레시 토큰 갱신(Refresh)과 같은 조건으로, 토큰을 갱신할 수 없는 identity에는 처음부터 발급하지 않는다
-		return s.reject(ctx, req.Challenge)
+		return s.reject(ctx, req.Challenge, rejection)
 	case err != nil:
 		return "", err
 	}
 	claims := Claims(identity)
 	return redirect(s.Requests.AcceptConsentRequest(ctx, req.Challenge, map[string]any{
 		"grant_scope":                 nonNil(value(req.RequestedScope)),
-		"grant_access_token_audience": nonNil(value(req.RequestedAccessTokenAudience)),
+		"grant_access_token_audience": granted,
 		"session":                     map[string]any{"access_token": claims, "id_token": claims},
 	}))
 }
@@ -195,9 +213,9 @@ func (s *Service) identity(ctx context.Context, id string) (identity *kratosapi.
 	return identity, true, nil
 }
 
-// reject는 challenge의 인가 요청을 access_denied로 거부하고 redirect_to를 반환한다.
-func (s *Service) reject(ctx context.Context, challenge string) (string, error) {
-	return redirect(s.Requests.RejectConsentRequest(ctx, challenge, rejection))
+// reject는 challenge의 인가 요청을 OAuth 2.0 오류 body(rejection, invalidTarget)로 거부하고 redirect_to를 반환한다.
+func (s *Service) reject(ctx context.Context, challenge string, body map[string]any) (string, error) {
+	return redirect(s.Requests.RejectConsentRequest(ctx, challenge, body))
 }
 
 // redirect는 인가 요청이나 로그아웃 요청을 수락하거나 거부한 Hydra 응답의 redirect_to다. redirect_to가 없으면 err다.
