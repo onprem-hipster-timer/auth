@@ -107,6 +107,7 @@ nav:
     - 로그: reference/logs.md
     - Kratos와 Hydra 설정: reference/ory.md
     - 컨테이너와 이미지: reference/containers.md
+    - 양자내성: reference/post-quantum.md
   - 기여:
     - 저장소 구조: contribute/structure.md
     - 검사 실행: contribute/checks.md

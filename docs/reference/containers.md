@@ -164,3 +164,5 @@ Envoy를 제외한 컨테이너는 Envoy의 네트워크 네임스페이스를 �
 | Envoy → 애플리케이션 훅 | `KRATOS_HOOK_URL` | `https://` 주소 |
 | policy 서비스 → 메일 제출 훅 | `MAIL_SUBMIT_HOOK_URL` | `https://` 주소 |
 | Envoy → 관리 토큰의 JWKS | `ADMIN_JWT_JWKS_URI` | `https://` 주소 |
+
+구간별 키 교환은 [양자내성](post-quantum.md)에 정리되어 있습니다.
