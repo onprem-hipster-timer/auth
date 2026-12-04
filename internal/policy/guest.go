@@ -4,9 +4,9 @@ import (
 	"context"
 	"log"
 	"net/http"
-	"strings"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
+	"github.com/onprem-hipster-timer/auth/internal/policy/internal/inspect"
 )
 
 // TokenVerifier는 게스트 제출의 Turnstile 토큰을 확인한다(internal/adapter/turnstile). Verify는 토큰이 통과하면 true, 통과하지 못했거나
@@ -18,26 +18,17 @@ type TokenVerifier interface {
 // TurnstileTokenMaxLength는 게스트 제출의 Turnstile 토큰(X-Turnstile-Token) 길이 상한이다.
 const TurnstileTokenMaxLength = 2048
 
-// 게스트 로그인 식별자(handle) "<게스트 id>@<이 도메인>"의 도메인.
-const guestHandleDomain = "guest.invalid"
-
-// isGuestHandle은 normalizeIdentifier로 맞춘 문자열이 게스트 handle 도메인 주소인지 답한다.
-func isGuestHandle(value any) bool {
-	s, isString := value.(string)
-	return isString && strings.HasSuffix(normalizeIdentifier(s), "@"+guestHandleDomain)
-}
-
 // guestLoginRefusal은 Guest가 켜져 있을 때 GET 밖의 로그인 제출의 식별자를 본다. 식별자가 둘 이상이면
 // 400 invalid_request_body로 답하고, 식별자가 게스트 handle이면 r.guest를 켠다.
 func (rules *Rules) guestLoginRefusal(r *request) *Refusal {
 	if rules.Guest == nil || r.method == http.MethodGet || r.submitPath != layout.LoginSubmitPath {
 		return nil
 	}
-	found, _ := submittedIdentifiers(r.submitPath, r.submission)
+	found, _ := inspect.Identifiers(r.submitPath, r.submission)
 	if len(found) > 1 {
 		return errorResponse(invalidRequestBody)
 	}
-	r.guest = len(found) == 1 && isGuestHandle(found[0])
+	r.guest = len(found) == 1 && inspect.IsGuestHandle(found[0])
 	return nil
 }
 
@@ -62,14 +53,4 @@ func (rules *Rules) turnstileRefusal(ctx context.Context, r *request) *Refusal {
 		return errorResponse(guestVerifyFailed)
 	}
 	return nil
-}
-
-// guestAddressRefused는 GET 밖의 인증·복구 제출의 email이 게스트 handle 도메인 주소인지 답한다.
-func guestAddressRefused(r *request) bool {
-	if r.method == http.MethodGet ||
-		r.submitPath != layout.VerificationSubmitPath && r.submitPath != layout.RecoverySubmitPath {
-		return false
-	}
-	found, _ := submittedIdentifiers(r.submitPath, r.submission)
-	return len(found) == 1 && isGuestHandle(found[0])
 }

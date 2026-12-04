@@ -1,4 +1,4 @@
-package policy
+package inspect
 
 import (
 	"encoding/json/v2"
@@ -14,7 +14,7 @@ import (
 // schemaPattern은 deploy/kratos의 identity schema 파일 file에서 traits.trait의 pattern이다.
 func schemaPattern(t *testing.T, file, trait string) *regexp.Regexp {
 	t.Helper()
-	data, err := os.ReadFile("../../deploy/kratos/" + file)
+	data, err := os.ReadFile("../../../../deploy/kratos/" + file)
 	require.NoError(t, err)
 	var schema struct {
 		Properties struct {
@@ -45,11 +45,11 @@ func TestIdentitySchemaASCII(t *testing.T) {
 	guest := schemaPattern(t, "guest.schema.json", "handle")
 	for _, s := range schemaSamples() {
 		t.Run("회원 email pattern과 식별자 문자 단계는 문자 "+strconv.QuoteToASCII(s)+"에 같은 답을 한다", func(t *testing.T) {
-			assert.Equal(t, isASCII(s), member.MatchString("a"+s+"b@example.com"))
+			assert.Equal(t, IsASCII(s), member.MatchString("a"+s+"b@example.com"))
 		})
 		t.Run("게스트 handle pattern은 @와 공백 문자 밖에서 문자 "+strconv.QuoteToASCII(s)+"에 식별자 문자 단계와 같은 답을 한다", func(t *testing.T) {
-			want := isASCII(s) && s != "@" && !regexp.MustCompile(`\s`).MatchString(s)
-			assert.Equal(t, want, guest.MatchString("a"+s+"b@"+guestHandleDomain))
+			want := IsASCII(s) && s != "@" && !regexp.MustCompile(`\s`).MatchString(s)
+			assert.Equal(t, want, guest.MatchString("a"+s+"b@"+GuestHandleDomain))
 		})
 	}
 }

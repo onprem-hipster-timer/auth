@@ -14,6 +14,7 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/adapter/turnstile"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
+	"github.com/onprem-hipster-timer/auth/internal/policy/internal/inspect"
 )
 
 func TestGuestSchemaHandlePattern(t *testing.T) {
@@ -32,13 +33,13 @@ func TestGuestSchemaHandlePattern(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(data, &schema))
 	pattern := schema.Properties.Traits.Properties.Handle.Pattern
-	t.Run("guest.schema.json의 traits.handle pattern은 guestHandleDomain 주소만 허용한다", func(t *testing.T) {
-		require.Equal(t, `^[^@\s\x80-\x{10FFFF}]+@`+regexp.QuoteMeta(guestHandleDomain)+`$`, pattern, "guestHandleDomain으로 만든 pattern")
+	t.Run("guest.schema.json의 traits.handle pattern은 게스트 handle 도메인 주소만 허용한다", func(t *testing.T) {
+		require.Equal(t, `^[^@\s\x80-\x{10FFFF}]+@`+regexp.QuoteMeta(inspect.GuestHandleDomain)+`$`, pattern, "게스트 handle 도메인으로 만든 pattern")
 		re := regexp.MustCompile(pattern)
-		require.True(t, re.MatchString("a1@"+guestHandleDomain), "pattern %q", pattern)
+		require.True(t, re.MatchString("a1@"+inspect.GuestHandleDomain), "pattern %q", pattern)
 		require.False(t, re.MatchString("a1@example.com"), "pattern %q", pattern)
-		require.False(t, re.MatchString("a1@x"+guestHandleDomain), "pattern %q", pattern)
-		require.False(t, re.MatchString("a1@"+guestHandleDomain+".example.com"), "pattern %q", pattern)
+		require.False(t, re.MatchString("a1@x"+inspect.GuestHandleDomain), "pattern %q", pattern)
+		require.False(t, re.MatchString("a1@"+inspect.GuestHandleDomain+".example.com"), "pattern %q", pattern)
 	})
 }
 

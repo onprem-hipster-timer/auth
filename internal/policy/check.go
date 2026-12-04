@@ -6,6 +6,7 @@ import (
 	"log"
 
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
+	"github.com/onprem-hipster-timer/auth/internal/policy/internal/inspect"
 	"github.com/onprem-hipster-timer/auth/internal/policy/internal/submission"
 )
 
@@ -70,8 +71,8 @@ func (rules *Rules) Check(
 	if err != nil {
 		return errorResponse(invalidRequestBody), nil, ""
 	}
-	if rules.LimitIdentifiers && submitMethods[r.method] {
-		limitKey, _ = identifierKey(r)
+	if rules.LimitIdentifiers && inspect.SubmitMethods[r.method] {
+		limitKey, _ = inspect.IdentifierKey(r.method, r.submitPath, r.submission)
 	}
 	return nil, forwarded, limitKey
 }

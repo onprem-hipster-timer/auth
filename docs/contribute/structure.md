@@ -1,6 +1,6 @@
 # 저장소 구조
 
-<!-- structure-reviewed: 69034a709eaa -->
+<!-- structure-reviewed: 8777ef5b0d81 -->
 
 ## 한눈에 보기
 
@@ -15,7 +15,9 @@ flowchart TD
         extproc["extproc<br/>Envoy와 주고받는 gRPC"]
         policy["policy<br/>검사 규칙"]
         submission["submission<br/>제출 본문 읽기"]
+        inspect["inspect<br/>경로, 식별자, 세션 값"]
         extproc --> policy --> submission
+        policy --> inspect
     end
 
     subgraph approve["인가"]
@@ -44,7 +46,7 @@ flowchart TD
     classDef common fill:#eceff1,stroke:#78909c,color:#263238
     class cmd entry
     class extproc,policy,consent service
-    class submission,admin inner
+    class submission,inspect,admin inner
     class apierror,ory,adapter,config common
     style check fill:#f4fbfa,stroke:#b2dfdb,color:#004d40
     style approve fill:#f4fbfa,stroke:#b2dfdb,color:#004d40
@@ -83,7 +85,7 @@ flowchart TD
 
 ??? abstract "cmd/ | 실행 파일과 생성 명령"
 
-    `policy`는 서비스의 실행 파일이며 ext_proc gRPC 서버, 인가 서비스(`consent`), 설정 생성(`config`)을 하위 명령으로 실행합니다. 나머지는 저장소에 두는 파일을 생성하는 명령입니다. `envoyconfig`는 기본 Envoy 설정(`deploy/envoy.json`)을, `docgen`은 문서의 표(`docs/_generated/`)를, `apispec`은 타입 생성에 쓰는 Kratos, Hydra API 명세를 만듭니다. `docgen`의 표 생성 코드는 문서 영역별 안쪽 패키지에 있습니다.
+    `policy`는 서비스의 실행 파일이며 ext_proc gRPC 서버, 인가 서비스(`consent`), 설정 생성(`config`)을 하위 명령으로 실행합니다. 나머지는 저장소에 두는 파일을 생성하는 명령입니다. `envoyconfig`는 기본 Envoy 설정(`deploy/envoy.json`)을, `docgen`은 문서의 표(`docs/_generated/`)를, `apispec`은 타입 생성에 쓰는 Kratos, Hydra API 명세를 만듭니다. `docgen`의 표 생성 코드는 문서 영역별 안쪽 패키지에 있습니다. `policy`의 안쪽 `database`는 config가 Kratos, Hydra의 DSN을 만드는 환경 변수를 검사합니다.
 
     {% include-markdown "../_generated/packages.md" start="<!-- packages:cmd:start -->" end="<!-- packages:cmd:end -->" %}
 
@@ -93,7 +95,7 @@ flowchart TD
 
     ??? note "policy | 요청 검사 규칙"
 
-        Kratos로 가는 요청을 넘길지, 거절할지, 본문을 바꿔 넘길지 정합니다. Envoy와 외부 호출을 알지 못하며, 필요한 것은 인터페이스로 받습니다. 검사 단계의 순서는 `check.go`의 `CheckSteps`에, 단계별 규칙은 `steps_*.go`에 있습니다. 안쪽의 `submission`은 제출 본문을 `method`의 정의대로 읽고 다시 만듭니다.
+        Kratos로 가는 요청을 넘길지, 거절할지, 본문을 바꿔 넘길지 정합니다. Envoy와 외부 호출을 알지 못하며, 필요한 것은 인터페이스로 받습니다. 검사 단계의 순서는 `check.go`의 `CheckSteps`에, 단계별 규칙은 `steps_*.go`에 있습니다. 안쪽의 `submission`은 제출 본문을 `method`의 정의대로 읽고 다시 만들고, `inspect`는 규칙이 보는 경로와 쿼리 문자열, 제출의 식별자, whoami 세션의 값을 읽습니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/policy:start -->" end="<!-- packages:internal/policy:end -->" %}
 

@@ -13,6 +13,7 @@
 | `cmd/docgen/internal/structure` |
 | `cmd/envoyconfig` |
 | `cmd/policy` |
+| `cmd/policy/internal/database` |
 
 <!-- packages:cmd:end -->
 
@@ -87,6 +88,7 @@
 | 패키지 |
 | --- |
 | `internal/policy` |
+| `internal/policy/internal/inspect` |
 | `internal/policy/internal/submission` |
 
 <!-- packages:internal/policy:end -->

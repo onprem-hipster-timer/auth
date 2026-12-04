@@ -1,4 +1,4 @@
-package policy
+package inspect
 
 import (
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
@@ -11,10 +11,10 @@ var oidcSubmitPaths = map[string]bool{
 	layout.LoginSubmitPath:        true,
 }
 
-// dropOIDCEmail은 소셜 로그인 제출이면 traits.email을 뺀다. 소셜 계정의 이메일은 제공자가 준 값만 쓴다.
-func dropOIDCEmail(r *request) error {
-	if !oidcSubmitPaths[r.submitPath] || r.submission == nil || r.submission.Method() != submission.MethodOIDC {
+// DropOIDCEmail은 submitPath의 제출 sub가 소셜 로그인 제출이면 traits.email을 뺀다. 소셜 계정의 이메일은 제공자가 준 값만 쓴다.
+func DropOIDCEmail(submitPath string, sub *submission.Submission) error {
+	if !oidcSubmitPaths[submitPath] || sub == nil || sub.Method() != submission.MethodOIDC {
 		return nil
 	}
-	return r.submission.DropTraitsEmail()
+	return sub.DropTraitsEmail()
 }
