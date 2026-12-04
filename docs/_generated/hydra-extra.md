@@ -37,6 +37,11 @@
       },
       "strategies": {
         "access_token": "jwt"
+      },
+      "urls": {
+        "identity_provider": {
+          "url": "http://127.0.0.1:4434"
+        }
       }
     }
     ```

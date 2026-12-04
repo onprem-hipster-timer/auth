@@ -19,6 +19,9 @@
 | `audience` | 등록한 audience 중 요청할 값 |
 | `state` | 클라이언트가 생성한 임의의 값. 돌아온 값과 일치하는지 확인합니다 |
 | `code_challenge`, `code_challenge_method` | PKCE 값과 `S256` |
+| `prompt` | 선택. `login`이면 Hydra가 기억한 로그인을 쓰지 않고 로그인 화면을 엽니다 |
+
+Hydra는 로그인한 브라우저를 기억합니다. `prompt` 없이 인가 요청을 보내면 기억한 계정으로 로그인 화면을 건너뛰거나, 다른 계정으로 로그인했을 때 로그인 화면을 한 번 더 엽니다. 매번 새로 로그인받으려는 클라이언트는 `prompt=login`을 보냅니다.
 
 받은 `code`는 `POST /oauth2/token`에 `grant_type=authorization_code`, `code`, `redirect_uri`, `client_id`, `code_verifier`와 함께 제출합니다. 액세스 토큰이 만료되면 `grant_type=refresh_token`과 `refresh_token`으로 갱신합니다. 리프레시 토큰은 한 번만 사용할 수 있고, 갱신할 때마다 새로 발급됩니다. 구현 순서는 [클라이언트 앱](../integrate/client.md)을 참고하세요.
 
@@ -74,9 +77,9 @@
 
 ## 로그아웃
 
-클라이언트는 리프레시 토큰을 `POST /oauth2/revoke`로 폐기하고 보관한 토큰을 삭제합니다. 로그인 화면의 Kratos 세션은 `GET /identity/self-service/logout/browser`가 반환하는 `logout_url`로 이동해 종료합니다.
+클라이언트는 리프레시 토큰을 `POST /oauth2/revoke`로 폐기하고, 브라우저를 Hydra의 로그아웃 엔드포인트로 보낸 뒤 보관한 토큰을 삭제합니다.
 
-Hydra는 로그인한 브라우저를 따로 기억합니다. 이 기억이 남아 있으면 다른 계정으로 로그인할 때 로그인 화면이 두 번 열립니다. 클라이언트는 브라우저를 Hydra의 로그아웃 엔드포인트로 보내 이 기억을 지웁니다.
+로그아웃 엔드포인트는 Hydra가 기억한 로그인과 로그인 화면의 Kratos 세션을 함께 끝냅니다. Kratos 로그아웃을 따로 부르지 않아도 됩니다.
 
 `GET /oauth2/sessions/logout`에 다음 값을 붙여 브라우저를 이동시킵니다.
 
@@ -88,8 +91,14 @@ Hydra는 로그인한 브라우저를 따로 기억합니다. 이 기억이 남�
 
 Hydra는 로그인 세션을 지운 뒤 브라우저를 `post_logout_redirect_uri`로 보내며, 주소에 `state`가 붙습니다. 별도의 로그아웃 화면은 없습니다.
 
+Kratos 세션은 Hydra가 로그아웃을 마칠 때 Kratos 관리 API로 끝냅니다. 이 호출은 브라우저 이동을 기다리게 하지 않으며, Kratos에 연결하지 못해도 로그아웃은 끝나고 Kratos 세션만 남습니다.
+
+로그아웃은 발급된 토큰을 폐기하지 않습니다. 폐기하지 않은 리프레시 토큰은 로그아웃 뒤에도 갱신됩니다.
+
 `post_logout_redirect_uri`는 등록할 때 `--post-logout-callback`으로 지정한 주소와 글자 하나까지 같아야 합니다([등록 옵션](../integrate/registration.md#등록-옵션)). 등록하지 않은 주소는 Hydra가 거부합니다.
 
 `post_logout_redirect_uri`를 보내지 않으면 브라우저는 `AUTH_PUBLIC_URL` 뒤에 `/`를 붙인 주소로 돌아갑니다. 이때는 `state`도 보내지 않습니다.
 
-`id_token_hint` 없이 로그아웃 엔드포인트로 이동하면 Hydra의 로그인 세션은 지워지지 않고, 인가 서비스가 400(`id_token_hint_required`)으로 응답합니다.
+`id_token_hint` 없이 로그아웃 엔드포인트로 이동하면 Hydra의 로그인 세션과 Kratos 세션은 남고, 인가 서비스가 400(`id_token_hint_required`)으로 응답합니다.
+
+`sid` 클레임이 없는 `id_token_hint`는 Hydra가 거부하고 브라우저를 Hydra의 오류 주소로 보냅니다. 두 세션은 남습니다.

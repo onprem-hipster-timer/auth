@@ -54,6 +54,7 @@ auth가 정하는 변수(`kratos.env`에 쓸 수 없음): `DSN`, `SERVE_PUBLIC_B
 | `serve.public.tls.enabled` | `false` |
 | `serve.tls.enabled` | `false` |
 | `strategies.access_token` | `jwt` |
+| `urls.identity_provider.url` | `http://127.0.0.1:4434` |
 
 auth가 정하는 변수(`hydra.env`에 쓸 수 없음): `DSN`, `URLS_SELF_ISSUER`, `SECRETS_SYSTEM`, `URLS_LOGIN`, `URLS_CONSENT`, `URLS_LOGOUT`, `URLS_POST_LOGOUT_REDIRECT`, `TTL_ACCESS_TOKEN`, `TTL_ID_TOKEN`, `TTL_REFRESH_TOKEN`
 

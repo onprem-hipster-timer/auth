@@ -135,6 +135,7 @@ sequenceDiagram
 | Hydra | `urls.consent` | `AUTH_PUBLIC_URL` 뒤의 `/consent` | 인가 서비스로의 브라우저 이동 |
 | Hydra | `urls.logout` | `AUTH_PUBLIC_URL` 뒤의 `/consent/logout` | 로그아웃 요청에서 인가 서비스로의 브라우저 이동 |
 | Hydra | `urls.post_logout_redirect` | `AUTH_PUBLIC_URL` 뒤의 `/` | `post_logout_redirect_uri`가 없는 로그아웃을 마친 브라우저의 이동 |
+| Hydra | `urls.identity_provider.url` | Kratos 관리 API 주소 | 로그아웃을 마친 뒤 Kratos 세션 끝내기 |
 | Hydra | `oauth2.refresh_token_hook` | 인가 서비스의 `/hooks/refresh-token` | ④ 토큰 갱신 훅 |
 | Hydra | `oauth2.allowed_top_level_claims` | 계정 클레임의 이름 | 인가 서비스가 정한 클레임을 액세스 토큰의 최상위에 넣기 |
 
@@ -145,6 +146,7 @@ Kratos 세션과 Hydra의 토큰은 따로 관리됩니다. Kratos 세션은 로
 | 상황 | Kratos 세션 | Hydra 토큰 |
 | --- | --- | --- |
 | 리프레시 토큰 폐기(`POST /oauth2/revoke`) | 유지됩니다 | 그 리프레시 토큰으로 갱신할 수 없습니다 |
+| `id_token_hint`를 붙인 로그아웃 엔드포인트(`GET /oauth2/sessions/logout`) | Hydra가 종료합니다 | Hydra가 기억한 로그인이 지워집니다. 발급된 토큰은 유지되고 갱신도 계속 처리됩니다 |
 | Kratos 세션 종료 또는 만료 | 종료됩니다 | 유지됩니다. 갱신도 계속 처리됩니다 |
 | 비밀번호 변경, 계정 복구 | 다른 세션이 모두 만료됩니다 | 유지됩니다 |
 | 계정 삭제 또는 비활성화 | Kratos가 세션을 인정하지 않습니다 | 갱신이 거부됩니다. 발급된 액세스 토큰은 만료 시각까지 서명 검증을 통과합니다 |

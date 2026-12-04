@@ -32,6 +32,9 @@ func TestRender(t *testing.T) {
 		Strategies struct {
 			AccessToken string `json:"access_token"`
 		} `json:"strategies"`
+		URLs struct {
+			IdentityProvider map[string]string `json:"identity_provider"`
+		} `json:"urls"`
 		OAuth2 struct {
 			AllowedTopLevelClaims []string        `json:"allowed_top_level_claims"`
 			RefreshTokenHook      string          `json:"refresh_token_hook"`
@@ -60,6 +63,10 @@ func TestRender(t *testing.T) {
 	t.Run("리프레시 토큰 훅은 인가 서비스의 RefreshHookPath다", func(t *testing.T) {
 		want := "http://" + net.JoinHostPort(layout.ConsentHost, strconv.Itoa(layout.ConsentPort)) + layout.RefreshHookPath
 		require.Equal(t, want, config.OAuth2.RefreshTokenHook)
+	})
+	t.Run("로그아웃 때 Kratos 세션을 끝내는 주소는 Kratos 관리 API다", func(t *testing.T) {
+		want := "http://" + net.JoinHostPort(layout.KratosAdminHost, strconv.Itoa(layout.KratosAdminPort))
+		require.Equal(t, map[string]string{"url": want}, config.URLs.IdentityProvider)
 	})
 	t.Run("PKCE는 공개 클라이언트에만 요구한다", func(t *testing.T) {
 		require.Equal(t, map[string]bool{"enforced_for_public_clients": true}, config.OAuth2.PKCE)
