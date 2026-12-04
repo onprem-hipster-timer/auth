@@ -50,9 +50,9 @@ func newPublicClient(t *testing.T, body map[string]any) string {
 	return created.ID
 }
 
-// authorization은 공개 클라이언트의 인가 코드 + PKCE 요청 하나다.
+// authorization은 공개 클라이언트의 인가 코드 + PKCE 요청 하나다. prompt가 비어 있지 않으면 인가 요청에 prompt로 붙인다.
 type authorization struct {
-	clientID, verifier, scope, audience string
+	clientID, verifier, scope, audience, prompt string
 }
 
 // newAuthorization은 skipConsent인 공개 클라이언트(refresh_token 허용, scope openid offline_access, audience app-api)를 만들고
@@ -71,11 +71,15 @@ func newAuthorization(t *testing.T, skipConsent bool) authorization {
 // url은 a의 /oauth2/auth 주소다.
 func (a authorization) url() string {
 	sum := sha256.Sum256([]byte(a.verifier))
-	return envoyURL + "/oauth2/auth?" + url.Values{
+	query := url.Values{
 		"client_id": {a.clientID}, "response_type": {"code"}, "redirect_uri": {hydraCallback}, "state": {"state-12345678"},
 		"scope": {a.scope}, "audience": {a.audience}, "code_challenge": {base64.RawURLEncoding.EncodeToString(sum[:])},
 		"code_challenge_method": {"S256"},
-	}.Encode()
+	}
+	if a.prompt != "" {
+		query.Set("prompt", a.prompt)
+	}
+	return envoyURL + "/oauth2/auth?" + query.Encode()
 }
 
 // loginChallenge는 b로 a의 인가 요청을 보내 Hydra가 이동시키는 로그인 화면 주소와 그 login_challenge를 반환한다.
