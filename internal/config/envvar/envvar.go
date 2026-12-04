@@ -65,8 +65,8 @@ var (
 	}
 	AuthPublicURL = Var{
 		Name: "AUTH_PUBLIC_URL",
-		Effect: "클라이언트가 접속하는 외부 주소. policy 서비스는 이 값 뒤에 `/`를 붙인 Hydra의 issuer를 Hydra가 클라이언트에 보내는 " +
-			"인가 응답에 `iss`로 더한다. 설정하지 않으면 실행되지 않는다",
+		Effect: "클라이언트가 접속하는 외부 주소. Hydra의 issuer는 이 값 뒤에 `/`를 붙인 값이다. policy 서비스는 Hydra가 클라이언트에 " +
+			"보내는 인가 응답에 이 issuer를 `iss`로 추가한다. 설정하지 않으면 실행되지 않는다",
 	}
 	TurnstileVerifyURL = Var{
 		Name:    "TURNSTILE_VERIFY_URL",
