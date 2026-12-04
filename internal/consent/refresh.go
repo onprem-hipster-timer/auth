@@ -33,7 +33,7 @@ func (h *handler) refresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var out refreshResponse
-	out.Session.AccessToken, out.Session.IDToken = claims, claims
+	out.Session.AccessToken, out.Session.IDToken = claims, idTokenClaims(claims, body.Session.IDToken.Claims.Extra.SID)
 	resp, err := json.Marshal(out, json.Deterministic(true))
 	if err != nil {
 		writeError(w, err)
