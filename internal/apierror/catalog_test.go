@@ -77,6 +77,29 @@ func TestCatalog(t *testing.T) {
 	}
 }
 
+func TestLogoutCatalog(t *testing.T) {
+	tests := []struct {
+		name string
+		got  apierror.Response
+		want apierror.Response
+	}{
+		{"IDTokenHintRequired", apierror.IDTokenHintRequired.Response(), apierror.Response{http.StatusBadRequest,
+			`{"error":{"id":"id_token_hint_required","code":400,"status":"Bad Request",` +
+				`"reason":"로그아웃 요청에 id_token_hint가 필요합니다."}}`}},
+		{"InvalidLogoutChallenge 400", apierror.InvalidLogoutChallenge(http.StatusBadRequest).Response(), apierror.Response{
+			http.StatusBadRequest, `{"error":{"id":"invalid_logout_challenge","code":400,"status":"Bad Request",` +
+				`"reason":"로그아웃 요청을 찾을 수 없습니다."}}`}},
+		{"InvalidLogoutChallenge 410", apierror.InvalidLogoutChallenge(http.StatusGone).Response(), apierror.Response{
+			http.StatusGone, `{"error":{"id":"invalid_logout_challenge","code":410,"status":"Gone",` +
+				`"reason":"로그아웃 요청을 찾을 수 없습니다."}}`}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name+"의 상태와 본문은 정해 둔 값 그대로다", func(t *testing.T) {
+			assert.Equal(t, tt.want, tt.got)
+		})
+	}
+}
+
 func TestSubmissionCatalog(t *testing.T) {
 	tests := []struct {
 		name string

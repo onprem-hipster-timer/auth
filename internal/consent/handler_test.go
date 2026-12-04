@@ -128,6 +128,16 @@ type result struct {
 	body     string
 }
 
+// unreachableService는 Hydra, Kratos 자리에 닫힌 주소를 쓰는 Service를 띄우고 그 주소를 반환한다.
+func unreachableService(t *testing.T) string {
+	t.Helper()
+	closed := httptest.NewServer(http.NotFoundHandler())
+	closed.Close()
+	service := httptest.NewServer(consent.New("", consent.Upstreams{HydraAdmin: closed.URL, KratosAdmin: closed.URL, KratosPublic: closed.URL}).Handler())
+	t.Cleanup(service.Close)
+	return service.URL
+}
+
 func request(t *testing.T, method, address string, header http.Header, body string) result {
 	t.Helper()
 	req, err := http.NewRequestWithContext(t.Context(), method, address, strings.NewReader(body))

@@ -90,6 +90,10 @@ func AdminPathRegex(op AdminOperation) string {
 // AUTH_PUBLIC_URL 뒤에 ConsentPath를 붙인 값이다.
 const ConsentPath = "/consent"
 
+// LogoutPath는 Hydra가 로그아웃 요청에서 브라우저를 보내는 인가 서비스의 경로다. Hydra의 로그아웃 화면 주소(urls.logout)는
+// AUTH_PUBLIC_URL 뒤에 LogoutPath를 붙인 값이다. ConsentPath의 하위 경로라 Envoy가 인가 서비스로 전달한다.
+const LogoutPath = ConsentPath + "/logout"
+
 // ToConsent는 :path(경로?쿼리 문자열)가 인가 서비스로 가는 경로인지 답한다.
 func ToConsent(path string) bool {
 	p, _, _ := strings.Cut(path, "?")
