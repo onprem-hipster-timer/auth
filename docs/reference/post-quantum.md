@@ -41,3 +41,5 @@ openssl s_client -groups X25519MLKEM768 -connect hooks.example.com:443 </dev/nul
 ```
 
 X25519MLKEM768로 연결되면 출력에 `Negotiated TLS1.3 group: X25519MLKEM768`이 나옵니다. PostgreSQL 서버는 `-starttls postgres`를 붙이고 PostgreSQL 포트로 확인합니다.
+
+이 저장소의 CI는 `deploy/compose.yaml`의 Kratos, Hydra, Envoy 이미지와 policy 서비스의 HTTP 클라이언트가 X25519MLKEM768만 받는 서버에 연결되는지 확인합니다([통합 테스트](../contribute/checks.md#통합-테스트)).
