@@ -73,6 +73,9 @@ type JsonWebKeySet struct {
 	Keys *[]JsonWebKey `json:"keys,omitempty"`
 }
 
+// NullTime defines model for nullTime.
+type NullTime = time.Time
+
 // OAuth2Client defines model for oAuth2Client.
 type OAuth2Client struct {
 	AccessTokenStrategy                          *string                `json:"access_token_strategy,omitempty"`
@@ -155,6 +158,18 @@ type OAuth2ConsentRequestOpenIDConnectContext struct {
 	IdTokenHintClaims *map[string]any `json:"id_token_hint_claims,omitempty"`
 	LoginHint         *string         `json:"login_hint,omitempty"`
 	UiLocales         *[]string       `json:"ui_locales,omitempty"`
+}
+
+// OAuth2LogoutRequest defines model for oAuth2LogoutRequest.
+type OAuth2LogoutRequest struct {
+	Challenge   *string       `json:"challenge,omitempty"`
+	Client      *OAuth2Client `json:"client,omitempty"`
+	ExpiresAt   *NullTime     `json:"expires_at,omitempty"`
+	RequestUrl  *string       `json:"request_url,omitempty"`
+	RequestedAt *NullTime     `json:"requested_at,omitempty"`
+	RpInitiated *bool         `json:"rp_initiated,omitempty"`
+	Sid         *string       `json:"sid,omitempty"`
+	Subject     *string       `json:"subject,omitempty"`
 }
 
 // OAuth2RedirectTo defines model for oAuth2RedirectTo.

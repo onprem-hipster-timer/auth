@@ -104,6 +104,10 @@
         },
         "type": "object"
       },
+      "nullTime": {
+        "format": "date-time",
+        "type": "string"
+      },
       "oAuth2Client": {
         "properties": {
           "access_token_strategy": {
@@ -340,6 +344,35 @@
               "type": "string"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "oAuth2LogoutRequest": {
+        "properties": {
+          "challenge": {
+            "type": "string"
+          },
+          "client": {
+            "$ref": "#/components/schemas/oAuth2Client"
+          },
+          "expires_at": {
+            "$ref": "#/components/schemas/nullTime"
+          },
+          "request_url": {
+            "type": "string"
+          },
+          "requested_at": {
+            "$ref": "#/components/schemas/nullTime"
+          },
+          "rp_initiated": {
+            "type": "boolean"
+          },
+          "sid": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
           }
         },
         "type": "object"
