@@ -13,9 +13,16 @@ import (
 
 // ComposeEnvironment는 deploy/compose.yaml의 hydra 서비스가 environment로 넣는 Hydra 변수 이름이다.
 var ComposeEnvironment = []string{
-	"DSN", "URLS_SELF_ISSUER", "SECRETS_SYSTEM",
-	"URLS_LOGIN", "URLS_CONSENT", "URLS_LOGOUT", "URLS_POST_LOGOUT_REDIRECT",
-	"TTL_ACCESS_TOKEN", "TTL_ID_TOKEN", "TTL_REFRESH_TOKEN",
+	"DSN",
+	"URLS_SELF_ISSUER",
+	"SECRETS_SYSTEM",
+	"URLS_LOGIN",
+	"URLS_CONSENT",
+	"URLS_LOGOUT",
+	"URLS_POST_LOGOUT_REDIRECT",
+	"TTL_ACCESS_TOKEN",
+	"TTL_ID_TOKEN",
+	"TTL_REFRESH_TOKEN",
 }
 
 // EnvironmentKeys는 ComposeEnvironment의 변수마다 같은 설정을 가리키는 Hydra 설정 키다. config는 deploy/compose.yaml이 environment로
