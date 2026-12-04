@@ -56,7 +56,9 @@ flowchart TB
 
 ```mermaid
 flowchart TD
-    start(["GET /consent?consent_challenge=..."]) --> skip{"화면 없이<br/>수락할 수 있는 요청"}
+    start(["GET /consent?consent_challenge=..."]) --> resource{"등록되지 않은<br/>resource"}
+    resource -- "있음" --> target["거부(invalid_target)"]
+    resource -- "없음" --> skip{"화면 없이<br/>수락할 수 있는 요청"}
     skip -- "예" --> account{"계정이 있고<br/>active"}
     skip -- "아니요" --> ui{"CONSENT_UI_URL 설정"}
     ui -- "예" --> screen["인가 화면으로 이동"]
@@ -68,11 +70,29 @@ flowchart TD
     account -- "아니요" --> reject
     accept --> done(["Hydra로 이동"])
     reject --> done
+    target --> done
 ```
+
+## 액세스 토큰의 audience
+
+인가 서비스가 수락할 때 액세스 토큰에 주는 audience는 인가 요청의 두 매개변수에서 정합니다.
+
+| 매개변수 | 허용 조건 |
+| --- | --- |
+| `audience` | Hydra가 클라이언트에 등록된 audience와 대조합니다 |
+| `resource` | 클라이언트에 등록된 audience 중 글자 하나까지 같은 값이 있어야 합니다 |
+
+두 매개변수를 함께 보내면 두 값이 모두 `aud`에 들어갑니다. 같은 값은 한 번만 들어갑니다. `resource`를 여러 개 보내려면 매개변수를 반복합니다.
+
+`aud`는 인가 요청에서 정해집니다. 토큰 요청에 보낸 `resource`는 사용하지 않으며, 갱신한 액세스 토큰의 `aud`는 처음 받은 토큰과 같습니다.
+
+`resource`는 끝의 `/`, 포트 표기, 대소문자가 다르면 다른 값입니다. 등록된 값이 `https://mcp.example.com/mcp`이면 `https://mcp.example.com/mcp/`는 등록되지 않은 값입니다.
+
+등록되지 않은 `resource`가 하나라도 있으면 인가 요청을 거부하며, 클라이언트는 `redirect_uri`에서 `error=invalid_target`을 받습니다. 인가 화면을 거치는 클라이언트의 요청은 화면을 열기 전에 거부합니다.
 
 ## 화면 없는 수락
 
-다음 요청은 인가 화면 없이 수락합니다. 요청한 scope와 audience를 모두 허용합니다.
+다음 요청은 인가 화면 없이 수락합니다. 요청한 scope를 모두 허용하고, [액세스 토큰의 audience](#액세스-토큰의-audience)를 줍니다.
 
 - `--skip-consent`로 등록한 클라이언트의 요청([클라이언트 등록](../integrate/registration.md#등록-옵션))
 - Hydra가 인가 화면을 생략할 수 있다고 판단한 요청(인가 요청의 `skip`이 `true`)
@@ -87,6 +107,8 @@ flowchart TD
 | --- | --- |
 | `GET /consent/request?consent_challenge=<값>` | 200. `client_id`, `client_name`, `requested_scope`, `requested_access_token_audience` |
 | `POST /consent` (JSON `{"consent_challenge": "<값>", "accept": true}`) | 200. `{"redirect_to": "<주소>"}`. 인가 화면은 브라우저를 이 주소로 이동시킵니다 |
+
+`requested_access_token_audience`는 수락하면 액세스 토큰에 들어갈 [audience](#액세스-토큰의-audience)입니다. 인가 요청의 `resource`도 여기에 들어 있습니다.
 
 `accept`가 `false`이면 인가 요청을 거부하며, 클라이언트는 `redirect_uri`에서 `error=access_denied`를 받습니다.
 
