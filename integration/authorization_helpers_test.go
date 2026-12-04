@@ -50,9 +50,11 @@ func newPublicClient(t *testing.T, body map[string]any) string {
 	return created.ID
 }
 
-// authorization은 공개 클라이언트의 인가 코드 + PKCE 요청 하나다. prompt가 비어 있지 않으면 인가 요청에 prompt로 붙인다.
+// authorization은 공개 클라이언트의 인가 코드 + PKCE 요청 하나다. prompt가 비어 있지 않으면 인가 요청에 prompt로 붙이고,
+// audience가 비어 있으면 audience를 보내지 않으며, resource의 값마다 resource로 붙인다.
 type authorization struct {
 	clientID, verifier, scope, audience, prompt string
+	resource                                    []string
 }
 
 // newAuthorization은 skipConsent인 공개 클라이언트(refresh_token 허용, scope openid offline_access, audience app-api)를 만들고
@@ -78,6 +80,12 @@ func (a authorization) url() string {
 	}
 	if a.prompt != "" {
 		query.Set("prompt", a.prompt)
+	}
+	if a.audience == "" {
+		query.Del("audience")
+	}
+	if len(a.resource) > 0 {
+		query["resource"] = a.resource
 	}
 	return envoyURL + "/oauth2/auth?" + query.Encode()
 }
