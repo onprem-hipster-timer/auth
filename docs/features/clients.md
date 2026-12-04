@@ -75,4 +75,20 @@
 
 클라이언트는 리프레시 토큰을 `POST /oauth2/revoke`로 폐기하고 보관한 토큰을 삭제합니다. 로그인 화면의 Kratos 세션은 `GET /identity/self-service/logout/browser`가 반환하는 `logout_url`로 이동해 종료합니다.
 
-Hydra의 로그아웃 엔드포인트(`/oauth2/sessions/logout`)에 필요한 로그아웃 화면은 포함되어 있지 않습니다.
+Hydra는 로그인한 브라우저를 따로 기억합니다. 이 기억이 남아 있으면 다른 계정으로 로그인할 때 로그인 화면이 두 번 열립니다. 클라이언트는 브라우저를 Hydra의 로그아웃 엔드포인트로 보내 이 기억을 지웁니다.
+
+`GET /oauth2/sessions/logout`에 다음 값을 붙여 브라우저를 이동시킵니다.
+
+| 매개변수 | 값 |
+| --- | --- |
+| `id_token_hint` | 그 로그인에서 받은 ID 토큰. 만료된 토큰도 받습니다 |
+| `post_logout_redirect_uri` | 클라이언트에 등록한 로그아웃 후 주소 중 하나 |
+| `state` | 클라이언트가 생성한 임의의 값. 돌아온 값과 일치하는지 확인합니다 |
+
+Hydra는 로그인 세션을 지운 뒤 브라우저를 `post_logout_redirect_uri`로 보내며, 주소에 `state`가 붙습니다. 별도의 로그아웃 화면은 없습니다.
+
+`post_logout_redirect_uri`는 등록할 때 `--post-logout-callback`으로 지정한 주소와 글자 하나까지 같아야 합니다([등록 옵션](../integrate/registration.md#등록-옵션)). 등록하지 않은 주소는 Hydra가 거부합니다.
+
+`post_logout_redirect_uri`를 보내지 않으면 브라우저는 `AUTH_PUBLIC_URL` 뒤에 `/`를 붙인 주소로 돌아갑니다. 이때는 `state`도 보내지 않습니다.
+
+`id_token_hint` 없이 로그아웃 엔드포인트로 이동하면 Hydra의 로그인 세션은 지워지지 않고, 인가 서비스가 400(`id_token_hint_required`)으로 응답합니다.

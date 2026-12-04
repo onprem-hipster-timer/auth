@@ -9,10 +9,11 @@
 | 인증 서버 주소 | 운영자가 설정한 `AUTH_PUBLIC_URL` |
 | `client_id` | [클라이언트 등록](registration.md)의 출력 |
 | `redirect_uri` | 등록한 주소. 네이티브 앱은 앱 전용 scheme, 웹 앱은 콜백 경로 |
+| `post_logout_redirect_uri` | 등록한 로그아웃 후 주소 |
 | `scope` | `openid offline_access` |
 | `audience` | 애플리케이션 서버가 검증하는 값 |
 
-엔드포인트 주소는 `<인증 서버 주소>/.well-known/openid-configuration`에서 확인할 수 있습니다(`authorization_endpoint`, `token_endpoint`, `revocation_endpoint`).
+엔드포인트 주소는 `<인증 서버 주소>/.well-known/openid-configuration`에서 확인할 수 있습니다(`authorization_endpoint`, `token_endpoint`, `revocation_endpoint`, `end_session_endpoint`).
 
 ## 1. 인가 요청
 
@@ -111,8 +112,19 @@ curl -s "$AUTH/oauth2/token" \
     curl -s "$AUTH/oauth2/revoke" -d client_id="$CLIENT_ID" -d token="$REFRESH_TOKEN"
     ```
 
-2. 보관한 토큰을 삭제합니다.
-3. 로그인 화면의 세션까지 종료하려면 브라우저를 로그인 화면의 로그아웃 주소로 보냅니다([로그아웃](screens/common.md#로그아웃)).
+2. 브라우저를 Hydra의 로그아웃 엔드포인트로 보냅니다. 보관한 ID 토큰과, 등록한 로그아웃 후 주소, 새로 생성한 `state`를 붙입니다([로그아웃](../features/clients.md#로그아웃)).
+
+    ```text
+    <인증 서버 주소>/oauth2/sessions/logout
+      ?id_token_hint=<ID 토큰>
+      &post_logout_redirect_uri=<등록한 로그아웃 후 주소>
+      &state=<state>
+    ```
+
+    브라우저가 `post_logout_redirect_uri`로 돌아오면 `state`가 보낸 값과 같은지 확인합니다.
+
+3. 보관한 토큰을 삭제합니다.
+4. 로그인 화면의 세션까지 종료하려면 브라우저를 로그인 화면의 로그아웃 주소로 보냅니다([로그아웃](screens/common.md#로그아웃)).
 
 ## 게스트
 
