@@ -1,4 +1,4 @@
-package main
+package database
 
 import (
 	"maps"
@@ -30,7 +30,7 @@ func TestCheckDatabaseAccountsAccepts(t *testing.T) {
 	} {
 		t.Run(name+"이면 오류가 없다", func(t *testing.T) {
 			setDatabaseEnv(t, change)
-			require.NoError(t, checkDatabase())
+			require.NoError(t, Check())
 		})
 	}
 }
@@ -67,7 +67,7 @@ func TestCheckDatabaseAccountsRefuses(t *testing.T) {
 	} {
 		t.Run(c.name+"이면 값을 담지 않은 이유를 반환한다", func(t *testing.T) {
 			setDatabaseEnv(t, c.change)
-			err := checkDatabase()
+			err := Check()
 			require.EqualError(t, err, c.want)
 			require.NotContains(t, err.Error(), "s3cret")
 		})

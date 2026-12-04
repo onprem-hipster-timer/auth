@@ -1,4 +1,4 @@
-package policy
+package inspect
 
 import (
 	"strings"
@@ -68,11 +68,11 @@ func TestIdentifierRefusedNonASCII(t *testing.T) {
 		for name, value := range nonASCII {
 			t.Run(f.path+" JSON "+field+"에 "+name+"가 있으면 거절한다", func(t *testing.T) {
 				body := jsonWith(f.path, f.keys, `"`+value+`"`)
-				require.True(t, identifierRefused(f.path, read(t, f.path, jsonType, body)), "넘김: %s", body)
+				require.True(t, IdentifierRefused(f.path, read(t, f.path, jsonType, body)), "넘김: %s", body)
 			})
 			t.Run(f.path+" 폼 "+field+"에 "+name+"가 있으면 거절한다", func(t *testing.T) {
 				body := formWith(f.path, field, strings.ReplaceAll(value, "@", "%40"))
-				require.True(t, identifierRefused(f.path, read(t, f.path, formType, body)), "넘김: %s", body)
+				require.True(t, IdentifierRefused(f.path, read(t, f.path, formType, body)), "넘김: %s", body)
 			})
 		}
 	}
@@ -83,11 +83,11 @@ func TestIdentifierRefusedSurrogate(t *testing.T) {
 		field := strings.Join(f.keys, ".")
 		t.Run(f.path+" JSON "+field+"에 짝 없는 서로게이트 이스케이프가 있으면 거절한다", func(t *testing.T) {
 			sub := read(t, f.path, jsonType, jsonWith(f.path, f.keys, `"member\ud800@example.com"`))
-			require.True(t, identifierRefused(f.path, sub), "넘김")
+			require.True(t, IdentifierRefused(f.path, sub), "넘김")
 		})
 		t.Run(f.path+" 폼 "+field+"에 서로게이트를 UTF-8로 인코딩한 값이 있으면 거절한다", func(t *testing.T) {
 			sub := read(t, f.path, formType, formWith(f.path, field, "member%ED%A0%80%40example.com"))
-			require.True(t, identifierRefused(f.path, sub), "넘김")
+			require.True(t, IdentifierRefused(f.path, sub), "넘김")
 		})
 	}
 }
@@ -98,15 +98,15 @@ func TestIdentifierRefusedPassed(t *testing.T) {
 		for _, value := range []string{"member@example.com", "\tMember@Example.COM \n", "x+tag@sub.example.com", ""} {
 			t.Run(f.path+" "+field+"이 ASCII "+value+"면 넘긴다", func(t *testing.T) {
 				escaped := strings.NewReplacer("\t", `\t`, "\n", `\n`).Replace(value)
-				require.False(t, identifierRefused(f.path, read(t, f.path, jsonType, jsonWith(f.path, f.keys, `"`+escaped+`"`))), "JSON을 거절함")
-				require.False(t, identifierRefused(f.path, read(t, f.path, formType, formWith(f.path, field, value))), "폼을 거절함")
+				require.False(t, IdentifierRefused(f.path, read(t, f.path, jsonType, jsonWith(f.path, f.keys, `"`+escaped+`"`))), "JSON을 거절함")
+				require.False(t, IdentifierRefused(f.path, read(t, f.path, formType, formWith(f.path, field, value))), "폼을 거절함")
 			})
 		}
 	}
 	for _, value := range []string{`123`, `true`, `null`, `["mémber@example.com"]`, `{"address":"mémber@example.com"}`} {
 		t.Run("가입 JSON traits.email이 문자열이 아닌 "+value+"면 넘긴다", func(t *testing.T) {
 			path := layout.RegistrationSubmitPath
-			require.False(t, identifierRefused(path, read(t, path, jsonType, jsonWith(path, []string{"traits", "email"}, value))), "거절함")
+			require.False(t, IdentifierRefused(path, read(t, path, jsonType, jsonWith(path, []string{"traits", "email"}, value))), "거절함")
 		})
 	}
 }
@@ -129,12 +129,12 @@ func TestIdentifierRefusedKeys(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			require.Equal(t, c.refused, identifierRefused(c.path, read(t, c.path, c.contentType, c.body)))
+			require.Equal(t, c.refused, IdentifierRefused(c.path, read(t, c.path, c.contentType, c.body)))
 		})
 	}
 	t.Run("검사하지 않는 경로는 보지 않는다", func(t *testing.T) {
 		sub := read(t, layout.LoginSubmitPath, jsonType, `{"method":"password","identifier":"mémber@example.com"}`)
-		require.False(t, identifierRefused("/self-service/login/api", sub))
+		require.False(t, IdentifierRefused("/self-service/login/api", sub))
 	})
 }
 
@@ -147,7 +147,7 @@ func TestNormalizeIdentifier(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			require.Equal(t, c.want, normalizeIdentifier(c.value), "normalizeIdentifier(%q)", c.value)
+			require.Equal(t, c.want, NormalizeIdentifier(c.value), "NormalizeIdentifier(%q)", c.value)
 		})
 	}
 }

@@ -1,4 +1,4 @@
-package policy
+package inspect
 
 import (
 	"testing"
@@ -32,8 +32,7 @@ func runDropOIDCEmail(t *testing.T, cases []oidcEmailCase) {
 			if !c.ok {
 				return
 			}
-			r := &request{submitPath: layout.RegistrationSubmitPath, submission: sub}
-			require.NoError(t, dropOIDCEmail(r))
+			require.NoError(t, DropOIDCEmail(layout.RegistrationSubmitPath, sub))
 			got, err := sub.Encode()
 			require.NoError(t, err)
 			require.Equal(t, c.want, string(got))

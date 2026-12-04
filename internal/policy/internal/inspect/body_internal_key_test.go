@@ -1,4 +1,4 @@
-package policy
+package inspect
 
 import (
 	"testing"
@@ -11,7 +11,7 @@ import (
 func TestIdentifierKey(t *testing.T) {
 	key := func(method, path, contentType, body string) (string, bool) {
 		sub := read(t, path, contentType, body)
-		return identifierKey(&request{method: method, submitPath: path, contentType: contentType, submission: sub})
+		return IdentifierKey(method, path, sub)
 	}
 	login := func(contentType, body string) (string, bool) {
 		return key("POST", layout.LoginSubmitPath, contentType, body)
@@ -52,7 +52,7 @@ func TestIdentifierKey(t *testing.T) {
 func TestIdentifierKeyNotCounted(t *testing.T) {
 	key := func(method, path, contentType, body string) (string, bool) {
 		sub := read(t, path, contentType, body)
-		return identifierKey(&request{method: method, submitPath: path, contentType: contentType, submission: sub})
+		return IdentifierKey(method, path, sub)
 	}
 	login := func(contentType, body string) (string, bool) {
 		return key("POST", layout.LoginSubmitPath, contentType, body)
@@ -78,7 +78,7 @@ func TestIdentifierKeyNotCounted(t *testing.T) {
 func TestIdentifierKeyScope(t *testing.T) {
 	key := func(method, path, contentType, body string) (string, bool) {
 		sub := read(t, path, contentType, body)
-		return identifierKey(&request{method: method, submitPath: path, contentType: contentType, submission: sub})
+		return IdentifierKey(method, path, sub)
 	}
 	plain, _ := key("POST", layout.LoginSubmitPath, jsonType, `{"method":"password","identifier":"info@mail.test"}`)
 	t.Run("같은 식별자라도 제출 경로·메서드가 다르면 다른 키다", func(t *testing.T) {

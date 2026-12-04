@@ -11,6 +11,11 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
+const (
+	formType = "application/x-www-form-urlencoded"
+	jsonType = "application/json"
+)
+
 // captureLog는 f가 남긴 로그(날짜 없이)다.
 func captureLog(t *testing.T, f func()) string {
 	t.Helper()

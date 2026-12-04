@@ -5,6 +5,7 @@ import (
 	"log"
 
 	"github.com/onprem-hipster-timer/auth/internal/ory/kratosapi"
+	"github.com/onprem-hipster-timer/auth/internal/policy/internal/inspect"
 	"github.com/onprem-hipster-timer/auth/internal/policy/internal/submission"
 )
 
@@ -25,7 +26,7 @@ const emailRecoveryMethod = kratosapi.SessionAuthenticationMethodMethodCodeRecov
 //     403 settings_require_email_recovery
 //   - X-Session-Token과 Cookie가 모두 없거나 비면 Kratos에 묻지 않고 403. 있으면 두 헤더를 그대로 whoami에 보낸다
 //   - profile: whoami 세션의 identity.schema_id가 Guest.SchemaID이고 identity.id와 traits.handle이 있으며, 본문의
-//     traits.handle이 세션의 handle과 같으면(sameHandle) 전달한다(인증 방법은 보지 않는다). handle이 다르면
+//     traits.handle이 세션의 handle과 같으면(inspect.SameHandle) 전달한다(인증 방법은 보지 않는다). handle이 다르면
 //     403 guest_handle_immutable, 그 밖에는 403 settings_require_email_recovery
 //   - password: whoami 세션의 authentication_methods 마지막 방법이 code_recovery가 아니면 403
 //     (세션이 없거나 끝났거나 whoami 본문을 세션으로 읽을 수 없는 경우 포함)
@@ -44,16 +45,16 @@ func (rules *Rules) settingsRefusal(
 		return errorResponse(sessionUnavailable), false
 	}
 	if guestProfile {
-		current, hasHandle := sessionHandle(session)
+		current, hasHandle := inspect.Handle(session)
 		switch {
-		case sessionIdentityID(session) == "" || !rules.guestSession(session) || !hasHandle:
+		case inspect.IdentityID(session) == "" || !rules.guestSession(session) || !hasHandle:
 			return errorResponse(settingsForbidden), false
-		case !sameHandle(current, r.submission):
+		case !inspect.SameHandle(current, r.submission):
 			return errorResponse(guestHandleImmutable), false
 		}
 		return nil, true
 	}
-	if lastAuthenticationMethod(session) != emailRecoveryMethod {
+	if inspect.LastAuthenticationMethod(session) != emailRecoveryMethod {
 		log.Printf("메일 복구 세션이 아닌 설정 제출을 거절함")
 		return errorResponse(settingsForbidden), false
 	}
@@ -62,59 +63,6 @@ func (rules *Rules) settingsRefusal(
 
 // guestSession은 whoami 세션의 identity.schema_id가 Guest.SchemaID인지 답한다.
 func (rules *Rules) guestSession(session *kratosapi.Session) bool {
-	identity := sessionIdentity(session)
+	identity := inspect.Identity(session)
 	return identity != nil && identity.SchemaId == rules.Guest.SchemaID
-}
-
-// sessionIdentity는 whoami 세션의 identity다. 세션이나 identity가 없으면 nil이다.
-func sessionIdentity(session *kratosapi.Session) *kratosapi.Identity {
-	if session == nil {
-		return nil
-	}
-	return session.Identity
-}
-
-// sessionIdentityID는 whoami 세션의 identity.id다. 없으면 빈 값이다.
-func sessionIdentityID(session *kratosapi.Session) string {
-	if identity := sessionIdentity(session); identity != nil {
-		return identity.Id
-	}
-	return ""
-}
-
-// 세션 identity의 traits에서 게스트 handle을 담는 키.
-const handleTrait = "handle"
-
-// sessionHandle은 whoami 세션의 identity.traits.handle이다. 문자열이 아니면 ok가 false다.
-func sessionHandle(session *kratosapi.Session) (handle string, ok bool) {
-	identity := sessionIdentity(session)
-	if identity == nil {
-		return "", false
-	}
-	traits, _ := identity.Traits.(map[string]any)
-	handle, ok = traits[handleTrait].(string)
-	return handle, ok
-}
-
-// sameHandle은 제출의 traits.handle이 문자열이고, normalizeIdentifier로 맞춘 값이 세션의 handle current와 같은지 답한다.
-// 게스트의 설정 변경은 handle을 변경할 수 없다.
-func sameHandle(current string, sub *submission.Submission) bool {
-	found := sub.TraitsHandle()
-	if len(found) != 1 {
-		return false
-	}
-	submitted, isString := found[0].(string)
-	return isString && normalizeIdentifier(submitted) == normalizeIdentifier(current)
-}
-
-// lastAuthenticationMethod는 whoami 세션의 authentication_methods 마지막 방법이다. 없으면 빈 값이다.
-func lastAuthenticationMethod(session *kratosapi.Session) kratosapi.SessionAuthenticationMethodMethod {
-	if session == nil || session.AuthenticationMethods == nil || len(*session.AuthenticationMethods) == 0 {
-		return ""
-	}
-	last := (*session.AuthenticationMethods)[len(*session.AuthenticationMethods)-1]
-	if last.Method == nil {
-		return ""
-	}
-	return *last.Method
 }
