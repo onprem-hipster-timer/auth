@@ -135,6 +135,7 @@ sequenceDiagram
 | Hydra | `urls.consent` | `AUTH_PUBLIC_URL` 뒤의 `/consent` | 인가 서비스로의 브라우저 이동 |
 | Hydra | `urls.logout` | `AUTH_PUBLIC_URL` 뒤의 `/consent/logout` | 로그아웃 요청에서 인가 서비스로의 브라우저 이동 |
 | Hydra | `urls.post_logout_redirect` | `AUTH_PUBLIC_URL` 뒤의 `/` | `post_logout_redirect_uri`가 없는 로그아웃을 마친 브라우저의 이동 |
+| Hydra | `urls.identity_provider.url` | Kratos 관리 API 주소 | 로그아웃을 마친 뒤 Kratos 세션 끝내기 |
 | Hydra | `oauth2.refresh_token_hook` | 인가 서비스의 `/hooks/refresh-token` | ④ 토큰 갱신 훅 |
 | Hydra | `oauth2.allowed_top_level_claims` | 계정 클레임의 이름 | 인가 서비스가 정한 클레임을 액세스 토큰의 최상위에 넣기 |
 

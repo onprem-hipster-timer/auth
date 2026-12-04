@@ -44,6 +44,9 @@ var EnvironmentKeys = map[string]string{ //nolint:gosec // 변수 이름과 설�
 var refreshHookURL = "http://" + net.JoinHostPort(layout.ConsentHost, strconv.Itoa(layout.ConsentPort)) +
 	layout.RefreshHookPath
 
+// kratosAdminURL은 Hydra가 로그아웃을 마칠 때 Kratos 세션을 끝내는 Kratos 관리 API의 주소다.
+var kratosAdminURL = "http://" + net.JoinHostPort(layout.KratosAdminHost, strconv.Itoa(layout.KratosAdminPort))
+
 // tlsKey와 tlsOff는 리스너의 TLS 설정 키와 TLS를 끈 값이다.
 const tlsKey = "tls"
 
@@ -60,6 +63,8 @@ func Render(claims []string) ([]byte, error) {
 			"admin": map[string]any{"host": layout.HydraAdminHost, "port": layout.HydraAdminPort, tlsKey: tlsOff},
 			tlsKey:  tlsOff,
 		},
+		// 로그아웃을 마치면 Hydra가 로그인 때 Kratos가 넘긴 Kratos 세션을 관리 API로 끝낸다
+		"urls": map[string]any{"identity_provider": map[string]any{"url": kratosAdminURL}},
 		// 액세스 토큰을 JWT로 발급한다. 리소스 서버가 Hydra를 호출하지 않고 JWKS로 서명을 확인한다
 		"strategies": map[string]any{"access_token": "jwt"},
 		"oauth2": map[string]any{
