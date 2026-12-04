@@ -63,11 +63,18 @@ var (
 	IdentityNotFound = Error{"identity_not_found", http.StatusForbidden, "토큰의 subject인 identity가 없습니다."}
 	// IdentityInactive는 토큰을 갱신할 subject identity가 비활성일 때다.
 	IdentityInactive = Error{"identity_inactive", http.StatusForbidden, "토큰의 subject인 identity가 비활성 상태입니다."}
+	// IDTokenHintRequired는 id_token_hint 없이 시작한 로그아웃 요청이다.
+	IDTokenHintRequired = Error{"id_token_hint_required", http.StatusBadRequest, "로그아웃 요청에 id_token_hint가 필요합니다."}
 )
 
 // InvalidConsentChallenge는 status로 답하는, 찾을 수 없는 인가 요청이다.
 func InvalidConsentChallenge(status int) Error {
 	return Error{"invalid_consent_challenge", status, "인가 요청을 찾을 수 없습니다."}
+}
+
+// InvalidLogoutChallenge는 status로 답하는, 찾을 수 없는 로그아웃 요청이다.
+func InvalidLogoutChallenge(status int) Error {
+	return Error{"invalid_logout_challenge", status, "로그아웃 요청을 찾을 수 없습니다."}
 }
 
 // 서비스마다 답하는 오류의 이름(이 파일의 변수, 함수 이름). 세 목록을 합치면 이 파일의 오류 전체다(catalog_test.go).
@@ -82,6 +89,6 @@ var (
 	Envoy   = []string{"RateLimited"}
 	Consent = []string{
 		"InvalidRequestBody", "Unavailable", "ConsentForbidden", "IdentityNotFound", "IdentityInactive",
-		"InvalidConsentChallenge",
+		"InvalidConsentChallenge", "InvalidLogoutChallenge", "IDTokenHintRequired",
 	}
 )

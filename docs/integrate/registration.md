@@ -33,6 +33,7 @@ hydra create client -e http://127.0.0.1:4445 \
   --grant-type authorization_code,refresh_token --response-type code \
   --scope openid,offline_access \
   --redirect-uri com.example.app:/oauth2/callback \
+  --post-logout-callback com.example.app:/oauth2/logout \
   --audience app-api \
   --token-endpoint-auth-method none \
   --skip-consent --format json
@@ -108,6 +109,7 @@ curl -s "$AUTH/oauth2/token" \
 | 옵션 | 값 |
 | --- | --- |
 | `--redirect-uri` | 인가 코드를 받을 주소. 네이티브 앱은 앱 전용 scheme의 주소를 지정합니다. 인가 요청의 `redirect_uri`와 글자 하나까지 같아야 합니다 |
+| `--post-logout-callback` | 로그아웃을 마친 브라우저가 돌아올 주소. [로그아웃](../features/clients.md#로그아웃)의 `post_logout_redirect_uri`와 글자 하나까지 같아야 합니다 |
 | `--scope` | 클라이언트가 요청할 수 있는 scope. 리프레시 토큰을 받으려면 `offline_access`가 필요합니다 |
 | `--audience` | 클라이언트가 요청할 수 있는 `audience`. 애플리케이션 서버가 검증하는 값을 지정합니다 |
 | `--token-endpoint-auth-method` | `none`(PKCE), `client_secret_basic`, `client_secret_post` |

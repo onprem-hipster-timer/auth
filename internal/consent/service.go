@@ -18,6 +18,14 @@ type Requests interface {
 	RejectConsentRequest(ctx context.Context, challenge string, body any) (string, error)
 }
 
+// LogoutRequests는 Hydra 관리 API의 로그아웃 요청을 읽고 수락하거나 거부한다(internal/consent/internal/hydra). 수락은 Hydra가
+// 반환한 redirect_to(없으면 빈 값)를 반환한다.
+type LogoutRequests interface {
+	LogoutRequest(ctx context.Context, challenge string) (*hydraapi.OAuth2LogoutRequest, error)
+	AcceptLogoutRequest(ctx context.Context, challenge string) (string, error)
+	RejectLogoutRequest(ctx context.Context, challenge string) error
+}
+
 // IdentityReader는 Kratos 관리 API에서 identity를 읽는다(internal/consent/internal/kratosadmin). Kratos에 없으면(404) found가 false이고
 // err는 nil이다.
 type IdentityReader interface {
@@ -30,11 +38,12 @@ type SessionFinder interface {
 	IdentityID(ctx context.Context, token, cookie string) (string, error)
 }
 
-// Service는 인가 요청과 리프레시 토큰 갱신을 판정한다.
+// Service는 인가 요청, 로그아웃 요청과 리프레시 토큰 갱신을 판정한다.
 type Service struct {
 	// UIURL은 인가 화면이 필요한 인가 요청에서 브라우저를 보낼 화면 주소다. 비어 있으면 그런 인가 요청은 거부한다
 	UIURL      string
 	Requests   Requests
+	Logouts    LogoutRequests
 	Identities IdentityReader
 	Sessions   SessionFinder
 }
@@ -97,6 +106,23 @@ func (s *Service) Describe(ctx context.Context, session Session, challenge strin
 		RequestedAudience: nonNil(value(req.RequestedAccessTokenAudience)),
 		RequestedScope:    nonNil(value(req.RequestedScope)),
 	}, nil
+}
+
+// Logout은 challenge의 로그아웃 요청을 처음 받았을 때 브라우저를 보낼 주소다. 클라이언트가 id_token_hint로 시작한
+// 요청(rp_initiated)은 수락하고(accept) Hydra가 반환한 redirect_to를 반환한다. 그 밖의 요청은 OpenID Connect RP-Initiated
+// Logout 1.0 2절에 따라 사용자의 확인이 필요하므로, 거부하고(reject) apierror.IDTokenHintRequired를 반환한다.
+func (s *Service) Logout(ctx context.Context, challenge string) (string, error) {
+	req, err := s.Logouts.LogoutRequest(ctx, challenge)
+	if err != nil {
+		return "", err
+	}
+	if !value(req.RpInitiated) {
+		if err := s.Logouts.RejectLogoutRequest(ctx, challenge); err != nil {
+			return "", err
+		}
+		return "", apierror.IDTokenHintRequired
+	}
+	return redirect(s.Logouts.AcceptLogoutRequest(ctx, challenge))
 }
 
 // Refresh는 subject의 리프레시 토큰 갱신에 담을 현재 클레임(Claims)이다. subject identity가 없으면(Kratos 404)
@@ -174,7 +200,7 @@ func (s *Service) reject(ctx context.Context, challenge string) (string, error) 
 	return redirect(s.Requests.RejectConsentRequest(ctx, challenge, rejection))
 }
 
-// redirect는 인가 요청을 수락하거나 거부한 Hydra 응답의 redirect_to다. redirect_to가 없으면 err다.
+// redirect는 인가 요청이나 로그아웃 요청을 수락하거나 거부한 Hydra 응답의 redirect_to다. redirect_to가 없으면 err다.
 func redirect(redirectTo string, err error) (string, error) {
 	if err != nil {
 		return "", err

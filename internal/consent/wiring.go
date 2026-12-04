@@ -51,9 +51,11 @@ func LocalUpstreams() Upstreams {
 // Kratos 관리 API(internal/consent/internal/kratosadmin), Kratos 공개 API(internal/ory/whoami)로 처리하는 Service다.
 func New(uiURL string, upstreams Upstreams) *Service {
 	client := outbound.NewClient(ConnectTimeout, RequestTimeout)
+	requests := hydra.New(upstreams.HydraAdmin, client)
 	return &Service{
 		UIURL:      uiURL,
-		Requests:   hydra.New(upstreams.HydraAdmin, client),
+		Requests:   requests,
+		Logouts:    requests,
 		Identities: kratosadmin.New(upstreams.KratosAdmin, client),
 		Sessions:   whoami.New(upstreams.KratosPublic),
 	}

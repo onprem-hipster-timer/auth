@@ -60,14 +60,16 @@ func composeEnvironment() (kratos, hydra map[string]string) {
 		kratos["SELFSERVICE_FLOWS_"+flow+"_UI_URL"] = uiURL(v)
 	}
 	hydra = map[string]string{
-		"DSN":               dsn(hydraDatabase, hydraDatabaseUser, hydraDatabasePassword),
-		"URLS_SELF_ISSUER":  public + "/",
-		"SECRETS_SYSTEM":    hydraSecretsSystem.Value(),
-		"URLS_LOGIN":        uiURL(kratosUIURLs[0]),
-		"URLS_CONSENT":      public + layout.ConsentPath,
-		"TTL_ACCESS_TOKEN":  accessTokenTTL.Value(),
-		"TTL_ID_TOKEN":      accessTokenTTL.Value(),
-		"TTL_REFRESH_TOKEN": refreshTokenTTL.Value(),
+		"DSN":                       dsn(hydraDatabase, hydraDatabaseUser, hydraDatabasePassword),
+		"URLS_SELF_ISSUER":          public + "/",
+		"SECRETS_SYSTEM":            hydraSecretsSystem.Value(),
+		"URLS_LOGIN":                uiURL(kratosUIURLs[0]),
+		"URLS_CONSENT":              public + layout.ConsentPath,
+		"URLS_LOGOUT":               public + layout.LogoutPath,
+		"URLS_POST_LOGOUT_REDIRECT": public + "/",
+		"TTL_ACCESS_TOKEN":          accessTokenTTL.Value(),
+		"TTL_ID_TOKEN":              accessTokenTTL.Value(),
+		"TTL_REFRESH_TOKEN":         refreshTokenTTL.Value(),
 	}
 	return kratos, hydra
 }

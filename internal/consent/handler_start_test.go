@@ -2,12 +2,9 @@ package consent_test
 
 import (
 	"net/http"
-	"net/http/httptest"
 	"testing"
 
 	"github.com/stretchr/testify/require"
-
-	"github.com/onprem-hipster-timer/auth/internal/consent"
 )
 
 func TestStart(t *testing.T) {
@@ -68,11 +65,7 @@ func TestStartErrors(t *testing.T) {
 		require.Empty(t, ory.taken())
 	})
 	t.Run("Hydra에 닿지 않으면 502로 응답한다", func(t *testing.T) {
-		closed := httptest.NewServer(http.NotFoundHandler())
-		closed.Close()
-		service := httptest.NewServer(consent.New("", consent.Upstreams{HydraAdmin: closed.URL, KratosAdmin: closed.URL, KratosPublic: closed.URL}).Handler())
-		t.Cleanup(service.Close)
-		resp := request(t, "GET", service.URL+"/consent?consent_challenge=c1", nil, "")
+		resp := request(t, "GET", unreachableService(t)+"/consent?consent_challenge=c1", nil, "")
 		require.Equal(t, 502, resp.status, "응답 %+v", resp)
 		require.Equal(t, unavailableJSON, resp.body)
 	})

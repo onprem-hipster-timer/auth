@@ -16,7 +16,7 @@ flowchart TB
     consent["<b>인가 서비스</b><br/>수락 여부 · 계정 클레임"]
     subgraph ory["호출하는 대상"]
         direction LR
-        hydra["<b>Hydra 관리 API</b><br/>인가 요청 조회, 수락, 거부"]
+        hydra["<b>Hydra 관리 API</b><br/>인가·로그아웃 요청 조회, 수락, 거부"]
         kratosadmin["<b>Kratos 관리 API</b><br/>계정 조회"]
         kratos["<b>Kratos 공개 API</b><br/>세션 조회"]
     end
@@ -38,11 +38,13 @@ flowchart TB
 | --- | --- | --- | --- |
 | `GET /consent` | 브라우저(Hydra가 이동시킴) | Envoy | 인가 요청을 바로 수락하거나 인가 화면으로 보냅니다([화면 없는 수락](#화면-없는-수락)) |
 | `GET /consent/request`, `POST /consent` | 인가 화면 | Envoy | 인가 요청의 내용을 반환하고, 사용자의 결정을 Hydra에 전달합니다([인가 화면](#인가-화면)) |
+| `GET /consent/logout` | 브라우저(Hydra가 이동시킴) | Envoy | 로그아웃 요청을 수락하거나 거부합니다([로그아웃 요청](#로그아웃-요청)) |
 | `POST /hooks/refresh-token` | Hydra | 네임스페이스 안에서 직접 | 토큰을 갱신할 때 계정을 확인하고 클레임을 다시 정합니다([토큰 갱신](#토큰-갱신)) |
 
 | 보내는 호출 | 대상 | 시점 |
 | --- | --- | --- |
-| 인가 요청 조회, 수락, 거부 | Hydra 관리 API | 위의 세 요청 중 `/consent` 요청을 받을 때 |
+| 인가 요청 조회, 수락, 거부 | Hydra 관리 API | `/consent`, `/consent/request` 요청을 받을 때 |
+| 로그아웃 요청 조회, 수락, 거부 | Hydra 관리 API | `/consent/logout` 요청을 받을 때 |
 | 계정 조회 | Kratos 관리 API | 인가 요청을 수락하기 전, 토큰을 갱신할 때 |
 | 세션 조회 | Kratos 공개 API | 인가 화면의 요청을 받을 때 |
 
@@ -101,12 +103,23 @@ flowchart TD
 
 인가 서비스는 Hydra가 리프레시 토큰을 갱신할 때 호출하는 훅도 처리합니다. 갱신할 때마다 Kratos에서 계정을 조회해 클레임을 다시 정하고, 계정이 없거나 비활성화되어 있으면 갱신을 거부합니다([갱신 시 계정 확인](clients.md#갱신-시-계정-확인)). 이 훅은 네트워크 네임스페이스 안에서만 호출할 수 있으며 Envoy는 전달하지 않습니다.
 
+## 로그아웃 요청
+
+클라이언트가 브라우저를 Hydra의 로그아웃 엔드포인트로 보내면 Hydra는 로그아웃 요청을 만들고 브라우저를 `/consent/logout`으로 보냅니다. 주소에 `logout_challenge`가 붙습니다.
+
+클라이언트가 `id_token_hint`로 시작한 요청은 화면 없이 수락하고 브라우저를 Hydra로 보냅니다. Hydra는 로그인 세션을 지우고 브라우저를 `post_logout_redirect_uri`로 보냅니다([로그아웃](clients.md#로그아웃)).
+
+`id_token_hint` 없이 시작한 요청은 사용자의 확인이 필요하므로 거부하고 400(`id_token_hint_required`)으로 응답합니다. Hydra의 로그인 세션은 지워지지 않습니다.
+
 ## 오류 응답
 
 | 상황 | 응답 |
 | --- | --- |
 | `consent_challenge`가 없음 | 400 `invalid_consent_challenge` |
 | Hydra가 인가 요청을 찾지 못함 | Hydra의 상태 코드(알 수 없는 값은 404)와 `invalid_consent_challenge` |
+| `logout_challenge`가 없음 | 400 `invalid_logout_challenge` |
+| Hydra가 로그아웃 요청을 찾지 못함 | Hydra의 상태 코드(알 수 없는 값은 404, 이미 끝난 로그아웃은 410)와 `invalid_logout_challenge` |
+| `id_token_hint` 없이 시작한 로그아웃 요청 | 400 `id_token_hint_required` |
 | `POST /consent`의 본문이 JSON이 아니거나 `consent_challenge`, `accept`가 없음 | 400 `invalid_request_body` |
 | 세션이 없거나 세션의 계정이 인가 요청의 사용자와 다름 | 403 `consent_forbidden` |
 | Hydra나 Kratos에 연결할 수 없거나 제한 시간 초과 | 502 |
