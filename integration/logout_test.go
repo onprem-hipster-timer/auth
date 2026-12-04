@@ -21,15 +21,20 @@ const signedOut = "http://127.0.0.1:9/signed-out"
 func newLogoutAuthorization(t *testing.T) authorization {
 	t.Helper()
 	a := newAuthorization(t, true)
-	patch := `[{"op":"add","path":"/post_logout_redirect_uris","value":["` + signedOut + `"]}]`
-	req, err := http.NewRequestWithContext(t.Context(), "PATCH", hydraClients+"/"+a.clientID, strings.NewReader(patch))
+	patchClient(t, a.clientID, `[{"op":"add","path":"/post_logout_redirect_uris","value":["`+signedOut+`"]}]`)
+	return a
+}
+
+// patchClient는 Hydra 관리 API로 클라이언트 id에 JSON Patch patch를 적용한다.
+func patchClient(t *testing.T, id, patch string) {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), "PATCH", hydraClients+"/"+id, strings.NewReader(patch))
 	require.NoError(t, err)
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := client.Do(req)
 	require.NoError(t, err)
 	_ = resp.Body.Close()
 	require.Equal(t, 200, resp.StatusCode, "클라이언트 변경 응답")
-	return a
 }
 
 // rememberedLogin은 b로 a의 인가 요청을 새로 보냈을 때 Hydra가 기억한 로그인 세션으로 로그인 화면을 건너뛸 수 있다고 답하는지(로그인 요청의
