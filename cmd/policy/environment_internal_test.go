@@ -120,6 +120,11 @@ func TestWriteConfigEnvironmentFiles(t *testing.T) {
 		require.Equal(t, "https://auth.example.com/", hydra["urls"].(map[string]any)["self"].(map[string]any)["issuer"])
 		require.Equal(t, "postgres://user:pw@db:5432/hydra?", hydra["dsn"])
 	})
+	t.Run("Hydra의 로그아웃 주소는 인가 서비스의 로그아웃 경로이고 기본 이동 주소는 AUTH_PUBLIC_URL/이다", func(t *testing.T) {
+		urls := hydra["urls"].(map[string]any)
+		require.Equal(t, "https://auth.example.com/consent/logout", urls["logout"])
+		require.Equal(t, "https://auth.example.com/", urls["post_logout_redirect"])
+	})
 	t.Run("두 파일은 다른 설정 키를 담지 않는다", func(t *testing.T) {
 		require.Equal(t, []string{"courier", "dsn", "secrets", "selfservice", "serve"}, slices.Sorted(maps.Keys(kratos)))
 		require.Equal(t, []string{"dsn", "secrets", "ttl", "urls"}, slices.Sorted(maps.Keys(hydra)))

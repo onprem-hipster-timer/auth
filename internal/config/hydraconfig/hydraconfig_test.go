@@ -98,6 +98,13 @@ func TestComposeEnvironment(t *testing.T) {
 	t.Run("URLS_CONSENT는 AUTH_PUBLIC_URL 뒤에 layout.ConsentPath를 붙인 값이다", func(t *testing.T) {
 		require.Equal(t, "${AUTH_PUBLIC_URL:?AUTH_PUBLIC_URL이 필요함}"+layout.ConsentPath, env["URLS_CONSENT"])
 	})
+	t.Run("URLS_LOGOUT은 AUTH_PUBLIC_URL 뒤에 인가 서비스로 가는 layout.LogoutPath를 붙인 값이다", func(t *testing.T) {
+		require.Equal(t, "${AUTH_PUBLIC_URL:?AUTH_PUBLIC_URL이 필요함}"+layout.LogoutPath, env["URLS_LOGOUT"])
+		require.True(t, layout.ToConsent(layout.LogoutPath), "%s가 인가 서비스로 가지 않음", layout.LogoutPath)
+	})
+	t.Run("URLS_POST_LOGOUT_REDIRECT는 AUTH_PUBLIC_URL 뒤에 /를 붙인 값이다", func(t *testing.T) {
+		require.Equal(t, "${AUTH_PUBLIC_URL:?AUTH_PUBLIC_URL이 필요함}/", env["URLS_POST_LOGOUT_REDIRECT"])
+	})
 }
 
 // composeService는 deploy/compose.yaml의 service 서비스 항목에서 주석을 뺀 줄과, 그 밖의 주석 아닌 줄 중 service를 담은 줄의 수다.
