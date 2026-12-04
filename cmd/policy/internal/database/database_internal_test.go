@@ -1,4 +1,4 @@
-package main
+package database
 
 import (
 	"testing"
@@ -37,7 +37,7 @@ func TestCheckDatabaseAccepts(t *testing.T) {
 	} {
 		t.Run(name+"이면 오류가 없다", func(t *testing.T) {
 			setDatabaseEnv(t, change)
-			require.NoError(t, checkDatabase())
+			require.NoError(t, Check())
 		})
 	}
 }
@@ -63,7 +63,7 @@ func TestCheckDatabaseRefuses(t *testing.T) {
 	} {
 		t.Run(c.name+"이면 값을 담지 않은 이유를 반환한다", func(t *testing.T) {
 			setDatabaseEnv(t, map[string]string{c.variable: c.value})
-			err := checkDatabase()
+			err := Check()
 			require.EqualError(t, err, c.want)
 			require.NotContains(t, err.Error(), "s3cret")
 		})
@@ -75,7 +75,7 @@ func TestCheckDatabaseNames(t *testing.T) {
 	for _, name := range []string{"kratos/x", "kratos?x=1", "kratos#x", "kratos%2Fx", `kratos\x`, "kra tos", "kratos\n", "kratos\t"} {
 		t.Run("Kratos 이름이 "+name+"이면 거절한다", func(t *testing.T) {
 			setDatabaseEnv(t, map[string]string{"KRATOS_DATABASE": name})
-			require.EqualError(t, checkDatabase(), unsafe)
+			require.EqualError(t, Check(), unsafe)
 		})
 	}
 	for name, names := range map[string][2]string{
@@ -85,12 +85,12 @@ func TestCheckDatabaseNames(t *testing.T) {
 	} {
 		t.Run(name+" 거절한다", func(t *testing.T) {
 			setDatabaseEnv(t, map[string]string{"KRATOS_DATABASE": names[0], "HYDRA_DATABASE": names[1]})
-			require.EqualError(t, checkDatabase(), "KRATOS_DATABASE와 HYDRA_DATABASE가 같음: Kratos와 Hydra는 서로 다른 데이터베이스를 써야 함")
+			require.EqualError(t, Check(), "KRATOS_DATABASE와 HYDRA_DATABASE가 같음: Kratos와 Hydra는 서로 다른 데이터베이스를 써야 함")
 		})
 	}
 	t.Run("이름 변수가 없으면 기본값 kratos와 hydra를 쓴다", func(t *testing.T) {
-		require.NoError(t, checkDatabase())
-		require.Equal(t, "kratos", kratosDatabase.Value())
-		require.Equal(t, "hydra", hydraDatabase.Value())
+		require.NoError(t, Check())
+		require.Equal(t, "kratos", Kratos.Value())
+		require.Equal(t, "hydra", Hydra.Value())
 	})
 }

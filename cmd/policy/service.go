@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/onprem-hipster-timer/auth/cmd/policy/internal/database"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 )
 
@@ -73,10 +74,10 @@ var serviceEnvVars = func() []envvar.Var {
 	for _, l := range serviceLengths {
 		vars = append(vars, l.v)
 	}
-	return slices.Concat(vars, serviceURLs, []envvar.Var{serviceSMTPURI}, serviceDurations, databaseEnvVars)
+	return slices.Concat(vars, serviceURLs, []envvar.Var{serviceSMTPURI}, serviceDurations, database.EnvVars)
 }()
 
-// checkServiceEnv는 Kratos, Hydra가 실행되지 않는 값과 데이터베이스 설정(checkDatabase)을 찾아 이유를 한 줄로 적은 오류를
+// checkServiceEnv는 Kratos, Hydra가 실행되지 않는 값과 데이터베이스 설정(database.Check)을 찾아 이유를 한 줄로 적은 오류를
 // 반환한다. 필수 값(requiredEnvVars) 밖의 비어 있는 값은 검사하지 않는다. 오류에는 값을 넣지 않는다.
 func checkServiceEnv() error {
 	for _, v := range requiredEnvVars {
@@ -113,7 +114,7 @@ func checkServiceEnv() error {
 	if err := checkDurations(); err != nil {
 		return err
 	}
-	return checkDatabase()
+	return database.Check()
 }
 
 // checkDurations는 serviceDurations 중 Hydra가 실행되지 않거나 0 이하인 값을 찾아 이유를 한 줄로 적은 오류를 반환한다.

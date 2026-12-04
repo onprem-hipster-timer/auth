@@ -1,6 +1,6 @@
 # 저장소 구조
 
-<!-- structure-reviewed: a9e30c50df39 -->
+<!-- structure-reviewed: 8777ef5b0d81 -->
 
 ## 한눈에 보기
 
@@ -85,7 +85,7 @@ flowchart TD
 
 ??? abstract "cmd/ | 실행 파일과 생성 명령"
 
-    `policy`는 서비스의 실행 파일이며 ext_proc gRPC 서버, 인가 서비스(`consent`), 설정 생성(`config`)을 하위 명령으로 실행합니다. 나머지는 저장소에 두는 파일을 생성하는 명령입니다. `envoyconfig`는 기본 Envoy 설정(`deploy/envoy.json`)을, `docgen`은 문서의 표(`docs/_generated/`)를, `apispec`은 타입 생성에 쓰는 Kratos, Hydra API 명세를 만듭니다. `docgen`의 표 생성 코드는 문서 영역별 안쪽 패키지에 있습니다.
+    `policy`는 서비스의 실행 파일이며 ext_proc gRPC 서버, 인가 서비스(`consent`), 설정 생성(`config`)을 하위 명령으로 실행합니다. 나머지는 저장소에 두는 파일을 생성하는 명령입니다. `envoyconfig`는 기본 Envoy 설정(`deploy/envoy.json`)을, `docgen`은 문서의 표(`docs/_generated/`)를, `apispec`은 타입 생성에 쓰는 Kratos, Hydra API 명세를 만듭니다. `docgen`의 표 생성 코드는 문서 영역별 안쪽 패키지에 있습니다. `policy`의 안쪽 `database`는 config가 Kratos, Hydra의 DSN을 만드는 환경 변수를 검사합니다.
 
     {% include-markdown "../_generated/packages.md" start="<!-- packages:cmd:start -->" end="<!-- packages:cmd:end -->" %}
 

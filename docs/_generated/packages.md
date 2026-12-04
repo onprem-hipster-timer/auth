@@ -13,6 +13,7 @@
 | `cmd/docgen/internal/structure` |
 | `cmd/envoyconfig` |
 | `cmd/policy` |
+| `cmd/policy/internal/database` |
 
 <!-- packages:cmd:end -->
 
