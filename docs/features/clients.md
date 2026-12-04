@@ -39,6 +39,7 @@
 | `schema_id` | 계정의 identity schema id(게스트는 `KRATOS_GUEST_SCHEMA_ID`) |
 | `email`, `email_verified`, `name` | 계정 정보. `email`과 `name`은 계정에 값이 있을 때만 포함됩니다. 게스트 토큰에는 `email`이 없고 `email_verified`는 `false`입니다 |
 | `exp`, `iat`, `nbf`, `jti` | 만료 시각, 발급 시각, 토큰 id |
+| `sid` | ID 토큰에만 들어가는 Hydra의 로그인 세션 id. 갱신한 ID 토큰에도 같은 값이 들어갑니다 |
 
 계정 클레임은 [인가 서비스](consent.md)가 인가 요청을 수락할 때와 토큰을 갱신할 때 Kratos의 계정 정보로 정합니다. 발급된 토큰의 값은 계정 정보가 바뀌어도 만료될 때까지 그대로이고, 다음 갱신에서 반영됩니다.
 
@@ -81,7 +82,7 @@ Hydra는 로그인한 브라우저를 따로 기억합니다. 이 기억이 남�
 
 | 매개변수 | 값 |
 | --- | --- |
-| `id_token_hint` | 그 로그인에서 받은 ID 토큰. 만료된 토큰도 받습니다 |
+| `id_token_hint` | 그 로그인에서 받은 ID 토큰(갱신으로 받은 것 포함). 만료된 토큰도 받습니다 |
 | `post_logout_redirect_uri` | 클라이언트에 등록한 로그아웃 후 주소 중 하나 |
 | `state` | 클라이언트가 생성한 임의의 값. 돌아온 값과 일치하는지 확인합니다 |
 
