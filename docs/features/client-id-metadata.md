@@ -6,7 +6,7 @@
 
 ## 켜는 방법
 
-`.env`에 `CLIENT_ID_METADATA_ENABLED=true`를 넣고 배포 디렉터리에서 `docker compose up -d`를 다시 실행합니다. Kubernetes에서는 같은 값을 `auth-env` Secret에 넣고 Pod를 다시 만듭니다.
+`.env`에 `CLIENT_ID_METADATA_ENABLED=true`를 넣고 배포 디렉터리에서 `docker compose up -d`를 다시 실행합니다. [2단계 인증](second-factor.md)(`SECOND_FACTOR_ENABLED=true`)도 켜야 하며, 켜지 않으면 policy 서비스와 `config`가 실행되지 않습니다. Kubernetes에서는 같은 값을 `auth-env` Secret에 넣고 Pod를 다시 만듭니다.
 
 켜면 Envoy가 토큰 요청(`/oauth2/token`)도 policy 서비스를 거쳐 Hydra로 전달합니다.
 
@@ -91,7 +91,7 @@ URL `client_id` 클라이언트가 요청할 수 있는 scope는 셋입니다.
 | 쓰기 | `CLIENT_ID_METADATA_WRITE_SCOPE`(기본값 `mcp:write`) | 사용자가 인가 화면에서 쓰기를 켜고 허용했을 때만 줍니다 |
 | 리프레시 토큰 | `offline_access` | 사용자가 허용하면 줍니다 |
 
-준 scope만 액세스 토큰의 `scp`에 들어갑니다. 리프레시 토큰으로 갱신한 액세스 토큰의 `scp`도 처음과 같습니다.
+준 scope만 액세스 토큰의 `scp`에 들어갑니다. 액세스 토큰에는 계정의 이메일 주소와 이름이 들어가지 않습니다([토큰 클레임](clients.md#토큰-클레임)). 리프레시 토큰으로 갱신한 액세스 토큰의 `scp`도 처음과 같습니다.
 
 리프레시 토큰은 `offline_access`를 요청한 인가에만 발급됩니다.
 
@@ -124,6 +124,8 @@ CLIENT_ID_METADATA_RESOURCES=https://mcp.example.com/mcp
 값은 프래그먼트가 없는 `https://` 절대 주소여야 합니다. 다른 값이면 policy 서비스와 `config`가 실행되지 않습니다.
 
 ## 인가 화면
+
+URL `client_id` 클라이언트의 인가는 사용자가 10분 안에 2단계 인증을 마친 세션에서만 수락됩니다. 아니면 인가 화면 없이 `access_denied`로 거부됩니다([2단계 인증](second-factor.md#url-client_id-클라이언트의-인가)).
 
 URL `client_id` 클라이언트의 인가 요청은 이전에 허용했어도 언제나 인가 화면을 거칩니다. `CONSENT_UI_URL`이 비어 있으면 `access_denied`로 거부됩니다.
 

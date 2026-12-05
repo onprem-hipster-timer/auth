@@ -90,6 +90,8 @@ flowchart TD
 
 등록되지 않은 `resource`가 하나라도 있으면 인가 요청을 거부하며, 클라이언트는 `redirect_uri`에서 `error=invalid_target`을 받습니다. 인가 화면을 거치는 클라이언트의 요청은 화면을 열기 전에 거부합니다.
 
+`client_id`가 `https://` 주소인 클라이언트의 인가 요청은 브라우저의 Kratos 세션이 인가 요청의 사용자의 세션이고 10분 안에 2단계 인증을 마쳤을 때만 인가 화면으로 보내고 수락합니다. 아니면 `access_denied`로 거부합니다([2단계 인증](second-factor.md#url-client_id-클라이언트의-인가)).
+
 ## 화면 없는 수락
 
 다음 요청은 인가 화면 없이 수락합니다. 요청한 scope를 모두 허용하고, [액세스 토큰의 audience](#액세스-토큰의-audience)를 줍니다.
