@@ -9,4 +9,6 @@ var ConsentUIURL = Var{
 }
 
 // Consent는 인가 서비스가 읽는 환경 변수 전부다.
-var Consent = []Var{ConsentUIURL}
+var Consent = []Var{
+	ConsentUIURL, ClientIDMetadataTrustedClients, ClientIDMetadataReadScope, ClientIDMetadataWriteScope,
+}

@@ -72,3 +72,40 @@ func TestStatus(t *testing.T) {
 		assert.Equal(t, 400, oauthflow.Status(errors.New("x")))
 	})
 }
+
+func TestClientRedirectURI(t *testing.T) {
+	address := func(pairs ...string) string {
+		v := url.Values{"client_id": {docURL}, "response_type": {"code"}}
+		for i := 0; i+1 < len(pairs); i += 2 {
+			v.Add(pairs[i], pairs[i+1])
+		}
+		return "https://auth.example.com/oauth2/auth?" + v.Encode()
+	}
+	for name, c := range map[string]struct{ requestURL, want string }{
+		"https redirect_uri":             {address("redirect_uri", "https://app.example.com/cb"), "https://app.example.com/cb"},
+		"127.0.0.1 표기의 루프백 redirect_uri": {address("redirect_uri", "http://127.0.0.1:5000/cb"), "http://127.0.0.1:5000/cb"},
+		"localhost 표기 매개변수가 있는 redirect_uri": {address("redirect_uri", "http://127.0.0.1:5000/cb", oauthflow.HostParam, "localhost"),
+			"http://localhost:5000/cb"},
+		"[::1] 표기 매개변수가 있는 redirect_uri": {address("redirect_uri", "http://127.0.0.1:5000/cb", oauthflow.HostParam, "[::1]"),
+			"http://[::1]:5000/cb"},
+	} {
+		t.Run(name+"를 클라이언트가 보낸 표기로 돌려준다", func(t *testing.T) {
+			got, ok := oauthflow.ClientRedirectURI(c.requestURL)
+			assert.True(t, ok)
+			assert.Equal(t, c.want, got)
+		})
+	}
+	for name, requestURL := range map[string]string{
+		"redirect_uri가 없는 주소":     address(),
+		"redirect_uri가 둘인 주소":     address("redirect_uri", "https://a.example.com/cb", "redirect_uri", "https://b.example.com/cb"),
+		"되돌릴 수 없는 표기 매개변수가 있는 주소": address("redirect_uri", "https://app.example.com/cb", oauthflow.HostParam, "localhost"),
+		"받지 않는 표기 매개변수가 있는 주소":    address("redirect_uri", "http://127.0.0.1:5000/cb", oauthflow.HostParam, "example.com"),
+		"표기 매개변수가 둘인 주소":          address("redirect_uri", "http://127.0.0.1:5000/cb", oauthflow.HostParam, "localhost", oauthflow.HostParam, "localhost"),
+		"구문 분석할 수 없는 주소":          "https://auth.example.com/%zz",
+	} {
+		t.Run(name+"는 돌려주지 않는다", func(t *testing.T) {
+			_, ok := oauthflow.ClientRedirectURI(requestURL)
+			assert.False(t, ok)
+		})
+	}
+}

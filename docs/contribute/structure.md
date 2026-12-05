@@ -1,6 +1,6 @@
 # 저장소 구조
 
-<!-- structure-reviewed: c34ed0ea7292 -->
+<!-- structure-reviewed: 2c29cb961777 -->
 
 ## 한눈에 보기
 
@@ -26,7 +26,9 @@ flowchart TD
         direction TB
         consent["consent<br/>인가 서비스"]
         admin["hydra, kratosadmin<br/>관리 API 호출"]
+        urlclient["urlclient<br/>URL client_id의 인가 화면 값과 scope"]
         consent --> admin
+        consent --> urlclient
     end
 
     subgraph metadata["client_id 문서"]
@@ -53,6 +55,7 @@ flowchart TD
     cmd --> check
     cmd --> approve
     cmd --> metadata
+    approve --> metadata
     check --> shared
     approve --> shared
     metadata --> shared
@@ -65,7 +68,7 @@ flowchart TD
     class extproc,policy,consent service
     class clientid service
     class oauthflow,clientconfig service
-    class submission,inspect,admin,urlshape,hydraclient inner
+    class submission,inspect,admin,urlclient,urlshape,hydraclient inner
     class apierror,ory,adapter,config common
     style check fill:#f4fbfa,stroke:#b2dfdb,color:#004d40
     style approve fill:#f4fbfa,stroke:#b2dfdb,color:#004d40
@@ -121,7 +124,7 @@ flowchart TD
 
     ??? note "consent | 인가 서비스"
 
-        Hydra가 로그인 뒤 브라우저를 보내는 인가 요청을 처리하고, 토큰에 넣을 클레임을 만듭니다. 요청 읽기는 `handler.go`, 판정은 `service.go`, 주고받는 값은 `dto.go`에 있습니다. 안쪽의 두 패키지는 Hydra와 Kratos의 관리 API를 호출합니다.
+        Hydra가 로그인 뒤 브라우저를 보내는 인가 요청을 처리하고, 토큰에 넣을 클레임을 만듭니다. 요청 읽기는 `handler.go`, 판정은 `service.go`, 주고받는 값은 `dto.go`에 있습니다. 안쪽의 `hydra`, `kratosadmin`은 Hydra와 Kratos의 관리 API를 호출합니다. 안쪽의 `urlclient`는 `client_id`가 `https://` 주소인 클라이언트의 인가 요청에서 인가 화면이 보여 줄 값과 수락할 때 줄 scope를 정하며, `clientid`의 `oauthflow`, `clientconfig`를 씁니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/consent:start -->" end="<!-- packages:internal/consent:end -->" %}
 

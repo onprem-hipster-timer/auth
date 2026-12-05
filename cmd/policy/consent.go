@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 	"github.com/onprem-hipster-timer/auth/internal/consent"
 )
@@ -20,14 +21,20 @@ func serveConsent() error {
 	if err != nil {
 		return err
 	}
+	settings, err := clientconfig.FromEnv()
+	if err != nil {
+		return err
+	}
 	var lc net.ListenConfig
 	address := net.JoinHostPort(layout.ConsentHost, strconv.Itoa(layout.ConsentPort))
 	lis, err := lc.Listen(context.Background(), "tcp", address)
 	if err != nil {
 		return err
 	}
+	service := consent.New(uiURL, consent.LocalUpstreams())
+	service.ClientIDs = settings
 	server := &http.Server{
-		Handler:           consent.New(uiURL, consent.LocalUpstreams()).Handler(),
+		Handler:           service.Handler(),
 		ReadHeaderTimeout: consentReadHeaderTimeout,
 	}
 	return server.Serve(lis)
