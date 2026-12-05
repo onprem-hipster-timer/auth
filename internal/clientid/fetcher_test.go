@@ -90,15 +90,21 @@ func options(t *testing.T, s *docServer, names map[string][]string) clientid.Opt
 // resolverFor는 names의 이름을 그 주소로 푸는 resolver다. 없는 이름에는 NXDOMAIN으로 답한다.
 func resolverFor(t *testing.T, names map[string][]string) *net.Resolver {
 	t.Helper()
+	return recordingResolver(t, names, func(string) {})
+}
+
+// recordingResolver는 resolverFor와 같고, 질의받은 이름마다 asked를 부른다.
+func recordingResolver(t *testing.T, names map[string][]string, asked func(name string)) *net.Resolver {
+	t.Helper()
 	return &net.Resolver{PreferGo: true, Dial: func(context.Context, string, string) (net.Conn, error) {
 		client, server := net.Pipe()
-		go serveDNS(t, server, names)
+		go serveDNS(t, server, names, asked)
 		return client, nil
 	}}
 }
 
 // serveDNS는 conn으로 받는 TCP 형식의 DNS 질의에 names로 답한다.
-func serveDNS(t *testing.T, conn net.Conn, names map[string][]string) {
+func serveDNS(t *testing.T, conn net.Conn, names map[string][]string, asked func(name string)) {
 	defer func() { _ = conn.Close() }()
 	for {
 		var size [2]byte
@@ -109,7 +115,7 @@ func serveDNS(t *testing.T, conn net.Conn, names map[string][]string) {
 		if _, err := io.ReadFull(conn, query); err != nil {
 			return
 		}
-		answer, err := dnsAnswer(query, names)
+		answer, err := dnsAnswer(query, names, asked)
 		if !assert.NoError(t, err) {
 			return
 		}
@@ -122,7 +128,7 @@ func serveDNS(t *testing.T, conn net.Conn, names map[string][]string) {
 	}
 }
 
-func dnsAnswer(query []byte, names map[string][]string) ([]byte, error) {
+func dnsAnswer(query []byte, names map[string][]string, asked func(name string)) ([]byte, error) {
 	var p dnsmessage.Parser
 	header, err := p.Start(query)
 	if err != nil {
@@ -133,6 +139,7 @@ func dnsAnswer(query []byte, names map[string][]string) ([]byte, error) {
 		return nil, err
 	}
 	name := q.Name.String()
+	asked(name)
 	addrs, ok := names[name[:len(name)-1]]
 	rcode := dnsmessage.RCodeSuccess
 	if !ok {

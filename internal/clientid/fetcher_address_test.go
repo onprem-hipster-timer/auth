@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -64,6 +65,25 @@ func TestFetchConnectionFailures(t *testing.T) {
 		opts := options(t, s, map[string][]string{"other.example.com": {"127.0.0.1"}})
 		_, err := clientid.New(opts).Fetch(t.Context(), docURL)
 		requireFailure(t, err, clientid.ReasonUnreachable, true)
+	})
+	t.Run("이름을 풀 수 없어도 호스트 이름 그대로만 질의하고 다른 이름을 덧붙여 질의하지 않는다", func(t *testing.T) {
+		s := serve(t, nil)
+		var mu sync.Mutex
+		var asked []string
+		opts := options(t, s, nil)
+		opts.Resolver = recordingResolver(t, map[string][]string{}, func(name string) {
+			mu.Lock()
+			defer mu.Unlock()
+			asked = append(asked, name)
+		})
+		_, err := clientid.New(opts).Fetch(t.Context(), docURL)
+		requireFailure(t, err, clientid.ReasonUnreachable, true)
+		mu.Lock()
+		defer mu.Unlock()
+		require.NotEmpty(t, asked)
+		for _, name := range asked {
+			assert.Equal(t, docHost+".", name)
+		}
 	})
 	t.Run("연결이 거부되면 다시 시도할 수 있는 연결 오류다", func(t *testing.T) {
 		s := serve(t, nil)

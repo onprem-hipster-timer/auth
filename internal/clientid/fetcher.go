@@ -98,7 +98,8 @@ func (f *Fetcher) transport() *http.Transport {
 			if err != nil {
 				return nil, err
 			}
-			return f.dialer.DialContext(ctx, network, net.JoinHostPort(host, port))
+			// 끝에 점을 붙인 이름으로 풀어 resolver의 검색 도메인을 붙이지 않는다.
+			return f.dialer.DialContext(ctx, network, net.JoinHostPort(host+".", port))
 		},
 		TLSClientConfig:        &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: f.opts.RootCAs},
 		TLSHandshakeTimeout:    TLSHandshakeTimeout,
