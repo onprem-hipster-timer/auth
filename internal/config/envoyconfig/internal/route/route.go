@@ -32,7 +32,7 @@ func PublicHost(o Options, admin []*routev3.Route) *routev3.VirtualHost {
 	}
 	list := append(
 		[]*routev3.Route{settings, kratosUncheckedRoute(), kratos},
-		append(consentRoutes(), hydra)...,
+		append(consentRoutes(), rootNotFound(), hydra)...,
 	)
 	// layout.AdminPrefix 하위 요청은 Kratos 공개 API로 전달하지 않는다
 	if len(admin) > 0 {
@@ -60,6 +60,17 @@ func route(match *routev3.RouteMatch, name string) *routev3.Route {
 		Action: &routev3.Route_Route{Route: &routev3.RouteAction{
 			ClusterSpecifier: &routev3.RouteAction_Cluster{Cluster: name},
 		}},
+	}
+}
+
+// rootNotFound는 경로가 정확히 /인 요청에 전달하지 않고 404로 응답하는 경로다. Hydra 공개 API는 / 요청을 / 로 리다이렉트해
+// 브라우저가 같은 주소를 되풀이해 요청한다.
+func rootNotFound() *routev3.Route {
+	return &routev3.Route{
+		Match:  &routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Path{Path: "/"}},
+		Action: &routev3.Route_DirectResponse{DirectResponse: &routev3.DirectResponseAction{Status: http.StatusNotFound}},
+		// 응답만 하므로 policy 서비스를 호출하지 않는다
+		TypedPerFilterConfig: map[string]*anypb.Any{httpfilter.ExtProcName: httpfilter.ExtProcDisabled()},
 	}
 }
 

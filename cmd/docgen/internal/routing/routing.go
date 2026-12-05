@@ -48,9 +48,12 @@ func Paths() [][]string {
 		"/.well-known/openid-configuration",
 		"/health/ready",
 		layout.HealthPath,
+		"/",
 	} {
 		if path == layout.HealthPath {
 			rows = append(rows, []string{code(path), "없음(Envoy가 직접 응답)", "없음"})
+		} else if path == "/" {
+			rows = append(rows, []string{code(path), "없음(Envoy가 404로 응답)", "없음"})
 		} else if kratos, ok := layout.KratosPath(path); ok {
 			rows = append(rows, []string{code(path), "Kratos", code(kratos)})
 		} else if layout.ToConsent(path) {
