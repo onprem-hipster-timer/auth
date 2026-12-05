@@ -5,6 +5,7 @@ package urlshape
 import (
 	"errors"
 	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -27,7 +28,8 @@ var refusedSuffixes = []string{
 //   - https://로 시작하고, 2048자까지이며, 구문 분석한 뒤 다시 적은 주소가 clientID와 같다.
 //   - 사용자 정보, 쿼리(? 하나만 있는 것 포함), 프래그먼트(# 하나만 있는 것 포함), 포트(: 뒤가 빈 것 포함)가 없다.
 //   - 호스트는 소문자 ASCII 글자, 숫자, 하이픈으로 된 라벨 둘 이상이고 IP 주소 모양이 아니다(checkHost).
-//   - 경로가 있고 /가 아니다. . 이나 .. 세그먼트, %2f, %5c, %2e(대소문자 무관), 역슬래시, 제어 문자, 공백이 없다.
+//   - 경로가 있고 /가 아니다. . 이나 .. 세그먼트, 역슬래시, 제어 문자, 공백이 없고, 퍼센트 인코딩으로 적은
+//     /, \, ., %, 제어 문자도 없다.
 func Check(clientID string) error {
 	if !strings.HasPrefix(clientID, scheme) {
 		return errors.New("https://로 시작하지 않음")
@@ -106,7 +108,8 @@ func isNumber(label string) bool {
 	return strings.Trim(label, digits) == ""
 }
 
-// checkPath는 경로 path가 있고 /가 아니며, . 이나 .. 세그먼트와 %2f, %5c, %2e(대소문자 무관)가 없으면 nil이다.
+// checkPath는 경로 path가 있고 /가 아니며, . 이나 .. 세그먼트가 없고, 퍼센트 인코딩으로 적은 /, \, ., %, 제어 문자가
+// 없으면 nil이다.
 func checkPath(path string) error {
 	if path == "" || path == "/" {
 		return errors.New("경로가 없음")
@@ -116,10 +119,13 @@ func checkPath(path string) error {
 			return errors.New("경로에 . 이나 .. 세그먼트가 있음")
 		}
 	}
-	lower := strings.ToLower(path)
-	for _, encoded := range []string{"%2f", "%5c", "%2e"} {
-		if strings.Contains(lower, encoded) {
-			return errors.New("경로에 인코딩된 /, \\, . 이 있음")
+	for i := 0; i+2 < len(path); i++ {
+		if path[i] != '%' {
+			continue
+		}
+		c, err := strconv.ParseUint(path[i+1:i+3], 16, 8)
+		if err != nil || c < ' ' || c == 0x7f || strings.ContainsRune(`/\.%`, rune(c)) {
+			return errors.New("경로에 인코딩된 /, \\, ., % 또는 제어 문자가 있음")
 		}
 	}
 	return nil
