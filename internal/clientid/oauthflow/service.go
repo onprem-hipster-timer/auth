@@ -42,7 +42,12 @@ type Error struct {
 	err       error
 }
 
-func (e *Error) Error() string { return e.err.Error() }
+func (e *Error) Error() string {
+	if e.err == nil {
+		return "인가 요청을 넘기지 못함"
+	}
+	return e.err.Error()
+}
 
 // Unwrap은 바탕 오류다.
 func (e *Error) Unwrap() error { return e.err }

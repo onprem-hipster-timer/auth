@@ -1,8 +1,10 @@
 package oauthflow
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"net/http"
 	"net/url"
 	"slices"
 	"strings"
@@ -121,4 +123,25 @@ func (s *Service) TokenBody(body []byte) []byte {
 	}
 	form.Set("redirect_uri", hydraURI)
 	return []byte(form.Encode())
+}
+
+// maxFormMemory는 AuthorizeForm이 멀티파트 본문을 메모리에 두는 상한이다. Hydra가 인가 요청 본문을 읽는 상한과 같다.
+const maxFormMemory = 1 << 20
+
+// AuthorizeForm은 본문이 있는 인가 요청을 본다. :path path의 쿼리와 Content-Type이 contentType인 본문 body를 Hydra와 같이 합쳐
+// 읽고, client_id 값 중 https://로 시작하는 것이 있거나 읽을 수 없으면 *Error다. client_id가 https 주소인 인가 요청은 본문 없이
+// 쿼리로만 받는다.
+func (s *Service) AuthorizeForm(path, contentType string, body []byte) error {
+	req, err := http.NewRequest(http.MethodPost, path, bytes.NewReader(body)) //nolint:noctx // 요청을 보내지 않고 본문만 읽는다
+	if err != nil {
+		return refuse(err)
+	}
+	req.Header.Set("Content-Type", contentType)
+	if err := req.ParseMultipartForm(maxFormMemory); err != nil && !errors.Is(err, http.ErrNotMultipart) {
+		return refuse(err)
+	}
+	if slices.ContainsFunc(req.Form["client_id"], isURL) {
+		return refuse(errors.New("client_id가 https 주소인 인가 요청의 본문"))
+	}
+	return nil
 }

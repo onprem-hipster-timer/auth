@@ -32,6 +32,8 @@ func TestServerFromEnvError(t *testing.T) {
 			`GUEST_ENABLED를 읽을 수 없음: strconv.ParseBool: parsing "on": invalid syntax`},
 		{"게스트 기능을 켜고 TURNSTILE_SECRET_KEY가 없으면", map[string]string{"GUEST_ENABLED": "true"},
 			`GUEST_ENABLED=true에는 TURNSTILE_SECRET_KEY 값이 필요함`},
+		{"CLIENT_ID_METADATA_ENABLED를 읽을 수 없으면", map[string]string{"CLIENT_ID_METADATA_ENABLED": "on"},
+			`CLIENT_ID_METADATA_ENABLED를 읽을 수 없음: strconv.ParseBool: parsing "on": invalid syntax`},
 		{"AUTH_PUBLIC_URL이 비어 있으면", map[string]string{"AUTH_PUBLIC_URL": ""}, `AUTH_PUBLIC_URL 값이 필요함`},
 		{"MAIL_SUBMIT_HOOK_HEADER에 콜론이 없으면", map[string]string{"MAIL_SUBMIT_HOOK_HEADER": "X-Key"},
 			`MAIL_SUBMIT_HOOK_HEADER를 읽을 수 없음: 헤더는 "이름: 값" 꼴이어야 함`},
@@ -56,6 +58,14 @@ func TestServerFromEnv(t *testing.T) {
 		require.True(t, s.Rules.LimitIdentifiers, "설정 %+v", s)
 		require.Nil(t, s.Rules.Guest, "설정 %+v", s)
 		require.NotNil(t, s.Courier, "설정 %+v", s)
+		require.Nil(t, s.ClientIDs, "설정 %+v", s)
+	})
+	t.Run("CLIENT_ID_METADATA_ENABLED=true면 client_id가 https 주소인 요청을 다룬다", func(t *testing.T) {
+		clearServerEnv(t)
+		t.Setenv(envvar.ClientIDMetadataEnabled.Name, "true")
+		s, err := extproc.ServerFromEnv()
+		require.NoError(t, err)
+		require.NotNil(t, s.ClientIDs, "설정 %+v", s)
 	})
 	t.Run("인가 응답의 iss는 AUTH_PUBLIC_URL 뒤에 /를 붙인 값이다", func(t *testing.T) {
 		clearServerEnv(t)
