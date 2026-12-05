@@ -13,7 +13,7 @@ type Description struct {
 	RedirectHost string `json:"redirect_host"`
 	// LoopbackRedirect는 redirect URI가 루프백 http 주소인지다
 	LoopbackRedirect bool `json:"loopback_redirect"`
-	// NewDomain은 client_id의 등록 가능 도메인을 최근 등록한 도메인으로 보는지다(yes, no, unknown)
+	// NewDomain은 client_id의 호스트를 최근 등록한 도메인의 이름으로 보는지다(yes, no, unknown)
 	NewDomain string `json:"new_domain"`
 	// ReadRequested, WriteRequested는 읽기, 쓰기 scope를 요청했는지다
 	ReadRequested  bool `json:"read_requested"`
