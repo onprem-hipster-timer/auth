@@ -32,7 +32,7 @@ func PublicHost(o Options, admin []*routev3.Route) *routev3.VirtualHost {
 	}
 	list := append(
 		[]*routev3.Route{settings, kratosUncheckedRoute(), kratos},
-		append(consentRoutes(), rootNotFound(), hydraRewrittenRoute(), hydra)...,
+		append(consentRoutes(), rootNotFound(), hydraRewrittenRoute(o.ClientIDMetadata), hydra)...,
 	)
 	// layout.AdminPrefix 하위 요청은 Kratos 공개 API로 전달하지 않는다
 	if len(admin) > 0 {
@@ -137,9 +137,14 @@ func settingsSubmitRoute() *routev3.Route {
 
 // hydraRewrittenRoute는 policy 서비스가 응답을 고치는 Hydra 경로(layout.HydraAuthPath, layout.DiscoveryPaths)를 policy 서비스를
 // 거쳐 Hydra로 전달하는 경로다(대소문자 구분). Hydra는 끝에 슬래시 하나를 붙인 경로에도 같게 응답하므로 그 경로도 받는다.
-func hydraRewrittenRoute() *routev3.Route {
+// token이 true이면 policy 서비스가 요청 본문을 고치는 토큰 엔드포인트(layout.HydraTokenPath)도 받는다.
+func hydraRewrittenRoute(token bool) *routev3.Route {
+	all := append([]string{layout.HydraAuthPath}, layout.DiscoveryPaths...)
+	if token {
+		all = append(all, layout.HydraTokenPath)
+	}
 	var paths []string
-	for _, p := range append([]string{layout.HydraAuthPath}, layout.DiscoveryPaths...) {
+	for _, p := range all {
 		paths = append(paths, regexp.QuoteMeta(p))
 	}
 	regex := &matcherv3.RegexMatcher{Regex: "(" + strings.Join(paths, "|") + ")/?"}

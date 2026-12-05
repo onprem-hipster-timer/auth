@@ -8,4 +8,6 @@ type Options struct {
 	CORSOrigins []string
 	// LimitAddresses가 true이면 policy 서비스가 검사하는 Kratos 경로와 설정 변경 제출 경로에 주소별 요청 제한 표시를 붙인다
 	LimitAddresses bool
+	// ClientIDMetadata가 true이면 토큰 엔드포인트(layout.HydraTokenPath)도 policy 서비스를 거쳐 Hydra로 전달한다
+	ClientIDMetadata bool
 }
