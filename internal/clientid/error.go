@@ -1,6 +1,6 @@
 package clientid
 
-// Reason은 문서를 가져오지 못한 까닭이다. 밖으로 보여도 되는 고정 문구이고 바탕 오류의 내용을 담지 않는다.
+// Reason은 문서를 가져오거나 읽지 못한 까닭이다. 밖으로 보여도 되는 고정 문구이고 바탕 오류의 내용을 담지 않는다.
 type Reason string
 
 // 문서를 가져오지 못한 까닭. 주소 거절, 이름 풀이 실패, 연결 실패, TLS 실패, 시간 초과는 모두 ReasonUnreachable이다.
@@ -11,9 +11,12 @@ const (
 	ReasonContentType Reason = "문서 응답의 Content-Type이 JSON이 아님"
 	ReasonTooLarge    Reason = "문서가 너무 큼"
 	ReasonNotObject   Reason = "문서가 JSON 객체가 아님"
+	// ReasonClientIDMismatch와 ReasonInvalidDocument는 Parse가 돌려준다.
+	ReasonClientIDMismatch Reason = "문서의 client_id가 문서 주소와 다름"
+	ReasonInvalidDocument  Reason = "문서에 받지 않는 값이 있음"
 )
 
-// Error는 문서를 가져오지 못한 오류다. Error()는 Reason만 돌려주고, 기록에 남길 바탕 오류는 Unwrap으로 꺼낸다.
+// Error는 문서를 가져오거나 읽지 못한 오류다. Error()는 Reason만 돌려주고, 기록에 남길 바탕 오류는 Unwrap으로 꺼낸다.
 // Transient는 다시 시도하면 가져올 수도 있는 실패(연결 실패, 시간 초과, 5xx 응답)인지다.
 type Error struct {
 	Reason    Reason

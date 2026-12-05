@@ -1,5 +1,5 @@
-// Package clientid는 URL 모양의 OAuth client_id가 가리키는 Client ID Metadata Document를 가져온다
-// (draft-ietf-oauth-client-id-metadata-document). 문서의 필드는 해석하지 않는다.
+// Package clientid는 URL 모양의 OAuth client_id가 가리키는 Client ID Metadata Document를 가져오고(Fetcher), 가져온
+// 문서를 클라이언트로 읽는다(Parse). draft-ietf-oauth-client-id-metadata-document를 따른다.
 package clientid
 
 import (
