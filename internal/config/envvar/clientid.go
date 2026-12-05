@@ -27,6 +27,16 @@ var ClientIDMetadataResolver = Var{
 		"아니면 실행되지 않는다",
 }
 
+// ClientIDMetadataNewDomainResolver는 policy 서비스가 client_id 주소의 등록 가능 도메인을 묻는 DNS over HTTPS 주소다.
+var ClientIDMetadataNewDomainResolver = Var{
+	Name: "CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER",
+	Effect: "최근 등록한 도메인에는 주소로 답하지 않는 DNS over HTTPS(RFC 8484) resolver의 주소. 설정하면 Client ID Metadata " +
+		"Document를 새로 받을 때마다 `client_id` 주소의 등록 가능 도메인을 이 주소에 A, AAAA로 묻고, 사용할 수 있는 주소로 " +
+		"답하지 않으면 인가 화면에 최근 등록한 도메인이라고 알린다. 묻지 못하면 확인하지 못한 것으로 두며 인가를 막지 않는다. " +
+		"이 주소의 호스트 이름은 시스템의 이름 풀이로 풀고, 요청은 Smokescreen을 거치지 않는다. 사용자 정보, 프래그먼트가 없는 " +
+		"https 주소가 아니면 실행되지 않는다",
+}
+
 // ClientIDMetadataTrustedClients는 인가 화면이 이름을 보여 주는 client_id 주소다.
 var ClientIDMetadataTrustedClients = Var{
 	Name: "CLIENT_ID_METADATA_TRUSTED_CLIENTS",

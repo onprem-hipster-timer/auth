@@ -68,10 +68,12 @@ func refuse(err error) *Error { return &Error{err: err} }
 type Service struct {
 	settings clientconfig.Settings
 	fetcher  *clientid.Fetcher
-	hydra    *hydraclient.Client
-	clients  *cache.Cache[clientid.Client]
-	synced   *cache.Cache[string]
-	group    singleflight.Group
+	// newDomains는 client_id 주소의 등록 가능 도메인을 묻는 Client다(newDomain). nil이면 묻지 않는다
+	newDomains *doh.Client
+	hydra      *hydraclient.Client
+	clients    *cache.Cache[clientid.Client]
+	synced     *cache.Cache[string]
+	group      singleflight.Group
 }
 
 // New는 opts로 문서를 가져오고 hydraAdminURL(예: http://127.0.0.1:4445)의 Hydra 관리 API로 클라이언트를 맞추는 Service다.
@@ -81,11 +83,12 @@ func New(opts clientid.Options, hydraAdminURL string, settings clientconfig.Sett
 	fetcher := clientid.New(opts)
 	fetcher.Trusted = settings.IsTrusted
 	return &Service{
-		settings: settings,
-		fetcher:  fetcher,
-		hydra:    hydraclient.New(hydraAdminURL, outbound.NewClient(HydraConnectTimeout, HydraResponseTimeout)),
-		clients:  cache.New[clientid.Client](MaxCachedClients, time.Now),
-		synced:   cache.New[string](MaxCachedClients, time.Now),
+		settings:   settings,
+		fetcher:    fetcher,
+		newDomains: newDomainClient(opts),
+		hydra:      hydraclient.New(hydraAdminURL, outbound.NewClient(HydraConnectTimeout, HydraResponseTimeout)),
+		clients:    cache.New[clientid.Client](MaxCachedClients, time.Now),
+		synced:     cache.New[string](MaxCachedClients, time.Now),
 	}
 }
 
@@ -94,15 +97,6 @@ func New(opts clientid.Options, hydraAdminURL string, settings clientconfig.Sett
 func NewLocal(settings clientconfig.Settings) *Service {
 	return New(clientid.Options{},
 		"http://"+net.JoinHostPort(layout.HydraAdminHost, strconv.Itoa(layout.HydraAdminPort)), settings)
-}
-
-// CheckResolverURL은 raw를 clientid.Options.ResolverURL(CLIENT_ID_METADATA_RESOLVER)로 쓸 수 있으면 nil이다. 빈 값이거나,
-// 사용자 정보와 프래그먼트가 없는 https 주소여야 한다.
-func CheckResolverURL(raw string) error {
-	if raw == "" {
-		return nil
-	}
-	return doh.CheckURL(raw)
 }
 
 // Status는 Authorize, AuthorizeForm이 돌려준 err에 답할 HTTP 상태다. 다시 시도하면 넘길 수도 있는 실패는 503, 그 밖에는 400이다.
@@ -116,7 +110,8 @@ func Status(err error) int {
 // isURL은 id가 문서 주소로 다룰 client_id인지다.
 func isURL(id string) bool { return strings.HasPrefix(id, "https://") }
 
-// client는 id의 문서를 읽은 클라이언트다. 기억한 문서가 없으면 가져와 읽고 Hydra 클라이언트를 맞춘 뒤 기억한다. 같은 id를
+// client는 id의 문서를 읽은 클라이언트다. 기억한 문서가 없으면 가져와 읽고, 등록 가능 도메인을 물은 결과(newDomain)와 함께
+// Hydra 클라이언트를 맞춘 뒤 기억한다. 같은 id를
 // 동시에 다루면 한 번만 한다.
 func (s *Service) client(ctx context.Context, id string) (clientid.Client, error) {
 	if c, ok := s.clients.Get(id); ok {
@@ -127,7 +122,7 @@ func (s *Service) client(ctx context.Context, id string) (clientid.Client, error
 		if err == nil {
 			var c clientid.Client
 			if c, err = clientid.Parse(id, doc.Body); err == nil {
-				if err = s.sync(ctx, c); err == nil {
+				if err = s.sync(ctx, c, s.newDomain(ctx, id)); err == nil {
 					s.clients.Put(id, c, cacheAge(doc.MaxAge))
 					return c, nil
 				}

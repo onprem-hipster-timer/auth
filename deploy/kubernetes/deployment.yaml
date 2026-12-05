@@ -64,6 +64,7 @@ spec:
             - {name: CLIENT_ID_METADATA_ENABLED, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_ENABLED, optional: true}}}
             - {name: CLIENT_ID_METADATA_PROXY, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_PROXY, optional: true}}}
             - {name: CLIENT_ID_METADATA_RESOLVER, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_RESOLVER, optional: true}}}
+            - {name: CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER, optional: true}}}
             - {name: CLIENT_ID_METADATA_TRUSTED_CLIENTS, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_TRUSTED_CLIENTS, optional: true}}}
             - {name: CLIENT_ID_METADATA_READ_SCOPE, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_READ_SCOPE, optional: true}}}
             - {name: CLIENT_ID_METADATA_WRITE_SCOPE, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_WRITE_SCOPE, optional: true}}}
@@ -162,6 +163,7 @@ spec:
             - {name: CLIENT_ID_METADATA_ENABLED, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_ENABLED, optional: true}}}
             - {name: CLIENT_ID_METADATA_PROXY, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_PROXY, optional: true}}}
             - {name: CLIENT_ID_METADATA_RESOLVER, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_RESOLVER, optional: true}}}
+            - {name: CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER, optional: true}}}
             - {name: CLIENT_ID_METADATA_TRUSTED_CLIENTS, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_TRUSTED_CLIENTS, optional: true}}}
             - {name: CLIENT_ID_METADATA_READ_SCOPE, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_READ_SCOPE, optional: true}}}
             - {name: CLIENT_ID_METADATA_WRITE_SCOPE, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_WRITE_SCOPE, optional: true}}}

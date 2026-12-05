@@ -51,6 +51,7 @@ func TestAuthorizeUntouched(t *testing.T) {
 			"redirect_uris":  []any{"https://app.example.com/cb", "http://127.0.0.1/callback"},
 			"grant_types":    []any{"authorization_code", "refresh_token"},
 			"response_types": []any{"code"}, "token_endpoint_auth_method": "none", "scope": "mcp:read mcp:write offline_access",
+			"metadata": map[string]any{oauthflow.MetadataNewDomain: oauthflow.NewDomainUnknown},
 		}, e.hydra.stored())
 	})
 	t.Run("127.0.0.1 표기의 루프백 redirect_uri는 포트가 달라도 바꾸지 않고 넘긴다", func(t *testing.T) {

@@ -21,6 +21,9 @@ type Options struct {
 	// ResolverURL은 문서 주소의 호스트 이름을 푸는 DNS over HTTPS 주소다. 비어 있으면 CLIENT_ID_METADATA_RESOLVER이고, 그것도
 	// 비어 있으면 Resolver로 푼다.
 	ResolverURL string
+	// NewDomainResolverURL은 client_id 주소의 등록 가능 도메인을 묻는 DNS over HTTPS 주소다(oauthflow). 비어 있으면
+	// CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER이고, 그것도 비어 있으면 묻지 않는다. Dialer는 쓰지 않는다.
+	NewDomainResolverURL string
 	// Proxy는 거치는 HTTP CONNECT 프록시의 호스트:포트다. 비어 있으면 CLIENT_ID_METADATA_PROXY다.
 	Proxy string
 }

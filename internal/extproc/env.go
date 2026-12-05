@@ -42,9 +42,6 @@ func ServerFromEnv() (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := oauthflow.CheckResolverURL(envvar.ClientIDMetadataResolver.Value()); err != nil {
-		return nil, fmt.Errorf("%s를 읽을 수 없음: %w", envvar.ClientIDMetadataResolver.Name, err)
-	}
 	settings, err := clientconfig.FromEnv()
 	if err != nil {
 		return nil, err

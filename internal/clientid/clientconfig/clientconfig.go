@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/doh"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/urlshape"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 )
@@ -28,8 +29,16 @@ type Settings struct {
 }
 
 // FromEnv는 envvar.ClientIDMetadataTrustedClients, ClientIDMetadataReadScope, ClientIDMetadataWriteScope를 읽는다.
-// 값을 사용할 수 없으면 이유를 한 줄로 적은 오류를 반환한다.
+// ClientIDMetadataResolver, ClientIDMetadataNewDomainResolver는 비어 있거나 사용자 정보와 프래그먼트가 없는 https 주소인지만
+// 검사한다. 값을 사용할 수 없으면 이유를 한 줄로 적은 오류를 반환한다.
 func FromEnv() (Settings, error) {
+	for _, v := range []envvar.Var{envvar.ClientIDMetadataResolver, envvar.ClientIDMetadataNewDomainResolver} {
+		if raw := v.Value(); raw != "" {
+			if err := doh.CheckURL(raw); err != nil {
+				return Settings{}, fmt.Errorf("%s를 읽을 수 없음: %w", v.Name, err)
+			}
+		}
+	}
 	s := Settings{
 		ReadScope:  envvar.ClientIDMetadataReadScope.Value(),
 		WriteScope: envvar.ClientIDMetadataWriteScope.Value(),
