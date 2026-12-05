@@ -72,22 +72,23 @@ func startClientIDPolicy(t *testing.T, c *metadataClient) {
 	waitForEnvoy(t, "/health/ready")
 }
 
-// metadataAuthorization은 c의 인가 코드 + PKCE 요청 하나다.
+// metadataAuthorization은 c의 인가 코드 + PKCE 요청 하나다. scope는 공백으로 구분한 요청 scope다.
 type metadataAuthorization struct {
-	clientID, redirectURI, verifier, challenge string
+	clientID, redirectURI, verifier, challenge, scope string
 }
 
-// newMetadataAuthorization은 clientID가 redirectURI로 받는 인가 요청을 새 PKCE 값으로 준비한다.
+// newMetadataAuthorization은 clientID가 redirectURI로 받는 mcp:read offline_access 인가 요청을 새 PKCE 값으로 준비한다.
 func newMetadataAuthorization(t *testing.T, clientID, redirectURI string) metadataAuthorization {
 	t.Helper()
 	verifier, challenge := pkce(t)
-	return metadataAuthorization{clientID: clientID, redirectURI: redirectURI, verifier: verifier, challenge: challenge}
+	return metadataAuthorization{clientID: clientID, redirectURI: redirectURI, verifier: verifier, challenge: challenge,
+		scope: "mcp:read offline_access"}
 }
 
 func (a metadataAuthorization) url() string {
 	return envoyURL + "/oauth2/auth?" + url.Values{
 		"client_id": {a.clientID}, "response_type": {"code"}, "redirect_uri": {a.redirectURI}, "state": {"state-12345678"},
-		"scope": {"mcp:read offline_access"}, "code_challenge": {a.challenge}, "code_challenge_method": {"S256"},
+		"scope": {a.scope}, "code_challenge": {a.challenge}, "code_challenge_method": {"S256"},
 	}.Encode()
 }
 
