@@ -146,7 +146,7 @@ flowchart TD
 | `declared_name` | 문서의 `client_name`. 없으면 빈 문자열 |
 | `redirect_host` | 인가 응답을 받을 `redirect_uri`의 호스트. 클라이언트가 보낸 표기(`localhost`, `127.0.0.1`, `::1`)입니다 |
 | `loopback_redirect` | `redirect_uri`가 루프백 `http` 주소인지 |
-| `new_domain` | `client_id`의 등록 가능 도메인이 최근 등록된 도메인이면 `yes`, 아니면 `no`, 확인하지 않았거나 확인하지 못했으면 `unknown`([최근 등록된 도메인](client-id-metadata.md#최근-등록된-도메인)) |
+| `new_domain` | `client_id`의 호스트가 최근 등록된 도메인의 이름이면 `yes`, 아니면 `no`, 확인하지 않았거나 확인하지 못했으면 `unknown`([최근 등록된 도메인](client-id-metadata.md#최근-등록된-도메인)) |
 | `read_requested` | 읽기 scope(`CLIENT_ID_METADATA_READ_SCOPE`)를 요청했는지 |
 | `write_requested` | 쓰기 scope(`CLIENT_ID_METADATA_WRITE_SCOPE`)를 요청했는지 |
 

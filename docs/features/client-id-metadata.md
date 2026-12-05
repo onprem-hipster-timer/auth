@@ -129,13 +129,15 @@ CLIENT_ID_METADATA_TRUSTED_CLIENTS=https://app.example.com/oauth/client.json,htt
 
 ### 최근 등록된 도메인
 
-`CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER`에 최근 등록된 도메인에는 주소로 답하지 않는 DNS over HTTPS([RFC 8484](https://www.rfc-editor.org/rfc/rfc8484)) resolver의 주소를 넣으면, auth는 문서를 새로 받을 때마다 `client_id` 호스트의 등록 가능 도메인을 그 resolver에 A, AAAA로 묻습니다.
+`CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER`에 최근 등록된 도메인에는 주소로 답하지 않는 DNS over HTTPS([RFC 8484](https://www.rfc-editor.org/rfc/rfc8484)) resolver의 주소를 넣으면, auth는 문서를 새로 받을 때마다 `client_id`의 호스트를 그 resolver에 A, AAAA로 묻습니다.
 
 ```
 CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER=https://dns.example.net/dns-query
 ```
 
 이 resolver가 사용할 수 있는 주소로 답하지 않으면(이름이 없다는 답, 주소가 없는 답, `0.0.0.0`, `::`) 인가 화면에 최근 등록된 도메인이라는 안내가 보입니다.
+
+묻는 이름은 문서를 받을 때 주소를 얻은 호스트 이름 그대로입니다. `client_id`가 `https://app.example.com/...`이면 `app.example.com`을 묻고, `example.com`에 주소가 없어도 안내하지 않습니다.
 
 이 resolver에 묻지 못하면(시간 초과, 오류 응답) 안내 없이 인가 화면을 보입니다. 이 확인은 인가 요청을 막지 않습니다.
 
