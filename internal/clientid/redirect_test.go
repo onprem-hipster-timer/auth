@@ -128,3 +128,23 @@ func TestParseRedirectURIList(t *testing.T) {
 		assert.False(t, client.LoopbackOnly())
 	})
 }
+
+func TestLoopbackParts(t *testing.T) {
+	for uri, want := range map[string][2]string{
+		"http://localhost:5555/callback": {"localhost", "/callback"},
+		"http://[::1]/cb/x":              {"[::1]", "/cb/x"},
+		"http://127.0.0.1:1/":            {"127.0.0.1", "/"},
+	} {
+		t.Run(uri+"는 루프백 http 주소로 호스트와 경로를 나눈다", func(t *testing.T) {
+			host, path, ok := clientid.LoopbackParts(uri)
+			require.True(t, ok)
+			assert.Equal(t, want, [2]string{host, path})
+		})
+	}
+	for _, uri := range []string{"https://localhost/cb", "http://127.0.0.2/cb", "http://localhost:0/cb", "http://localhost"} {
+		t.Run(uri+"는 루프백 http 주소가 아니다", func(t *testing.T) {
+			_, _, ok := clientid.LoopbackParts(uri)
+			assert.False(t, ok)
+		})
+	}
+}

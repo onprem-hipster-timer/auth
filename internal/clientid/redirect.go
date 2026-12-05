@@ -56,6 +56,11 @@ func parseLoopback(uri string) (host, path string, ok bool) {
 	return "", "", false
 }
 
+// LoopbackParts는 uri가 루프백 http 주소이면 그 호스트(127.0.0.1, [::1], localhost 중 하나)와 포트 뒤의 경로다.
+func LoopbackParts(uri string) (host, path string, ok bool) {
+	return parseLoopback(uri)
+}
+
 // validHost는 host가 소문자 ASCII 글자, 숫자, 하이픈으로 된 라벨을 점으로 이은 이름이고, 포트가 없거나 validPort이면
 // true다. 빈 라벨(끝의 점 포함)과 IPv6 주소는 받지 않는다.
 func validHost(host string) bool {
