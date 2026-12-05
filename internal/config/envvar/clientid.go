@@ -61,6 +61,16 @@ var (
 	}
 )
 
+// ClientIDMetadataResources는 client_id가 https 주소인 클라이언트가 인가 요청의 resource로 지정할 수 있는 값이다.
+var ClientIDMetadataResources = Var{
+	Name: "CLIENT_ID_METADATA_RESOURCES",
+	Effect: "`client_id`가 https 주소인 클라이언트가 인가 요청의 `resource`로 지정할 수 있는 값(쉼표로 구분, 예: " +
+		"`https://mcp.example.com/mcp`). 리소스 서버가 공개하는 `resource` 값과 글자 그대로 같아야 한다. 이 클라이언트의 인가 " +
+		"요청은 이 중 하나 이상을 `resource`로 지정해야 하며, 지정하지 않거나 목록에 없는 값을 지정하면 `invalid_target`으로 " +
+		"거부한다. 지정한 값이 액세스 토큰의 `aud`가 된다. 비워 두면 이 클라이언트의 인가 요청은 모두 거부된다. 프래그먼트가 " +
+		"없는 https 절대 주소가 아니거나 빈 항목이 있으면 실행되지 않는다",
+}
+
 // ClientIDMetadataEnabled는 client_id가 https 주소인 클라이언트를 그 주소의 Client ID Metadata Document로 받는지다. policy 서비스와
 // Envoy 설정 생성이 함께 읽는다.
 var ClientIDMetadataEnabled = Var{

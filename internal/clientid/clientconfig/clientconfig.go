@@ -5,6 +5,7 @@ package clientconfig
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -26,9 +27,12 @@ type Settings struct {
 	Trusted []string
 	// ReadScope, WriteScope는 클라이언트가 요청할 수 있는 읽기, 쓰기 scope다
 	ReadScope, WriteScope string
+	// Resources는 클라이언트가 인가 요청의 resource로 지정할 수 있는 값이다. Hydra 클라이언트의 audience가 된다
+	Resources []string
 }
 
-// FromEnv는 envvar.ClientIDMetadataTrustedClients, ClientIDMetadataReadScope, ClientIDMetadataWriteScope를 읽는다.
+// FromEnv는 envvar.ClientIDMetadataTrustedClients, ClientIDMetadataReadScope, ClientIDMetadataWriteScope,
+// ClientIDMetadataResources를 읽는다.
 // ClientIDMetadataResolver, ClientIDMetadataNewDomainResolver는 비어 있거나 사용자 정보와 프래그먼트가 없는 https 주소인지만
 // 검사한다. 값을 사용할 수 없으면 이유를 한 줄로 적은 오류를 반환한다.
 func FromEnv() (Settings, error) {
@@ -51,6 +55,16 @@ func FromEnv() (Settings, error) {
 					envvar.ClientIDMetadataTrustedClients.Name, item, err)
 			}
 			s.Trusted = append(s.Trusted, item)
+		}
+	}
+	if raw := envvar.ClientIDMetadataResources.Value(); raw != "" {
+		for item := range strings.SplitSeq(raw, ",") {
+			item = strings.TrimSpace(item)
+			if err := checkResource(item); err != nil {
+				return Settings{}, fmt.Errorf("%s의 항목 %q를 resource로 쓸 수 없음: %w",
+					envvar.ClientIDMetadataResources.Name, item, err)
+			}
+			s.Resources = append(s.Resources, item)
 		}
 	}
 	for _, v := range []envvar.Var{envvar.ClientIDMetadataReadScope, envvar.ClientIDMetadataWriteScope} {
@@ -84,6 +98,20 @@ func checkScope(scope string) error {
 	}
 	if slices.Contains(reservedScopes, scope) {
 		return errors.New(scope + "는 쓸 수 없음")
+	}
+	return nil
+}
+
+// checkResource는 resource가 프래그먼트 없는 https 절대 주소이면 nil이다(RFC 8707 2절).
+func checkResource(resource string) error {
+	u, err := url.Parse(resource)
+	switch {
+	case err != nil:
+		return err
+	case u.Scheme != "https" || u.Host == "":
+		return errors.New("https 절대 주소가 아님")
+	case strings.Contains(resource, "#"):
+		return errors.New("프래그먼트가 있음")
 	}
 	return nil
 }

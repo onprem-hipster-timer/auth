@@ -57,3 +57,35 @@ func TestSettingsFromEnv(t *testing.T) {
 		})
 	}
 }
+
+func TestSettingsFromEnvResources(t *testing.T) {
+	t.Run("값이 없으면 지정할 수 있는 resource가 없다", func(t *testing.T) {
+		setSettingsEnv(t, "", "", "")
+		t.Setenv("CLIENT_ID_METADATA_RESOURCES", "")
+		s, err := clientconfig.FromEnv()
+		require.NoError(t, err)
+		assert.Empty(t, s.Resources)
+	})
+	t.Run("쉼표로 나눈 resource는 앞뒤 공백을 빼고 글자 그대로 둔다", func(t *testing.T) {
+		setSettingsEnv(t, "", "", "")
+		t.Setenv("CLIENT_ID_METADATA_RESOURCES", "https://mcp.example.com/mcp, https://MCP.example.net")
+		s, err := clientconfig.FromEnv()
+		require.NoError(t, err)
+		assert.Equal(t, []string{"https://mcp.example.com/mcp", "https://MCP.example.net"}, s.Resources)
+	})
+	for name, value := range map[string]string{
+		"빈 항목이 있는 목록":    "https://mcp.example.com,",
+		"http 주소":        "http://mcp.example.com",
+		"프래그먼트가 있는 주소":   "https://mcp.example.com/mcp#a",
+		"빈 프래그먼트가 있는 주소": "https://mcp.example.com/mcp#",
+		"상대 주소":          "/mcp",
+		"호스트가 없는 주소":     "https:///mcp",
+	} {
+		t.Run("resource가 "+name+"이면 오류를 반환한다", func(t *testing.T) {
+			setSettingsEnv(t, "", "", "")
+			t.Setenv("CLIENT_ID_METADATA_RESOURCES", value)
+			_, err := clientconfig.FromEnv()
+			require.Error(t, err)
+		})
+	}
+}
