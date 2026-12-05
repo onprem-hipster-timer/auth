@@ -2,6 +2,7 @@ package address_test
 
 import (
 	"net/netip"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -111,5 +112,40 @@ func TestCheckPortAndOptions(t *testing.T) {
 		assert.ErrorIs(t, address.Check(at("2003::1%eth0"), address.Port, false), address.ErrRefused)
 		assert.ErrorIs(t, address.Check(at("fe80::1%eth0"), address.Port, false), address.ErrRefused)
 		assert.ErrorIs(t, address.Check(netip.AddrPort{}, address.Port, false), address.ErrRefused)
+	})
+}
+
+func TestRefused(t *testing.T) {
+	t.Run("받지 않는 대역 목록은 IANA 항목과 더해서 받지 않는 블록 전부이고 다른 대역이 없다", func(t *testing.T) {
+		var want []netip.Prefix
+		for _, list := range [][]string{ianaV4, extraV4, ianaV6, extraV6} {
+			for _, block := range list {
+				want = append(want, netip.MustParsePrefix(block))
+			}
+		}
+		assert.ElementsMatch(t, want, address.Refused())
+	})
+	t.Run("2000::/3 밖의 블록과 2000::/3은 IPv6 주소 전부를 겹치지 않게 나눈다", func(t *testing.T) {
+		parts := []netip.Prefix{netip.MustParsePrefix("2000::/3")}
+		for _, block := range extraV6 {
+			parts = append(parts, netip.MustParsePrefix(block))
+		}
+		var size uint64
+		for i, p := range parts {
+			size += 1 << (64 - p.Bits())
+			for _, q := range parts[i+1:] {
+				assert.False(t, p.Overlaps(q), "%s와 %s", p, q)
+			}
+		}
+		// 앞 64비트로 센 블록 크기의 합이 2^64이다
+		assert.Zero(t, size)
+	})
+	t.Run("목록의 대역 중 하나에 드는 주소만 받지 않는다", func(t *testing.T) {
+		refused := address.Refused()
+		for _, addr := range []string{"1.0.0.0", "10.0.0.1", "8.8.8.8", "198.18.0.1", "2000::", "1fff::1", "2606:4700::1", "fe80::1", "4000::1"} {
+			a := netip.MustParseAddr(addr)
+			inList := slices.ContainsFunc(refused, func(p netip.Prefix) bool { return p.Contains(a) })
+			assert.Equal(t, inList, address.Check(at(addr), address.Port, false) != nil, addr)
+		}
 	})
 }

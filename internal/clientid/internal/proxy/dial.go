@@ -1,4 +1,5 @@
-// Package proxy는 Client ID Metadata Document를 가져오는 연결을 HTTP CONNECT 프록시(Smokescreen)를 거쳐 맺는다.
+// Package proxy는 Client ID Metadata Document를 가져오는 연결을 HTTP CONNECT 프록시(Smokescreen)를 거쳐 맺고, 그 프록시의
+// 설정 파일을 만든다.
 package proxy
 
 import (

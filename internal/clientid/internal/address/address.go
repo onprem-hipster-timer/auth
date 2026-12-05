@@ -4,6 +4,7 @@ package address
 import (
 	"errors"
 	"net/netip"
+	"slices"
 )
 
 // Port는 연결하는 포트다.
@@ -25,6 +26,9 @@ var refusedV4 = prefixes(
 // globalV6는 연결하는 IPv6 주소의 범위(전역 유니캐스트)다.
 var globalV6 = netip.MustParsePrefix("2000::/3")
 
+// outsideGlobalV6는 globalV6 밖의 IPv6 주소 전부다.
+var outsideGlobalV6 = prefixes("::/3", "4000::/2", "8000::/1")
+
 // refusedV6는 IANA IPv6 Special-Purpose Address Registry의 모든 항목이다. 2000::/3 밖의 항목은 globalV6로도 걸러진다.
 var refusedV6 = prefixes(
 	"::1/128", "::/128", "::ffff:0:0/96", "64:ff9b::/96", "64:ff9b:1::/48", "100::/64", "100:0:0:1::/64",
@@ -32,6 +36,11 @@ var refusedV6 = prefixes(
 	"2001:4:112::/48", "2001:10::/28", "2001:20::/28", "2001:30::/28", "2001:db8::/32", "2002::/16",
 	"2620:4f:8000::/48", "3fff::/20", "5f00::/16", "fc00::/7", "fe80::/10",
 )
+
+// Refused는 Check가 받지 않는 대역 전부다. refusedV4, refusedV6, outsideGlobalV6 순서다.
+func Refused() []netip.Prefix {
+	return slices.Concat(refusedV4, refusedV6, outsideGlobalV6)
+}
 
 func prefixes(s ...string) []netip.Prefix {
 	p := make([]netip.Prefix, len(s))

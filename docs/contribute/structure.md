@@ -1,6 +1,6 @@
 # 저장소 구조
 
-<!-- structure-reviewed: 33b82b434df5 -->
+<!-- structure-reviewed: 81744b33f544 -->
 
 ## 한눈에 보기
 
@@ -30,7 +30,7 @@ flowchart TD
     subgraph metadata["client_id 문서"]
         direction TB
         clientid["clientid<br/>URL client_id의 문서 가져오기, 읽기"]
-        urlshape["urlshape, address, proxy<br/>주소 모양, 연결 주소, 프록시 연결"]
+        urlshape["urlshape, address, proxy<br/>주소 모양, 연결 주소, 프록시 연결과 설정"]
         clientid --> urlshape
     end
 
@@ -44,6 +44,7 @@ flowchart TD
 
     cmd --> check
     cmd --> approve
+    cmd --> metadata
     check --> shared
     approve --> shared
     metadata --> shared
@@ -123,7 +124,7 @@ flowchart TD
 
     ??? note "clientid | URL client_id의 Client ID Metadata Document"
 
-        URL 모양의 `client_id`가 가리키는 Client ID Metadata Document를 가져오고(`fetcher.go`), 문서의 필드를 확인해 클라이언트로 읽고(`metadata.go`), 인가 요청의 `redirect_uri`를 문서의 redirect URI와 맞춰 봅니다(`redirect.go`). 안쪽의 `urlshape`는 `client_id`가 문서를 가져올 수 있는 주소 모양인지, `address`는 연결하는 IP 주소와 포트를 받는지 확인하고, `proxy`는 문서 주소로 가는 연결을 HTTP CONNECT 프록시(Smokescreen)를 거쳐 맺습니다.
+        URL 모양의 `client_id`가 가리키는 Client ID Metadata Document를 가져오고(`fetcher.go`), 문서의 필드를 확인해 클라이언트로 읽고(`metadata.go`), 인가 요청의 `redirect_uri`를 문서의 redirect URI와 맞춰 봅니다(`redirect.go`). 안쪽의 `urlshape`는 `client_id`가 문서를 가져올 수 있는 주소 모양인지, `address`는 연결하는 IP 주소와 포트를 받는지 확인하고, `proxy`는 문서 주소로 가는 연결을 HTTP CONNECT 프록시(Smokescreen)를 거쳐 맺고 Smokescreen 설정 파일을 만듭니다. policy 이미지의 `config`가 이 설정 파일(`ProxyConfig`)을 씁니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/clientid:start -->" end="<!-- packages:internal/clientid:end -->" %}
 
