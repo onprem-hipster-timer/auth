@@ -16,6 +16,12 @@ type NullDuration = string
 // StringSliceJSONFormat defines model for StringSliceJSONFormat.
 type StringSliceJSONFormat = []string
 
+// AcceptOAuth2ConsentRequestSession defines model for acceptOAuth2ConsentRequestSession.
+type AcceptOAuth2ConsentRequestSession struct {
+	AccessToken any `json:"access_token,omitempty"`
+	IdToken     any `json:"id_token,omitempty"`
+}
+
 // JsonWebKey defines model for jsonWebKey.
 type JsonWebKey struct {
 	// Alg Example: RS256
@@ -158,6 +164,19 @@ type OAuth2ConsentRequestOpenIDConnectContext struct {
 	IdTokenHintClaims *map[string]any `json:"id_token_hint_claims,omitempty"`
 	LoginHint         *string         `json:"login_hint,omitempty"`
 	UiLocales         *[]string       `json:"ui_locales,omitempty"`
+}
+
+// OAuth2ConsentSession defines model for oAuth2ConsentSession.
+type OAuth2ConsentSession struct {
+	ConsentRequest           *OAuth2ConsentRequest              `json:"consent_request,omitempty"`
+	ConsentRequestId         *string                            `json:"consent_request_id,omitempty"`
+	Context                  *JSONRawMessage                    `json:"context,omitempty"`
+	GrantAccessTokenAudience *StringSliceJSONFormat             `json:"grant_access_token_audience,omitempty"`
+	GrantScope               *StringSliceJSONFormat             `json:"grant_scope,omitempty"`
+	HandledAt                *NullTime                          `json:"handled_at,omitempty"`
+	Remember                 *bool                              `json:"remember,omitempty"`
+	RememberFor              *int64                             `json:"remember_for,omitempty"`
+	Session                  *AcceptOAuth2ConsentRequestSession `json:"session,omitempty"`
 }
 
 // OAuth2LogoutRequest defines model for oAuth2LogoutRequest.

@@ -12,7 +12,7 @@
 //	curl -sSfL -o hydra-api.json https://raw.githubusercontent.com/ory/hydra/v26.2.0/spec/api.json
 //	go run ./cmd/apispec \
 //	  -sha256 aa95a73bb14a90b8f2ce1f852cc41418cdbef3ac3bdedc09a48df0bc97a40540 \
-//	  -schemas oAuth2ConsentRequest,oAuth2RedirectTo,oAuth2LogoutRequest \
+//	  -schemas oAuth2ConsentRequest,oAuth2RedirectTo,oAuth2LogoutRequest,oAuth2ConsentSession \
 //	  hydra-api.json internal/ory/hydraapi/api.json
 //	go generate ./internal/ory/hydraapi
 package hydraapi

@@ -57,6 +57,7 @@ func New(uiURL string, upstreams Upstreams) *Service {
 		UIURL:      uiURL,
 		Requests:   requests,
 		Logouts:    requests,
+		Approved:   requests,
 		Identities: kratosadmin.New(upstreams.KratosAdmin, client),
 		Sessions:   whoami.New(upstreams.KratosPublic),
 		ClientIDs:  clientconfig.Default(),

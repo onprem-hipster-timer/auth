@@ -90,6 +90,7 @@ nav:
         - 설정 변경: integrate/screens/settings.md
         - 2단계 인증: integrate/screens/second-factor.md
         - 인가: integrate/screens/consent.md
+        - 연결된 앱: integrate/screens/approvals.md
         - 오류: integrate/screens/error.md
   - 기능:
     - 앞단 프록시와 CORS: features/proxy.md

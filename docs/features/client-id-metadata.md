@@ -173,6 +173,10 @@ CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER=https://dns.example.net/dns-query
 
 resolver 주소의 호스트 이름은 시스템의 이름 풀이로 풀고, 요청은 Smokescreen을 거치지 않습니다. 값은 `CLIENT_ID_METADATA_RESOLVER`와 같이 사용자 정보와 프래그먼트가 없는 `https://` 주소여야 합니다.
 
+### 승인 철회
+
+사용자는 연결된 앱 화면에서 이 클라이언트의 승인을 보고 철회할 수 있습니다([승인한 클라이언트](consent.md#승인한-클라이언트)). 철회하면 이 클라이언트가 받은 리프레시 토큰은 더 이상 갱신되지 않습니다.
+
 ## 확인하지 못한 인가 요청
 
 문서를 받지 못했거나, 받지 않는 문서이거나, `redirect_uri`가 문서에 없으면 auth가 클라이언트의 `redirect_uri`로 보내지 않고 바로 응답합니다. 본문은 까닭과 상관없이 같습니다.

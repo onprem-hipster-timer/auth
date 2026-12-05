@@ -14,6 +14,8 @@
 //     안에 마친 2단계 인증(totp, lookup_secret)이 있는 AAL2 세션일 때만 수락하며, 아니면 access_denied로 거부한다
 //   - GET ConsentPath/request?consent_challenge=: POST와 같은 세션 확인 뒤 인가 화면이 보여 줄 값(client_id, client_name,
 //     requested_scope, requested_access_token_audience)을 반환한다
+//   - GET layout.ApprovalsPath, DELETE layout.ApprovalsPath: 요청의 X-Session-Token이나 Cookie로 찾은 Kratos 세션의 사용자가 승인한
+//     클라이언트의 목록을 반환하고, 본문(JSON {"client_id"})의 클라이언트에 준 승인을 철회한다(internal/consent/internal/approvals)
 //   - GET layout.LogoutPath?logout_challenge=: Hydra 관리 API에서 로그아웃 요청을 읽는다. 클라이언트가 id_token_hint로 시작한
 //     요청(rp_initiated)은 수락하고 Hydra가 반환한 redirect_to로 303 응답한다. 그 밖의 요청은 거부하고 400
 //     id_token_hint_required로 응답한다
@@ -39,6 +41,8 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
+	"github.com/onprem-hipster-timer/auth/internal/consent/internal/approvals"
+	"github.com/onprem-hipster-timer/auth/internal/consent/internal/reply"
 )
 
 // maxBodyBytes는 POST 본문의 상한이다.
@@ -57,13 +61,16 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("GET "+layout.ConsentPath, redirectTo("consent_challenge", apierror.InvalidConsentChallenge, s.Start))
 	mux.HandleFunc("POST "+layout.ConsentPath, h.decide)
 	mux.HandleFunc("GET "+layout.ConsentPath+"/request", h.describe)
+	approved := approvals.Service{Sessions: s.Sessions, Store: s.Approved, Settings: s.ClientIDs, Timeout: RequestTimeout}
+	mux.HandleFunc("GET "+layout.ApprovalsPath, approved.List)
+	mux.HandleFunc("DELETE "+layout.ApprovalsPath, approved.Withdraw)
 	mux.HandleFunc("GET "+layout.LogoutPath, redirectTo("logout_challenge", apierror.InvalidLogoutChallenge,
 		func(ctx context.Context, _ Session, challenge string) (string, error) {
 			return s.Logout(ctx, challenge)
 		}))
 	mux.HandleFunc("POST "+layout.RefreshHookPath, h.refresh)
 	mux.HandleFunc("GET "+layout.UpstreamHealthPath, func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, `{"status":"ok"}`)
+		reply.JSON(w, http.StatusOK, `{"status":"ok"}`)
 	})
 	return mux
 }
@@ -79,12 +86,12 @@ func redirectTo(
 		defer cancel()
 		challenge := r.URL.Query().Get(param)
 		if challenge == "" {
-			writeRefusal(w, missing(http.StatusBadRequest).Response())
+			reply.Refusal(w, missing(http.StatusBadRequest).Response())
 			return
 		}
 		redirect, err := next(ctx, session(r), challenge)
 		if err != nil {
-			writeError(w, err)
+			reply.Error(w, err)
 			return
 		}
 		http.Redirect(w, r, redirect, http.StatusSeeOther)
@@ -100,20 +107,20 @@ func (h *handler) decide(w http.ResponseWriter, r *http.Request) {
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBodyBytes))
 	if media != "application/json" || err != nil || json.Unmarshal(data, &body) != nil ||
 		body.Challenge == "" || body.Accept == nil {
-		writeRefusal(w, apierror.InvalidRequestBody.Response())
+		reply.Refusal(w, apierror.InvalidRequestBody.Response())
 		return
 	}
 	redirect, err := h.service.Decide(ctx, session(r), body.Challenge, *body.Accept, body.Write)
 	if err != nil {
-		writeError(w, err)
+		reply.Error(w, err)
 		return
 	}
 	out, err := json.Marshal(redirectResponse{RedirectTo: redirect})
 	if err != nil {
-		writeError(w, err)
+		reply.Error(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, string(out))
+	reply.JSON(w, http.StatusOK, string(out))
 }
 
 // describe는 GET ConsentPath/request다.
@@ -122,20 +129,20 @@ func (h *handler) describe(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	challenge := r.URL.Query().Get("consent_challenge")
 	if challenge == "" {
-		writeRefusal(w, apierror.InvalidConsentChallenge(http.StatusBadRequest).Response())
+		reply.Refusal(w, apierror.InvalidConsentChallenge(http.StatusBadRequest).Response())
 		return
 	}
 	description, err := h.service.Describe(ctx, session(r), challenge)
 	if err != nil {
-		writeError(w, err)
+		reply.Error(w, err)
 		return
 	}
 	out, err := json.Marshal(description, json.Deterministic(true))
 	if err != nil {
-		writeError(w, err)
+		reply.Error(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, string(out))
+	reply.JSON(w, http.StatusOK, string(out))
 }
 
 // session은 r의 X-Session-Token과 Cookie 헤더 값이다.
