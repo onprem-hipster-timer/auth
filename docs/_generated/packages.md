@@ -35,6 +35,14 @@
 
 <!-- packages:internal/apierror:end -->
 
+<!-- packages:internal/clientid:start -->
+
+| 패키지 |
+| --- |
+| `internal/clientid/internal/urlshape` |
+
+<!-- packages:internal/clientid:end -->
+
 <!-- packages:internal/config:start -->
 
 | 패키지 |
@@ -110,6 +118,7 @@
 | `internal/extproc` |  |  | ● | ● |
 | `internal/policy` | ● | ● |  | ● |
 | `internal/consent` | ● | ● | ● | ● |
+| `internal/clientid` |  |  |  |  |
 
 <!-- packages:usage:end -->
 

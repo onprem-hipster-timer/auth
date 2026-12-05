@@ -1,6 +1,6 @@
 # 저장소 구조
 
-<!-- structure-reviewed: 8777ef5b0d81 -->
+<!-- structure-reviewed: 1ffe92510572 -->
 
 ## 한눈에 보기
 
@@ -27,6 +27,13 @@ flowchart TD
         consent --> admin
     end
 
+    subgraph metadata["client_id 문서"]
+        direction TB
+        clientid["clientid<br/>URL client_id의 문서 가져오기"]
+        urlshape["urlshape<br/>주소 모양"]
+        clientid --> urlshape
+    end
+
     subgraph shared["공용 패키지"]
         direction LR
         apierror["apierror<br/>거절 응답 목록"]
@@ -46,10 +53,12 @@ flowchart TD
     classDef common fill:#eceff1,stroke:#78909c,color:#263238
     class cmd entry
     class extproc,policy,consent service
-    class submission,inspect,admin inner
+    class clientid service
+    class submission,inspect,admin,urlshape inner
     class apierror,ory,adapter,config common
     style check fill:#f4fbfa,stroke:#b2dfdb,color:#004d40
     style approve fill:#f4fbfa,stroke:#b2dfdb,color:#004d40
+    style metadata fill:#f4fbfa,stroke:#b2dfdb,color:#004d40
     style shared fill:#fafafa,stroke:#cfd8dc,color:#37474f
 ```
 
@@ -91,7 +100,7 @@ flowchart TD
 
 ???+ abstract "internal/ | 서비스의 코드"
 
-    서비스가 하는 일을 맡은 패키지 셋(`policy`, `consent`, `extproc`)과 공용 패키지 묶음으로 나뉩니다.
+    서비스가 하는 일을 맡은 패키지 넷(`policy`, `consent`, `extproc`, `clientid`)과 공용 패키지 묶음으로 나뉩니다.
 
     ??? note "policy | 요청 검사 규칙"
 
@@ -110,6 +119,12 @@ flowchart TD
         Envoy의 ext_proc 메시지를 요청으로 바꿔 `policy`에 묻고, 판정을 Envoy의 응답으로 바꿉니다. `extproctest`는 ext_proc 메시지로 검사 규칙을 확인하는 동작별 테스트입니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/extproc:start -->" end="<!-- packages:internal/extproc:end -->" %}
+
+    ??? note "clientid | URL client_id의 Client ID Metadata Document"
+
+        URL 모양의 `client_id`가 가리키는 Client ID Metadata Document를 가져옵니다. 안쪽의 `urlshape`는 `client_id`가 문서를 가져올 수 있는 주소 모양인지 확인합니다.
+
+        {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/clientid:start -->" end="<!-- packages:internal/clientid:end -->" %}
 
     ??? note "ory/ | Kratos, Hydra와 주고받는 값"
 
