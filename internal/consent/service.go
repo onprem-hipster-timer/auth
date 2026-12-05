@@ -201,7 +201,7 @@ func (s *Service) accept(ctx context.Context, req *hydraapi.OAuth2ConsentRequest
 	case err != nil:
 		return "", err
 	}
-	claims := Claims(identity)
+	claims := urlclient.TokenClaims(req, Claims(identity))
 	return redirect(s.Requests.AcceptConsentRequest(ctx, req.Challenge, map[string]any{
 		"grant_scope":                 scope,
 		"grant_access_token_audience": granted,

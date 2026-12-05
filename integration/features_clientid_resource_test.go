@@ -21,6 +21,16 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataResource(t *testing.T) {
 		require.Contains(t, issued, mcpResource)
 		require.Contains(t, refreshed, mcpResource)
 	})
+	t.Run("수락한 액세스 토큰과 갱신한 토큰에는 schema_id가 있고 이메일 주소와 이름이 없다", func(t *testing.T) {
+		a, b := newMetadataAuthorization(t, c.id, metadataCallback), loggedIn(t, email)
+		issued, refreshed := a.tokenClaims(t, a.decide(t, b, a.consentChallenge(t, b, subject), false))
+		for _, claims := range []map[string]any{issued, refreshed} {
+			require.Equal(t, "default", claims["schema_id"], "클레임 %v", claims)
+			for _, name := range []string{"email", "email_verified", "name"} {
+				require.NotContains(t, claims, name, "클레임 %v", claims)
+			}
+		}
+	})
 	for name, resources := range map[string][]string{
 		"목록에 없는 resource를":             {"https://other.example.com/mcp"},
 		"목록에 있는 값과 끝의 /만 다른 resource를": {mcpResource + "/"},

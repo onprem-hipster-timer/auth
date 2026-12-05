@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
+	"github.com/onprem-hipster-timer/auth/internal/consent/internal/urlclient"
 )
 
 // RefreshTimeout은 리프레시 토큰 훅 요청 하나를 처리하며 Kratos를 호출하는 시간의 상한이다. Hydra는 훅이 5xx로 답하거나 연결할
@@ -32,6 +33,7 @@ func (h *handler) refresh(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
+	claims = urlclient.RefreshedClaims(body.Session.Extra, claims)
 	var out refreshResponse
 	out.Session.AccessToken, out.Session.IDToken = claims, idTokenClaims(claims, body.Session.IDToken.Claims.Extra.SID)
 	resp, err := json.Marshal(out, json.Deterministic(true))

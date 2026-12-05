@@ -7,7 +7,7 @@ const request = document.getElementById("request");
 const write = document.getElementById("write");
 const accept = document.getElementById("accept");
 
-// 인가 서비스는 scope와 관계없이 토큰에 계정의 이메일 주소와 이름을 넣는다
+// 인가 서비스는 scope와 관계없이 토큰에 계정의 이메일 주소와 이름을 넣는다(client_id가 https 주소인 클라이언트에는 넣지 않는다)
 const ACCOUNT = "내 이메일 주소와 이름 보기";
 
 // scope별 설명. 빈 값인 scope는 목록에 넣지 않고(openid는 제목이 이미 말한다), 목록에 없는 scope는 이름을 그대로 보인다
@@ -47,7 +47,7 @@ function showMetadataClient(body, meta) {
   if (meta.loopback_redirect) warnings.push(item(LOOPBACK));
   if (meta.new_domain === "yes") warnings.push(item(NEW_DOMAIN));
   document.getElementById("warnings").replaceChildren(...warnings);
-  const scopes = [ACCOUNT];
+  const scopes = [];
   if (meta.read_requested) scopes.push(READ);
   if (body.requested_scope.includes("offline_access")) scopes.push(SCOPES.offline_access);
   document.getElementById("scopes").replaceChildren(...scopes.map((text) => item(text)));

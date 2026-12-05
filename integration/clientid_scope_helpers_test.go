@@ -47,9 +47,17 @@ func (a metadataAuthorization) tokenScopes(t *testing.T, code string) (issued, r
 	return a.tokenClaim(t, code, "scp")
 }
 
-// tokenClaim은 a의 code를 토큰으로 바꾼 액세스 토큰과 리프레시 토큰으로 갱신한 액세스 토큰의 목록 클레임 name이다. 서명은 토큰을
-// 받은 뒤의 discovery 문서가 게시한 키로 확인한다.
+// tokenClaim은 a의 code를 토큰으로 바꾼 액세스 토큰과 리프레시 토큰으로 갱신한 액세스 토큰의 목록 클레임 name이다.
 func (a metadataAuthorization) tokenClaim(t *testing.T, code, name string) (issued, refreshed []any) {
+	t.Helper()
+	first, second := a.tokenClaims(t, code)
+	list := func(claims map[string]any) []any { v, _ := claims[name].([]any); return v }
+	return list(first), list(second)
+}
+
+// tokenClaims는 a의 code를 토큰으로 바꾼 액세스 토큰과 리프레시 토큰으로 갱신한 액세스 토큰의 클레임이다. 서명은 토큰을 받은 뒤의
+// discovery 문서가 게시한 키로 확인한다.
+func (a metadataAuthorization) tokenClaims(t *testing.T, code string) (issued, refreshed map[string]any) {
 	t.Helper()
 	resp := tokenRequest(t, url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {a.redirectURI},
 		"client_id": {a.clientID}, "code_verifier": {a.verifier}, "resource": a.resources})
@@ -57,13 +65,16 @@ func (a metadataAuthorization) tokenClaim(t *testing.T, code, name string) (issu
 	var got tokens
 	require.NoError(t, json.Unmarshal([]byte(resp.body), &got))
 	require.NotEmpty(t, got.RefreshToken, "토큰 응답: %s", resp.body)
+	require.Empty(t, got.IDToken, "토큰 응답: %s", resp.body)
 	again := tokenRequest(t, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {got.RefreshToken}, "client_id": {a.clientID},
 		"resource": a.resources})
 	require.Equal(t, 200, again.status, "갱신 응답: %s", again.body)
 	var renewed tokens
 	require.NoError(t, json.Unmarshal([]byte(again.body), &renewed))
 	_, keys := discovery(t)
-	return claimList(t, got.AccessToken, keys, name), claimList(t, renewed.AccessToken, keys, name)
+	require.NoError(t, verifyRS256(got.AccessToken, keys, &issued))
+	require.NoError(t, verifyRS256(renewed.AccessToken, keys, &refreshed))
+	return issued, refreshed
 }
 
 // loggedIn은 email 회원으로 Kratos에 로그인하고 TOTP를 등록해 방금 2단계 인증을 마친 AAL2 세션의 브라우저다. 이미 TOTP를 등록한
