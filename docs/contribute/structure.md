@@ -1,6 +1,6 @@
 # 저장소 구조
 
-<!-- structure-reviewed: 1ffe92510572 -->
+<!-- structure-reviewed: f930cbd66d5a -->
 
 ## 한눈에 보기
 
@@ -30,7 +30,7 @@ flowchart TD
     subgraph metadata["client_id 문서"]
         direction TB
         clientid["clientid<br/>URL client_id의 문서 가져오기"]
-        urlshape["urlshape<br/>주소 모양"]
+        urlshape["urlshape, address<br/>주소 모양, 연결 주소"]
         clientid --> urlshape
     end
 
@@ -122,7 +122,7 @@ flowchart TD
 
     ??? note "clientid | URL client_id의 Client ID Metadata Document"
 
-        URL 모양의 `client_id`가 가리키는 Client ID Metadata Document를 가져옵니다. 안쪽의 `urlshape`는 `client_id`가 문서를 가져올 수 있는 주소 모양인지 확인합니다.
+        URL 모양의 `client_id`가 가리키는 Client ID Metadata Document를 가져옵니다. 안쪽의 `urlshape`는 `client_id`가 문서를 가져올 수 있는 주소 모양인지, `address`는 연결하는 IP 주소와 포트를 받는지 확인합니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/clientid:start -->" end="<!-- packages:internal/clientid:end -->" %}
 

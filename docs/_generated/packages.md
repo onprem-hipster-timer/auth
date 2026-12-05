@@ -39,6 +39,7 @@
 
 | 패키지 |
 | --- |
+| `internal/clientid/internal/address` |
 | `internal/clientid/internal/urlshape` |
 
 <!-- packages:internal/clientid:end -->
