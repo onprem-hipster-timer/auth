@@ -1,10 +1,14 @@
 package urlshape_test
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/urlshape"
 )
@@ -24,7 +28,8 @@ func TestCheckAccepts(t *testing.T) {
 		{"공백의 퍼센트 인코딩", "https://example.com/my%20client"},
 		{"경로의 @", "https://example.com/@client"},
 		{"63자 라벨", "https://" + strings.Repeat("a", 63) + ".com/client"},
-		{"253자 호스트", "https://" + host(253) + "/client"},
+		{"100자 호스트", "https://" + host(100) + "/client"},
+		{"라벨 다섯 개인 호스트", "https://a.b.c.example.com/client"},
 		{"2048자 주소", "https://example.com/" + strings.Repeat("a", 2048-len("https://example.com/"))},
 		{"접미사와 이름만 같은 라벨", "https://local.example.com/client"},
 		{"접미사 글자로 끝나지만 라벨 경계가 아닌 호스트", "https://app.mylocal/client"},
@@ -32,6 +37,23 @@ func TestCheckAccepts(t *testing.T) {
 	for _, a := range accepted {
 		t.Run(a.name+"의 client_id는 받는다", func(t *testing.T) {
 			assert.NoError(t, urlshape.Check(a.clientID))
+		})
+	}
+}
+
+func TestCheckRealDocuments(t *testing.T) {
+	files, err := filepath.Glob(filepath.Join("..", "..", "testdata", "*.json"))
+	require.NoError(t, err)
+	require.NotEmpty(t, files)
+	for _, file := range files {
+		t.Run(filepath.Base(file)+"의 client_id는 받는다", func(t *testing.T) {
+			body, err := os.ReadFile(file)
+			require.NoError(t, err)
+			var doc struct {
+				ClientID string `json:"client_id"`
+			}
+			require.NoError(t, json.Unmarshal(body, &doc))
+			assert.NoError(t, urlshape.Check(doc.ClientID))
 		})
 	}
 }
@@ -114,7 +136,8 @@ var refusedURLs = []struct{ name, clientID string }{
 	{"밑줄이 있는 라벨", "https://my_app.example.com/client"},
 	{"ASCII가 아닌 호스트", "https://例え.jp/client"},
 	{"64자 라벨", "https://" + strings.Repeat("a", 64) + ".com/client"},
-	{"254자 호스트", "https://" + host(254) + "/client"},
+	{"101자 호스트", "https://" + host(101) + "/client"},
+	{"라벨 여섯 개인 호스트", "https://a.b.c.d.example.com/client"},
 	{"빈 호스트", "https:///client"},
 }
 

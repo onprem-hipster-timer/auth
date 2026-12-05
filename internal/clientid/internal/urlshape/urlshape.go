@@ -12,8 +12,10 @@ import (
 // client_id 주소의 길이 상한.
 const (
 	MaxLength     = 2048
-	MaxHostLength = 253
+	MaxHostLength = 100
 	MaxLabelLen   = 63
+	// MaxLabels는 호스트의 라벨 수 상한이다.
+	MaxLabels = 5
 )
 
 const scheme = "https://"
@@ -27,7 +29,7 @@ var refusedSuffixes = []string{
 //
 //   - https://로 시작하고, 2048자까지이며, 구문 분석한 뒤 다시 적은 주소가 clientID와 같다.
 //   - 사용자 정보, 쿼리(? 하나만 있는 것 포함), 프래그먼트(# 하나만 있는 것 포함), 포트(: 뒤가 빈 것 포함)가 없다.
-//   - 호스트는 소문자 ASCII 글자, 숫자, 하이픈으로 된 라벨 둘 이상이고 IP 주소 모양이 아니다(checkHost).
+//   - 호스트는 소문자 ASCII 글자, 숫자, 하이픈으로 된 라벨 둘에서 다섯 개이고 IP 주소 모양이 아니다(checkHost).
 //   - 경로가 있고 /가 아니다. . 이나 .. 세그먼트, 역슬래시, 제어 문자, 공백이 없고, 퍼센트 인코딩으로 적은
 //     /, \, ., %, 제어 문자도 없다.
 func Check(clientID string) error {
@@ -64,7 +66,7 @@ func Check(clientID string) error {
 	return checkPath(clientID[len(scheme)+len(u.Host):])
 }
 
-// checkHost는 host가 소문자 LDH 라벨 둘 이상이고, 253자까지, 라벨마다 1~63자이며 하이픈으로 시작하거나 끝나지 않고,
+// checkHost는 host가 소문자 LDH 라벨 둘에서 MaxLabels개이고, MaxHostLength자까지, 라벨마다 1~63자이며 하이픈으로 시작하거나 끝나지 않고,
 // 마지막 라벨이 수가 아니고, refusedSuffixes로 끝나지 않으면 nil이다. xn-- 라벨은 그대로 받는다.
 func checkHost(host string) error {
 	if len(host) > MaxHostLength {
@@ -73,6 +75,9 @@ func checkHost(host string) error {
 	labels := strings.Split(host, ".")
 	if len(labels) < 2 {
 		return errors.New("호스트의 라벨이 하나뿐임")
+	}
+	if len(labels) > MaxLabels {
+		return errors.New("호스트의 라벨이 너무 많음")
 	}
 	for _, label := range labels {
 		if len(label) == 0 || len(label) > MaxLabelLen || label[0] == '-' || label[len(label)-1] == '-' {
