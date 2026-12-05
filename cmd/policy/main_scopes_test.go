@@ -15,9 +15,11 @@ func TestWriteConfigScopes(t *testing.T) {
 	}{
 		"CLIENT_ID_METADATA_ENABLED를 끄면 discovery 문서에 더하는 scope가 없다": {nil, []string{}},
 		"CLIENT_ID_METADATA_ENABLED를 켜면 discovery 문서에 읽기, 쓰기 scope를 더한다": {
-			map[string]string{"CLIENT_ID_METADATA_ENABLED": "true"}, []string{"mcp:read", "mcp:write"}},
+			map[string]string{"CLIENT_ID_METADATA_ENABLED": "true", "SECOND_FACTOR_ENABLED": "true", "TURNSTILE_SECRET_KEY": "key"},
+			[]string{"mcp:read", "mcp:write"}},
 		"CLIENT_ID_METADATA_ENABLED를 켜고 scope를 정하면 discovery 문서에 그 scope를 더한다": {
-			map[string]string{"CLIENT_ID_METADATA_ENABLED": "true", "CLIENT_ID_METADATA_READ_SCOPE": "files:read",
+			map[string]string{"CLIENT_ID_METADATA_ENABLED": "true", "SECOND_FACTOR_ENABLED": "true", "TURNSTILE_SECRET_KEY": "key",
+				"CLIENT_ID_METADATA_READ_SCOPE":  "files:read",
 				"CLIENT_ID_METADATA_WRITE_SCOPE": "files:write"}, []string{"files:read", "files:write"}},
 	} {
 		t.Run(name, func(t *testing.T) {

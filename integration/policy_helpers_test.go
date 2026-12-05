@@ -15,6 +15,7 @@ import (
 	"google.golang.org/grpc"
 
 	"github.com/onprem-hipster-timer/auth/internal/adapter/turnstile"
+	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
 	"github.com/onprem-hipster-timer/auth/internal/ory/whoami"
@@ -132,12 +133,15 @@ func startPolicy(t *testing.T) *policyEnv {
 }
 
 // policyRules는 통합 테스트의 policy 서비스가 쓰는 규칙이다. 식별자 제출에 요청 제한 키를 붙이고, 세션은 layout.KratosPort의 Kratos에서
-// 찾고, 게스트 규칙의 토큰은 verifyURL의 siteverify로 확인한다.
+// 찾고, 게스트 규칙과 2단계 인증 제출의 토큰은 verifyURL의 siteverify로 확인한다. 2단계 인증 규칙은 SECOND_FACTOR_ENABLED를 따른다.
 func policyRules(verifyURL string) policy.Rules {
+	secondFactor, _ := envvar.SecondFactorEnabled.Bool()
 	return policy.Rules{
+		SecondFactor:     secondFactor,
 		LimitIdentifiers: true,
 		Sessions:         whoami.New("http://127.0.0.1:" + strconv.Itoa(layout.KratosPort)),
-		Guest:            &policy.Guest{SchemaID: "guest", Turnstile: turnstile.New(verifyURL, "integration-secret")},
+		Guest:            &policy.Guest{SchemaID: "guest"},
+		Turnstile:        turnstile.New(verifyURL, "integration-secret"),
 	}
 }
 

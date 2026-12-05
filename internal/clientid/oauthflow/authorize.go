@@ -25,8 +25,10 @@ var verifierParams = []string{"login_verifier", "consent_verifier"}
 // client_id 값 중 https://로 시작하는 것이 없으면 빈 Authorization이다. 있으면 client_id와 redirect_uri가 하나씩이어야 하고,
 // request, request_uri가 없어야 하며, 문서를 읽은 클라이언트가 그 redirect_uri를 받아야 한다(clientid.Client.AllowsRedirectURI).
 //
-// 처음 인가 요청(verifierParams가 없음)의 redirect_uri가 localhost나 [::1] 표기의 루프백 http 주소이면, Hydra로 보내는
-// redirect_uri를 127.0.0.1 표기로 바꾸고 HostParam에 원래 표기를 담는다. 그 밖에는 클라이언트가 보낸 HostParam을 뺀다.
+// 처음 인가 요청(verifierParams가 없음)은 prompt 값에 login을 더해 Hydra가 기억한 로그인을 건너뛰지 않게 한다(OpenID Connect
+// Core 1.0 3.1.2.1). none이 함께 있으면 Hydra가 login_required로 답한다. 처음 인가 요청의 redirect_uri가 localhost나 [::1]
+// 표기의 루프백 http 주소이면, Hydra로 보내는 redirect_uri를 127.0.0.1 표기로 바꾸고 HostParam에 원래 표기를 담는다. 그 밖에는
+// 클라이언트가 보낸 HostParam을 뺀다.
 // 다시 보낸 인가 요청은 바꾸지 않고, HostParam이 있으면 원래 표기로 되돌린 redirect_uri를 같은 방법으로 확인한다.
 // 표기를 바꾸는 요청의 response_mode는 없거나 query, fragment여야 한다.
 func (s *Service) Authorize(ctx context.Context, path string) (Authorization, error) {
@@ -67,15 +69,24 @@ func (s *Service) Authorize(ctx context.Context, path string) (Authorization, er
 	if host != "" {
 		a.HydraRedirectURI, a.RedirectURI = hydraURI, original
 	}
-	if !again && (host != "" || query.Has(HostParam)) {
+	if !again {
 		query.Set("redirect_uri", hydraURI)
 		query.Del(HostParam)
 		if host != "" {
 			query.Set(HostParam, host)
 		}
+		query.Set("prompt", withLogin(query.Get("prompt")))
 		a.Path = p + "?" + query.Encode()
 	}
 	return a, nil
+}
+
+// withLogin은 공백으로 구분한 prompt 값 prompt에 login을 더한 값이다. 이미 있으면 prompt 그대로다.
+func withLogin(prompt string) string {
+	if slices.Contains(strings.Fields(prompt), "login") {
+		return prompt
+	}
+	return strings.TrimSpace(prompt + " login")
 }
 
 // toHydra는 redirect URI uri를 Hydra로 보내는 표기와, 바꿨으면 원래 호스트 표기다. localhost나 [::1] 표기의 루프백 http 주소만

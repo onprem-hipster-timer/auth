@@ -51,7 +51,7 @@ var (
 	}
 	GuestEnabled = Var{
 		Name:    "GUEST_ENABLED",
-		Default: "false",
+		Default: off,
 		Effect:  "게스트 기능 사용 여부. `true`, `false`, `1`, `0` 등을 지정한다. 해석할 수 없는 값이면 실행되지 않는다",
 	}
 	GuestSchemaID = Var{
@@ -60,8 +60,9 @@ var (
 		Effect:  "게스트 계정의 Kratos identity schema id",
 	}
 	TurnstileSecretKey = Var{
-		Name:   "TURNSTILE_SECRET_KEY",
-		Effect: "Turnstile siteverify에 전송하는 비밀 키. 게스트 기능을 활성화한 상태에서 설정하지 않으면 실행되지 않는다",
+		Name: "TURNSTILE_SECRET_KEY",
+		Effect: "Turnstile siteverify에 전송하는 비밀 키. 설정하면 게스트 요청과 2단계 인증 제출의 `X-Turnstile-Token`을 " +
+			"확인한다. 게스트 기능이나 2단계 인증을 켠 상태에서 설정하지 않으면 실행되지 않는다",
 	}
 	AuthPublicURL = Var{
 		Name: "AUTH_PUBLIC_URL",
@@ -71,8 +72,8 @@ var (
 	TurnstileVerifyURL = Var{
 		Name:    "TURNSTILE_VERIFY_URL",
 		Default: "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-		Effect: "Turnstile 토큰을 검증하는 siteverify 주소. 게스트 기능을 활성화했을 때만 사용한다. 시작 시 검증하지 않는다. " +
-			"연결할 수 없는 주소이면 게스트 요청마다 `verification_unavailable`로 응답하고 " +
+		Effect: "Turnstile 토큰을 검증하는 siteverify 주소. `TURNSTILE_SECRET_KEY`를 설정했을 때만 사용한다. 시작 시 검증하지 " +
+			"않는다. 연결할 수 없는 주소이면 확인할 요청마다 `verification_unavailable`로 응답하고 " +
 			"`Turnstile 확인 실패` 로그를 남긴다",
 	}
 )
@@ -157,6 +158,7 @@ var Policy = []Var{
 	MailSubmitHookHeader,
 	RateLimitEnabled,
 	GuestEnabled,
+	SecondFactorEnabled,
 	GuestSchemaID,
 	TurnstileSecretKey,
 	TurnstileVerifyURL,
@@ -184,6 +186,7 @@ var Config = []Var{
 	KratosHookAudience,
 	KratosHookClientID,
 	GuestSchemaID,
+	SecondFactorEnabled,
 	ClientIDMetadataEnabled, ClientIDMetadataReadScope, ClientIDMetadataWriteScope,
 }
 

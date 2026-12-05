@@ -10,6 +10,8 @@
 //     303 응답한다
 //   - POST ConsentPath(JSON {"consent_challenge", "accept"}): 요청의 X-Session-Token이나 Cookie로 찾은 Kratos 세션의 identity가
 //     인가 요청의 subject와 같을 때만 수락하거나 거부하고 200 {"redirect_to"}로 응답한다
+//   - client_id가 https 주소인 클라이언트의 인가 요청은 GET과 POST 모두 요청의 세션이 subject의 세션이고 urlclient.SecondFactorMaxAge
+//     안에 마친 2단계 인증(totp, lookup_secret)이 있는 AAL2 세션일 때만 수락하며, 아니면 access_denied로 거부한다
 //   - GET ConsentPath/request?consent_challenge=: POST와 같은 세션 확인 뒤 인가 화면이 보여 줄 값(client_id, client_name,
 //     requested_scope, requested_access_token_audience)을 반환한다
 //   - GET layout.LogoutPath?logout_challenge=: Hydra 관리 API에서 로그아웃 요청을 읽는다. 클라이언트가 id_token_hint로 시작한
@@ -55,7 +57,10 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("GET "+layout.ConsentPath, redirectTo("consent_challenge", apierror.InvalidConsentChallenge, s.Start))
 	mux.HandleFunc("POST "+layout.ConsentPath, h.decide)
 	mux.HandleFunc("GET "+layout.ConsentPath+"/request", h.describe)
-	mux.HandleFunc("GET "+layout.LogoutPath, redirectTo("logout_challenge", apierror.InvalidLogoutChallenge, s.Logout))
+	mux.HandleFunc("GET "+layout.LogoutPath, redirectTo("logout_challenge", apierror.InvalidLogoutChallenge,
+		func(ctx context.Context, _ Session, challenge string) (string, error) {
+			return s.Logout(ctx, challenge)
+		}))
 	mux.HandleFunc("POST "+layout.RefreshHookPath, h.refresh)
 	mux.HandleFunc("GET "+layout.UpstreamHealthPath, func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, `{"status":"ok"}`)
@@ -63,10 +68,11 @@ func (s *Service) Handler() http.Handler {
 	return mux
 }
 
-// redirectTo는 GET ConsentPath, GET LogoutPath다. 쿼리 문자열 param의 challenge로 next가 정한 주소로 303 응답한다. challenge가
-// 없거나 빈 값이면 next를 부르지 않고 400 missing으로 응답한다.
+// redirectTo는 GET ConsentPath, GET LogoutPath다. 쿼리 문자열 param의 challenge와 요청의 세션(session)으로 next가 정한 주소로
+// 303 응답한다. challenge가 없거나 빈 값이면 next를 부르지 않고 400 missing으로 응답한다.
 func redirectTo(
-	param string, missing func(int) apierror.Error, next func(ctx context.Context, challenge string) (string, error),
+	param string, missing func(int) apierror.Error,
+	next func(ctx context.Context, session Session, challenge string) (string, error),
 ) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), RequestTimeout)
@@ -76,7 +82,7 @@ func redirectTo(
 			writeRefusal(w, missing(http.StatusBadRequest).Response())
 			return
 		}
-		redirect, err := next(ctx, challenge)
+		redirect, err := next(ctx, session(r), challenge)
 		if err != nil {
 			writeError(w, err)
 			return

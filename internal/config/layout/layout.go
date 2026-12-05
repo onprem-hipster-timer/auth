@@ -3,6 +3,7 @@
 package layout
 
 import (
+	"net/http"
 	"regexp"
 	"strings"
 	"time"
@@ -79,13 +80,18 @@ const AdminPrefix = IdentityPrefix + "admin/"
 
 // AdminOperations는 관리 경로가 전달하는 요청 전부다. 메서드와 경로(Envoy가 정규화한 경로, 대소문자 구분)가 모두 같아야 한다.
 var AdminOperations = []AdminOperation{
-	{Method: "POST", Path: "/admin/identities", Description: "identity 생성"},
+	{Method: http.MethodPost, Path: "/admin/identities", Description: "identity 생성"},
 	{
-		Method: "GET", Path: "/admin/identities", Query: true,
+		Method: http.MethodGet, Path: "/admin/identities", Query: true,
 		Description: "identity 목록 조회(쿼리 문자열의 page_size, page_token으로 페이지 이동)",
 	},
-	{Method: "DELETE", Path: "/admin/identities/{id}", Description: "identity 삭제"},
-	{Method: "DELETE", Path: "/admin/identities/{id}/sessions", Description: "identity의 세션 모두 만료"},
+	{Method: http.MethodDelete, Path: "/admin/identities/{id}", Description: "identity 삭제"},
+	{Method: http.MethodDelete, Path: "/admin/identities/{id}/sessions", Description: "identity의 세션 모두 만료"},
+	{Method: http.MethodDelete, Path: "/admin/identities/{id}/credentials/totp", Description: "identity의 TOTP 삭제"},
+	{
+		Method: http.MethodDelete, Path: "/admin/identities/{id}/credentials/lookup_secret",
+		Description: "identity의 복구 코드 삭제",
+	},
 }
 
 // AdminPathRegex는 op의 요청 :path(경로?쿼리 문자열)에 맞는 RE2 정규 표현식이다.

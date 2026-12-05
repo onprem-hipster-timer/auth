@@ -2,6 +2,7 @@ package oauthflow_test
 
 import (
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -40,11 +41,12 @@ func TestAuthorizeUntouched(t *testing.T) {
 		assert.Zero(t, e.doc.count())
 		assert.Empty(t, e.hydra.took())
 	})
-	t.Run("문서에 있는 https redirect_uri의 요청은 바꾸지 않고 넘기며 Hydra에 같은 공개 클라이언트를 만든다", func(t *testing.T) {
+	t.Run("문서에 있는 https redirect_uri의 요청은 redirect_uri를 바꾸지 않고 넘기며 Hydra에 같은 공개 클라이언트를 만든다", func(t *testing.T) {
 		e := newEnv(t, "https://app.example.com/cb", "http://localhost:3118/callback", "http://127.0.0.1/callback")
 		a, err := e.service.Authorize(t.Context(), authPath("https://app.example.com/cb"))
 		require.NoError(t, err)
-		assert.Equal(t, oauthflow.Authorization{}, a)
+		assert.Equal(t, "https://app.example.com/cb", query(t, a.Path).Get("redirect_uri"))
+		assert.Empty(t, a.HydraRedirectURI)
 		assert.Equal(t, []string{"GET " + docURL, "POST " + docURL}, e.hydra.took())
 		assert.Equal(t, map[string]any{
 			"client_id": docURL, "client_name": "예시 앱", "owner": oauthflow.Owner,
@@ -58,7 +60,45 @@ func TestAuthorizeUntouched(t *testing.T) {
 		e := newEnv(t, "http://127.0.0.1/callback")
 		a, err := e.service.Authorize(t.Context(), authPath("http://127.0.0.1:49152/callback"))
 		require.NoError(t, err)
-		assert.Equal(t, oauthflow.Authorization{}, a)
+		assert.Equal(t, "http://127.0.0.1:49152/callback", query(t, a.Path).Get("redirect_uri"))
+		assert.False(t, query(t, a.Path).Has(oauthflow.HostParam))
+		assert.Empty(t, a.HydraRedirectURI)
+	})
+}
+
+func TestAuthorizePrompt(t *testing.T) {
+	e := newEnv(t, "https://app.example.com/cb", "http://localhost/callback")
+	for sent, want := range map[string]string{
+		"": "login", "login": "login", "consent": "consent login", "none": "none login",
+		"select_account": "select_account login", "consent login": "consent login", " login ": " login ",
+	} {
+		t.Run("처음 요청의 prompt "+strconv.Quote(sent)+"는 "+strconv.Quote(want)+"로 넘긴다", func(t *testing.T) {
+			path := authPath("https://app.example.com/cb")
+			if sent != "" {
+				path = authPath("https://app.example.com/cb", "prompt", sent)
+			}
+			a, err := e.service.Authorize(t.Context(), path)
+			require.NoError(t, err)
+			assert.Equal(t, []string{want}, query(t, a.Path)["prompt"])
+		})
+	}
+	t.Run("처음 요청에 prompt가 둘이면 첫 값에 login을 더한 하나로 넘긴다", func(t *testing.T) {
+		a, err := e.service.Authorize(t.Context(), authPath("https://app.example.com/cb", "prompt", "consent", "prompt", "none"))
+		require.NoError(t, err)
+		assert.Equal(t, []string{"consent login"}, query(t, a.Path)["prompt"])
+	})
+	t.Run("루프백 표기를 바꾸는 처음 요청에도 login을 더한다", func(t *testing.T) {
+		a, err := e.service.Authorize(t.Context(), authPath("http://localhost:5000/callback"))
+		require.NoError(t, err)
+		assert.Equal(t, "login", query(t, a.Path).Get("prompt"))
+		assert.Equal(t, "localhost", query(t, a.Path).Get(oauthflow.HostParam))
+	})
+	t.Run("로그인과 인가 뒤 다시 보낸 요청은 prompt를 바꾸지 않는다", func(t *testing.T) {
+		for _, verifier := range []string{"login_verifier", "consent_verifier"} {
+			a, err := e.service.Authorize(t.Context(), authPath("https://app.example.com/cb", verifier, "v", "prompt", "login"))
+			require.NoError(t, err)
+			assert.Empty(t, a.Path, verifier)
+		}
 	})
 }
 

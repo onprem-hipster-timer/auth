@@ -86,7 +86,7 @@ func TestProcessGuestLoginSiteverify(t *testing.T) {
 	t.Run("siteverify에 닿지 않으면 503으로 답한다", func(t *testing.T) {
 		server := httptest.NewServer(http.NotFoundHandler())
 		server.Close()
-		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: policy.Rules{Guest: &policy.Guest{SchemaID: "guest", Turnstile: turnstile.New(server.URL, testSecret)}}})()
+		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: policy.Rules{Guest: &policy.Guest{SchemaID: "guest"}, Turnstile: turnstile.New(server.URL, testSecret)}})()
 		resp := submitWith(t, stream, "POST", loginPath, jsonType, guestPassword(guestHandle), "x-turnstile-token", "t")
 		require.Equal(t, 503, int(resp.GetImmediateResponse().GetStatus().GetCode()), "응답: %v", resp)
 	})
