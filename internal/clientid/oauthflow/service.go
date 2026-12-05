@@ -85,7 +85,8 @@ func New(opts clientid.Options, hydraAdminURL string) *Service {
 // NewLocal은 운영 설정(빈 clientid.Options)으로 문서를 가져오고 같은 네트워크 네임스페이스의 Hydra 관리 API
 // (layout.HydraAdminHost:layout.HydraAdminPort)로 클라이언트를 맞추는 Service다.
 func NewLocal() *Service {
-	return New(clientid.Options{}, "http://"+net.JoinHostPort(layout.HydraAdminHost, strconv.Itoa(layout.HydraAdminPort)))
+	hydraAdmin := net.JoinHostPort(layout.HydraAdminHost, strconv.Itoa(layout.HydraAdminPort))
+	return New(clientid.Options{}, "http://"+hydraAdmin) // NOSONAR go:S5332 같은 네트워크 네임스페이스의 루프백 주소다.
 }
 
 // CheckResolverURL은 raw를 clientid.Options.ResolverURL(CLIENT_ID_METADATA_RESOLVER)로 쓸 수 있으면 nil이다. 빈 값이거나,
