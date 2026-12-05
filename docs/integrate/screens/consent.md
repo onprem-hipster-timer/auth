@@ -22,6 +22,26 @@
 | 거부 버튼 | `accept: false`로 제출 |
 | 알림 영역 | 오류를 표시 |
 
+### URL client_id 클라이언트
+
+<img src="../../../assets/screens/consent-client-id-metadata.png" alt="client_id 호스트에 로그인한다는 제목과 확인되지 않은 앱, 이 기기의 앱, 최근 등록된 도메인 안내, 할 수 있는 일의 목록, 꺼져 있는 쓰기 권한 선택, 이동할 주소, 계속하기와 취소 버튼이 있는 인가 화면" class="screen">
+
+응답에 `client_id_metadata`가 있으면 `client_id`가 `https://` 주소인 클라이언트입니다([URL client_id 클라이언트의 값](../../features/consent.md#url-client_id-클라이언트의-값)). 위 표 대신 다음 요소를 표시합니다.
+
+| 요소 | 요구 사항 |
+| --- | --- |
+| 클라이언트 이름 | `trusted`가 `true`이면 `client_name`, 아니면 `client_id_host` |
+| 확인되지 않은 앱 안내 | `trusted`가 `false`일 때. `declared_name`이 있으면 앱이 밝힌 이름으로 함께 표시 |
+| 이 기기의 앱 안내 | `loopback_redirect`가 `true`일 때 |
+| 최근 등록된 도메인 안내 | `new_domain`이 `yes`일 때 |
+| 허용하면 클라이언트가 받는 것 | 계정의 이메일 주소와 이름, `read_requested`가 `true`이면 읽기 권한, `requested_scope`에 `offline_access`가 있으면 로그인 상태 유지 |
+| 쓰기 권한 선택 | `write_requested`가 `true`일 때. 처음에는 꺼져 있고, 켠 상태를 `write`로 제출 |
+| 이동할 주소 | `redirect_host`. 언제나 표시 |
+| 허용 버튼 | `accept: true`와 `write`로 제출 |
+| 거부 버튼 | `accept: false`로 제출 |
+
+이 클라이언트가 요청할 수 있는 scope는 읽기, 쓰기, `offline_access`뿐입니다([요청할 수 있는 scope](../../features/client-id-metadata.md#요청할-수-있는-scope)). 읽기와 쓰기의 scope 이름은 운영자가 정하므로 화면은 `read_requested`, `write_requested`로 판단합니다.
+
 ## 처리 순서
 
 1. 주소의 `consent_challenge`로 인가 요청의 내용을 읽습니다.
@@ -34,7 +54,7 @@
 | 용도 | 요청 |
 | --- | --- |
 | 인가 요청 읽기 | `GET /consent/request?consent_challenge=<값>` |
-| 결정 제출 | `POST /consent` `{"consent_challenge":"<값>","accept":true}` |
+| 결정 제출 | `POST /consent` `{"consent_challenge":"<값>","accept":true,"write":false}` |
 
 ## 응답 처리
 
@@ -42,7 +62,7 @@
 
 | 응답 | 의미 | 처리 |
 | --- | --- | --- |
-| `GET /consent/request` 200 | 인가 요청의 내용(`client_id`, `client_name`, `requested_scope`, `requested_access_token_audience`) | 표시합니다 |
+| `GET /consent/request` 200 | 인가 요청의 내용(`client_id`, `client_name`, `requested_scope`, `requested_access_token_audience`, URL `client_id` 클라이언트이면 `client_id_metadata`) | 표시합니다 |
 | `POST /consent` 200 | 결정이 전달됨 | `redirect_to`로 이동합니다 |
 | 403 `consent_forbidden` | 세션이 없거나 인가 요청의 사용자와 다른 계정 | 클라이언트에서 로그인을 다시 시작하게 합니다 |
 | `invalid_consent_challenge` | 인가 요청이 없거나 만료됨 | 클라이언트에서 로그인을 다시 시작하게 합니다 |
@@ -67,6 +87,12 @@
 
 !!! warning "클라이언트 이름"
     `client_name`은 클라이언트를 등록한 쪽이 정한 문자열입니다. 텍스트로 표시하며, 화면의 다른 문구와 구분되게 보입니다.
+
+!!! warning "앱이 밝힌 이름"
+    `declared_name`은 클라이언트가 문서에 적은 문자열입니다. 클라이언트 이름 자리에 쓰지 않고, 확인되지 않은 앱 안내와 함께 앱이 밝힌 이름으로만 표시합니다.
+
+!!! warning "쓰기 권한"
+    쓰기 권한 선택은 꺼진 상태로 시작합니다. 사용자가 켰을 때만 `write: true`를 제출합니다.
 
 !!! warning "요청한 scope"
     `requested_scope`의 scope를 모두 표시합니다. 설명을 정하지 않은 scope도 숨기지 않고 이름을 그대로 표시합니다.
