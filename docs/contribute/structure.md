@@ -1,6 +1,6 @@
 # 저장소 구조
 
-<!-- structure-reviewed: 97235ee8d93d -->
+<!-- structure-reviewed: c34ed0ea7292 -->
 
 ## 한눈에 보기
 
@@ -35,7 +35,9 @@ flowchart TD
         clientid["clientid<br/>URL client_id의 문서 가져오기, 읽기"]
         urlshape["urlshape, address, proxy, doh<br/>주소 모양, 연결 주소, 프록시 연결과 설정, DNS over HTTPS"]
         hydraclient["cache, hydraclient<br/>문서 캐시와 가져오기 상한, Hydra 클라이언트 등록"]
+        clientconfig["clientconfig<br/>믿는 클라이언트와 scope 설정"]
         oauthflow --> clientid --> urlshape
+        oauthflow --> clientconfig
         oauthflow --> hydraclient
         clientid --> hydraclient
     end
@@ -62,7 +64,7 @@ flowchart TD
     class cmd entry
     class extproc,policy,consent service
     class clientid service
-    class oauthflow service
+    class oauthflow,clientconfig service
     class submission,inspect,admin,urlshape,hydraclient inner
     class apierror,ory,adapter,config common
     style check fill:#f4fbfa,stroke:#b2dfdb,color:#004d40
@@ -133,7 +135,11 @@ flowchart TD
 
         URL 모양의 `client_id`가 가리키는 Client ID Metadata Document를 가져오고(`fetcher.go`), 문서의 필드를 확인해 클라이언트로 읽고(`metadata.go`), 인가 요청의 `redirect_uri`를 문서의 redirect URI와 맞춰 봅니다(`redirect.go`). 안쪽의 `urlshape`는 `client_id`가 문서를 가져올 수 있는 주소 모양인지, `address`는 연결하는 IP 주소와 포트를 받는지 확인하고, `proxy`는 문서 주소로 가는 연결을 HTTP CONNECT 프록시(Smokescreen)를 거쳐 맺고 Smokescreen 설정 파일을 만듭니다. `CLIENT_ID_METADATA_RESOLVER`를 설정하면 `proxy`는 문서 주소의 호스트 이름을 안쪽 `doh`로 그 DNS over HTTPS 주소에만 묻습니다. policy 이미지의 `config`가 이 설정 파일(`ProxyConfig`)을 씁니다. 1분 동안 새로 가져오는 문서 수는 등록 가능 도메인마다, 그리고 모두 합쳐 안쪽 `cache`의 `Limit`으로 셉니다.
 
-        `oauthflow`는 `client_id`가 `https://` 주소인 인가 요청과 토큰 요청을 Hydra로 넘기기 전에 다룹니다. 문서를 읽은 클라이언트로 `redirect_uri`를 확인하고, 같은 공개 클라이언트를 Hydra 관리 API로 만들거나 바꾸며(안쪽의 `hydraclient`), 읽은 문서를 정한 시간 동안 기억합니다(안쪽의 `cache`). `extproc`가 `CLIENT_ID_METADATA_ENABLED`를 켰을 때 부릅니다. `clientidtest`는 테스트가 루프백 주소의 문서 서버에서 문서를 가져오게 하는 설정이며 테스트에서만 씁니다.
+        `oauthflow`는 `client_id`가 `https://` 주소인 인가 요청과 토큰 요청을 Hydra로 넘기기 전에 다룹니다. 문서를 읽은 클라이언트로 `redirect_uri`를 확인하고, 같은 공개 클라이언트를 Hydra 관리 API로 만들거나 바꾸며(안쪽의 `hydraclient`), 읽은 문서를 정한 시간 동안 기억합니다(안쪽의 `cache`). `extproc`가 `CLIENT_ID_METADATA_ENABLED`를 켰을 때 부릅니다.
+
+        `clientconfig`는 믿는 클라이언트 목록과 읽기·쓰기 scope 설정(`CLIENT_ID_METADATA_TRUSTED_CLIENTS`, `CLIENT_ID_METADATA_READ_SCOPE`, `CLIENT_ID_METADATA_WRITE_SCOPE`)을 읽습니다. `oauthflow`, `extproc`, policy 이미지의 `config`가 씁니다.
+
+        `clientidtest`는 테스트가 루프백 주소의 문서 서버에서 문서를 가져오게 하는 설정이며 테스트에서만 씁니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/clientid:start -->" end="<!-- packages:internal/clientid:end -->" %}
 

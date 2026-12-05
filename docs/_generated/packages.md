@@ -40,6 +40,7 @@
 | 패키지 |
 | --- |
 | `internal/clientid` |
+| `internal/clientid/clientconfig` |
 | `internal/clientid/clientidtest` |
 | `internal/clientid/internal/address` |
 | `internal/clientid/internal/cache` |

@@ -90,3 +90,24 @@ func TestTakeTrackedDomains(t *testing.T) {
 		assert.ErrorIs(t, l.Take(doc("b.example.edu")), cache.ErrLimit)
 	})
 }
+
+func TestTakeDomain(t *testing.T) {
+	t.Run("모두 합친 상한에 닿았어도 도메인에서만 쓰고 받으며 모두 합친 수는 쓰지 않는다", func(t *testing.T) {
+		l := cache.NewLimit(1, 2, 10, (&clock{time.Unix(1000, 0)}).now)
+		require.NoError(t, l.Take(doc("a.example.com")))
+		require.ErrorIs(t, l.Take(doc("a.example.org")), cache.ErrLimit)
+		require.NoError(t, l.TakeDomain(doc("a.example.net")))
+		require.NoError(t, l.TakeDomain(doc("b.example.net")))
+		assert.ErrorIs(t, l.Take(doc("b.example.org")), cache.ErrLimit)
+	})
+	t.Run("도메인의 상한은 그대로 센다", func(t *testing.T) {
+		l := cache.NewLimit(100, 1, 10, (&clock{time.Unix(1000, 0)}).now)
+		require.NoError(t, l.TakeDomain(doc("a.example.com")))
+		assert.ErrorIs(t, l.TakeDomain(doc("b.example.com")), cache.ErrLimit)
+		assert.ErrorIs(t, l.Take(doc("c.example.com")), cache.ErrLimit)
+	})
+	t.Run("등록 가능 도메인을 정할 수 없는 주소는 받지 않는다", func(t *testing.T) {
+		l := cache.NewLimit(100, 1, 10, (&clock{time.Unix(1000, 0)}).now)
+		assert.ErrorIs(t, l.TakeDomain(doc("co.uk")), cache.ErrNoDomain)
+	})
+}

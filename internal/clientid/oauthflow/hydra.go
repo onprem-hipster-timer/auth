@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/onprem-hipster-timer/auth/internal/clientid"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/hydraclient"
@@ -16,8 +17,9 @@ import (
 // 루프백 redirect URI만 포트를 가리지 않고 받는다.
 const hydraLoopback = "127.0.0.1"
 
-// hydraClient는 c와 같은 Hydra 공개 클라이언트다. 루프백 redirect URI는 포트 없이 127.0.0.1 표기로 한 번씩 등록한다.
-func hydraClient(c clientid.Client) hydraapi.OAuth2Client {
+// hydraClient는 c와 같은 Hydra 공개 클라이언트다. 루프백 redirect URI는 포트 없이 127.0.0.1 표기로 한 번씩 등록한다. scope는
+// scope다. Hydra는 클라이언트의 scope에 없는 scope를 요청한 인가 요청을 받지 않는다.
+func hydraClient(c clientid.Client, scope []string) hydraapi.OAuth2Client {
 	var uris []string
 	for _, r := range c.RedirectURIs {
 		uri := r.URI
@@ -36,6 +38,7 @@ func hydraClient(c clientid.Client) hydraapi.OAuth2Client {
 		GrantTypes:              ptr(slices.Clone(c.GrantTypes)),
 		ResponseTypes:           &[]string{"code"},
 		TokenEndpointAuthMethod: ptr("none"),
+		Scope:                   ptr(strings.Join(scope, " ")),
 	}
 }
 
@@ -46,6 +49,7 @@ func fingerprint(h hydraapi.OAuth2Client) string {
 	out, _ := json.Marshal(hydraapi.OAuth2Client{ //nolint:errchkjson // 문자열과 문자열 목록만 담아 실패하지 않는다
 		ClientId: h.ClientId, ClientName: h.ClientName, Owner: h.Owner, RedirectUris: h.RedirectUris,
 		GrantTypes: h.GrantTypes, ResponseTypes: h.ResponseTypes, TokenEndpointAuthMethod: h.TokenEndpointAuthMethod,
+		Scope: h.Scope,
 	})
 	return string(out)
 }
@@ -53,7 +57,7 @@ func fingerprint(h hydraapi.OAuth2Client) string {
 // sync는 Hydra에 c와 같은 클라이언트가 있게 한다. 마지막으로 맞춘 값과 같으면 부르지 않는다. 없으면 만들고, 다르면 바꾼다.
 // 같은 id의 클라이언트의 owner가 Owner가 아니면 바꾸지 않고 오류다.
 func (s *Service) sync(ctx context.Context, c clientid.Client) error {
-	want := hydraClient(c)
+	want := hydraClient(c, s.settings.Scope())
 	key := fingerprint(want)
 	if last, ok := s.synced.Get(c.ID); ok && last == key {
 		return nil

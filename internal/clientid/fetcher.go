@@ -46,10 +46,13 @@ const UserAgent = "client-id-metadata-fetcher"
 // 동시에 요청하는 문서는 MaxConcurrentFetches개, 1분 동안 요청하는 문서는 등록 가능 도메인마다 MaxFetchesPerDomainPerMinute개,
 // 모두 합쳐 MaxFetchesPerMinute개까지다.
 type Fetcher struct {
-	dialer *proxy.Dialer
-	group  singleflight.Group
-	slots  chan struct{}
-	limit  *cache.Limit
+	// Trusted가 true를 돌려주는 client_id의 문서는 모두 합친 상한(MaxFetchesPerMinute)에 세지 않고, 그 상한에 닿았어도
+	// 가져온다. 등록 가능 도메인의 상한은 그대로다. nil이면 모든 문서를 센다
+	Trusted func(clientID string) bool
+	dialer  *proxy.Dialer
+	group   singleflight.Group
+	slots   chan struct{}
+	limit   *cache.Limit
 }
 
 // New는 opts로 문서를 가져오는 Fetcher다.
@@ -114,7 +117,11 @@ func (f *Fetcher) Fetch(ctx context.Context, clientID string) (Document, error) 
 // fetch는 clientID의 문서를 한 번 요청한다. 요청할 자리를 기다리는 시간을 포함해 FetchTimeout까지 기다리고, 그 안에
 // 자리가 나지 않으면 Transient인 ReasonUnreachable이다.
 func (f *Fetcher) fetch(ctx context.Context, clientID string) (Document, error) {
-	if err := f.limit.Take(clientID); err != nil {
+	take := f.limit.Take
+	if f.Trusted != nil && f.Trusted(clientID) {
+		take = f.limit.TakeDomain
+	}
+	if err := take(clientID); err != nil {
 		return Document{}, fail(ReasonUnreachable, errors.Is(err, cache.ErrLimit), err)
 	}
 	ctx, cancel := context.WithTimeout(ctx, FetchTimeout)

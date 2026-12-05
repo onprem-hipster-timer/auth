@@ -90,3 +90,42 @@ func TestFetchPerDomainLimit(t *testing.T) {
 		require.NoError(t, err)
 	})
 }
+
+func TestFetchTrustedLimit(t *testing.T) {
+	t.Run("모두 합친 상한에 닿은 뒤에도 믿는 클라이언트의 문서는 가져오고 다른 문서는 요청하지 않는다", func(t *testing.T) {
+		var hosts []string
+		for i := range clientid.MaxFetchesPerMinute {
+			hosts = append(hosts, limitHost(i))
+		}
+		trusted, other := "trusted.example9.com", "other.example9.com"
+		hosts = append(hosts, trusted, other)
+		s, opts := serveDomains(t, nil, limitDomains+10, hosts)
+		f := clientid.New(opts)
+		f.Trusted = func(id string) bool { return id == "https://"+trusted+"/c" }
+		for i := range clientid.MaxFetchesPerMinute {
+			_, err := f.Fetch(t.Context(), "https://"+hosts[i]+"/c")
+			require.NoError(t, err, "%d번째", i+1)
+		}
+		_, err := f.Fetch(t.Context(), "https://"+other+"/c")
+		requireFailure(t, err, clientid.ReasonUnreachable, true)
+		_, err = f.Fetch(t.Context(), "https://"+trusted+"/c")
+		require.NoError(t, err)
+		requests, _ := s.seen()
+		assert.Len(t, requests, clientid.MaxFetchesPerMinute+1)
+	})
+	t.Run("믿는 클라이언트의 문서도 등록 가능 도메인의 상한은 넘지 않는다", func(t *testing.T) {
+		var hosts []string
+		for i := range clientid.MaxFetchesPerDomainPerMinute + 1 {
+			hosts = append(hosts, fmt.Sprintf("c%d.example0.com", i))
+		}
+		_, opts := serveDomains(t, nil, 1, hosts)
+		f := clientid.New(opts)
+		f.Trusted = func(string) bool { return true }
+		for i := range clientid.MaxFetchesPerDomainPerMinute {
+			_, err := f.Fetch(t.Context(), "https://"+hosts[i]+"/c")
+			require.NoError(t, err, "%d번째", i+1)
+		}
+		_, err := f.Fetch(t.Context(), "https://"+hosts[clientid.MaxFetchesPerDomainPerMinute]+"/c")
+		requireFailure(t, err, clientid.ReasonUnreachable, true)
+	})
+}

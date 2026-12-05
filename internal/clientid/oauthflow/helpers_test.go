@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientidtest"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
 )
@@ -124,7 +125,7 @@ func newEnv(t *testing.T, redirectURIs ...string) *env {
 	t.Cleanup(e.doc.Close)
 	admin := httptest.NewServer(e.hydra)
 	t.Cleanup(admin.Close)
-	e.service = oauthflow.New(clientidtest.Options(t, e.doc.Server, docHost), admin.URL)
+	e.service = oauthflow.New(clientidtest.Options(t, e.doc.Server, docHost), admin.URL, clientconfig.Default())
 	return e
 }
 

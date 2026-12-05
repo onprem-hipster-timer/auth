@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 
 	"github.com/onprem-hipster-timer/auth/internal/clientid"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
 )
 
@@ -32,7 +33,7 @@ func TestLocation(t *testing.T) {
 }
 
 func TestTokenBody(t *testing.T) {
-	service := oauthflow.New(clientid.Options{}, "http://127.0.0.1:1")
+	service := oauthflow.New(clientid.Options{}, "http://127.0.0.1:1", clientconfig.Default())
 	form := func(pairs ...string) string {
 		v := url.Values{}
 		for i := 0; i+1 < len(pairs); i += 2 {

@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientidtest"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
 )
@@ -47,7 +48,7 @@ func TestAuthorizeCache(t *testing.T) {
 		requireRefused(t, err, false)
 		admin := httptest.NewServer(e.hydra)
 		t.Cleanup(admin.Close)
-		restarted := oauthflow.New(clientidtest.Options(t, e.doc.Server, docHost), admin.URL)
+		restarted := oauthflow.New(clientidtest.Options(t, e.doc.Server, docHost), admin.URL, clientconfig.Default())
 		_, err = restarted.Authorize(t.Context(), authPath("https://app.example.com/new"))
 		require.NoError(t, err)
 		assert.Equal(t, []string{"GET " + docURL, "PUT " + docURL}, e.hydra.took())
@@ -60,10 +61,27 @@ func TestAuthorizeCache(t *testing.T) {
 		e.hydra.took()
 		admin := httptest.NewServer(e.hydra)
 		t.Cleanup(admin.Close)
-		restarted := oauthflow.New(clientidtest.Options(t, e.doc.Server, docHost), admin.URL)
+		restarted := oauthflow.New(clientidtest.Options(t, e.doc.Server, docHost), admin.URL, clientconfig.Default())
 		_, err = restarted.Authorize(t.Context(), authPath(callback))
 		require.NoError(t, err)
 		assert.Equal(t, []string{"GET " + docURL}, e.hydra.took())
+	})
+}
+
+func TestAuthorizeScope(t *testing.T) {
+	t.Run("설정한 scope가 바뀌면 Hydra 클라이언트의 scope를 그 scope와 offline_access로 바꾼다", func(t *testing.T) {
+		e := newEnv(t, callback)
+		_, err := e.service.Authorize(t.Context(), authPath(callback))
+		require.NoError(t, err)
+		e.hydra.took()
+		admin := httptest.NewServer(e.hydra)
+		t.Cleanup(admin.Close)
+		settings := clientconfig.Settings{ReadScope: "files:read", WriteScope: "files:write"}
+		restarted := oauthflow.New(clientidtest.Options(t, e.doc.Server, docHost), admin.URL, settings)
+		_, err = restarted.Authorize(t.Context(), authPath(callback))
+		require.NoError(t, err)
+		assert.Equal(t, []string{"GET " + docURL, "PUT " + docURL}, e.hydra.took())
+		assert.Equal(t, "files:read files:write offline_access", e.hydra.stored()["scope"])
 	})
 }
 

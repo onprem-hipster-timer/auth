@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/adapter/mailhook"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientidtest"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
@@ -63,7 +64,7 @@ func startClientIDPolicy(t *testing.T, c *metadataClient) {
 	hydraAdmin := "http://127.0.0.1:" + strconv.Itoa(layout.HydraAdminPort)
 	server := extproc.NewGRPCServer(&extproc.Server{
 		Courier: &mailhook.Hook{}, Rules: policy.Rules{LimitIdentifiers: true}, Issuer: testIssuer,
-		ClientIDs: oauthflow.New(clientidtest.Options(t, c.server, c.host), hydraAdmin),
+		ClientIDs: oauthflow.New(clientidtest.Options(t, c.server, c.host), hydraAdmin, clientconfig.Default()),
 	})
 	lis := listen(t, layout.PolicyPort)
 	go func() { _ = server.Serve(lis) }()
@@ -86,7 +87,7 @@ func newMetadataAuthorization(t *testing.T, clientID, redirectURI string) metada
 func (a metadataAuthorization) url() string {
 	return envoyURL + "/oauth2/auth?" + url.Values{
 		"client_id": {a.clientID}, "response_type": {"code"}, "redirect_uri": {a.redirectURI}, "state": {"state-12345678"},
-		"scope": {"openid offline_access"}, "code_challenge": {a.challenge}, "code_challenge_method": {"S256"},
+		"scope": {"mcp:read offline_access"}, "code_challenge": {a.challenge}, "code_challenge_method": {"S256"},
 	}.Encode()
 }
 
@@ -98,7 +99,7 @@ func (a metadataAuthorization) location(t *testing.T, b *browser, subject string
 	accepted := hydraAccept(t, "login", login, `{"subject":"`+subject+`"}`)
 	consent := locationQuery(t, redirected(t, b, accepted)).Get("consent_challenge")
 	require.NotEmpty(t, consent)
-	final := hydraAccept(t, "consent", consent, `{"grant_scope":["openid","offline_access"]}`)
+	final := hydraAccept(t, "consent", consent, `{"grant_scope":["mcp:read","offline_access"]}`)
 	resp := b.do(t, "GET", final, nil, "")
 	require.Equal(t, 303, resp.status, "인가 응답 %d %s", resp.status, resp.body)
 	return resp.header.Get("Location")

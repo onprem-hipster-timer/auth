@@ -27,7 +27,9 @@ import (
 	"strconv"
 
 	"github.com/onprem-hipster-timer/auth/internal/clientid"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig"
+	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/config/hydraconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/kratosconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
@@ -99,7 +101,7 @@ func writeConfig(dir string, out environmentPaths) error {
 	if err != nil {
 		return err
 	}
-	hydra, err := hydraconfig.Render(consent.ClaimNames)
+	hydra, err := hydraconfig.Render(consent.ClaimNames, supportedScopes())
 	if err != nil {
 		return err
 	}
@@ -134,6 +136,17 @@ func writeConfig(dir string, out environmentPaths) error {
 		}
 	}
 	return nil
+}
+
+// supportedScopes는 discovery 문서의 scopes_supported에 더할 scope다. CLIENT_ID_METADATA_ENABLED를 켜면 client_id가 https
+// 주소인 클라이언트의 읽기, 쓰기 scope이고, 끄면 없다. 값은 extproc.ServerFromEnv가 먼저 검사한다.
+func supportedScopes() []string {
+	enabled, errEnabled := envvar.ClientIDMetadataEnabled.Bool()
+	settings, errSettings := clientconfig.FromEnv()
+	if !enabled || errEnabled != nil || errSettings != nil {
+		return nil
+	}
+	return settings.ResourceScopes()
 }
 
 // writeFile은 data를 path에 perm 권한으로 쓴다. 임시 파일에 쓴 뒤 이름을 바꾼다.

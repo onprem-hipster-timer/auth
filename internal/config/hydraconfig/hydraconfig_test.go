@@ -19,7 +19,7 @@ import (
 
 func TestRender(t *testing.T) {
 	claims := []string{"b", "a"}
-	out, err := hydraconfig.Render(claims)
+	out, err := hydraconfig.Render(claims, []string{"mcp:read", "mcp:write"})
 	require.NoError(t, err)
 	var config struct {
 		Serve map[string]struct {
@@ -71,6 +71,27 @@ func TestRender(t *testing.T) {
 	t.Run("PKCE는 공개 클라이언트에만 요구한다", func(t *testing.T) {
 		require.Equal(t, map[string]bool{"enforced_for_public_clients": true}, config.OAuth2.PKCE)
 	})
+}
+
+func TestRenderScopes(t *testing.T) {
+	for name, c := range map[string]struct{ scopes, want []string }{
+		"discovery 문서에 더할 scope는 받은 scope를 같은 순서로 적는다": {[]string{"mcp:read", "mcp:write"}, []string{"mcp:read", "mcp:write"}},
+		"discovery 문서에 더할 scope가 없으면 빈 목록이다":           {nil, []string{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			out, err := hydraconfig.Render([]string{"a"}, c.scopes)
+			require.NoError(t, err)
+			var config struct {
+				Webfinger struct {
+					OIDCDiscovery struct {
+						SupportedScope []string `json:"supported_scope"`
+					} `json:"oidc_discovery"`
+				} `json:"webfinger"`
+			}
+			require.NoError(t, json.Unmarshal(out, &config))
+			require.Equal(t, c.want, config.Webfinger.OIDCDiscovery.SupportedScope)
+		})
+	}
 }
 
 func TestComposeEnvironment(t *testing.T) {

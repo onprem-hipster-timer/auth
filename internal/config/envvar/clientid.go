@@ -27,6 +27,30 @@ var ClientIDMetadataResolver = Var{
 		"아니면 실행되지 않는다",
 }
 
+// ClientIDMetadataTrustedClients는 인가 화면이 이름을 보여 주는 client_id 주소다.
+var ClientIDMetadataTrustedClients = Var{
+	Name: "CLIENT_ID_METADATA_TRUSTED_CLIENTS",
+	Effect: "인가 화면이 문서의 `client_name`을 클라이언트 이름으로 보여 주는 `client_id` 주소(쉼표로 구분). 글자 그대로 같은 " +
+		"`client_id`만 맞는다. 이 클라이언트의 문서는 모든 클라이언트를 합친 1분 상한에 세지 않는다. 루프백 redirect URI로 온 " +
+		"인가 요청에는 이름을 보여 주지 않는다. `client_id`로 받지 않는 주소나 빈 항목이 있으면 실행되지 않는다",
+}
+
+// ClientIDMetadataReadScope와 ClientIDMetadataWriteScope는 client_id가 https 주소인 클라이언트가 요청할 수 있는 scope다.
+var (
+	ClientIDMetadataReadScope = Var{
+		Name:    "CLIENT_ID_METADATA_READ_SCOPE",
+		Default: "mcp:read",
+		Effect: "`client_id`가 https 주소인 클라이언트가 요청할 수 있는 읽기 scope. 요청하면 인가 화면에서 허용할 때 함께 준다. " +
+			"scope 이름으로 쓸 수 없는 값, `offline_access`, `offline`, `openid`, 쓰기 scope와 같은 값이면 실행되지 않는다",
+	}
+	ClientIDMetadataWriteScope = Var{
+		Name:    "CLIENT_ID_METADATA_WRITE_SCOPE",
+		Default: "mcp:write",
+		Effect: "`client_id`가 https 주소인 클라이언트가 요청할 수 있는 쓰기 scope. 요청해도 사용자가 인가 화면에서 켰을 때만 " +
+			"준다. scope 이름으로 쓸 수 없는 값, `offline_access`, `offline`, `openid`, 읽기 scope와 같은 값이면 실행되지 않는다",
+	}
+)
+
 // ClientIDMetadataEnabled는 client_id가 https 주소인 클라이언트를 그 주소의 Client ID Metadata Document로 받는지다. policy 서비스와
 // Envoy 설정 생성이 함께 읽는다.
 var ClientIDMetadataEnabled = Var{

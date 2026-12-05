@@ -17,6 +17,7 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/adapter/outbound"
 	"github.com/onprem-hipster-timer/auth/internal/clientid"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/cache"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/doh"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/hydraclient"
@@ -65,27 +66,34 @@ func refuse(err error) *Error { return &Error{err: err} }
 // 시간 동안 다시 쓰고(cacheAge), 가져오지 못했거나 받지 않는 문서는 기억하지 않는다. Hydra 클라이언트는 문서를 새로 읽었을 때만 맞추고, 마지막으로 맞춘
 // 값과 같으면 Hydra를 부르지 않는다.
 type Service struct {
-	fetcher *clientid.Fetcher
-	hydra   *hydraclient.Client
-	clients *cache.Cache[clientid.Client]
-	synced  *cache.Cache[string]
-	group   singleflight.Group
+	settings clientconfig.Settings
+	fetcher  *clientid.Fetcher
+	hydra    *hydraclient.Client
+	clients  *cache.Cache[clientid.Client]
+	synced   *cache.Cache[string]
+	group    singleflight.Group
 }
 
 // New는 opts로 문서를 가져오고 hydraAdminURL(예: http://127.0.0.1:4445)의 Hydra 관리 API로 클라이언트를 맞추는 Service다.
-func New(opts clientid.Options, hydraAdminURL string) *Service {
+// settings의 믿는 클라이언트는 문서를 모두 합친 상한에 세지 않고(clientid.Fetcher.Trusted), Hydra 클라이언트의 scope는
+// settings.Scope다.
+func New(opts clientid.Options, hydraAdminURL string, settings clientconfig.Settings) *Service {
+	fetcher := clientid.New(opts)
+	fetcher.Trusted = settings.IsTrusted
 	return &Service{
-		fetcher: clientid.New(opts),
-		hydra:   hydraclient.New(hydraAdminURL, outbound.NewClient(HydraConnectTimeout, HydraResponseTimeout)),
-		clients: cache.New[clientid.Client](MaxCachedClients, time.Now),
-		synced:  cache.New[string](MaxCachedClients, time.Now),
+		settings: settings,
+		fetcher:  fetcher,
+		hydra:    hydraclient.New(hydraAdminURL, outbound.NewClient(HydraConnectTimeout, HydraResponseTimeout)),
+		clients:  cache.New[clientid.Client](MaxCachedClients, time.Now),
+		synced:   cache.New[string](MaxCachedClients, time.Now),
 	}
 }
 
-// NewLocal은 운영 설정(빈 clientid.Options)으로 문서를 가져오고 같은 네트워크 네임스페이스의 Hydra 관리 API
+// NewLocal은 운영 설정(빈 clientid.Options)과 settings로 문서를 가져오고 같은 네트워크 네임스페이스의 Hydra 관리 API
 // (layout.HydraAdminHost:layout.HydraAdminPort)로 클라이언트를 맞추는 Service다.
-func NewLocal() *Service {
-	return New(clientid.Options{}, "http://"+net.JoinHostPort(layout.HydraAdminHost, strconv.Itoa(layout.HydraAdminPort)))
+func NewLocal(settings clientconfig.Settings) *Service {
+	return New(clientid.Options{},
+		"http://"+net.JoinHostPort(layout.HydraAdminHost, strconv.Itoa(layout.HydraAdminPort)), settings)
 }
 
 // CheckResolverURL은 raw를 clientid.Options.ResolverURL(CLIENT_ID_METADATA_RESOLVER)로 쓸 수 있으면 nil이다. 빈 값이거나,
