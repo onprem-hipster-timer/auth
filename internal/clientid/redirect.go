@@ -7,6 +7,9 @@ import (
 	"strings"
 )
 
+// LoopbackScheme은 루프백 http 주소의 앞부분이다.
+const LoopbackScheme = "http://" // NOSONAR go:S5332 루프백 redirect URI는 http 주소다(RFC 8252 7.3절).
+
 // loopbackHosts는 루프백 http 주소의 호스트다. 글자 그대로 비교한다.
 var loopbackHosts = []string{"127.0.0.1", "[::1]", "localhost"}
 
@@ -39,11 +42,11 @@ func parseURI(uri, prefix string) (*url.URL, bool) {
 // 호스트가 loopbackHosts 중 하나이며, 포트는 없거나 1~65535를 0으로 시작하지 않게 적은 수이고, 경로가 /로 시작하며
 // 쿼리가 없다.
 func parseLoopback(uri string) (host, path string, ok bool) {
-	u, ok := parseURI(uri, "http://")
+	u, ok := parseURI(uri, LoopbackScheme)
 	if !ok || strings.Contains(uri, "?") {
 		return "", "", false
 	}
-	path = uri[len("http://")+len(u.Host):]
+	path = uri[len(LoopbackScheme)+len(u.Host):]
 	if !strings.HasPrefix(path, "/") {
 		return "", "", false
 	}
