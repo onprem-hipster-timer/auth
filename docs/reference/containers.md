@@ -12,6 +12,10 @@ go run github.com/google/ko@v0.19.1 build --local --base-import-paths ./cmd/poli
 
 `--local` 옵션을 사용하면 이미지가 로컬 Docker에 `ko.local/policy:<digest>`와 `ko.local/policy:latest`로 등록됩니다.
 
+기본 이미지는 `.ko.yaml`에 digest로 고정되어 있습니다.
+
+policy 이미지의 컨테이너는 사용자 `65532`로 실행됩니다. `config`는 파일을 쓴 뒤 권한을 지정하므로, `config`가 쓰는 볼륨은 이 사용자가 소유해야 합니다. 그렇지 않으면 `config`를 root로 실행합니다. `deploy/compose.yaml`은 `config`를 root로 실행하고, `deploy/kubernetes`는 `fsGroup`을 `65532`로 지정합니다.
+
 이 이미지는 세 가지 용도로 실행됩니다.
 
 | 명령 | 용도 |
