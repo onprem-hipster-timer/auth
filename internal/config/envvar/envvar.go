@@ -72,7 +72,7 @@ var (
 		Name:    "TURNSTILE_VERIFY_URL",
 		Default: "https://challenges.cloudflare.com/turnstile/v0/siteverify",
 		Effect: "Turnstile 토큰을 검증하는 siteverify 주소. 게스트 기능을 활성화했을 때만 사용한다. 시작 시 검증하지 않는다. " +
-			"연결할 수 없는 주소이면 게스트 요청마다 `guest_verification_unavailable`로 응답하고 " +
+			"연결할 수 없는 주소이면 게스트 요청마다 `verification_unavailable`로 응답하고 " +
 			"`Turnstile 확인 실패` 로그를 남긴다",
 	}
 )

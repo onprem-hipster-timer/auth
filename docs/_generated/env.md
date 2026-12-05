@@ -8,7 +8,7 @@
 | `GUEST_ENABLED` | policy 서비스 | `false` | 게스트 기능 사용 여부. `true`, `false`, `1`, `0` 등을 지정한다. 해석할 수 없는 값이면 실행되지 않는다 |
 | `KRATOS_GUEST_SCHEMA_ID` | policy 서비스 | `guest` | 게스트 계정의 Kratos identity schema id |
 | `TURNSTILE_SECRET_KEY` | policy 서비스 | 없음 | Turnstile siteverify에 전송하는 비밀 키. 게스트 기능을 활성화한 상태에서 설정하지 않으면 실행되지 않는다 |
-| `TURNSTILE_VERIFY_URL` | policy 서비스 | `https://challenges.cloudflare.com/turnstile/v0/siteverify` | Turnstile 토큰을 검증하는 siteverify 주소. 게스트 기능을 활성화했을 때만 사용한다. 시작 시 검증하지 않는다. 연결할 수 없는 주소이면 게스트 요청마다 `guest_verification_unavailable`로 응답하고 `Turnstile 확인 실패` 로그를 남긴다 |
+| `TURNSTILE_VERIFY_URL` | policy 서비스 | `https://challenges.cloudflare.com/turnstile/v0/siteverify` | Turnstile 토큰을 검증하는 siteverify 주소. 게스트 기능을 활성화했을 때만 사용한다. 시작 시 검증하지 않는다. 연결할 수 없는 주소이면 게스트 요청마다 `verification_unavailable`로 응답하고 `Turnstile 확인 실패` 로그를 남긴다 |
 | `AUTH_PUBLIC_URL` | policy 서비스 | 없음 | 클라이언트가 접속하는 외부 주소. Hydra의 issuer는 이 값 뒤에 `/`를 붙인 값이다. policy 서비스는 Hydra가 클라이언트에 보내는 인가 응답에 이 issuer를 `iss`로 추가한다. 설정하지 않으면 실행되지 않는다 |
 | `CLIENT_ID_METADATA_ENABLED` | policy 서비스 | `false` | client_id가 `https://`로 시작하는 OAuth 2.0 클라이언트를 그 주소의 Client ID Metadata Document로 받을지 여부. `true`, `false`, `1`, `0` 등을 지정한다. 켜면 policy 서비스가 인가 요청마다 문서를 확인하고 Hydra에 같은 공개 클라이언트를 만들거나 바꾸며, Envoy가 토큰 요청도 policy 서비스를 거쳐 Hydra로 전달한다. 해석할 수 없는 값이면 실행되지 않는다 |
 | `CLIENT_ID_METADATA_PROXY` | policy 서비스 | `127.0.0.1:4750` | Client ID Metadata Document를 가져올 때 거치는 HTTP CONNECT 프록시의 `호스트:포트`. 기본값은 배포 구성의 Smokescreen이 받는 주소다. 문서는 언제나 이 프록시를 거쳐 가져온다. 시작 시 검증하지 않으며, 연결할 수 없는 주소이면 문서를 가져오지 못한다 |

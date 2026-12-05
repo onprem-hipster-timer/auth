@@ -35,22 +35,22 @@ func (rules *Rules) guestLoginRefusal(r *request) *Refusal {
 // turnstileRefusal은 게스트 제출(게스트 handle 로그인, 게스트 세션의 설정 제출)의 X-Turnstile-Token을 확인한다.
 // 게스트 제출이 아니면 확인하지 않는다.
 //
-//   - 토큰이 없거나 비었거나 2048바이트를 넘거나 통과하지 못하거나 이미 받은 토큰이면 403 guest_verification_failed
-//   - 확인할 수 없으면 503 guest_verification_unavailable
+//   - 토큰이 없거나 비었거나 2048바이트를 넘거나 통과하지 못하거나 이미 받은 토큰이면 403 verification_failed
+//   - 확인할 수 없으면 503 verification_unavailable
 func (rules *Rules) turnstileRefusal(ctx context.Context, r *request) *Refusal {
 	if !r.guest || r.submitPath != layout.LoginSubmitPath && r.submitPath != layout.SettingsSubmitPath {
 		return nil
 	}
 	if r.turnstileToken == "" || len(r.turnstileToken) > TurnstileTokenMaxLength {
-		return errorResponse(guestVerifyFailed)
+		return errorResponse(verifyFailed)
 	}
 	passed, err := rules.Guest.Turnstile.Verify(ctx, r.turnstileToken)
 	if err != nil {
 		log.Printf("Turnstile 확인 실패: %s %s: %v", r.method, r.submitPath, err)
-		return errorResponse(guestVerifyUnavailable)
+		return errorResponse(verifyUnavailable)
 	}
 	if !passed {
-		return errorResponse(guestVerifyFailed)
+		return errorResponse(verifyFailed)
 	}
 	return nil
 }

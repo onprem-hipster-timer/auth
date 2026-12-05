@@ -23,9 +23,9 @@ var guestLoginStep = CheckStep{
 var turnstileStep = CheckStep{
 	Name: "Turnstile",
 	Requests: "앞 단계에서 게스트 요청으로 분류된 로그인, 설정 변경 요청. X-Turnstile-Token이 없거나, 최대 길이를 초과하거나, " +
-		"검증에 실패하거나, 이미 사용된 토큰이면 guest_verification_failed로 응답한다. " +
-		"Turnstile에 연결할 수 없거나 응답을 해석할 수 없으면 guest_verification_unavailable로 응답한다",
-	Responses: []Response{guestVerifyFailed, guestVerifyUnavailable},
+		"검증에 실패하거나, 이미 사용된 토큰이면 verification_failed로 응답한다. " +
+		"Turnstile에 연결할 수 없거나 응답을 해석할 수 없으면 verification_unavailable로 응답한다",
+	Responses: []Response{verifyFailed, verifyUnavailable},
 	Setting:   &envvar.GuestEnabled,
 	refuse: func(rules *Rules, ctx context.Context, r *request) *Refusal {
 		return rules.turnstileRefusal(ctx, r)
