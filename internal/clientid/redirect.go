@@ -11,12 +11,12 @@ import (
 var loopbackHosts = []string{"127.0.0.1", "[::1]", "localhost"}
 
 // checkRedirectURI는 uri가 받는 redirect URI이면 루프백 http 주소인지 돌려준다. 받는 주소는 https 주소(parseURI를
-// 통과하고 호스트가 있음)와 루프백 http 주소(parseLoopback)다.
+// 통과하고 호스트가 validHost)와 루프백 http 주소(parseLoopback)다.
 func checkRedirectURI(uri string) (bool, error) {
 	if _, _, ok := parseLoopback(uri); ok {
 		return true, nil
 	}
-	if u, ok := parseURI(uri, "https://"); ok && u.Hostname() != "" {
+	if u, ok := parseURI(uri, "https://"); ok && validHost(u.Host) {
 		return false, nil
 	}
 	return false, fmt.Errorf("받지 않는 redirect_uri %q", uri)
@@ -56,6 +56,22 @@ func parseLoopback(uri string) (host, path string, ok bool) {
 	return "", "", false
 }
 
+// validHost는 host가 소문자 ASCII 글자, 숫자, 하이픈으로 된 라벨을 점으로 이은 이름이고, 포트가 없거나 validPort이면
+// true다. 빈 라벨(끝의 점 포함)과 IPv6 주소는 받지 않는다.
+func validHost(host string) bool {
+	name, port, hasPort := strings.Cut(host, ":")
+	if hasPort && !validPort(port) {
+		return false
+	}
+	for label := range strings.SplitSeq(name, ".") {
+		if label == "" || strings.Trim(label, "abcdefghijklmnopqrstuvwxyz0123456789-") != "" {
+			return false
+		}
+	}
+	return true
+}
+
+// validPort는 port가 1~65535를 0으로 시작하지 않게 적은 수이면 true다.
 func validPort(port string) bool {
 	n, err := strconv.Atoi(port)
 	return err == nil && n >= 1 && n <= 65535 && strconv.Itoa(n) == port
