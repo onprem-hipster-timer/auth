@@ -43,17 +43,24 @@ func (a metadataAuthorization) decide(t *testing.T, b *browser, screen string, w
 // tokenScopes는 a의 code를 토큰으로 바꾼 액세스 토큰의 scp와, 리프레시 토큰으로 갱신한 액세스 토큰의 scp다.
 func (a metadataAuthorization) tokenScopes(t *testing.T, code string, keys []map[string]any) (issued, refreshed []any) {
 	t.Helper()
+	return a.tokenClaim(t, code, keys, "scp")
+}
+
+// tokenClaim은 a의 code를 토큰으로 바꾼 액세스 토큰과 리프레시 토큰으로 갱신한 액세스 토큰의 목록 클레임 name이다.
+func (a metadataAuthorization) tokenClaim(t *testing.T, code string, keys []map[string]any, name string) (issued, refreshed []any) {
+	t.Helper()
 	resp := tokenRequest(t, url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {a.redirectURI},
-		"client_id": {a.clientID}, "code_verifier": {a.verifier}})
+		"client_id": {a.clientID}, "code_verifier": {a.verifier}, "resource": a.resources})
 	require.Equal(t, 200, resp.status, "토큰 응답: %s", resp.body)
 	var got tokens
 	require.NoError(t, json.Unmarshal([]byte(resp.body), &got))
 	require.NotEmpty(t, got.RefreshToken, "토큰 응답: %s", resp.body)
-	again := tokenRequest(t, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {got.RefreshToken}, "client_id": {a.clientID}})
+	again := tokenRequest(t, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {got.RefreshToken}, "client_id": {a.clientID},
+		"resource": a.resources})
 	require.Equal(t, 200, again.status, "갱신 응답: %s", again.body)
 	var renewed tokens
 	require.NoError(t, json.Unmarshal([]byte(again.body), &renewed))
-	return claimList(t, got.AccessToken, keys, "scp"), claimList(t, renewed.AccessToken, keys, "scp")
+	return claimList(t, got.AccessToken, keys, name), claimList(t, renewed.AccessToken, keys, name)
 }
 
 // loggedIn은 email 회원으로 Kratos에 로그인한 브라우저다.

@@ -62,9 +62,11 @@ func startClientIDPolicy(t *testing.T, c *metadataClient) {
 	t.Helper()
 	startConsent(t)
 	hydraAdmin := "http://127.0.0.1:" + strconv.Itoa(layout.HydraAdminPort)
+	settings := clientconfig.Default()
+	settings.Resources = []string{mcpResource}
 	server := extproc.NewGRPCServer(&extproc.Server{
 		Courier: &mailhook.Hook{}, Rules: policy.Rules{LimitIdentifiers: true}, Issuer: testIssuer,
-		ClientIDs: oauthflow.New(clientidtest.Options(t, c.server, c.host), hydraAdmin, clientconfig.Default()),
+		ClientIDs: oauthflow.New(clientidtest.Options(t, c.server, c.host), hydraAdmin, settings),
 	})
 	lis := listen(t, layout.PolicyPort)
 	go func() { _ = server.Serve(lis) }()
@@ -72,23 +74,25 @@ func startClientIDPolicy(t *testing.T, c *metadataClient) {
 	waitForEnvoy(t, "/health/ready")
 }
 
-// metadataAuthorization은 c의 인가 코드 + PKCE 요청 하나다. scope는 공백으로 구분한 요청 scope다.
+// metadataAuthorization은 c의 인가 코드 + PKCE 요청 하나다. scope는 공백으로 구분한 요청 scope, resources는 요청 resource다.
 type metadataAuthorization struct {
 	clientID, redirectURI, verifier, challenge, scope string
+	resources                                         []string
 }
 
-// newMetadataAuthorization은 clientID가 redirectURI로 받는 mcp:read offline_access 인가 요청을 새 PKCE 값으로 준비한다.
+// newMetadataAuthorization은 clientID가 redirectURI로 받는 mcp:read offline_access 인가 요청을 resource mcpResource와 새 PKCE
+// 값으로 준비한다.
 func newMetadataAuthorization(t *testing.T, clientID, redirectURI string) metadataAuthorization {
 	t.Helper()
 	verifier, challenge := pkce(t)
 	return metadataAuthorization{clientID: clientID, redirectURI: redirectURI, verifier: verifier, challenge: challenge,
-		scope: "mcp:read offline_access"}
+		scope: "mcp:read offline_access", resources: []string{mcpResource}}
 }
 
 func (a metadataAuthorization) url() string {
 	return envoyURL + "/oauth2/auth?" + url.Values{
 		"client_id": {a.clientID}, "response_type": {"code"}, "redirect_uri": {a.redirectURI}, "state": {"state-12345678"},
-		"scope": {a.scope}, "code_challenge": {a.challenge}, "code_challenge_method": {"S256"},
+		"scope": {a.scope}, "code_challenge": {a.challenge}, "code_challenge_method": {"S256"}, "resource": a.resources,
 	}.Encode()
 }
 

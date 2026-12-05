@@ -39,7 +39,7 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataScope(t *testing.T) {
 		a, b := readWrite(), loggedIn(t, email)
 		screen := a.consentChallenge(t, b, subject)
 		described := consentAPI(t, b, "GET", layout.ConsentPath+"/request?consent_challenge="+challengeOf(t, screen), "")
-		require.JSONEq(t, `{"client_id":"`+c.id+`","client_name":"","requested_access_token_audience":[],`+
+		require.JSONEq(t, `{"client_id":"`+c.id+`","client_name":"","requested_access_token_audience":["`+mcpResource+`"],`+
 			`"requested_scope":["mcp:read","mcp:write","offline_access"],"client_id_metadata":{"trusted":false,`+
 			`"client_id_host":"scope.example.com","declared_name":"통합 테스트 앱","redirect_host":"app.example.com",`+
 			`"loopback_redirect":false,"new_domain":"unknown","read_requested":true,"write_requested":true}}`, described.body)
