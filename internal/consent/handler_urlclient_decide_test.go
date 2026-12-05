@@ -41,10 +41,6 @@ func TestDecideMetadataClientScope(t *testing.T) {
 		got := decideScope(t, []string{"mcp:read"}, clientconfig.Default(), `{"consent_challenge":"c1","accept":true,"write":true}`)
 		require.Equal(t, []any{"mcp:read"}, got)
 	})
-	t.Run("쓰기 scope만 요청하고 write를 끄면 빈 scope로 수락한다", func(t *testing.T) {
-		got := decideScope(t, []string{"mcp:write"}, clientconfig.Default(), `{"consent_challenge":"c1","accept":true}`)
-		require.Empty(t, got)
-	})
 	t.Run("정한 쓰기 scope 이름을 뺀다", func(t *testing.T) {
 		settings := clientconfig.Settings{ReadScope: "files:read", WriteScope: "files:write"}
 		got := decideScope(t, []string{"files:read", "files:write", "mcp:write"}, settings, `{"consent_challenge":"c1","accept":true}`)
@@ -58,6 +54,36 @@ func TestDecideMetadataClientScope(t *testing.T) {
 		require.Equal(t, 400, resp.status, "응답 %+v", resp)
 		require.Equal(t, invalidBodyJSON, resp.body)
 		require.Empty(t, f.taken())
+	})
+}
+
+// decideRejected는 scope를 요청한 https client_id 클라이언트의 인가 요청을 body로 결정하고, access_denied로 거부했는지 검사한다.
+func decideRejected(t *testing.T, scope []string, body string) {
+	t.Helper()
+	m := metadataRequest{scope: scope, query: redirectTo("https://app.example.com/cb")}
+	f := &fakeOry{requests: map[string]string{"c1": m.json()}, sessions: map[string]string{"ory_kratos_session=me": "identity-1"}}
+	resp := requestPost(t, newTestService(t, f, ""), body)
+	require.Equal(t, 200, resp.status, "응답 %+v", resp)
+	assertRejected(t, f.taken())
+}
+
+func TestDecideMetadataClientNothingGranted(t *testing.T) {
+	for name, c := range map[string]struct {
+		scope []string
+		body  string
+	}{
+		"쓰기 scope만 요청하고 write를 끄고 수락하면":                 {[]string{"mcp:write"}, `{"consent_challenge":"c1","accept":true}`},
+		"쓰기 scope와 offline_access만 요청하고 write를 끄고 수락하면": {[]string{"mcp:write", "offline_access"}, `{"consent_challenge":"c1","accept":true,"write":false}`},
+		"offline_access만 요청하고 수락하면":                     {[]string{"offline_access"}, `{"consent_challenge":"c1","accept":true,"write":true}`},
+		"scope 없이 요청하고 수락하면":                            {nil, `{"consent_challenge":"c1","accept":true}`},
+	} {
+		t.Run(name+" 줄 권한이 없어 access_denied로 거부한다", func(t *testing.T) {
+			decideRejected(t, c.scope, c.body)
+		})
+	}
+	t.Run("쓰기 scope만 요청하고 write를 켜고 수락하면 쓰기 scope를 준다", func(t *testing.T) {
+		got := decideScope(t, []string{"mcp:write"}, clientconfig.Default(), `{"consent_challenge":"c1","accept":true,"write":true}`)
+		require.Equal(t, []any{"mcp:write"}, got)
 	})
 }
 

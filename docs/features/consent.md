@@ -116,6 +116,8 @@ flowchart TD
 
 `accept`가 `true`이면 요청한 scope를 모두 허용합니다. `client_id`가 `https://` 주소인 클라이언트에는 `write`가 `true`일 때만 쓰기 scope를 허용합니다. `write`는 생략할 수 있고 기본값은 `false`이며, 다른 클라이언트에는 쓰지 않습니다.
 
+`client_id`가 `https://` 주소인 클라이언트의 인가 요청은 `accept`가 `true`여도 허용할 scope가 `offline_access`뿐이거나 없으면 `access_denied`로 거부합니다. 쓰기 scope만 요청하고 `write`를 켜지 않은 경우입니다.
+
 ### URL client_id 클라이언트의 값
 
 `client_id`가 `https://` 주소인 클라이언트의 인가 요청이면 `GET /consent/request`의 응답에 `client_id_metadata`가 더해집니다. 다른 클라이언트의 응답에는 없습니다.

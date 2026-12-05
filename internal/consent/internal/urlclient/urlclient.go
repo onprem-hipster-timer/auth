@@ -63,6 +63,11 @@ func GrantScope(req *hydraapi.OAuth2ConsentRequest, settings clientconfig.Settin
 	return slices.DeleteFunc(requested, func(scope string) bool { return scope == settings.WriteScope })
 }
 
+// GrantsResource는 scope에 clientconfig.OfflineScope 밖의 scope가 있는지다. 없는 수락은 리소스에 쓸 권한이 없는 토큰만 준다.
+func GrantsResource(scope []string) bool {
+	return slices.ContainsFunc(scope, func(s string) bool { return s != clientconfig.OfflineScope })
+}
+
 // value는 p가 가리키는 값이다. p가 nil이면 빈 값이다.
 func value[T any](p *T) T {
 	var zero T

@@ -91,14 +91,15 @@ func (s *Service) Start(ctx context.Context, challenge string) (string, error) {
 }
 
 // Decide는 session의 사용자가 challenge의 인가 요청을 accept이면 urlclient.GrantScope의 scope로 수락하고(accept) 아니면 거부한
-// redirect_to다. session이 인가 요청의 subject가 아니면 apierror.ConsentForbidden이다(authorized).
+// redirect_to다. client_id가 https 주소인 클라이언트는 줄 scope에 offline_access 밖의 scope가 없으면 accept여도 거부한다. session이 인가 요청의 subject가 아니면 apierror.ConsentForbidden이다(authorized).
 func (s *Service) Decide(ctx context.Context, session Session, challenge string, accept, write bool) (string, error) {
 	req, err := s.authorized(ctx, session, challenge)
 	if err != nil {
 		return "", err
 	}
-	if accept {
-		return s.accept(ctx, req, urlclient.GrantScope(req, s.ClientIDs, write))
+	scope := urlclient.GrantScope(req, s.ClientIDs, write)
+	if accept && (!urlclient.Is(req) || urlclient.GrantsResource(scope)) {
+		return s.accept(ctx, req, scope)
 	}
 	return s.reject(ctx, challenge, rejection)
 }
