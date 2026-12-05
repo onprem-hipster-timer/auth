@@ -109,7 +109,32 @@ code,
   color: #555;
 }
 
+/* 인가 화면의 안내(확인되지 않은 앱, 이 기기의 앱, 최근 등록된 도메인) */
+.warnings {
+  padding-left: 1.25rem;
+  color: #8a4b00;
+}
+
+/* 인가 화면의 쓰기 권한 켜기. 누르는 곳은 높이를 44px 이상으로 둔다 */
+.option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  font-weight: normal;
+}
+
+.option input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+}
+
 @media (prefers-color-scheme: dark) {
+  .warnings {
+    color: #ffb95c;
+  }
+
   a {
     color: #5fcfbf;
   }
