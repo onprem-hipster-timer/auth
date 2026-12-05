@@ -22,7 +22,7 @@ func hydraClient(c clientid.Client) hydraapi.OAuth2Client {
 	for _, r := range c.RedirectURIs {
 		uri := r.URI
 		if _, path, ok := clientid.LoopbackParts(r.URI); ok {
-			uri = "http://" + hydraLoopback + path
+			uri = clientid.LoopbackScheme + hydraLoopback + path
 		}
 		if !slices.Contains(uris, uri) {
 			uris = append(uris, uri)
