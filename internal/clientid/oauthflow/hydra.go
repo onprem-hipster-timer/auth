@@ -72,7 +72,8 @@ func fingerprint(h hydraapi.OAuth2Client) string {
 	out, _ := json.Marshal(hydraapi.OAuth2Client{ //nolint:errchkjson // 문자열과 문자열 목록만 담아 실패하지 않는다
 		ClientId: h.ClientId, ClientName: h.ClientName, Owner: h.Owner, RedirectUris: h.RedirectUris,
 		GrantTypes: h.GrantTypes, ResponseTypes: h.ResponseTypes, TokenEndpointAuthMethod: h.TokenEndpointAuthMethod,
-		Scope: h.Scope, Audience: ptr(append([]string{}, value(h.Audience)...)), Metadata: ptr[any](map[string]any{MetadataNewDomain: NewDomainOf(value(h.Metadata))}),
+		Scope: h.Scope, Audience: ptr(append([]string{}, value(h.Audience)...)),
+		Metadata: ptr[any](map[string]any{MetadataNewDomain: NewDomainOf(value(h.Metadata))}),
 	})
 	return string(out)
 }

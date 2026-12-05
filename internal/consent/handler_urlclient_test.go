@@ -13,7 +13,7 @@ import (
 
 const (
 	metadataClientID = "https://app.example.com/oauth/client.json"
-	// metadataResource는 metadataRequest의 클라이언트에 audience로 등록되어 있고, 인가 요청이 따로 정하지 않으면 보내는 resource다
+	// metadataResource는 metadataRequest의 클라이언트에 audience로 등록되어 있고, 인가 요청이 따로 정하지 않으면 보내는 resource다.
 	metadataResource = "https://mcp.example.com/mcp"
 )
 
