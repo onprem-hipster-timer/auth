@@ -39,6 +39,7 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
+	"github.com/onprem-hipster-timer/auth/internal/consent/internal/reply"
 )
 
 // maxBodyBytes는 POST 본문의 상한이다.
@@ -63,7 +64,7 @@ func (s *Service) Handler() http.Handler {
 		}))
 	mux.HandleFunc("POST "+layout.RefreshHookPath, h.refresh)
 	mux.HandleFunc("GET "+layout.UpstreamHealthPath, func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, `{"status":"ok"}`)
+		reply.JSON(w, http.StatusOK, `{"status":"ok"}`)
 	})
 	return mux
 }
@@ -79,12 +80,12 @@ func redirectTo(
 		defer cancel()
 		challenge := r.URL.Query().Get(param)
 		if challenge == "" {
-			writeRefusal(w, missing(http.StatusBadRequest).Response())
+			reply.Refusal(w, missing(http.StatusBadRequest).Response())
 			return
 		}
 		redirect, err := next(ctx, session(r), challenge)
 		if err != nil {
-			writeError(w, err)
+			reply.Error(w, err)
 			return
 		}
 		http.Redirect(w, r, redirect, http.StatusSeeOther)
@@ -100,20 +101,20 @@ func (h *handler) decide(w http.ResponseWriter, r *http.Request) {
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBodyBytes))
 	if media != "application/json" || err != nil || json.Unmarshal(data, &body) != nil ||
 		body.Challenge == "" || body.Accept == nil {
-		writeRefusal(w, apierror.InvalidRequestBody.Response())
+		reply.Refusal(w, apierror.InvalidRequestBody.Response())
 		return
 	}
 	redirect, err := h.service.Decide(ctx, session(r), body.Challenge, *body.Accept, body.Write)
 	if err != nil {
-		writeError(w, err)
+		reply.Error(w, err)
 		return
 	}
 	out, err := json.Marshal(redirectResponse{RedirectTo: redirect})
 	if err != nil {
-		writeError(w, err)
+		reply.Error(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, string(out))
+	reply.JSON(w, http.StatusOK, string(out))
 }
 
 // describe는 GET ConsentPath/request다.
@@ -122,20 +123,20 @@ func (h *handler) describe(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	challenge := r.URL.Query().Get("consent_challenge")
 	if challenge == "" {
-		writeRefusal(w, apierror.InvalidConsentChallenge(http.StatusBadRequest).Response())
+		reply.Refusal(w, apierror.InvalidConsentChallenge(http.StatusBadRequest).Response())
 		return
 	}
 	description, err := h.service.Describe(ctx, session(r), challenge)
 	if err != nil {
-		writeError(w, err)
+		reply.Error(w, err)
 		return
 	}
 	out, err := json.Marshal(description, json.Deterministic(true))
 	if err != nil {
-		writeError(w, err)
+		reply.Error(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, string(out))
+	reply.JSON(w, http.StatusOK, string(out))
 }
 
 // session은 r의 X-Session-Token과 Cookie 헤더 값이다.

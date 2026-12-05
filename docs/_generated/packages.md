@@ -78,6 +78,7 @@
 | `internal/consent` |
 | `internal/consent/internal/hydra` |
 | `internal/consent/internal/kratosadmin` |
+| `internal/consent/internal/reply` |
 | `internal/consent/internal/urlclient` |
 
 <!-- packages:internal/consent:end -->
