@@ -101,6 +101,28 @@ URL `client_id` 클라이언트가 요청할 수 있는 scope는 셋입니다.
 
 discovery 문서의 `scopes_supported`에는 Hydra가 언제나 넣는 `offline_access`, `offline`, `openid` 뒤에 읽기 scope와 쓰기 scope가 있습니다.
 
+## resource
+
+URL `client_id` 클라이언트의 인가 요청에는 토큰을 쓸 리소스 서버를 `resource` 매개변수([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707))로 하나 이상 담습니다.
+
+이 클라이언트가 지정할 수 있는 값은 `.env`(Kubernetes에서는 `auth-env` Secret)의 `CLIENT_ID_METADATA_RESOURCES`에 쉼표로 구분해 적습니다.
+
+```
+CLIENT_ID_METADATA_RESOURCES=https://mcp.example.com/mcp
+```
+
+값은 리소스 서버가 보호된 리소스 메타데이터([RFC 9728](https://www.rfc-editor.org/rfc/rfc9728))의 `resource`로 공개하는 값과 글자 하나까지 같아야 합니다. 대소문자나 끝의 `/`가 다르면 다른 값입니다.
+
+| 인가 요청 | 결과 |
+| --- | --- |
+| 목록에 있는 `resource`만 지정 | 지정한 값이 액세스 토큰의 `aud`가 됩니다. 리프레시 토큰으로 갱신한 액세스 토큰의 `aud`도 같습니다 |
+| `resource` 없음 | 인가 화면 없이 `redirect_uri`로 `error=invalid_target`을 보냅니다 |
+| 목록에 없는 `resource`가 하나라도 있음 | 인가 화면 없이 `redirect_uri`로 `error=invalid_target`을 보냅니다 |
+
+`CLIENT_ID_METADATA_RESOURCES`를 비워 두면 URL `client_id` 클라이언트의 인가 요청은 모두 `invalid_target`으로 거부됩니다.
+
+값은 프래그먼트가 없는 `https://` 절대 주소여야 합니다. 다른 값이면 policy 서비스와 `config`가 실행되지 않습니다.
+
 ## 인가 화면
 
 URL `client_id` 클라이언트의 인가 요청은 이전에 허용했어도 언제나 인가 화면을 거칩니다. `CONSENT_UI_URL`이 비어 있으면 `access_denied`로 거부됩니다.
@@ -160,7 +182,7 @@ resolver 주소의 호스트 이름은 시스템의 이름 풀이로 풀고, 요
 
 auth는 확인한 문서와 같은 공개 클라이언트를 Hydra에 만들고, 문서가 바뀌면 고칩니다. Hydra 클라이언트의 `owner`는 `client-id-metadata-document`입니다.
 
-Hydra 클라이언트의 `scope`는 읽기 scope, 쓰기 scope, `offline_access`입니다. 두 scope 이름을 바꾸면 다음에 문서를 새로 받을 때 고칩니다.
+Hydra 클라이언트의 `scope`는 읽기 scope, 쓰기 scope, `offline_access`입니다. `audience`는 `CLIENT_ID_METADATA_RESOURCES`의 값입니다. 이 값들을 바꾸면 다음에 문서를 새로 받을 때 고칩니다.
 
 Hydra 클라이언트의 `metadata.new_domain`에는 [최근 등록된 도메인](#최근-등록된-도메인)을 물은 결과(`yes`, `no`, 묻지 않았거나 묻지 못했으면 `unknown`)가 있습니다.
 
