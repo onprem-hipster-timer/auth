@@ -17,6 +17,7 @@ var (
 		name              string
 		method, supported any
 	}{
+		{"둘 다 없음", nil, nil},
 		{"token_endpoint_auth_method만 none", "none", nil},
 		{"token_endpoint_auth_methods_supported만 none 하나", nil, []string{"none"}},
 		{"token_endpoint_auth_methods_supported만 none과 private_key_jwt", nil, []string{"private_key_jwt", "none"}},
@@ -27,7 +28,6 @@ var (
 		name              string
 		method, supported any
 	}{
-		{"둘 다 없음", nil, nil},
 		{"token_endpoint_auth_method만 빈 문자열", "", nil},
 		{"token_endpoint_auth_method만 None", "None", nil},
 		{"token_endpoint_auth_method만 private_key_jwt", "private_key_jwt", nil},

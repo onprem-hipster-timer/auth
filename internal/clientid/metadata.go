@@ -111,8 +111,9 @@ func (m members) checkUnused() error {
 }
 
 // checkAuthMethod는 문서가 공개 클라이언트를 허용하면 nil이다. token_endpoint_auth_methods_supported가 있으면 none을
-// 담아야 하고, 없으면 token_endpoint_auth_method가 none이어야 한다. 둘이 함께 있으면 token_endpoint_auth_method가
-// token_endpoint_auth_methods_supported 안에 있어야 한다. 공유 비밀을 쓰는 방식은 어느 쪽에도 없어야 한다.
+// 담아야 하고, 없으면 token_endpoint_auth_method가 none이어야 한다. 둘 다 없으면 none으로 본다. 둘이 함께 있으면
+// token_endpoint_auth_method가 token_endpoint_auth_methods_supported 안에 있어야 한다. 공유 비밀을 쓰는 방식은 어느
+// 쪽에도 없어야 한다.
 func (m members) checkAuthMethod() error {
 	supported, hasSupported, err := m.list("token_endpoint_auth_methods_supported")
 	if err != nil {
@@ -130,7 +131,7 @@ func (m members) checkAuthMethod() error {
 		return errors.New("token_endpoint_auth_methods_supported에 none이 없음")
 	case hasSupported && hasMethod && !slices.Contains(supported, method):
 		return errors.New("token_endpoint_auth_method가 token_endpoint_auth_methods_supported에 없음")
-	case !hasSupported && method != "none":
+	case !hasSupported && hasMethod && method != "none":
 		return errors.New("token_endpoint_auth_method가 none이 아님")
 	}
 	return nil
