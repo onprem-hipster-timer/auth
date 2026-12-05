@@ -23,7 +23,7 @@ var verifierParams = []string{"login_verifier", "consent_verifier"}
 // Authorize는 Hydra의 인가 엔드포인트로 가는 요청의 :path를 보고 Hydra로 넘길 때 바꿀 것을 돌려준다. 받지 않는 요청이면 *Error다.
 //
 // client_id 값 중 https://로 시작하는 것이 없으면 빈 Authorization이다. 있으면 client_id와 redirect_uri가 하나씩이어야 하고,
-// 문서를 읽은 클라이언트가 그 redirect_uri를 받아야 한다(clientid.Client.AllowsRedirectURI).
+// request, request_uri가 없어야 하며, 문서를 읽은 클라이언트가 그 redirect_uri를 받아야 한다(clientid.Client.AllowsRedirectURI).
 //
 // 처음 인가 요청(verifierParams가 없음)의 redirect_uri가 localhost나 [::1] 표기의 루프백 http 주소이면, Hydra로 보내는
 // redirect_uri를 127.0.0.1 표기로 바꾸고 HostParam에 원래 표기를 담는다. 그 밖에는 클라이언트가 보낸 HostParam을 뺀다.
@@ -39,6 +39,9 @@ func (s *Service) Authorize(ctx context.Context, path string) (Authorization, er
 	}
 	if len(ids) != 1 || len(query["redirect_uri"]) != 1 || len(query[HostParam]) > 1 {
 		return Authorization{}, refuse(errors.New("client_id, redirect_uri가 하나가 아니거나 " + HostParam + "가 여럿임"))
+	}
+	if query.Has("request") || query.Has("request_uri") {
+		return Authorization{}, refuse(errors.New("client_id가 https 주소인 인가 요청의 request, request_uri"))
 	}
 	sent := query.Get("redirect_uri")
 	again := slices.ContainsFunc(verifierParams, query.Has)
