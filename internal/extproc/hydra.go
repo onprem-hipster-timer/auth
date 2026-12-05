@@ -2,6 +2,7 @@ package extproc
 
 import (
 	"bytes"
+	"context"
 	"encoding/json/v2"
 	"html"
 	"mime"
@@ -24,6 +25,7 @@ const (
 	notRewritten          hydraResponse = iota
 	authorizationResponse               // 인가 엔드포인트(layout.HydraAuthPath)
 	discoveryDocument                   // discovery 문서(layout.DiscoveryPaths)
+	tokenRequest                        // 토큰 엔드포인트(layout.HydraTokenPath). 응답은 고치지 않고 요청 본문을 고친다
 )
 
 // discoveryFields는 discovery 문서에 더하는 필드다. 문서에 이미 있는 필드는 바꾸지 않는다.
@@ -32,21 +34,42 @@ var discoveryFields = []discoveryField{
 	{Name: "authorization_response_iss_parameter_supported", Value: "true"},
 }
 
+// clientIDMetadataField는 ClientIDs가 있을 때 discovery 문서에 더하는 필드다(draft-ietf-oauth-client-id-metadata-document).
+var clientIDMetadataField = discoveryField{Name: "client_id_metadata_document_supported", Value: "true"}
+
 // onHydraRequestHeaders는 Hydra로 가는 요청 헤더의 응답이다. 응답을 고치는 요청(path의 경로가 layout.HydraAuthPath나
-// layout.DiscoveryPaths, 끝 슬래시 하나 허용)이면 r에 종류를 적고 응답 헤더를 받도록 켠다.
-func onHydraRequestHeaders(r *request, path string) *extprocv3.ProcessingResponse {
-	p, _, _ := strings.Cut(path, "?")
+// layout.DiscoveryPaths, 끝 슬래시 하나 허용)이면 r에 종류를 적고 응답 헤더를 받도록 켠다. ClientIDs가 있으면 인가 요청과
+// 토큰 요청(layout.HydraTokenPath)을 onClientIDRequestHeaders로 먼저 보고, 본문을 볼 요청은 본문을 받도록 켠다.
+func (s *Server) onHydraRequestHeaders(
+	ctx context.Context, r *request, headers *corev3.HeaderMap, endOfStream bool,
+) *extprocv3.ProcessingResponse {
+	p, _, _ := strings.Cut(header(headers, ":path"), "?")
 	p = strings.TrimSuffix(p, "/")
 	switch {
 	case p == layout.HydraAuthPath:
 		r.hydra = authorizationResponse
 	case slices.Contains(layout.DiscoveryPaths, p):
 		r.hydra = discoveryDocument
+	case p == layout.HydraTokenPath && s.ClientIDs != nil:
+		r.hydra = tokenRequest
 	default:
 		return continueRequestHeaders(nil, nil)
 	}
-	mode := &extprocconfigv3.ProcessingMode{ResponseHeaderMode: extprocconfigv3.ProcessingMode_SEND}
-	return continueRequestHeaders(nil, mode)
+	mode := &extprocconfigv3.ProcessingMode{}
+	if r.hydra != tokenRequest {
+		mode.ResponseHeaderMode = extprocconfigv3.ProcessingMode_SEND
+	}
+	if s.ClientIDs == nil || r.hydra == discoveryDocument {
+		return continueRequestHeaders(nil, mode)
+	}
+	common, refusal := s.onClientIDRequestHeaders(ctx, r, headers, endOfStream)
+	if refusal != nil {
+		return refusal
+	}
+	if r.readsBody {
+		mode.RequestBodyMode = extprocconfigv3.ProcessingMode_BUFFERED
+	}
+	return continueRequestHeaders(common, mode)
 }
 
 // onHydraResponseHeaders는 응답을 고치는 Hydra 요청의 응답 헤더에 답한다.
@@ -64,8 +87,9 @@ func (s *Server) onHydraResponseHeaders(r *request, headers *corev3.HeaderMap) *
 	plain := header(headers, "content-encoding") == ""
 	switch {
 	case r.hydra == authorizationResponse && status == "303":
-		location, changed := withIssuer(header(headers, "location"), s.Issuer)
-		if !changed {
+		original := header(headers, "location")
+		location, _ := withIssuer(r.authorization.Location(original), s.Issuer)
+		if location == original {
 			return continueResponseHeaders()
 		}
 		set := []*corev3.HeaderValueOption{headerValue("location", location)}
@@ -97,7 +121,7 @@ func (s *Server) onHydraResponseBody(r *request, body []byte) *extprocv3.Process
 	case authorizationResponse:
 		out = withIssuerInput(body, s.Issuer)
 	case discoveryDocument:
-		out = withDiscoveryFields(body)
+		out = withDiscoveryFields(body, s.discoveryFields())
 	}
 	common := &extprocv3.CommonResponse{}
 	if !bytes.Equal(out, body) {
@@ -142,9 +166,17 @@ func withIssuerInput(body []byte, issuer string) []byte {
 	return slices.Concat(body[:end], []byte(input), body[end:])
 }
 
-// withDiscoveryFields는 JSON 객체 body의 끝에 discoveryFields 중 body에 없는 필드를 더한 문서다. 나머지 바이트는 바꾸지 않는다.
+// discoveryFields는 s가 discovery 문서에 더하는 필드다. ClientIDs가 있으면 clientIDMetadataField를 더한다.
+func (s *Server) discoveryFields() []discoveryField {
+	if s.ClientIDs == nil {
+		return discoveryFields
+	}
+	return append(slices.Clone(discoveryFields), clientIDMetadataField)
+}
+
+// withDiscoveryFields는 JSON 객체 body의 끝에 fields 중 body에 없는 필드를 더한 문서다. 나머지 바이트는 바꾸지 않는다.
 // JSON 객체가 아니면 body 그대로다.
-func withDiscoveryFields(body []byte) []byte {
+func withDiscoveryFields(body []byte, fields []discoveryField) []byte {
 	var document map[string]jsontext.Value
 	if json.Unmarshal(body, &document) != nil || document == nil {
 		return body
@@ -152,7 +184,7 @@ func withDiscoveryFields(body []byte) []byte {
 	object := bytes.TrimRight(body, " \t\r\n")
 	out := slices.Clone(object[:len(object)-1])
 	empty := len(document) == 0
-	for _, f := range discoveryFields {
+	for _, f := range fields {
 		if _, ok := document[f.Name]; ok {
 			continue
 		}

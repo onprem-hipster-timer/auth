@@ -95,6 +95,7 @@ nav:
     - 요청 제한: features/rate-limits.md
     - 게스트: features/guest.md
     - 클라이언트와 토큰: features/clients.md
+    - URL client_id: features/client-id-metadata.md
     - 인가: features/consent.md
     - 관리 API: features/admin-api.md
     - 메일: features/mail.md

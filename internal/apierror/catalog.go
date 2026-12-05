@@ -34,6 +34,12 @@ var (
 		"확인 서비스에 연결할 수 없습니다."}
 )
 
+// ClientMetadataRefused는 status로 답하는, client_id 주소의 문서로 확인하지 못한 인가 요청이다. 까닭과 상관없이 같은 문구로
+// 답하고, 다시 시도하면 확인할 수도 있는 실패는 503, 그 밖에는 400이다.
+func ClientMetadataRefused(status int) Error {
+	return Error{"invalid_client", status, "클라이언트를 확인할 수 없습니다."}
+}
+
 // UndefinedField는 method가 받지 않는 필드 name이 있는 제출이다. name은 FieldName으로 적는다.
 func UndefinedField(name string) Error {
 	return Error{"undefined_field", http.StatusBadRequest, "method가 받지 않는 필드입니다: " + FieldName(name)}
@@ -84,7 +90,7 @@ var (
 	Policy = []string{
 		"InvalidRequestBody", "Unavailable", "InvalidIdentifier", "InvalidMethod", "UndefinedField",
 		"InvalidFieldType", "AddressNotAccepted", "SettingsRequireEmailRecovery", "GuestHandleImmutable",
-		"GuestVerificationFailed", "GuestVerificationUnavailable",
+		"GuestVerificationFailed", "GuestVerificationUnavailable", "ClientMetadataRefused",
 	}
 	Envoy   = []string{"RateLimited"}
 	Consent = []string{

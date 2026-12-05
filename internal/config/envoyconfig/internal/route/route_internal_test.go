@@ -30,13 +30,32 @@ func TestPublicHostExtProc(t *testing.T) {
 		require.Equal(t, []string{cluster.ConsentName, cluster.ConsentName, cluster.HydraName, cluster.HydraName}, got)
 	})
 	t.Run("응답을 고치는 Hydra 경로는 인가 엔드포인트와 discovery 경로, 그 끝에 슬래시 하나를 붙인 경로만 받는다", func(t *testing.T) {
-		regex := regexp.MustCompile("^(?:" + hydraRewrittenRoute().GetMatch().GetSafeRegex().GetRegex() + ")$")
+		regex := regexp.MustCompile("^(?:" + hydraRewrittenRoute(false).GetMatch().GetSafeRegex().GetRegex() + ")$")
 		for _, path := range []string{"/oauth2/auth", "/oauth2/auth/", "/.well-known/openid-configuration",
 			"/.well-known/openid-configuration/", "/.well-known/oauth-authorization-server", "/.well-known/oauth-authorization-server/"} {
 			require.True(t, regex.MatchString(path), path)
 		}
 		for _, path := range []string{"/oauth2/auth//", "/OAUTH2/AUTH", "/oauth2/token", "/oauth2/authx", "/.well-known/jwks.json",
 			"/.well-known/openid-configurationx", "/oauth2/sessions/logout"} {
+			require.False(t, regex.MatchString(path), path)
+		}
+	})
+}
+
+func TestPublicHostClientIDMetadata(t *testing.T) {
+	t.Run("ClientIDMetadata를 켜면 응답을 고치는 Hydra 경로가 토큰 엔드포인트와 그 끝에 슬래시 하나를 붙인 경로도 받는다", func(t *testing.T) {
+		var rewritten *routev3.Route
+		for _, r := range PublicHost(Options{ClientIDMetadata: true}, nil).GetRoutes() {
+			if r.GetRoute().GetCluster() == cluster.HydraName && r.GetMatch().GetSafeRegex() != nil {
+				rewritten = r
+			}
+		}
+		require.NotNil(t, rewritten)
+		regex := regexp.MustCompile("^(?:" + rewritten.GetMatch().GetSafeRegex().GetRegex() + ")$")
+		for _, path := range []string{"/oauth2/token", "/oauth2/token/", "/oauth2/auth", "/.well-known/openid-configuration"} {
+			require.True(t, regex.MatchString(path), path)
+		}
+		for _, path := range []string{"/oauth2/token//", "/OAUTH2/TOKEN", "/oauth2/tokenx", "/oauth2/revoke"} {
 			require.False(t, regex.MatchString(path), path)
 		}
 	})
@@ -108,5 +127,50 @@ func TestPublicHostAddressLimit(t *testing.T) {
 	})
 	t.Run("주소별 요청 제한을 끄면 표시가 없다", func(t *testing.T) {
 		require.Empty(t, limited(Options{}))
+	})
+	t.Run("ClientIDMetadata를 켜도 주소별 요청 제한을 끄면 표시가 없다", func(t *testing.T) {
+		require.Empty(t, limited(Options{ClientIDMetadata: true}))
+	})
+	t.Run("ClientIDMetadata와 주소별 요청 제한을 함께 켜면 인가 엔드포인트에도 표시가 있다", func(t *testing.T) {
+		got := limited(Options{LimitAddresses: true, ClientIDMetadata: true})
+		require.Len(t, got, 3)
+		auth := got[2]
+		require.Equal(t, cluster.HydraName, auth.GetRoute().GetCluster())
+		require.Nil(t, auth.GetTypedPerFilterConfig()[httpfilter.ExtProcName], "인가 엔드포인트는 policy 서비스를 거친다")
+		regex := regexp.MustCompile("^(?:" + auth.GetMatch().GetSafeRegex().GetRegex() + ")$")
+		for _, path := range []string{"/oauth2/auth", "/oauth2/auth/"} {
+			require.True(t, regex.MatchString(path), path)
+		}
+		for _, path := range []string{"/oauth2/token", "/.well-known/openid-configuration", "/oauth2/auth//", "/OAUTH2/AUTH"} {
+			require.False(t, regex.MatchString(path), path)
+		}
+	})
+}
+
+func TestPublicHostClientIDMetadataLimitedRoutes(t *testing.T) {
+	t.Run("인가 엔드포인트를 떼어 내도 응답을 고치는 Hydra 경로가 받는 경로는 그대로다", func(t *testing.T) {
+		var regexes []*regexp.Regexp
+		for _, r := range PublicHost(Options{LimitAddresses: true, ClientIDMetadata: true}, nil).GetRoutes() {
+			if r.GetRoute().GetCluster() == cluster.HydraName && r.GetMatch().GetSafeRegex() != nil {
+				regexes = append(regexes, regexp.MustCompile("^(?:"+r.GetMatch().GetSafeRegex().GetRegex()+")$"))
+			}
+		}
+		require.Len(t, regexes, 2)
+		matched := func(path string) int {
+			n := 0
+			for _, re := range regexes {
+				if re.MatchString(path) {
+					n++
+				}
+			}
+			return n
+		}
+		for _, path := range []string{"/oauth2/auth", "/oauth2/auth/", "/oauth2/token", "/oauth2/token/",
+			"/.well-known/openid-configuration", "/.well-known/oauth-authorization-server/"} {
+			require.Equal(t, 1, matched(path), path)
+		}
+		for _, path := range []string{"/oauth2/revoke", "/oauth2/auth//", "/.well-known/jwks.json"} {
+			require.Zero(t, matched(path), path)
+		}
 	})
 }

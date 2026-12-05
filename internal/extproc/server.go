@@ -44,6 +44,8 @@ type Server struct {
 	Courier Courier
 	// Issuer는 Hydra의 discovery 문서의 issuer와 같은 값이다. 인가 응답에 iss로 더한다
 	Issuer string
+	// ClientIDs가 nil이 아니면 client_id가 https 주소인 인가 요청과 토큰 요청을 다룬다(CLIENT_ID_METADATA_ENABLED)
+	ClientIDs ClientIDs
 }
 
 // Process는 HTTP 요청 하나의 ext_proc 스트림을 처리한다.
@@ -97,7 +99,7 @@ func (s *Server) onRequestHeadersMessage(
 	method := header(headers, ":method")
 	path, toKratos := layout.KratosPath(header(headers, ":path"))
 	if !toKratos {
-		return onHydraRequestHeaders(r, header(headers, ":path"))
+		return s.onHydraRequestHeaders(ctx, r, headers, msg.GetEndOfStream())
 	}
 	*r = request{Request: policy.Request{
 		Method:         method,
@@ -144,6 +146,9 @@ func (s *Server) onRequestHeaders(ctx context.Context, r *request, endOfStream b
 }
 
 func (s *Server) onRequestBody(ctx context.Context, r *request, body []byte) *extprocv3.ProcessingResponse {
+	if r.readsBody {
+		return s.onClientIDRequestBody(r, body)
+	}
 	refusal, cleaned, limitKey := s.Rules.Check(ctx, &r.Request, body)
 	if refusal != nil {
 		return refusalResponse(refusal)

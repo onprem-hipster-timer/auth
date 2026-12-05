@@ -1,0 +1,84 @@
+package oauthflow
+
+import (
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"slices"
+
+	"github.com/onprem-hipster-timer/auth/internal/clientid"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/hydraclient"
+	"github.com/onprem-hipster-timer/auth/internal/ory/hydraapi"
+)
+
+// hydraLoopback은 Hydra 클라이언트에 등록하고 Hydra로 보내는 루프백 redirect URI의 호스트 표기다. Hydra는 127.0.0.1로 등록한
+// 루프백 redirect URI만 포트를 가리지 않고 받는다.
+const hydraLoopback = "127.0.0.1"
+
+// hydraClient는 c와 같은 Hydra 공개 클라이언트다. 루프백 redirect URI는 포트 없이 127.0.0.1 표기로 한 번씩 등록한다.
+func hydraClient(c clientid.Client) hydraapi.OAuth2Client {
+	var uris []string
+	for _, r := range c.RedirectURIs {
+		uri := r.URI
+		if _, path, ok := clientid.LoopbackParts(r.URI); ok {
+			uri = "http://" + hydraLoopback + path
+		}
+		if !slices.Contains(uris, uri) {
+			uris = append(uris, uri)
+		}
+	}
+	return hydraapi.OAuth2Client{
+		ClientId:                &c.ID,
+		ClientName:              &c.Name,
+		Owner:                   ptr(Owner),
+		RedirectUris:            &uris,
+		GrantTypes:              ptr(slices.Clone(c.GrantTypes)),
+		ResponseTypes:           &[]string{"code"},
+		TokenEndpointAuthMethod: ptr("none"),
+	}
+}
+
+func ptr[T any](v T) *T { return &v }
+
+// fingerprint는 Hydra 클라이언트 h 중 hydraClient가 정하는 필드의 값이다.
+func fingerprint(h hydraapi.OAuth2Client) string {
+	out, _ := json.Marshal(hydraapi.OAuth2Client{ //nolint:errchkjson // 문자열과 문자열 목록만 담아 실패하지 않는다
+		ClientId: h.ClientId, ClientName: h.ClientName, Owner: h.Owner, RedirectUris: h.RedirectUris,
+		GrantTypes: h.GrantTypes, ResponseTypes: h.ResponseTypes, TokenEndpointAuthMethod: h.TokenEndpointAuthMethod,
+	})
+	return string(out)
+}
+
+// sync는 Hydra에 c와 같은 클라이언트가 있게 한다. 마지막으로 맞춘 값과 같으면 부르지 않는다. 없으면 만들고, 다르면 바꾼다.
+// 같은 id의 클라이언트의 owner가 Owner가 아니면 바꾸지 않고 오류다.
+func (s *Service) sync(ctx context.Context, c clientid.Client) error {
+	want := hydraClient(c)
+	key := fingerprint(want)
+	if last, ok := s.synced.Get(c.ID); ok && last == key {
+		return nil
+	}
+	got, err := s.hydra.Get(ctx, c.ID)
+	switch {
+	case errors.Is(err, hydraclient.ErrNotFound):
+		err = s.hydra.Create(ctx, want)
+	case err != nil:
+	case got.Owner == nil || *got.Owner != Owner:
+		return refuse(errors.New("같은 id의 클라이언트가 Hydra에 있고 owner가 다름"))
+	case fingerprint(got) != key:
+		err = s.hydra.Update(ctx, c.ID, want)
+	}
+	if err != nil {
+		return hydraError(err)
+	}
+	s.synced.Put(c.ID, key, MaxCacheAge)
+	return nil
+}
+
+// hydraError는 Hydra 클라이언트를 맞추지 못한 오류다. 5xx가 아닌 응답만 Transient가 아니다. 409(동시에 만든 다른 요청)도
+// Transient다.
+func hydraError(err error) *Error {
+	var status *hydraclient.StatusError
+	transient := !errors.As(err, &status) || status.Status >= 500
+	return &Error{Transient: transient, err: fmt.Errorf("클라이언트를 Hydra에 맞추지 못함: %w", err)}
+}

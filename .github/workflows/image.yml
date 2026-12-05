@@ -1,6 +1,7 @@
 name: Image
 
-# policy 이미지를 ko로 빌드해 이 저장소의 GitHub 컨테이너 레지스트리(ghcr.io/<소유자>/<저장소>/policy)에 올린다.
+# policy 이미지와 Smokescreen 이미지를 ko로 빌드해 이 저장소의 GitHub 컨테이너 레지스트리(ghcr.io/<소유자>/<저장소>/policy,
+# ghcr.io/<소유자>/<저장소>/smokescreen)에 올린다. Smokescreen은 go.mod의 tool로 정한 버전을 빌드한다.
 
 on:
   push:
@@ -57,5 +58,7 @@ jobs:
           SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
         run: |
           export KO_DOCKER_REPO="ghcr.io/${GITHUB_REPOSITORY,,}"
-          ref=$(go run github.com/google/ko@v0.19.1 build --base-import-paths --platform=linux/amd64,linux/arm64 --tags "$GITHUB_SHA,latest" --image-label "org.opencontainers.image.source=$SOURCE_URL" ./cmd/policy)
-          printf '%s\n' "$ref" >> "$GITHUB_STEP_SUMMARY"
+          for path in ./cmd/policy github.com/stripe/smokescreen; do
+            ref=$(go run github.com/google/ko@v0.19.1 build --base-import-paths --platform=linux/amd64,linux/arm64 --tags "$GITHUB_SHA,latest" --image-label "org.opencontainers.image.source=$SOURCE_URL" "$path")
+            printf '%s\n' "$ref" >> "$GITHUB_STEP_SUMMARY"
+          done

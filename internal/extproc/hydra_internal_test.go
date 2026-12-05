@@ -81,7 +81,7 @@ func TestWithDiscoveryFields(t *testing.T) {
 		{"빈 객체는 쉼표 없이", `{}`, `{"authorization_response_iss_parameter_supported":true}`},
 	} {
 		t.Run(c.name+" 필드를 더한다", func(t *testing.T) {
-			require.Equal(t, c.want, string(withDiscoveryFields([]byte(c.body))))
+			require.Equal(t, c.want, string(withDiscoveryFields([]byte(c.body), discoveryFields)))
 		})
 	}
 	for name, body := range map[string]string{
@@ -94,7 +94,7 @@ func TestWithDiscoveryFields(t *testing.T) {
 		"빈 본문":         ``,
 	} {
 		t.Run(name+"은 바꾸지 않는다", func(t *testing.T) {
-			require.Equal(t, body, string(withDiscoveryFields([]byte(body))))
+			require.Equal(t, body, string(withDiscoveryFields([]byte(body), discoveryFields)))
 		})
 	}
 }

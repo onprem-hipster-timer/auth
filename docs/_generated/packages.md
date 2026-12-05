@@ -35,6 +35,22 @@
 
 <!-- packages:internal/apierror:end -->
 
+<!-- packages:internal/clientid:start -->
+
+| 패키지 |
+| --- |
+| `internal/clientid` |
+| `internal/clientid/clientidtest` |
+| `internal/clientid/internal/address` |
+| `internal/clientid/internal/cache` |
+| `internal/clientid/internal/doh` |
+| `internal/clientid/internal/hydraclient` |
+| `internal/clientid/internal/proxy` |
+| `internal/clientid/internal/urlshape` |
+| `internal/clientid/oauthflow` |
+
+<!-- packages:internal/clientid:end -->
+
 <!-- packages:internal/config:start -->
 
 | 패키지 |
@@ -107,9 +123,10 @@
 | 사용하는 쪽 | `internal/apierror` | `internal/ory/` | `internal/adapter/` | `internal/config/` |
 | --- | :---: | :---: | :---: | :---: |
 | `cmd/policy` |  | ● |  | ● |
-| `internal/extproc` |  |  | ● | ● |
+| `internal/extproc` | ● |  | ● | ● |
 | `internal/policy` | ● | ● |  | ● |
 | `internal/consent` | ● | ● | ● | ● |
+| `internal/clientid` |  | ● | ● | ● |
 
 <!-- packages:usage:end -->
 

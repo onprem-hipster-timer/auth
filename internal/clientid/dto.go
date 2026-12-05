@@ -1,0 +1,32 @@
+package clientid
+
+import (
+	"time"
+
+	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/proxy"
+)
+
+// Options는 Fetcher의 설정이다(proxy.Options). 운영에서는 빈 값을 쓴다. 필드는 테스트에서만 정한다.
+type Options = proxy.Options
+
+// Document는 가져온 문서다. Body는 응답 본문 그대로이고, MaxAge는 응답 Cache-Control의 max-age다
+// (no-store, no-cache가 있거나 max-age가 없으면 0).
+type Document struct {
+	Body   []byte
+	MaxAge time.Duration
+}
+
+// Client는 Parse가 문서에서 읽은 클라이언트다. Name은 앞뒤 공백을 뺀 client_name이고 없으면 빈 문자열이다.
+// GrantTypes는 authorization_code와 refresh_token 중 문서에 있는 것이 이 순서로 있다.
+type Client struct {
+	ID           string
+	Name         string
+	GrantTypes   []string
+	RedirectURIs []RedirectURI
+}
+
+// RedirectURI는 문서의 redirect_uris 항목이다. URI는 문서의 글자 그대로이고, Loopback은 루프백 http 주소인지다.
+type RedirectURI struct {
+	URI      string
+	Loopback bool
+}

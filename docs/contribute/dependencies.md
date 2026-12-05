@@ -9,13 +9,14 @@ Go 모듈, Compose 파일의 이미지, GitHub Actions는 Dependabot이 갱신�
 | 대상 | 범위 |
 | --- | --- |
 | Go 모듈 | `go.mod`의 모듈. `go` 지시문(Go 버전)은 갱신하지 않습니다 |
-| Docker Compose | `deploy/compose.yaml`의 Envoy, Kratos, Hydra 이미지, `integration/`의 golang, mailpit 이미지, `examples/screens/serve/compose.yaml`의 nginx 이미지. 태그와 digest를 함께 갱신합니다. policy 이미지는 변수(`POLICY_IMAGE`)로 지정하므로 대상이 아닙니다 |
+| Docker Compose | `deploy/compose.yaml`의 Envoy, Kratos, Hydra 이미지, `integration/`의 golang, mailpit 이미지, `examples/screens/serve/compose.yaml`의 nginx 이미지. 태그와 digest를 함께 갱신합니다. policy 이미지와 Smokescreen 이미지는 변수(`POLICY_IMAGE`, `SMOKESCREEN_IMAGE`)로 지정하므로 대상이 아닙니다 |
 | GitHub Actions | 워크플로에서 사용하는 action |
 
 ## PR 확인 항목
 
 - `github.com/envoyproxy/go-control-plane/envoy` 모듈이 갱신되면 생성되는 Envoy 설정이 달라질 수 있습니다. 생성 결과 비교 단계가 실패하면 `go run ./cmd/envoyconfig deploy/envoy.json`으로 다시 생성해 커밋하세요.
 - Envoy 이미지가 갱신되면 `envoy-config` 작업이 새 이미지로 `envoy --mode validate`를, `integration` 작업이 `test`를 실행합니다.
+- `github.com/stripe/smokescreen` 모듈(Smokescreen 이미지의 버전)이 갱신되면 [Smokescreen 이미지](../reference/containers.md#smokescreen-이미지)의 명령으로 빌드하고, `config`가 쓴 설정 파일로 실행되는지 확인하세요. Smokescreen은 설정 파일에 모르는 키가 있으면 실행되지 않습니다.
 - Kratos나 Hydra 이미지가 갱신되면 `integration-ory` 작업의 `test-ory`가 새 이미지로 `deploy/`를 실행해 검증합니다. Kratos를 갱신할 때는 `deploy/kratos/kratos.yml`의 `version`도 이미지 버전에 맞춰 변경하세요. [Kratos, Hydra API 타입](#kratos-hydra-api-타입)도 새 버전의 명세로 다시 생성하세요.
 
 policy 서비스와 Envoy 설정은 Kratos의 다음 동작에 의존합니다. 릴리스 노트에 이와 관련된 변경이 있다면 policy 서비스 코드도 함께 수정해야 합니다.

@@ -8,6 +8,8 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/adapter/turnstile"
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
+	"github.com/onprem-hipster-timer/auth/internal/clientid"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
 	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
@@ -140,4 +142,25 @@ func Responses() [][]string {
 	limited := apierror.RateLimited.Template()
 	body := strings.ReplaceAll(limited.Body, "%d", "<Retry-After 값>")
 	return append(rows, []string{strconv.Itoa(limited.Status), code(body)})
+}
+
+// ClientIDMetadataValues는 URL client_id의 문서를 받아 확인할 때의 상한 표다.
+func ClientIDMetadataValues() [][]string {
+	return [][]string{
+		{"항목", "값"},
+		{"문서 하나를 받는 시간", "연결 " + seconds(clientid.ConnectTimeout) + ", TLS " + seconds(clientid.TLSHandshakeTimeout) +
+			", 응답 헤더 " + seconds(clientid.ResponseHeaderTimeout) + ", 기다리는 시간을 포함한 전체 " + seconds(clientid.FetchTimeout)},
+		{"문서 본문의 최대 크기", count(clientid.MaxBodyBytes) + "바이트"},
+		{"동시에 받는 문서의 최대 개수", count(clientid.MaxConcurrentFetches) + "개"},
+		{"1분 동안 새로 받는 문서의 최대 개수(모든 클라이언트 합계)", count(clientid.MaxFetchesPerMinute) + "개"},
+		{"1분 동안 새로 받는 문서의 최대 개수(등록 가능 도메인마다, 하위 도메인 합계)", count(clientid.MaxFetchesPerDomainPerMinute) + "개"},
+		{"도메인마다 센 수를 기억하는 도메인의 최대 개수(초과 시 가장 오래전에 쓴 것부터 삭제)", count(clientid.MaxTrackedDomains) + "개"},
+		{"`redirect_uris`의 최대 개수와 항목의 최대 길이", count(clientid.MaxRedirectURIs) + "개, " +
+			count(clientid.MaxRedirectURILength) + "바이트"},
+		{"`client_name`의 최대 길이", count(clientid.MaxClientNameLength) + "자"},
+		{"받은 문서를 다시 쓰는 최소 시간과 최대 시간", seconds(oauthflow.MinCacheAge) + ", " + seconds(oauthflow.MaxCacheAge)},
+		{"기억하는 문서의 최대 개수(초과 시 먼저 만료되는 것부터 삭제)", count(oauthflow.MaxCachedClients) + "개"},
+		{"Hydra 관리 API 호출 시간", "연결 " + seconds(oauthflow.HydraConnectTimeout) + ", 응답 " +
+			seconds(oauthflow.HydraResponseTimeout)},
+	}
 }

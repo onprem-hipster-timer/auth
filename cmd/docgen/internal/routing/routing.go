@@ -27,6 +27,7 @@ func Ports() [][]string {
 		{"Hydra 공개 API", address(layout.HydraHost, layout.HydraPort), "나머지 요청(경로 유지), 훅 리스너의 토큰 요청"},
 		{docformat.EnvoyName + " 훅 리스너", address(layout.KratosHookListenHost, layout.KratosHookListenPort),
 			"Kratos의 애플리케이션 훅 요청(" + code(envvar.KratosHookURL.Name) + " 설정 시)"},
+		{"Smokescreen", address(layout.ProxyHost, layout.ProxyPort), "Client ID Metadata Document를 가져오는 연결의 HTTP CONNECT 요청"},
 	}
 }
 

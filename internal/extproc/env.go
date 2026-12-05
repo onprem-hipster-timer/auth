@@ -5,6 +5,7 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/adapter/mailhook"
 	"github.com/onprem-hipster-timer/auth/internal/adapter/turnstile"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
@@ -35,6 +36,16 @@ func ServerFromEnv() (*Server, error) {
 			SchemaID:  envvar.GuestSchemaID.Value(),
 			Turnstile: turnstile.New(envvar.TurnstileVerifyURL.Value(), envvar.TurnstileSecretKey.Value()),
 		}
+	}
+	clientIDs, err := envFlag(envvar.ClientIDMetadataEnabled)
+	if err != nil {
+		return nil, err
+	}
+	if err := oauthflow.CheckResolverURL(envvar.ClientIDMetadataResolver.Value()); err != nil {
+		return nil, fmt.Errorf("%s를 읽을 수 없음: %w", envvar.ClientIDMetadataResolver.Name, err)
+	}
+	if clientIDs {
+		s.ClientIDs = oauthflow.NewLocal()
 	}
 	hook, err := mailhook.New(envvar.MailSubmitHookURL.Value(), envvar.MailSubmitHookHeader.Value())
 	if err != nil {

@@ -26,7 +26,7 @@ func clearConfigEnv(t *testing.T) {
 }
 
 func TestWriteConfig(t *testing.T) {
-	t.Run("필수 값만 있으면 저장소의 deploy/envoy.json과 같은 envoy.json과 Kratos, Hydra 추가 설정만 쓴다", func(t *testing.T) {
+	t.Run("필수 값만 있으면 저장소의 deploy/envoy.json과 같은 envoy.json과 Kratos, Hydra 추가 설정, Smokescreen 설정만 쓴다", func(t *testing.T) {
 		clearConfigEnv(t)
 		dir := t.TempDir()
 		require.NoError(t, writeConfig(dir, environmentPaths{}))
@@ -45,7 +45,7 @@ func TestWriteConfig(t *testing.T) {
 			require.Equal(t, string(want), string(got), name)
 		}
 		entries, _ := os.ReadDir(dir)
-		require.Len(t, entries, 3)
+		require.Len(t, entries, 4)
 	})
 	t.Run("hydra.json은 인가 서비스가 토큰에 넣는 클레임 이름(consent.ClaimNames)을 같은 순서로 최상위에 허용한다", func(t *testing.T) {
 		clearConfigEnv(t)

@@ -26,6 +26,8 @@ type Settings struct {
 	AdminJWT *AdminJWT
 	// KratosHook이 nil이 아니면 Kratos가 애플리케이션 훅을 보내는 훅 리스너를 둔다
 	KratosHook *KratosHook
+	// ClientIDMetadata가 true이면 토큰 엔드포인트도 policy 서비스를 거쳐 Hydra로 전달한다(CLIENT_ID_METADATA_ENABLED)
+	ClientIDMetadata bool
 }
 
 // KratosHook은 훅 리스너의 값이다. 훅 리스너는 Kratos가 보낸 훅 요청을 URL 뒤에 같은 경로를 붙인 주소로 전달하고, Authorization
