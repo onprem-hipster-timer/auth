@@ -45,6 +45,10 @@ const (
 	// 주소다. 루프백 주소라 같은 네트워크 네임스페이스의 프로세스만 연결할 수 있다.
 	KratosHookListenHost = "127.0.0.1"
 	KratosHookListenPort = 8082
+
+	// ProxyHost와 ProxyPort는 Client ID Metadata Document를 가져오는 연결이 거치는 Smokescreen(HTTP CONNECT 프록시)이 받는 주소다.
+	ProxyHost = "127.0.0.1"
+	ProxyPort = 4750
 )
 
 // HydraAuthPath는 Hydra 공개 API의 인가 엔드포인트 경로다. Envoy는 이 경로(끝 슬래시 하나까지 같은 경로로 본다)의 요청을

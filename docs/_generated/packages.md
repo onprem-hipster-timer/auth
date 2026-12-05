@@ -41,6 +41,7 @@
 | --- |
 | `internal/clientid` |
 | `internal/clientid/internal/address` |
+| `internal/clientid/internal/proxy` |
 | `internal/clientid/internal/urlshape` |
 
 <!-- packages:internal/clientid:end -->
@@ -120,7 +121,7 @@
 | `internal/extproc` |  |  | ● | ● |
 | `internal/policy` | ● | ● |  | ● |
 | `internal/consent` | ● | ● | ● | ● |
-| `internal/clientid` |  |  | ● |  |
+| `internal/clientid` |  |  | ● | ● |
 
 <!-- packages:usage:end -->
 

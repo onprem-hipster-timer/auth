@@ -172,6 +172,7 @@ var Policy = []Var{
 	TurnstileSecretKey,
 	TurnstileVerifyURL,
 	AuthPublicURL,
+	ClientIDMetadataProxy,
 }
 
 // Config는 policy 이미지가 Envoy 설정과 Kratos 추가 설정을 생성할 때(cmd/policy config) 읽는 환경 변수 전부다.

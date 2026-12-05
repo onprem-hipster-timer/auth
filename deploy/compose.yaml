@@ -45,6 +45,7 @@ services:
       GUEST_ENABLED: ${GUEST_ENABLED:-false}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       TURNSTILE_VERIFY_URL: ${TURNSTILE_VERIFY_URL:-https://challenges.cloudflare.com/turnstile/v0/siteverify}
+      CLIENT_ID_METADATA_PROXY: ${CLIENT_ID_METADATA_PROXY:-127.0.0.1:4750}
       # 인가 서비스가 읽는 값. 인가 서비스의 시작과 같은 방법으로 검사한다
       CONSENT_UI_URL: ${CONSENT_UI_URL:-}
       # Kratos와 Hydra가 읽는 값. 길이와 형식이 맞지 않아 Kratos, Hydra가 실행되지 않는 값인지 검사한다
@@ -140,6 +141,7 @@ services:
       TURNSTILE_VERIFY_URL: ${TURNSTILE_VERIFY_URL:-https://challenges.cloudflare.com/turnstile/v0/siteverify}
       # 인가 응답에 더하는 iss(Hydra의 issuer)는 이 값 뒤에 /를 붙인 값이다
       AUTH_PUBLIC_URL: ${AUTH_PUBLIC_URL:-}
+      CLIENT_ID_METADATA_PROXY: ${CLIENT_ID_METADATA_PROXY:-127.0.0.1:4750}
   # docs:policy:end
 
   # docs:consent:start

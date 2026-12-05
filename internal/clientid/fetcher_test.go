@@ -71,7 +71,7 @@ func jsonHandler(body string) http.HandlerFunc {
 	}
 }
 
-// options는 s에 연결하는 테스트용 설정이다. 이름 풀이는 names(없으면 docHost → 127.0.0.1)를 쓴다.
+// options는 테스트용 프록시를 거쳐 s에 연결하는 테스트용 설정이다. 이름 풀이는 names(없으면 docHost → 127.0.0.1)를 쓴다.
 func options(t *testing.T, s *docServer, names map[string][]string) clientid.Options {
 	t.Helper()
 	if names == nil {
@@ -84,6 +84,7 @@ func options(t *testing.T, s *docServer, names map[string][]string) clientid.Opt
 		Port:          uint16(s.Listener.Addr().(*net.TCPAddr).Port),
 		RootCAs:       roots,
 		Resolver:      resolverFor(t, names),
+		Proxy:         startProxy(t, nil).Addr().String(),
 	}
 }
 
