@@ -1,6 +1,8 @@
 package routing
 
 import (
+	"github.com/onprem-hipster-timer/auth/internal/clientid"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
 	"net"
 	"strconv"
 
@@ -82,5 +84,14 @@ func Outbound() [][]string {
 			"(본문 `{}`, " + code(envvar.MailSubmitHookHeader.Name) + " 헤더 포함)",
 			"메일 발송이 필요한 POST 요청에 Kratos가 200 또는 303으로 응답했을 때(" + code(envvar.MailSubmitHookURL.Name) + " 설정 시)",
 			seconds(mailhook.Timeout), "로그를 남기고 응답은 그대로 전달"},
+		{code("GET <client_id>") + "(Client ID Metadata Document, " + code(envvar.ClientIDMetadataProxy.Name) + "의 프록시를 거침)",
+			code("client_id") + "가 " + code("https://") + " 주소인 인가 요청 중 기억한 문서가 없을 때(" +
+				code(envvar.ClientIDMetadataEnabled.Name) + " 설정 시)",
+			"연결 " + seconds(clientid.ConnectTimeout) + ", 전체 " + seconds(clientid.FetchTimeout),
+			"요청을 전달하지 않고 503 또는 400 " + code("invalid_client") + "로 응답"},
+		{code(upstreams.HydraAdmin+"/admin/clients") + "(조회, 생성, 수정)",
+			"문서를 새로 받았고 마지막으로 맞춘 Hydra 클라이언트와 다를 때(" + code(envvar.ClientIDMetadataEnabled.Name) + " 설정 시)",
+			"연결 " + seconds(oauthflow.HydraConnectTimeout) + ", 응답 " + seconds(oauthflow.HydraResponseTimeout),
+			"요청을 전달하지 않고 503 또는 400 " + code("invalid_client") + "로 응답"},
 	}
 }
