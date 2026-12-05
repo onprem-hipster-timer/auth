@@ -78,6 +78,23 @@ func TestFetchContentType(t *testing.T) {
 	}
 }
 
+func TestFetchContentTypeLines(t *testing.T) {
+	lines := map[string][]string{
+		"JSON 다음에 HTML": {"application/json", "text/html"},
+		"HTML 다음에 JSON": {"text/html", "application/json"},
+		"JSON 두 번":      {"application/json", "application/json"},
+	}
+	for name, values := range lines {
+		t.Run("Content-Type 헤더가 "+name+"으로 두 줄이면 Content-Type 오류다", func(t *testing.T) {
+			_, _, err := fetchFrom(t, func(w http.ResponseWriter, _ *http.Request) {
+				w.Header()["Content-Type"] = values
+				_, _ = io.WriteString(w, docBody)
+			})
+			requireFailure(t, err, clientid.ReasonContentType, false)
+		})
+	}
+}
+
 func contentTypeHandler(ct string) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		w.Header()["Content-Type"] = []string{ct}
