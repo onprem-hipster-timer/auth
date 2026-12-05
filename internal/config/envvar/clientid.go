@@ -17,6 +17,16 @@ var ClientIDMetadataProxy = Var{
 		"문서를 가져오지 못한다",
 }
 
+// ClientIDMetadataResolver는 policy 서비스가 Client ID Metadata Document 주소의 호스트 이름을 푸는 DNS over HTTPS 주소다.
+var ClientIDMetadataResolver = Var{
+	Name: "CLIENT_ID_METADATA_RESOLVER",
+	Effect: "Client ID Metadata Document 주소의 호스트 이름을 푸는 DNS over HTTPS(RFC 8484) 주소(예: " +
+		"`https://dns.example.net/dns-query`). 설정하면 문서 주소의 호스트 이름을 이 주소에만 A, AAAA로 묻고, 사용할 수 있는 " +
+		"주소로 답하지 않은 이름의 문서는 가져오지 않는다. 이 주소의 호스트 이름은 시스템의 이름 풀이로 풀고, 요청은 " +
+		"Smokescreen을 거치지 않는다. 설정하지 않으면 시스템의 이름 풀이를 쓴다. 사용자 정보, 프래그먼트가 없는 https 주소가 " +
+		"아니면 실행되지 않는다",
+}
+
 // ClientIDMetadataEnabled는 client_id가 https 주소인 클라이언트를 그 주소의 Client ID Metadata Document로 받는지다. policy 서비스와
 // Envoy 설정 생성이 함께 읽는다.
 var ClientIDMetadataEnabled = Var{

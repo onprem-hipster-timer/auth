@@ -18,6 +18,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/adapter/outbound"
 	"github.com/onprem-hipster-timer/auth/internal/clientid"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/cache"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/doh"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/hydraclient"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
@@ -85,6 +86,15 @@ func New(opts clientid.Options, hydraAdminURL string) *Service {
 // (layout.HydraAdminHost:layout.HydraAdminPort)로 클라이언트를 맞추는 Service다.
 func NewLocal() *Service {
 	return New(clientid.Options{}, "http://"+net.JoinHostPort(layout.HydraAdminHost, strconv.Itoa(layout.HydraAdminPort)))
+}
+
+// CheckResolverURL은 raw를 clientid.Options.ResolverURL(CLIENT_ID_METADATA_RESOLVER)로 쓸 수 있으면 nil이다. 빈 값이거나,
+// 사용자 정보와 프래그먼트가 없는 https 주소여야 한다.
+func CheckResolverURL(raw string) error {
+	if raw == "" {
+		return nil
+	}
+	return doh.CheckURL(raw)
 }
 
 // Status는 Authorize, AuthorizeForm이 돌려준 err에 답할 HTTP 상태다. 다시 시도하면 넘길 수도 있는 실패는 503, 그 밖에는 400이다.

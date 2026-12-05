@@ -14,27 +14,45 @@ import (
 	"time"
 
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/address"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/doh"
 )
 
 // MaxAddresses는 한 이름에서 터널을 시도하는 주소 수의 상한이다.
 const MaxAddresses = 4
 
-// Dialer는 문서 주소에 프록시를 거쳐 TLS로 연결한다. 호스트 이름을 Resolver로 풀고, 풀이 결과의 주소를 하나씩 address.Check로
-// 확인해 받는 주소에만 Proxy에 CONNECT 터널(<IP>:<Port>)을 연 뒤 그 위에서 호스트 이름으로 TLS 연결을 맺는다. 프록시는 같은
-// IP 주소를 다시 확인한다.
+// Dialer는 문서 주소에 프록시를 거쳐 TLS로 연결한다. 호스트 이름을 ResolverURL이 있으면 그 DNS over HTTPS 주소로만, 없으면
+// Resolver로 풀고, 풀이 결과의 주소를 하나씩 address.Check로 확인해 받는 주소에만 Proxy에 CONNECT 터널(<IP>:<Port>)을 연 뒤
+// 그 위에서 호스트 이름으로 TLS 연결을 맺는다. 프록시는 같은 IP 주소를 다시 확인한다.
 type Dialer struct {
 	Options
 	// Net은 프록시에 연결하는 Dialer다. Timeout까지 프록시의 CONNECT 응답을 기다린다.
 	Net *net.Dialer
 	// HandshakeTimeout은 TLS 연결을 맺는 시간의 상한이다.
 	HandshakeTimeout time.Duration
+	// doh는 ResolverURL에 묻는 Client다. ResolverURL이 비어 있으면 nil이다.
+	doh *doh.Client
 }
 
 // New는 opts로 연결하는 Dialer다. 프록시 연결과 CONNECT 응답은 connectTimeout, TLS 연결은 handshakeTimeout까지 기다린다.
 func New(opts Options, connectTimeout, handshakeTimeout time.Duration) *Dialer {
 	d := &Dialer{Options: opts.withDefaults(), Net: &net.Dialer{Timeout: connectTimeout}}
 	d.HandshakeTimeout = handshakeTimeout
+	if d.ResolverURL != "" {
+		d.doh = doh.New(d.ResolverURL, d.RootCAs, d.Resolver, connectTimeout)
+	}
 	return d
+}
+
+// lookup은 host를 끝에 점을 붙인 이름 그대로 푼다. 검색 도메인을 붙이지 않는다.
+func (d *Dialer) lookup(ctx context.Context, host string) ([]netip.Addr, error) {
+	if d.doh != nil {
+		return d.doh.LookupNetIP(ctx, host)
+	}
+	resolver := d.Resolver
+	if resolver == nil {
+		resolver = net.DefaultResolver
+	}
+	return resolver.LookupNetIP(ctx, "ip", host+".")
 }
 
 // TLSConfig는 host에 연결하는 TLS 설정이다. TLS 1.2 이상으로 서버 인증서를 host 이름으로 확인한다.
@@ -50,12 +68,7 @@ func (d *Dialer) DialTLSContext(ctx context.Context, _, addr string) (net.Conn, 
 	if err != nil {
 		return nil, err
 	}
-	resolver := d.Resolver
-	if resolver == nil {
-		resolver = net.DefaultResolver
-	}
-	// 끝에 점을 붙인 이름으로 풀어 resolver의 검색 도메인을 붙이지 않는다.
-	ips, err := resolver.LookupNetIP(ctx, "ip", host+".")
+	ips, err := d.lookup(ctx, host)
 	if err != nil {
 		return nil, err
 	}

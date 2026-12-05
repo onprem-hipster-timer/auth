@@ -35,6 +35,7 @@
 | `RATE_LIMIT_WINDOW_SECONDS` | 아니요 | `60` | 요청 제한의 집계 기간(초). 두 요청 제한에 함께 적용한다 |
 | `CLIENT_ID_METADATA_ENABLED` | 아니요 | `false` | client_id가 https 주소인 클라이언트를 그 주소의 Client ID Metadata Document로 받을지 여부 |
 | `CLIENT_ID_METADATA_PROXY` | 아니요 | `127.0.0.1:4750` | Client ID Metadata Document를 가져올 때 거치는 HTTP CONNECT 프록시의 호스트:포트. 기본값은 smokescreen 서비스가 받는 주소다 |
+| `CLIENT_ID_METADATA_RESOLVER` | 아니요 | 없음 | Client ID Metadata Document 주소의 호스트 이름을 푸는 DNS over HTTPS 주소(https). 비워 두면 시스템의 이름 풀이를 사용한다 |
 | `MAIL_SUBMIT_HOOK_URL` | 아니요 | 없음 | 메일 발송이 필요한 요청이 성공했을 때 호출할 URL |
 | `MAIL_SUBMIT_HOOK_HEADER` | 아니요 | 없음 | 메일 제출 훅 요청에 추가할 헤더("이름: 값" 형식) |
 | `GUEST_ENABLED` | 아니요 | `false` | 게스트 기능 사용 여부. true로 설정하면 TURNSTILE_SECRET_KEY가 필요하다 |
