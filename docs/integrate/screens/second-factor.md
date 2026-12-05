@@ -70,7 +70,7 @@
 
 [URL client_id](../../features/client-id-metadata.md) 클라이언트의 인가는 10분 안에 마친 2단계 인증이 있어야 수락됩니다. 로그인 플로우의 `oauth2_login_request.client.owner`가 `client-id-metadata-document`이면 이 클라이언트입니다.
 
-로그인 화면은 이 클라이언트의 로그인을 다음 순서로 받습니다.
+Hydra는 이 클라이언트의 로그인 요청을 언제나 `skip`이 `false`로 보냅니다. 로그인 화면은 이 클라이언트의 로그인을 다음 순서로 받습니다.
 
 1. `login_challenge`로 로그인 플로우를 만들어 `oauth2_login_request.client.owner`를 봅니다.
 2. 세션이 있으면(`/identity/sessions/whoami`가 200이나 403 `session_aal2_required`) `login/browser?refresh=true&aal=aal2&login_challenge=<값>`으로 플로우를 다시 만들고 2단계 인증만 받습니다.

@@ -77,6 +77,10 @@ resolver 주소의 호스트 이름은 시스템의 이름 풀이로 풉니다. 
 
 `request`나 `request_uri` 매개변수가 있는 인가 요청은 받지 않습니다. 매개변수는 모두 쿼리 문자열에 직접 담습니다.
 
+auth는 Hydra로 넘기는 인가 요청의 `prompt`에 `login`을 더합니다([OpenID Connect Core 1.0 3.1.2.1](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)). 브라우저에 이전 로그인이 남아 있어도 Hydra는 로그인을 건너뛰지 않고 로그인 화면으로 보냅니다.
+
+`prompt`에 `none`을 담은 인가 요청은 로그인 화면 없이 `redirect_uri`로 `error=login_required`를 받습니다.
+
 요청 제한을 켜 두었으면(`RATE_LIMIT_ENABLED`) Envoy가 인가 엔드포인트(`/oauth2/auth`)의 요청을 클라이언트 주소마다 셉니다. 허용 횟수는 [요청 제한](rate-limits.md)의 클라이언트 IP 제한과 같고, Kratos로 가는 요청과 함께 셉니다.
 
 로그인 한 번에 인가 엔드포인트 요청은 세 번입니다. 처음 요청, 로그인 뒤 요청, 인가 화면 뒤 요청을 모두 셉니다.
