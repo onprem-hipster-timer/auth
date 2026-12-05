@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/onprem-hipster-timer/auth/internal/adapter/outbound"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 	"github.com/onprem-hipster-timer/auth/internal/consent/internal/hydra"
@@ -47,7 +48,7 @@ func LocalUpstreams() Upstreams {
 	}
 }
 
-// New는 uiURL(CONSENT_UI_URL)과 upstreams의 Hydra 관리 API(internal/consent/internal/hydra),
+// New는 uiURL(CONSENT_UI_URL)과 기본 설정(clientconfig.Default)과 upstreams의 Hydra 관리 API(internal/consent/internal/hydra),
 // Kratos 관리 API(internal/consent/internal/kratosadmin), Kratos 공개 API(internal/ory/whoami)로 처리하는 Service다.
 func New(uiURL string, upstreams Upstreams) *Service {
 	client := outbound.NewClient(ConnectTimeout, RequestTimeout)
@@ -58,5 +59,6 @@ func New(uiURL string, upstreams Upstreams) *Service {
 		Logouts:    requests,
 		Identities: kratosadmin.New(upstreams.KratosAdmin, client),
 		Sessions:   whoami.New(upstreams.KratosPublic),
+		ClientIDs:  clientconfig.Default(),
 	}
 }

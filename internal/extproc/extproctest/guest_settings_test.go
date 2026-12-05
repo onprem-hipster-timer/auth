@@ -54,28 +54,28 @@ func TestProcessGuestSettingsTurnstile(t *testing.T) {
 		require.Len(t, kratos.calls(), 1, "whoami 요청")
 		require.Len(t, sv.calls(), 1, "siteverify 요청")
 	})
-	t.Run("Cookie의 게스트 세션도 profile 제출을 토큰 없이 보내면 403 guest_verification_failed로 답하고, 토큰이 통과하면 넘긴다", func(t *testing.T) {
+	t.Run("Cookie의 게스트 세션도 profile 제출을 토큰 없이 보내면 403 verification_failed로 답하고, 토큰이 통과하면 넘긴다", func(t *testing.T) {
 		kratos, sv := &fakeWhoami{sessions: map[string]string{"ory_kratos_session=g": guestSession}}, &siteverify{}
 		stream := newGuestSettingsStreams(t, kratos, sv, "guest")
-		assertGuestVerificationFailed(t, submitWith(t, stream(), "POST", settingsPath, jsonType, guestRename, "cookie", "ory_kratos_session=g"))
+		assertVerificationFailed(t, submitWith(t, stream(), "POST", settingsPath, jsonType, guestRename, "cookie", "ory_kratos_session=g"))
 		assertForwarded(t, submitWith(t, stream(), "POST", settingsPath, jsonType, guestRename, "cookie", "ory_kratos_session=g", "x-turnstile-token", "t"))
 		require.Len(t, kratos.calls(), 2, "whoami 요청")
 		require.Len(t, sv.calls(), 1, "siteverify 요청")
 	})
-	t.Run("게스트 세션의 폼 profile 제출도 토큰 없이 보내면 403 guest_verification_failed로 답한다", func(t *testing.T) {
+	t.Run("게스트 세션의 폼 profile 제출도 토큰 없이 보내면 403 verification_failed로 답한다", func(t *testing.T) {
 		kratos := &fakeWhoami{sessions: map[string]string{"st": guestSession}}
-		assertGuestVerificationFailed(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, &siteverify{}, "guest"), formType, "method=profile&traits.handle=h&traits.name=%EC%B2%A0%EC%88%98"))
+		assertVerificationFailed(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, &siteverify{}, "guest"), formType, "method=profile&traits.handle=h&traits.name=%EC%B2%A0%EC%88%98"))
 	})
-	t.Run("게스트 세션의 profile 제출을 토큰 없이 보내면 403 guest_verification_failed로 답한다", func(t *testing.T) {
+	t.Run("게스트 세션의 profile 제출을 토큰 없이 보내면 403 verification_failed로 답한다", func(t *testing.T) {
 		kratos, sv := &fakeWhoami{sessions: map[string]string{"st": guestSession}}, &siteverify{}
-		assertGuestVerificationFailed(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, sv, "guest"), jsonType, guestRename))
+		assertVerificationFailed(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, sv, "guest"), jsonType, guestRename))
 		require.Empty(t, sv.calls(), "siteverify 요청")
 	})
 	t.Run("siteverify가 답하지 못하면 게스트 세션의 profile 제출은 503으로 답한다", func(t *testing.T) {
 		kratos := &fakeWhoami{sessions: map[string]string{"st": guestSession}}
 		resp := sessionSubmit(t, newGuestSettingsStreams(t, kratos, &siteverify{status: 500}, "guest"), jsonType, guestRename, "x-turnstile-token", "t")
 		require.Equal(t, 503, int(resp.GetImmediateResponse().GetStatus().GetCode()), "응답 %v", resp)
-		require.Equal(t, `{"error":{"id":"guest_verification_unavailable","code":503,`+
+		require.Equal(t, `{"error":{"id":"verification_unavailable","code":503,`+
 			`"status":"Service Unavailable","reason":"확인 서비스에 연결할 수 없습니다."}}`, string(resp.GetImmediateResponse().GetBody()))
 	})
 }
@@ -141,10 +141,10 @@ func TestProcessGuestSettingsMethod(t *testing.T) {
 			assertForbidden(t, sessionSubmit(t, newGuestSettingsStreams(t, kratos, &siteverify{}, "guest"), jsonType, body, "x-turnstile-token", "t"))
 		})
 	}
-	t.Run("메일 복구한 게스트 세션의 비밀번호 변경도 토큰 없이 보내면 403 guest_verification_failed로 답하고, 통과한 토큰이면 넘긴다", func(t *testing.T) {
+	t.Run("메일 복구한 게스트 세션의 비밀번호 변경도 토큰 없이 보내면 403 verification_failed로 답하고, 통과한 토큰이면 넘긴다", func(t *testing.T) {
 		kratos := &fakeWhoami{sessions: map[string]string{"st": guestRecoverySession}}
 		stream := newGuestSettingsStreams(t, kratos, &siteverify{}, "guest")
-		assertGuestVerificationFailed(t, sessionSubmit(t, stream, jsonType, passwordChange))
+		assertVerificationFailed(t, sessionSubmit(t, stream, jsonType, passwordChange))
 		assertForwarded(t, sessionSubmit(t, stream, jsonType, passwordChange, "x-turnstile-token", "t"))
 	})
 	t.Run("게스트 규칙을 켜도 메일 복구한 회원 세션의 비밀번호 변경은 siteverify를 부르지 않고 넘긴다", func(t *testing.T) {

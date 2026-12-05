@@ -36,6 +36,11 @@
 | `CLIENT_ID_METADATA_ENABLED` | 아니요 | `false` | client_id가 https 주소인 클라이언트를 그 주소의 Client ID Metadata Document로 받을지 여부 |
 | `CLIENT_ID_METADATA_PROXY` | 아니요 | `127.0.0.1:4750` | Client ID Metadata Document를 가져올 때 거치는 HTTP CONNECT 프록시의 호스트:포트. 기본값은 smokescreen 서비스가 받는 주소다 |
 | `CLIENT_ID_METADATA_RESOLVER` | 아니요 | 없음 | Client ID Metadata Document 주소의 호스트 이름을 푸는 DNS over HTTPS 주소(https). 비워 두면 시스템의 이름 풀이를 사용한다 |
+| `CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER` | 아니요 | 없음 | 최근 등록한 도메인에는 주소로 답하지 않는 DNS over HTTPS resolver의 주소(https). 설정하면 인가 화면에 client_id의 도메인이 최근 등록한 도메인인지 알린다. 비워 두면 묻지 않는다 |
+| `CLIENT_ID_METADATA_TRUSTED_CLIENTS` | 아니요 | 없음 | 인가 화면이 클라이언트 이름을 보여 주는 client_id 주소(쉼표로 구분). 비워 두면 모든 클라이언트를 확인되지 않은 앱으로 보여 준다 |
+| `CLIENT_ID_METADATA_READ_SCOPE` | 아니요 | `mcp:read` | client_id가 https 주소인 클라이언트가 요청할 수 있는 읽기 scope |
+| `CLIENT_ID_METADATA_WRITE_SCOPE` | 아니요 | `mcp:write` | client_id가 https 주소인 클라이언트가 요청할 수 있는 쓰기 scope. 사용자가 인가 화면에서 켰을 때만 준다 |
+| `CLIENT_ID_METADATA_RESOURCES` | 아니요 | 없음 | client_id가 https 주소인 클라이언트가 인가 요청의 resource로 지정할 수 있는 값(쉼표로 구분). 리소스 서버가 공개하는 resource 값과 글자 그대로 같아야 한다. 비워 두면 이 클라이언트의 인가 요청은 모두 거부된다 |
 | `MAIL_SUBMIT_HOOK_URL` | 아니요 | 없음 | 메일 발송이 필요한 요청이 성공했을 때 호출할 URL |
 | `MAIL_SUBMIT_HOOK_HEADER` | 아니요 | 없음 | 메일 제출 훅 요청에 추가할 헤더("이름: 값" 형식) |
 | `GUEST_ENABLED` | 아니요 | `false` | 게스트 기능 사용 여부. true로 설정하면 TURNSTILE_SECRET_KEY가 필요하다 |

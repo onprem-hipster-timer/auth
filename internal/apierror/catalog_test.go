@@ -45,11 +45,11 @@ func TestCatalog(t *testing.T) {
 		{"GuestHandleImmutable", apierror.GuestHandleImmutable.Response(), apierror.Response{http.StatusForbidden,
 			`{"error":{"id":"guest_handle_immutable","code":403,"status":"Forbidden",` +
 				`"reason":"게스트 계정의 handle은 변경할 수 없습니다."}}`}},
-		{"GuestVerificationFailed", apierror.GuestVerificationFailed.Response(), apierror.Response{http.StatusForbidden,
-			`{"error":{"id":"guest_verification_failed","code":403,"status":"Forbidden",` +
+		{"VerificationFailed", apierror.VerificationFailed.Response(), apierror.Response{http.StatusForbidden,
+			`{"error":{"id":"verification_failed","code":403,"status":"Forbidden",` +
 				`"reason":"확인을 통과하지 못했습니다. 다시 시도하세요."}}`}},
-		{"GuestVerificationUnavailable", apierror.GuestVerificationUnavailable.Response(), apierror.Response{
-			http.StatusServiceUnavailable, `{"error":{"id":"guest_verification_unavailable","code":503,` +
+		{"VerificationUnavailable", apierror.VerificationUnavailable.Response(), apierror.Response{
+			http.StatusServiceUnavailable, `{"error":{"id":"verification_unavailable","code":503,` +
 				`"status":"Service Unavailable","reason":"확인 서비스에 연결할 수 없습니다."}}`}},
 		{"ConsentForbidden", apierror.ConsentForbidden.Response(), apierror.Response{http.StatusForbidden,
 			`{"error":{"id":"consent_forbidden","code":403,"status":"Forbidden",` +

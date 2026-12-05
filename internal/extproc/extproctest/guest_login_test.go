@@ -43,9 +43,9 @@ func TestProcessGuestLoginToken(t *testing.T) {
 		"X-Turnstile-Token이 빈":  {"x-turnstile-token", ""},
 		"2049바이트 토큰을 보낸":        {"x-turnstile-token", strings.Repeat("a", 2049)},
 	} {
-		t.Run(name+" 게스트 handle 로그인은 siteverify를 부르지 않고 403 guest_verification_failed로 답한다", func(t *testing.T) {
+		t.Run(name+" 게스트 handle 로그인은 siteverify를 부르지 않고 403 verification_failed로 답한다", func(t *testing.T) {
 			sv := &siteverify{}
-			assertGuestVerificationFailed(t, submitWith(t, newGuestStreams(t, sv)(), "POST", loginPath, jsonType, guestPassword(guestHandle), extra...))
+			assertVerificationFailed(t, submitWith(t, newGuestStreams(t, sv)(), "POST", loginPath, jsonType, guestPassword(guestHandle), extra...))
 			require.Empty(t, sv.calls(), "siteverify 요청")
 		})
 	}
@@ -65,9 +65,9 @@ func TestProcessGuestLoginToken(t *testing.T) {
 }
 
 func TestProcessGuestLoginSiteverify(t *testing.T) {
-	t.Run("siteverify가 success=false로 답하면 403 guest_verification_failed로 답한다", func(t *testing.T) {
+	t.Run("siteverify가 success=false로 답하면 403 verification_failed로 답한다", func(t *testing.T) {
 		sv := &siteverify{body: `{"success":false}`}
-		assertGuestVerificationFailed(t, submitWith(t, newGuestStreams(t, sv)(), "POST", loginPath, jsonType, guestPassword(guestHandle), "x-turnstile-token", "t"))
+		assertVerificationFailed(t, submitWith(t, newGuestStreams(t, sv)(), "POST", loginPath, jsonType, guestPassword(guestHandle), "x-turnstile-token", "t"))
 	})
 	for name, sv := range map[string]*siteverify{
 		"500으로":              {status: 500},
@@ -75,11 +75,11 @@ func TestProcessGuestLoginSiteverify(t *testing.T) {
 		"success 없는 JSON으로":  {body: `{"error-codes":[]}`},
 		"문자열 success JSON으로": {body: `{"success":"true"}`},
 	} {
-		t.Run("siteverify가 "+name+" 답하면 503 guest_verification_unavailable로 답한다", func(t *testing.T) {
+		t.Run("siteverify가 "+name+" 답하면 503 verification_unavailable로 답한다", func(t *testing.T) {
 			resp := submitWith(t, newGuestStreams(t, sv)(), "POST", loginPath, jsonType, guestPassword(guestHandle), "x-turnstile-token", "t")
 			immediate := resp.GetImmediateResponse()
 			require.Equal(t, 503, int(immediate.GetStatus().GetCode()), "응답 %v", resp)
-			require.Equal(t, `{"error":{"id":"guest_verification_unavailable","code":503,`+
+			require.Equal(t, `{"error":{"id":"verification_unavailable","code":503,`+
 				`"status":"Service Unavailable","reason":"확인 서비스에 연결할 수 없습니다."}}`, string(immediate.GetBody()))
 		})
 	}
@@ -94,7 +94,7 @@ func TestProcessGuestLoginSiteverify(t *testing.T) {
 		sv := &siteverify{}
 		stream := newGuestStreams(t, sv)
 		assertForwarded(t, submitWith(t, stream(), "POST", loginPath, jsonType, guestPassword(guestHandle), "x-turnstile-token", "once"))
-		assertGuestVerificationFailed(t, submitWith(t, stream(), "POST", loginPath, jsonType, guestPassword(guestHandle), "x-turnstile-token", "once"))
+		assertVerificationFailed(t, submitWith(t, stream(), "POST", loginPath, jsonType, guestPassword(guestHandle), "x-turnstile-token", "once"))
 		require.Len(t, sv.calls(), 1, "siteverify 요청")
 	})
 }
@@ -109,7 +109,7 @@ func TestProcessGuestLoginHandle(t *testing.T) {
 	}
 	for _, h := range handleSpellings {
 		t.Run("표기가 다른 게스트 handle "+jsonString(h)+"도 토큰 없이 보내면 403으로 답한다", func(t *testing.T) {
-			assertGuestVerificationFailed(t, submitWith(t, newGuestStreams(t, &siteverify{})(), "POST", loginPath, jsonType, guestPassword(h)))
+			assertVerificationFailed(t, submitWith(t, newGuestStreams(t, &siteverify{})(), "POST", loginPath, jsonType, guestPassword(h)))
 		})
 	}
 	for _, h := range []string{
@@ -126,13 +126,13 @@ func TestProcessGuestLoginHandle(t *testing.T) {
 	}
 	for _, key := range []string{"Identifier", "password_identifier", "PASSWORD_IDENTIFIER", "paſſword_identifier"} {
 		t.Run("JSON 키 "+key+"에 둔 게스트 handle도 토큰 없이 보내면 403으로 답한다", func(t *testing.T) {
-			assertGuestVerificationFailed(t, submitWith(t, newGuestStreams(t, &siteverify{})(), "POST", loginPath, jsonType,
+			assertVerificationFailed(t, submitWith(t, newGuestStreams(t, &siteverify{})(), "POST", loginPath, jsonType,
 				`{"method":"password","`+key+`":"`+guestHandle+`","password":"1234"}`))
 		})
 	}
 	for _, key := range []string{"identifier", "Password_Identifier"} {
 		t.Run("폼 필드 "+key+"에 둔 게스트 handle도 토큰 없이 보내면 403으로 답한다", func(t *testing.T) {
-			assertGuestVerificationFailed(t, submitWith(t, newGuestStreams(t, &siteverify{})(), "POST", loginPath, formType,
+			assertVerificationFailed(t, submitWith(t, newGuestStreams(t, &siteverify{})(), "POST", loginPath, formType,
 				"method=password&"+key+"="+url.QueryEscape(guestHandle)+"&password=1234"))
 		})
 	}
@@ -142,17 +142,17 @@ func TestProcessGuestLoginHandle(t *testing.T) {
 		`{"method":"webauthn","identifier":"` + guestHandle + `"}`,
 	} {
 		t.Run("method가 비밀번호가 아니어도 게스트 handle 로그인 "+body+"은 토큰 없이 보내면 403으로 답한다", func(t *testing.T) {
-			assertGuestVerificationFailed(t, submitWith(t, newGuestStreams(t, &siteverify{})(), "POST", loginPath, jsonType, body))
+			assertVerificationFailed(t, submitWith(t, newGuestStreams(t, &siteverify{})(), "POST", loginPath, jsonType, body))
 		})
 	}
 	for _, path := range []string{"/identity/self-service/login/?flow=a", "/identity/Self-Service/Login", "/identity/self-service/LOGIN"} {
 		t.Run("표기가 다른 로그인 경로 "+path+"의 게스트 handle 로그인도 토큰 없이 보내면 403으로 답한다", func(t *testing.T) {
-			assertGuestVerificationFailed(t, submitWith(t, newGuestStreams(t, &siteverify{})(), "POST", path, jsonType, guestPassword(guestHandle)))
+			assertVerificationFailed(t, submitWith(t, newGuestStreams(t, &siteverify{})(), "POST", path, jsonType, guestPassword(guestHandle)))
 		})
 	}
 	for _, method := range []string{"PUT", "PATCH", "DELETE"} {
 		t.Run(method+" 게스트 handle 로그인도 토큰 없이 보내면 403으로 답한다", func(t *testing.T) {
-			assertGuestVerificationFailed(t, submitWith(t, newGuestStreams(t, &siteverify{})(), method, loginPath, jsonType, guestPassword(guestHandle)))
+			assertVerificationFailed(t, submitWith(t, newGuestStreams(t, &siteverify{})(), method, loginPath, jsonType, guestPassword(guestHandle)))
 		})
 	}
 }

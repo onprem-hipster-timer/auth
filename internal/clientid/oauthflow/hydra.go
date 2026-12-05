@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/onprem-hipster-timer/auth/internal/clientid"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/hydraclient"
 	"github.com/onprem-hipster-timer/auth/internal/ory/hydraapi"
 )
@@ -16,8 +18,10 @@ import (
 // 루프백 redirect URI만 포트를 가리지 않고 받는다.
 const hydraLoopback = "127.0.0.1"
 
-// hydraClient는 c와 같은 Hydra 공개 클라이언트다. 루프백 redirect URI는 포트 없이 127.0.0.1 표기로 한 번씩 등록한다.
-func hydraClient(c clientid.Client) hydraapi.OAuth2Client {
+// hydraClient는 c와 같은 Hydra 공개 클라이언트다. 루프백 redirect URI는 포트 없이 127.0.0.1 표기로 한 번씩 등록한다. scope는
+// settings.Scope다. Hydra는 클라이언트의 scope에 없는 scope를 요청한 인가 요청을 받지 않는다. audience는 settings.Resources다.
+// metadata의 MetadataNewDomain은 newDomain이다.
+func hydraClient(c clientid.Client, settings clientconfig.Settings, newDomain string) hydraapi.OAuth2Client {
 	var uris []string
 	for _, r := range c.RedirectURIs {
 		uri := r.URI
@@ -36,24 +40,48 @@ func hydraClient(c clientid.Client) hydraapi.OAuth2Client {
 		GrantTypes:              ptr(slices.Clone(c.GrantTypes)),
 		ResponseTypes:           &[]string{"code"},
 		TokenEndpointAuthMethod: ptr("none"),
+		Scope:                   ptr(strings.Join(settings.Scope(), " ")),
+		Audience:                ptr(append([]string{}, settings.Resources...)),
+		Metadata:                ptr[any](map[string]any{MetadataNewDomain: newDomain}),
 	}
 }
 
+// NewDomainOf는 Hydra 클라이언트의 metadata에 적은 MetadataNewDomain 값이다. 없으면 NewDomainUnknown이다.
+func NewDomainOf(metadata any) string {
+	m, _ := metadata.(map[string]any)
+	switch v, _ := m[MetadataNewDomain].(string); v {
+	case NewDomainYes, NewDomainNo:
+		return v
+	}
+	return NewDomainUnknown
+}
+
 func ptr[T any](v T) *T { return &v }
+
+// value는 p가 가리키는 값이다. p가 nil이면 빈 값이다.
+func value[T any](p *T) T {
+	var zero T
+	if p == nil {
+		return zero
+	}
+	return *p
+}
 
 // fingerprint는 Hydra 클라이언트 h 중 hydraClient가 정하는 필드의 값이다.
 func fingerprint(h hydraapi.OAuth2Client) string {
 	out, _ := json.Marshal(hydraapi.OAuth2Client{ //nolint:errchkjson // 문자열과 문자열 목록만 담아 실패하지 않는다
 		ClientId: h.ClientId, ClientName: h.ClientName, Owner: h.Owner, RedirectUris: h.RedirectUris,
 		GrantTypes: h.GrantTypes, ResponseTypes: h.ResponseTypes, TokenEndpointAuthMethod: h.TokenEndpointAuthMethod,
+		Scope: h.Scope, Audience: ptr(append([]string{}, value(h.Audience)...)),
+		Metadata: ptr[any](map[string]any{MetadataNewDomain: NewDomainOf(value(h.Metadata))}),
 	})
 	return string(out)
 }
 
-// sync는 Hydra에 c와 같은 클라이언트가 있게 한다. 마지막으로 맞춘 값과 같으면 부르지 않는다. 없으면 만들고, 다르면 바꾼다.
+// sync는 Hydra에 c와 같고 metadata에 newDomain을 적은 클라이언트가 있게 한다. 마지막으로 맞춘 값과 같으면 부르지 않는다. 없으면 만들고, 다르면 바꾼다.
 // 같은 id의 클라이언트의 owner가 Owner가 아니면 바꾸지 않고 오류다.
-func (s *Service) sync(ctx context.Context, c clientid.Client) error {
-	want := hydraClient(c)
+func (s *Service) sync(ctx context.Context, c clientid.Client, newDomain string) error {
+	want := hydraClient(c, s.settings, newDomain)
 	key := fingerprint(want)
 	if last, ok := s.synced.Get(c.ID); ok && last == key {
 		return nil

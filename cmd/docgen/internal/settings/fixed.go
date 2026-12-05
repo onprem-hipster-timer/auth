@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/onprem-hipster-timer/auth/cmd/docgen/internal/docformat"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/config/hydraconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/kratosconfig"
@@ -21,7 +22,7 @@ func FixedSettings() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	hydra, err := hydraconfig.Render(consent.ClaimNames)
+	hydra, err := hydraconfig.Render(consent.ClaimNames, clientconfig.Default().ResourceScopes())
 	if err != nil {
 		return "", err
 	}

@@ -37,15 +37,11 @@ func ServerFromEnv() (*Server, error) {
 			Turnstile: turnstile.New(envvar.TurnstileVerifyURL.Value(), envvar.TurnstileSecretKey.Value()),
 		}
 	}
-	clientIDs, err := envFlag(envvar.ClientIDMetadataEnabled)
+	clientIDs, err := oauthflow.FromEnv()
 	if err != nil {
 		return nil, err
-	}
-	if err := oauthflow.CheckResolverURL(envvar.ClientIDMetadataResolver.Value()); err != nil {
-		return nil, fmt.Errorf("%s를 읽을 수 없음: %w", envvar.ClientIDMetadataResolver.Name, err)
-	}
-	if clientIDs {
-		s.ClientIDs = oauthflow.NewLocal()
+	} else if clientIDs != nil {
+		s.ClientIDs = clientIDs
 	}
 	hook, err := mailhook.New(envvar.MailSubmitHookURL.Value(), envvar.MailSubmitHookHeader.Value())
 	if err != nil {

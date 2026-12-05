@@ -97,7 +97,7 @@ func (h *handler) decide(w http.ResponseWriter, r *http.Request) {
 		writeRefusal(w, apierror.InvalidRequestBody.Response())
 		return
 	}
-	redirect, err := h.service.Decide(ctx, session(r), body.Challenge, *body.Accept)
+	redirect, err := h.service.Decide(ctx, session(r), body.Challenge, *body.Accept, body.Write)
 	if err != nil {
 		writeError(w, err)
 		return
