@@ -34,3 +34,10 @@ func (b *Budget) Take() bool {
 	b.tokens--
 	return true
 }
+
+// Last는 마지막으로 Take를 부른 시각이다. 부른 적이 없으면 만든 시각이다.
+func (b *Budget) Last() time.Time {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.last
+}

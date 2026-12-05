@@ -1,4 +1,5 @@
-// Package cache는 값마다 정한 시간 동안만 두고 개수에 상한이 있는 메모리 캐시(Cache)와, 1분마다 고르게 채워지는 토큰 버킷(Budget)이다.
+// Package cache는 값마다 정한 시간 동안만 두고 개수에 상한이 있는 메모리 캐시(Cache)와, 1분마다 고르게 채워지는 토큰 버킷(Budget),
+// 문서를 새로 가져오는 수를 등록 가능 도메인마다, 그리고 모두 합쳐 세는 Limit이다.
 package cache
 
 import (

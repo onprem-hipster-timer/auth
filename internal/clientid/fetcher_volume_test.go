@@ -3,7 +3,6 @@ package clientid_test
 import (
 	"context"
 	"net/http"
-	"strconv"
 	"testing"
 	"time"
 
@@ -88,11 +87,15 @@ func TestFetchSharesSameURL(t *testing.T) {
 func TestFetchConcurrencyLimit(t *testing.T) {
 	t.Run("16개를 가져오는 중이면 17번째는 요청하지 못하고 연결 오류이며, 자리가 나면 다시 가져온다", func(t *testing.T) {
 		arrived, release := make(chan string, 32), make(chan struct{})
-		s := serve(t, blockingHandler(arrived, release))
-		f := clientid.New(options(t, s, nil))
+		var hosts []string
+		for i := range clientid.MaxConcurrentFetches + 2 {
+			hosts = append(hosts, limitHost(i))
+		}
+		s, opts := serveDomains(t, blockingHandler(arrived, release), limitDomains, hosts)
+		f := clientid.New(opts)
 		var ids []string
-		for i := range clientid.MaxConcurrentFetches {
-			ids = append(ids, docURL+strconv.Itoa(i))
+		for _, host := range hosts[:clientid.MaxConcurrentFetches] {
+			ids = append(ids, "https://"+host+"/c")
 		}
 		running := fetchAll(t.Context(), f, ids...)
 		for range clientid.MaxConcurrentFetches {
@@ -100,7 +103,7 @@ func TestFetchConcurrencyLimit(t *testing.T) {
 		}
 		ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
 		defer cancel()
-		_, err := f.Fetch(ctx, docURL+"-extra")
+		_, err := f.Fetch(ctx, "https://"+hosts[clientid.MaxConcurrentFetches]+"/c")
 		requireFailure(t, err, clientid.ReasonUnreachable, true)
 		requests, _ := s.seen()
 		assert.Len(t, requests, clientid.MaxConcurrentFetches)
@@ -109,7 +112,7 @@ func TestFetchConcurrencyLimit(t *testing.T) {
 		for range clientid.MaxConcurrentFetches {
 			require.NoError(t, <-running)
 		}
-		_, err = f.Fetch(t.Context(), docURL+"-next")
+		_, err = f.Fetch(t.Context(), "https://"+hosts[clientid.MaxConcurrentFetches+1]+"/c")
 		assert.NoError(t, err)
 	})
 }

@@ -2,6 +2,7 @@ package clientid_test
 
 import (
 	"context"
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/binary"
 	"io"
@@ -42,6 +43,12 @@ func (s *docServer) seen() (requests []*http.Request, conns int) {
 // serve는 handler로 답하는 TLS 서버다. handler가 nil이면 docBody를 application/json으로 답한다.
 func serve(t *testing.T, handler http.HandlerFunc) *docServer {
 	t.Helper()
+	return serveWith(t, handler, nil)
+}
+
+// serveWith는 serve와 같고, config가 있으면 그 TLS 설정을 쓴다.
+func serveWith(t *testing.T, handler http.HandlerFunc, config *tls.Config) *docServer {
+	t.Helper()
 	if handler == nil {
 		handler = jsonHandler(docBody)
 	}
@@ -59,6 +66,7 @@ func serve(t *testing.T, handler http.HandlerFunc) *docServer {
 			s.mu.Unlock()
 		}
 	}
+	s.TLS = config
 	s.StartTLS()
 	t.Cleanup(s.Close)
 	return s

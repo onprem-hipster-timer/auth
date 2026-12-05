@@ -153,6 +153,8 @@ func ClientIDMetadataValues() [][]string {
 		{"문서 본문의 최대 크기", count(clientid.MaxBodyBytes) + "바이트"},
 		{"동시에 받는 문서의 최대 개수", count(clientid.MaxConcurrentFetches) + "개"},
 		{"1분 동안 새로 받는 문서의 최대 개수(모든 클라이언트 합계)", count(clientid.MaxFetchesPerMinute) + "개"},
+		{"1분 동안 새로 받는 문서의 최대 개수(등록 가능 도메인마다, 하위 도메인 합계)", count(clientid.MaxFetchesPerDomainPerMinute) + "개"},
+		{"도메인마다 센 수를 기억하는 도메인의 최대 개수(초과 시 가장 오래전에 쓴 것부터 삭제)", count(clientid.MaxTrackedDomains) + "개"},
 		{"`redirect_uris`의 최대 개수와 항목의 최대 길이", count(clientid.MaxRedirectURIs) + "개, " +
 			count(clientid.MaxRedirectURILength) + "바이트"},
 		{"`client_name`의 최대 길이", count(clientid.MaxClientNameLength) + "자"},

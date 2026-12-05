@@ -12,7 +12,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/cache"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 )
 
@@ -96,25 +95,5 @@ func TestFetchWaitsForSlot(t *testing.T) {
 		assert.True(t, failure.Transient)
 		assert.ErrorIs(t, err, context.DeadlineExceeded)
 		assert.GreaterOrEqual(t, time.Since(start), FetchTimeout)
-	})
-}
-
-func TestFetchLimit(t *testing.T) {
-	t.Run("상한에 닿으면 이름 풀이와 연결 없이 다시 시도할 수 있는 연결 오류다", func(t *testing.T) {
-		f := offline(t)
-		f.budget = cache.PerMinute(0, time.Now)
-		_, err := f.Fetch(t.Context(), "https://client.example.com/oauth/client.json")
-		var failure *Error
-		require.ErrorAs(t, err, &failure)
-		assert.Equal(t, ReasonUnreachable, failure.Reason)
-		assert.True(t, failure.Transient)
-		assert.ErrorIs(t, err, errFetchLimit)
-	})
-	t.Run("주소 모양이 맞지 않는 client_id는 상한을 쓰지 않는다", func(t *testing.T) {
-		f := offline(t)
-		f.budget = cache.PerMinute(1, time.Now)
-		_, err := f.Fetch(t.Context(), "http://client.example.com/oauth/client.json")
-		require.Error(t, err)
-		assert.True(t, f.budget.Take())
 	})
 }
