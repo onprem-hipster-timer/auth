@@ -2,6 +2,7 @@ package oauthflow_test
 
 import (
 	"net/http/httptest"
+	"strconv"
 	"testing"
 	"time"
 
@@ -24,27 +25,30 @@ func TestAuthorizeCache(t *testing.T) {
 		assert.Equal(t, 1, e.doc.count())
 		assert.Equal(t, []string{"GET " + docURL, "POST " + docURL}, e.hydra.took())
 	})
-	t.Run("max-age가 없으면 요청마다 가져오지만 같은 문서로는 Hydra를 다시 부르지 않는다", func(t *testing.T) {
-		e := newEnv(t, callback)
-		e.doc.set(200, document(callback), "")
-		for range 3 {
+	for _, header := range []string{"", "no-store", "no-cache", "max-age=0", "max-age=1"} {
+		t.Run("Cache-Control이 "+strconv.Quote(header)+"인 문서도 1분 동안은 다시 가져오지 않는다", func(t *testing.T) {
+			e := newEnv(t, callback)
+			e.doc.set(200, document(callback), header)
 			_, err := e.service.Authorize(t.Context(), authPath(callback))
 			require.NoError(t, err)
-		}
-		assert.Equal(t, 3, e.doc.count())
-		assert.Equal(t, []string{"GET " + docURL, "POST " + docURL}, e.hydra.took())
-	})
-	t.Run("max-age가 지나 바뀐 문서를 읽으면 Hydra 클라이언트를 바꾼다", func(t *testing.T) {
+			time.Sleep(1100 * time.Millisecond)
+			_, err = e.service.Authorize(t.Context(), authPath(callback))
+			require.NoError(t, err)
+			assert.Equal(t, 1, e.doc.count())
+		})
+	}
+	t.Run("바뀐 문서를 새로 읽으면 Hydra 클라이언트를 바꾼다", func(t *testing.T) {
 		e := newEnv(t, callback)
-		e.doc.set(200, document(callback), "max-age=1")
 		_, err := e.service.Authorize(t.Context(), authPath(callback))
 		require.NoError(t, err)
 		e.hydra.took()
-		e.doc.set(200, document(callback, "https://app.example.com/new"), "max-age=1")
+		e.doc.set(200, document(callback, "https://app.example.com/new"), "max-age=300")
 		_, err = e.service.Authorize(t.Context(), authPath("https://app.example.com/new"))
 		requireRefused(t, err, false)
-		time.Sleep(1100 * time.Millisecond)
-		_, err = e.service.Authorize(t.Context(), authPath("https://app.example.com/new"))
+		admin := httptest.NewServer(e.hydra)
+		t.Cleanup(admin.Close)
+		restarted := oauthflow.New(clientidtest.Options(t, e.doc.Server, docHost), admin.URL)
+		_, err = restarted.Authorize(t.Context(), authPath("https://app.example.com/new"))
 		require.NoError(t, err)
 		assert.Equal(t, []string{"GET " + docURL, "PUT " + docURL}, e.hydra.took())
 		assert.Equal(t, []any{callback, "https://app.example.com/new"}, e.hydra.stored()["redirect_uris"])

@@ -156,7 +156,7 @@ func ClientIDMetadataValues() [][]string {
 		{"`redirect_uris`의 최대 개수와 항목의 최대 길이", count(clientid.MaxRedirectURIs) + "개, " +
 			count(clientid.MaxRedirectURILength) + "바이트"},
 		{"`client_name`의 최대 길이", count(clientid.MaxClientNameLength) + "자"},
-		{"받은 문서를 다시 쓰는 최대 시간", seconds(oauthflow.MaxCacheAge)},
+		{"받은 문서를 다시 쓰는 최소 시간과 최대 시간", seconds(oauthflow.MinCacheAge) + ", " + seconds(oauthflow.MaxCacheAge)},
 		{"기억하는 문서의 최대 개수(초과 시 먼저 만료되는 것부터 삭제)", count(oauthflow.MaxCachedClients) + "개"},
 		{"Hydra 관리 API 호출 시간", "연결 " + seconds(oauthflow.HydraConnectTimeout) + ", 응답 " +
 			seconds(oauthflow.HydraResponseTimeout)},

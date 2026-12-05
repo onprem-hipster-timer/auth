@@ -24,8 +24,10 @@ import (
 
 // 문서와 Hydra 클라이언트를 기억하는 시간과 개수의 상한.
 const (
-	// MaxCacheAge는 읽은 문서를 다시 쓰는 시간의 상한이다. 응답의 max-age가 더 짧으면 그 시간까지다.
+	// MaxCacheAge는 읽은 문서를 다시 쓰는 시간의 상한이다.
 	MaxCacheAge = 10 * time.Minute
+	// MinCacheAge는 읽은 문서를 다시 쓰는 시간의 하한이다. 응답에 max-age가 없거나 no-store, no-cache가 있어도 이 시간 동안 쓴다.
+	MinCacheAge = time.Minute
 	// MaxCachedClients는 기억하는 문서와 Hydra 클라이언트 수의 상한이다.
 	MaxCachedClients = 1000
 )
@@ -58,8 +60,8 @@ func (e *Error) Unwrap() error { return e.err }
 
 func refuse(err error) *Error { return &Error{err: err} }
 
-// Service는 client_id가 https 주소인 요청을 다룬다. 읽은 문서는 응답의 max-age와 MaxCacheAge 중 짧은 시간 동안 다시 쓰고,
-// 가져오지 못했거나 받지 않는 문서는 기억하지 않는다. Hydra 클라이언트는 문서를 새로 읽었을 때만 맞추고, 마지막으로 맞춘
+// Service는 client_id가 https 주소인 요청을 다룬다. 읽은 문서는 응답의 max-age를 MinCacheAge와 MaxCacheAge 사이로 맞춘
+// 시간 동안 다시 쓰고(cacheAge), 가져오지 못했거나 받지 않는 문서는 기억하지 않는다. Hydra 클라이언트는 문서를 새로 읽었을 때만 맞추고, 마지막으로 맞춘
 // 값과 같으면 Hydra를 부르지 않는다.
 type Service struct {
 	fetcher *clientid.Fetcher
@@ -108,7 +110,7 @@ func (s *Service) client(ctx context.Context, id string) (clientid.Client, error
 			var c clientid.Client
 			if c, err = clientid.Parse(id, doc.Body); err == nil {
 				if err = s.sync(ctx, c); err == nil {
-					s.clients.Put(id, c, min(doc.MaxAge, MaxCacheAge))
+					s.clients.Put(id, c, cacheAge(doc.MaxAge))
 					return c, nil
 				}
 			}
@@ -119,6 +121,11 @@ func (s *Service) client(ctx context.Context, id string) (clientid.Client, error
 		return clientid.Client{}, err
 	}
 	return v.(clientid.Client), nil
+}
+
+// cacheAge는 max-age가 maxAge인 문서를 다시 쓰는 시간이다. MinCacheAge에서 MaxCacheAge 사이로 맞춘다.
+func cacheAge(maxAge time.Duration) time.Duration {
+	return min(max(maxAge, MinCacheAge), MaxCacheAge)
 }
 
 // documentError는 id의 문서를 가져오거나 읽거나 Hydra 클라이언트를 맞추지 못한 오류 err의 Error다.
