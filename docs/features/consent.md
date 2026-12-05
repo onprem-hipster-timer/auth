@@ -38,15 +38,17 @@ flowchart TB
 | --- | --- | --- | --- |
 | `GET /consent` | 브라우저(Hydra가 이동시킴) | Envoy | 인가 요청을 바로 수락하거나 인가 화면으로 보냅니다([화면 없는 수락](#화면-없는-수락)) |
 | `GET /consent/request`, `POST /consent` | 인가 화면 | Envoy | 인가 요청의 내용을 반환하고, 사용자의 결정을 Hydra에 전달합니다([인가 화면](#인가-화면)) |
+| `GET /consent/approvals`, `DELETE /consent/approvals` | 연결된 앱 화면 | Envoy | 사용자가 승인한 클라이언트의 목록을 반환하고, 승인을 철회합니다([승인한 클라이언트](#승인한-클라이언트)) |
 | `GET /consent/logout` | 브라우저(Hydra가 이동시킴) | Envoy | 로그아웃 요청을 수락하거나 거부합니다([로그아웃 요청](#로그아웃-요청)) |
 | `POST /hooks/refresh-token` | Hydra | 네임스페이스 안에서 직접 | 토큰을 갱신할 때 계정을 확인하고 클레임을 다시 정합니다([토큰 갱신](#토큰-갱신)) |
 
 | 보내는 호출 | 대상 | 시점 |
 | --- | --- | --- |
 | 인가 요청 조회, 수락, 거부 | Hydra 관리 API | `/consent`, `/consent/request` 요청을 받을 때 |
+| 승인 목록 조회, 철회 | Hydra 관리 API | `/consent/approvals` 요청을 받을 때 |
 | 로그아웃 요청 조회, 수락, 거부 | Hydra 관리 API | `/consent/logout` 요청을 받을 때 |
 | 계정 조회 | Kratos 관리 API | 인가 요청을 수락하기 전, 토큰을 갱신할 때 |
-| 세션 조회 | Kratos 공개 API | 인가 화면의 요청을 받을 때 |
+| 세션 조회 | Kratos 공개 API | 인가 화면과 연결된 앱 화면의 요청을 받을 때 |
 
 설정 항목은 `CONSENT_UI_URL`과, `client_id`가 `https://` 주소인 클라이언트에 쓰는 `CLIENT_ID_METADATA_TRUSTED_CLIENTS`, `CLIENT_ID_METADATA_READ_SCOPE`, `CLIENT_ID_METADATA_WRITE_SCOPE`입니다([환경 변수](../reference/env.md)). 인가 요청과 계정 정보는 요청마다 Hydra와 Kratos에서 읽습니다. 전체 순서에서 인가 서비스가 호출되는 위치는 [Kratos와 Hydra](../flow/kratos-hydra.md#로그인에서-토큰-발급까지)에 있습니다.
 
@@ -159,6 +161,71 @@ flowchart TD
 !!! warning "인가 화면의 출처"
     인가 화면은 로그인 화면과 같은 조건을 충족해야 Kratos 세션 쿠키를 보낼 수 있습니다([로그인 화면의 출처](../flow/login.md#로그인-화면의-요청)).
 
+## 승인한 클라이언트
+
+사용자는 자신이 승인한 클라이언트를 보고 승인을 철회할 수 있습니다. 이 기능을 쓰는 연결된 앱 화면은 운영자가 로그인 화면과 같은 출처에 만드는 웹 페이지입니다([연결된 앱 화면](../integrate/screens/approvals.md)).
+
+두 요청 모두 로그인한 사용자의 Kratos 세션(쿠키 또는 `X-Session-Token`)이 필요하고, 그 세션의 계정이 승인한 것만 다룹니다. 2단계 인증을 마치지 않은 세션은 세션이 없는 것과 같습니다.
+
+| 요청 | 응답 |
+| --- | --- |
+| `GET /consent/approvals` | 200. `{"approvals": [...]}` |
+| `DELETE /consent/approvals` (JSON `{"client_id": "<값>"}`) | 204. 그 클라이언트에 준 승인을 모두 철회합니다 |
+
+### 목록
+
+목록은 클라이언트마다 하나이고, 마지막으로 승인한 시각이 늦은 클라이언트가 앞에 옵니다.
+
+```json
+{
+  "approvals": [
+    {
+      "client_id": "https://tool.example.net/oauth/client.json",
+      "client_name": "",
+      "granted_scope": ["mcp:read", "offline_access"],
+      "handled_at": "2026-12-05T09:30:00Z",
+      "client_id_metadata": {
+        "trusted": false,
+        "client_id_host": "tool.example.net",
+        "declared_name": "예시 도구",
+        "read_granted": true,
+        "write_granted": false
+      }
+    },
+    {
+      "client_id": "partner-app",
+      "client_name": "파트너 앱",
+      "granted_scope": ["openid", "offline_access"],
+      "handled_at": "2026-12-01T02:00:00Z"
+    }
+  ]
+}
+```
+
+| 필드 | 값 |
+| --- | --- |
+| `client_id` | 클라이언트의 `client_id` |
+| `client_name` | 클라이언트 이름. `client_id_metadata`의 `trusted`가 `false`이면 빈 문자열입니다 |
+| `granted_scope` | 이 클라이언트에 준 scope. 여러 번 승인했으면 모두 합친 값입니다 |
+| `handled_at` | 마지막으로 승인한 시각(RFC 3339, UTC) |
+| `client_id_metadata` | `client_id`가 `https://` 주소인 클라이언트에만 있습니다 |
+
+`client_id_metadata`의 `trusted`, `client_id_host`, `declared_name`은 마지막 승인의 인가 화면이 받은 값과 같습니다([URL client_id 클라이언트의 값](#url-client_id-클라이언트의-값)). `read_granted`, `write_granted`는 읽기 scope, 쓰기 scope를 주었는지입니다.
+
+`--skip-consent`로 등록한 클라이언트는 인가 화면 없이 수락하므로 목록에 없습니다.
+
+승인한 뒤 토큰이 모두 만료된 클라이언트도 철회하기 전까지 목록에 남습니다.
+
+### 철회
+
+철회하면 Hydra가 그 클라이언트에 이 사용자가 준 승인을 모두 지우고, 그 승인으로 발급한 리프레시 토큰과 액세스 토큰을 철회합니다. 철회한 리프레시 토큰으로 갱신하면 Hydra가 400 `invalid_grant`로 응답합니다.
+
+액세스 토큰은 JWT이므로, 리소스 서버가 서명으로 확인하는 액세스 토큰은 철회한 뒤에도 만료될 때까지(`ACCESS_TOKEN_TTL`, 기본값 10분) 확인을 통과합니다. Hydra의 토큰 확인(introspection)은 철회 직후부터 `active: false`로 답합니다.
+
+승인이 없는 클라이언트를 지정해도 204로 응답합니다. 다른 사용자가 같은 클라이언트에 준 승인은 그대로입니다.
+
+클라이언트가 다시 인가를 요청하면 사용자는 인가 화면에서 다시 결정합니다. `--skip-consent`로 등록한 클라이언트는 다시 화면 없이 수락합니다.
+
 ## 계정 확인
 
 인가 서비스는 수락하기 전에 Kratos에서 계정을 조회합니다. 계정이 없거나 비활성화되어 있으면(`state`가 `active`가 아님) 수락하지 않고 거부하며, 클라이언트는 `redirect_uri`에서 `error=access_denied`를 받습니다. 화면 없는 수락과 인가 화면의 수락에 모두 적용됩니다.
@@ -187,7 +254,9 @@ flowchart TD
 | Hydra가 로그아웃 요청을 찾지 못함 | Hydra의 상태 코드(알 수 없는 값은 404, 이미 끝난 로그아웃은 410)와 `invalid_logout_challenge` |
 | `id_token_hint` 없이 시작한 로그아웃 요청 | 400 `id_token_hint_required` |
 | `POST /consent`의 본문이 JSON이 아니거나 `consent_challenge`, `accept`가 없거나 `write`가 불리언이 아님 | 400 `invalid_request_body` |
+| `DELETE /consent/approvals`의 본문이 JSON이 아니거나 `client_id`가 없거나 빈 문자열임 | 400 `invalid_request_body` |
 | 세션이 없거나 세션의 계정이 인가 요청의 사용자와 다름 | 403 `consent_forbidden` |
+| `/consent/approvals`에 세션이 없음 | 403 `consent_forbidden` |
 | Hydra나 Kratos에 연결할 수 없거나 제한 시간 초과 | 502 |
 
 인가 서비스가 중단되면 `/healthz`가 503으로 응답합니다([상태 확인](../flow/request.md#상태-확인)).
