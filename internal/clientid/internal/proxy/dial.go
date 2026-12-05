@@ -16,6 +16,9 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/address"
 )
 
+// MaxAddresses는 한 이름에서 터널을 시도하는 주소 수의 상한이다.
+const MaxAddresses = 4
+
 // Dialer는 문서 주소에 프록시를 거쳐 TLS로 연결한다. 호스트 이름을 Resolver로 풀고, 풀이 결과의 주소를 하나씩 address.Check로
 // 확인해 받는 주소에만 Proxy에 CONNECT 터널(<IP>:<Port>)을 연 뒤 그 위에서 호스트 이름으로 TLS 연결을 맺는다. 프록시는 같은
 // IP 주소를 다시 확인한다.
@@ -40,8 +43,8 @@ func (d *Dialer) TLSConfig(host string) *tls.Config {
 }
 
 // DialTLSContext는 addr(호스트:포트)의 호스트에 연결한다(http.Transport.DialTLSContext). addr의 포트는 쓰지 않고 Port로 연결한다.
-// 받는 주소가 없으면 address.ErrRefused를 담은 오류다. 받는 주소로 터널을 열지 못하면 다음 주소를 시도하고, TLS 연결에 실패하면
-// 다른 주소를 시도하지 않는다.
+// 받는 주소가 없거나 프록시가 시도한 주소를 모두 거부하면 address.ErrRefused를 담은 오류다. 받는 주소로 터널을 열지 못하면
+// 다음 주소를 MaxAddresses개까지 시도하고, TLS 연결에 실패하면 다른 주소를 시도하지 않는다.
 func (d *Dialer) DialTLSContext(ctx context.Context, _, addr string) (net.Conn, error) {
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil {
@@ -56,23 +59,33 @@ func (d *Dialer) DialTLSContext(ctx context.Context, _, addr string) (net.Conn, 
 	if err != nil {
 		return nil, err
 	}
-	var failed error
+	var refused, failed error
+	tried := 0
 	for _, ip := range ips {
 		target := netip.AddrPortFrom(ip.Unmap(), d.Port)
 		if address.Check(target, d.Port, d.AllowLoopback) != nil {
 			continue
 		}
-		conn, err := d.connect(ctx, target)
-		if err != nil {
-			failed = errors.Join(failed, err)
-			continue
+		if tried++; tried > MaxAddresses {
+			break
 		}
-		return d.handshake(ctx, conn, host)
+		conn, err := d.connect(ctx, target)
+		switch {
+		case err == nil:
+			return d.handshake(ctx, conn, host)
+		case errors.Is(err, address.ErrRefused):
+			refused = errors.Join(refused, err)
+		default:
+			failed = errors.Join(failed, err)
+		}
 	}
-	if failed == nil {
-		failed = errors.Join(address.ErrRefused, errors.New("받는 주소가 없음: "+host))
+	if failed != nil {
+		return nil, failed
 	}
-	return nil, failed
+	if refused == nil {
+		refused = errors.Join(address.ErrRefused, errors.New("받는 주소가 없음: "+host))
+	}
+	return nil, refused
 }
 
 // handshake는 conn 위에서 host와 TLS 연결을 맺는다. 실패하면 conn을 닫는다.
