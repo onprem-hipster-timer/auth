@@ -2,15 +2,11 @@ package extproc
 
 import (
 	"fmt"
-	"net"
-	"strconv"
 
 	"github.com/onprem-hipster-timer/auth/internal/adapter/mailhook"
 	"github.com/onprem-hipster-timer/auth/internal/adapter/turnstile"
-	"github.com/onprem-hipster-timer/auth/internal/clientid"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
-	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
@@ -46,8 +42,7 @@ func ServerFromEnv() (*Server, error) {
 		return nil, err
 	}
 	if clientIDs {
-		hydraAdmin := "http://" + net.JoinHostPort(layout.HydraAdminHost, strconv.Itoa(layout.HydraAdminPort))
-		s.ClientIDs = oauthflow.New(clientid.Options{}, hydraAdmin)
+		s.ClientIDs = oauthflow.NewLocal()
 	}
 	hook, err := mailhook.New(envvar.MailSubmitHookURL.Value(), envvar.MailSubmitHookHeader.Value())
 	if err != nil {

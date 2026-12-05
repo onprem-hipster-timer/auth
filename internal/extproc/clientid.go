@@ -3,7 +3,6 @@ package extproc
 import (
 	"bytes"
 	"context"
-	"errors"
 	"log"
 	"net/http"
 
@@ -61,9 +60,7 @@ func (s *Server) onClientIDRequestBody(r *request, body []byte) *extprocv3.Proce
 		if refusal := clientIDRefusal(s.ClientIDs.AuthorizeForm(r.Path, r.ContentType, body)); refusal != nil {
 			return refusal
 		}
-		return continueRequestBody(&extprocv3.CommonResponse{})
-	}
-	if out := s.ClientIDs.TokenBody(body); !bytes.Equal(out, body) {
+	} else if out := s.ClientIDs.TokenBody(body); !bytes.Equal(out, body) {
 		return continueRequestBody(replacingBody(out))
 	}
 	return continueRequestBody(&extprocv3.CommonResponse{})
@@ -76,12 +73,8 @@ func clientIDRefusal(err error) *extprocv3.ProcessingResponse {
 		return nil
 	}
 	log.Printf("client_id 문서로 확인하지 못한 인가 요청: %v", err)
-	status := http.StatusBadRequest
-	if e := (*oauthflow.Error)(nil); errors.As(err, &e) && e.Transient {
-		status = http.StatusServiceUnavailable
-	}
 	return refusalResponse(&policy.Refusal{
-		Response: apierror.ClientMetadataRefused(status).Response(),
+		Response: apierror.ClientMetadataRefused(oauthflow.Status(err)).Response(),
 		Headers:  []policy.Header{{Name: contentTypeHeader, Value: "application/json"}},
 	})
 }

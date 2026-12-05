@@ -1,6 +1,7 @@
 package oauthflow_test
 
 import (
+	"errors"
 	"net/url"
 	"testing"
 
@@ -61,4 +62,12 @@ func TestTokenBody(t *testing.T) {
 			assert.Equal(t, body, string(service.TokenBody([]byte(body))))
 		})
 	}
+}
+
+func TestStatus(t *testing.T) {
+	t.Run("다시 시도할 수 있는 실패는 503이고 그 밖의 오류는 400이다", func(t *testing.T) {
+		assert.Equal(t, 503, oauthflow.Status(&oauthflow.Error{Transient: true}))
+		assert.Equal(t, 400, oauthflow.Status(&oauthflow.Error{}))
+		assert.Equal(t, 400, oauthflow.Status(errors.New("x")))
+	})
 }

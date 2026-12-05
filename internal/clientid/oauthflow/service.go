@@ -7,6 +7,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
+	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -16,6 +19,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/clientid"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/cache"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/hydraclient"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 // 문서와 Hydra 클라이언트를 기억하는 시간과 개수의 상한.
@@ -73,6 +77,20 @@ func New(opts clientid.Options, hydraAdminURL string) *Service {
 		clients: cache.New[clientid.Client](MaxCachedClients, time.Now),
 		synced:  cache.New[string](MaxCachedClients, time.Now),
 	}
+}
+
+// NewLocal은 운영 설정(빈 clientid.Options)으로 문서를 가져오고 같은 네트워크 네임스페이스의 Hydra 관리 API
+// (layout.HydraAdminHost:layout.HydraAdminPort)로 클라이언트를 맞추는 Service다.
+func NewLocal() *Service {
+	return New(clientid.Options{}, "http://"+net.JoinHostPort(layout.HydraAdminHost, strconv.Itoa(layout.HydraAdminPort)))
+}
+
+// Status는 Authorize, AuthorizeForm이 돌려준 err에 답할 HTTP 상태다. 다시 시도하면 넘길 수도 있는 실패는 503, 그 밖에는 400이다.
+func Status(err error) int {
+	if e := (*Error)(nil); errors.As(err, &e) && e.Transient {
+		return http.StatusServiceUnavailable
+	}
+	return http.StatusBadRequest
 }
 
 // isURL은 id가 문서 주소로 다룰 client_id인지다.
