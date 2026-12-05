@@ -10,7 +10,8 @@
 # 모든 컨테이너는 쓰지 않는 NET_RAW 권한을 뺀다(cap_drop).
 services:
   # docs:config:start
-  # policy 이미지로 Envoy 설정(/config/envoy.json)과 Kratos, Hydra 추가 설정(/config/kratos.json, /config/hydra.json)을 생성한 뒤 종료한다.
+  # policy 이미지로 Envoy 설정(/config/envoy.json)과 Kratos, Hydra 추가 설정(/config/kratos.json, /config/hydra.json),
+  # Smokescreen 설정(/config/smokescreen.json)을 생성한 뒤 종료한다.
   # KRATOS_HOOK_URL을 설정하면 실행할 때마다 새 비밀 값으로 훅 클라이언트 파일(/hook-client)을 쓴다.
   # 값 하나라도 사용할 수 없거나 운영자의 kratos.env, hydra.env가 바꿀 수 없는 설정을 담으면 파일을 쓰지 않고 종료 코드 1로 종료한다
   config:
@@ -162,6 +163,26 @@ services:
     environment:
       CONSENT_UI_URL: ${CONSENT_UI_URL:-}
   # docs:consent:end
+
+  # docs:smokescreen:start
+  # Client ID Metadata Document를 가져오는 연결이 거치는 HTTP CONNECT 프록시. config가 쓴 /config/smokescreen.json을 읽어
+  # 127.0.0.1:4750에서만 받고, policy 서비스가 연결하지 않는 대역의 주소로는 연결하지 않는다
+  smokescreen:
+    image: ${SMOKESCREEN_IMAGE:?SMOKESCREEN_IMAGE가 필요함}
+    cap_drop: [NET_RAW]
+    network_mode: service:envoy
+    depends_on:
+      # envoy가 재시작되거나 config가 다시 생성되면 함께 재시작해 envoy의 새 네트워크 네임스페이스에 연결하고 새 설정을 읽는다
+      envoy:
+        condition: service_started
+        restart: true
+      config:
+        condition: service_completed_successfully
+        restart: true
+    command: ["--config-file", "/config/smokescreen.json"]
+    volumes:
+      - config:/config:ro
+  # docs:smokescreen:end
 
   # docs:kratos:start
   # 데이터베이스 스키마를 생성하거나 갱신한 뒤 종료한다
@@ -349,7 +370,7 @@ services:
   # docs:hook-client:end
 
 volumes:
-  # config가 생성한 Envoy 설정과 Kratos, Hydra 추가 설정
+  # config가 생성한 Envoy 설정과 Kratos, Hydra 추가 설정, Smokescreen 설정
   config:
   # config가 생성한 훅 클라이언트 파일
   hook-client:

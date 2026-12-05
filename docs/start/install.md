@@ -11,9 +11,9 @@
 === "Kubernetes"
 
     - Kubernetes 클러스터와 `kubectl`
-    - policy 이미지를 빌드할 Docker와, 클러스터가 이미지를 받을 수 있는 레지스트리
+    - policy 이미지와 Smokescreen 이미지를 빌드할 Docker와, 클러스터가 이미지를 받을 수 있는 레지스트리
 
-- Go(policy 이미지 빌드에 사용). `go.mod`에 적힌 버전 이상이어야 합니다
+- Go(policy 이미지와 Smokescreen 이미지 빌드에 사용). `go.mod`에 적힌 버전 이상이어야 합니다
 - PostgreSQL 서버 하나와 그 안의 데이터베이스 둘(Kratos용, Hydra용). 두 서비스는 같은 데이터베이스를 함께 쓸 수 없습니다. 데이터베이스는 미리 만들어 두고, `DATABASE_URL`의 계정이 두 데이터베이스에 테이블을 만들 수 있어야 합니다
 
     ```sql
@@ -84,7 +84,7 @@ Kratos와 Hydra에 서로 다른 데이터베이스 계정을 지정하려면 `K
     ```
 
 !!! note "Kubernetes의 설정 파일"
-    - `AUTH_LISTEN`과 `POLICY_IMAGE`는 사용하지 않습니다.
+    - `AUTH_LISTEN`, `POLICY_IMAGE`, `SMOKESCREEN_IMAGE`는 사용하지 않습니다.
     - 값을 따옴표로 감싸거나 값에 `${...}`를 쓰지 않습니다. 따옴표도 값의 일부로 전달됩니다.
 
 비밀 값 네 개는 다음 명령으로 생성해 넣을 수 있습니다.
@@ -99,16 +99,19 @@ sed -i "s|^HYDRA_SECRETS_SYSTEM=.*|HYDRA_SECRETS_SYSTEM=$(openssl rand -hex 32)|
 !!! warning "https 주소 필수"
     Hydra는 issuer가 `http`로 시작하면 실행되지 않습니다(`issuer URL scheme must be HTTPS unless development mode is enabled`). TLS는 Envoy 앞단의 프록시에서 처리합니다.
 
-## 3. policy 이미지
+## 3. 이미지
 
-policy 이미지는 `ghcr.io/onprem-hipster-timer/auth/policy`에 게시되어 있습니다. 태그는 main 브랜치의 커밋 해시와 `latest`입니다.
+policy 이미지는 `ghcr.io/onprem-hipster-timer/auth/policy`, Smokescreen 이미지는 `ghcr.io/onprem-hipster-timer/auth/smokescreen`에 게시되어 있습니다. 태그는 main 브랜치의 커밋 해시와 `latest`입니다.
+
+두 이미지는 같은 커밋 해시의 태그로 실행합니다. `config`가 쓰는 Smokescreen 설정 파일은 같은 커밋의 Smokescreen이 읽는 형식입니다.
 
 === "Compose"
 
-    `.env`의 `POLICY_IMAGE`에 이미지 이름과 태그를 입력합니다.
+    `.env`의 `POLICY_IMAGE`와 `SMOKESCREEN_IMAGE`에 이미지 이름과 태그를 입력합니다.
 
     ```
     POLICY_IMAGE=ghcr.io/onprem-hipster-timer/auth/policy:<커밋 해시>
+    SMOKESCREEN_IMAGE=ghcr.io/onprem-hipster-timer/auth/smokescreen:<커밋 해시>
     ```
 
 === "Kubernetes"
@@ -120,9 +123,12 @@ policy 이미지는 `ghcr.io/onprem-hipster-timer/auth/policy`에 게시되어 �
     - name: policy
       newName: ghcr.io/onprem-hipster-timer/auth/policy
       newTag: "<커밋 해시>"
+    - name: smokescreen
+      newName: ghcr.io/onprem-hipster-timer/auth/smokescreen
+      newTag: "<커밋 해시>"
     ```
 
-이미지를 직접 빌드하는 명령은 [policy 이미지](../reference/containers.md#policy-이미지)에 있습니다.
+이미지를 직접 빌드하는 명령은 [policy 이미지](../reference/containers.md#policy-이미지)와 [Smokescreen 이미지](../reference/containers.md#smokescreen-이미지)에 있습니다.
 
 ## 4. 실행
 
@@ -141,9 +147,9 @@ policy 이미지는 `ghcr.io/onprem-hipster-timer/auth/policy`에 게시되어 �
 
 실행 순서는 다음과 같습니다.
 
-1. `config`가 `.env`의 값과 `kratos.env`, `hydra.env`를 검사하고, Envoy 설정과 Kratos, Hydra 추가 설정을 생성한 뒤 종료합니다.
+1. `config`가 `.env`의 값과 `kratos.env`, `hydra.env`를 검사하고, Envoy 설정과 Kratos, Hydra 추가 설정, Smokescreen 설정을 생성한 뒤 종료합니다.
 2. `kratos-migrate`와 `hydra-migrate`가 데이터베이스 스키마를 생성하거나 갱신하고 종료합니다.
-3. policy 서비스, 인가 서비스, Kratos, Hydra가 시작됩니다.
+3. policy 서비스, 인가 서비스, Smokescreen, Kratos, Hydra가 시작됩니다.
 4. Envoy는 policy 서비스가 연결을 받기 시작한 뒤에 요청을 받습니다.
 
 Kubernetes에서는 1과 2가 Pod의 init 컨테이너로, 3과 4가 같은 Pod의 컨테이너로 실행됩니다.

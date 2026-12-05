@@ -171,7 +171,7 @@ func TestKubernetesPassesEnvVars(t *testing.T) {
 			require.Equal(t, secret, c.EnvFrom[0].SecretRef.Name)
 		})
 	}
-	for _, name := range []string{"envoy", "kratos-migrate", "hydra-migrate", "hook-client"} {
+	for _, name := range []string{"envoy", "smokescreen", "kratos-migrate", "hydra-migrate", "hook-client"} {
 		t.Run(name+" 컨테이너는 환경 변수를 받지 않는다", func(t *testing.T) {
 			require.Empty(t, containers[name].Env)
 			require.Empty(t, containers[name].EnvFrom)
