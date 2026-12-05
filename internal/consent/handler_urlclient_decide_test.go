@@ -1,6 +1,7 @@
 package consent_test
 
 import (
+	"net/http"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -13,7 +14,7 @@ import (
 func decideScope(t *testing.T, scope []string, settings clientconfig.Settings, body string) []any {
 	t.Helper()
 	m := metadataRequest{scope: scope, query: redirectTo("https://app.example.com/cb")}
-	f := &fakeOry{requests: map[string]string{"c1": m.json()}, sessions: map[string]string{"ory_kratos_session=me": "identity-1"}}
+	f := &fakeOry{requests: map[string]string{"c1": m.json()}, sessions: map[string]string{"ory_kratos_session=me": freshSession("identity-1", "totp")}}
 	resp := request(t, "POST", newTestServiceWith(t, f, "", settings)+"/consent", jsonHeader("Cookie", "ory_kratos_session=me"), body)
 	require.Equal(t, 200, resp.status, "응답 %+v", resp)
 	puts := f.taken()
@@ -48,7 +49,7 @@ func TestDecideMetadataClientScope(t *testing.T) {
 	})
 	t.Run("write가 불리언이 아닌 본문은 수락·거부하지 않고 400 invalid_request_body로 응답한다", func(t *testing.T) {
 		m := metadataRequest{scope: all, query: redirectTo("https://app.example.com/cb")}
-		f := &fakeOry{requests: map[string]string{"c1": m.json()}, sessions: map[string]string{"ory_kratos_session=me": "identity-1"}}
+		f := &fakeOry{requests: map[string]string{"c1": m.json()}, sessions: map[string]string{"ory_kratos_session=me": freshSession("identity-1", "totp")}}
 		resp := request(t, "POST", newTestService(t, f, "")+"/consent", jsonHeader("Cookie", "ory_kratos_session=me"),
 			`{"consent_challenge":"c1","accept":true,"write":"yes"}`)
 		require.Equal(t, 400, resp.status, "응답 %+v", resp)
@@ -61,7 +62,7 @@ func TestDecideMetadataClientScope(t *testing.T) {
 func decideRejected(t *testing.T, scope []string, body string) {
 	t.Helper()
 	m := metadataRequest{scope: scope, query: redirectTo("https://app.example.com/cb")}
-	f := &fakeOry{requests: map[string]string{"c1": m.json()}, sessions: map[string]string{"ory_kratos_session=me": "identity-1"}}
+	f := &fakeOry{requests: map[string]string{"c1": m.json()}, sessions: map[string]string{"ory_kratos_session=me": freshSession("identity-1", "totp")}}
 	resp := requestPost(t, newTestService(t, f, ""), body)
 	require.Equal(t, 200, resp.status, "응답 %+v", resp)
 	assertRejected(t, f.taken())
@@ -113,8 +114,9 @@ func TestStartMetadataClient(t *testing.T) {
 	}{{"Hydra가 skip으로 답해도", true, false}, {"클라이언트의 skip_consent가 true여도", false, true}, {"skip이 아니면", false, false}} {
 		t.Run(c.name+" https client_id 클라이언트의 인가 요청은 수락하지 않고 인가 화면으로 303 응답한다", func(t *testing.T) {
 			m := metadataRequest{scope: []string{"mcp:read"}, query: redirectTo("https://app.example.com/cb"), skip: c.skip, skipConsent: c.skipConsent}
-			f := &fakeOry{requests: map[string]string{"c1": m.json()}}
-			resp := request(t, "GET", newTestService(t, f, "https://app.example.com/consent")+"/consent?consent_challenge=c1", nil, "")
+			f := &fakeOry{requests: map[string]string{"c1": m.json()}, sessions: map[string]string{"ory_kratos_session=me": freshSession("identity-1", "totp")}}
+			resp := request(t, "GET", newTestService(t, f, "https://app.example.com/consent")+"/consent?consent_challenge=c1",
+				http.Header{"Cookie": {"ory_kratos_session=me"}}, "")
 			require.Equal(t, 303, resp.status, "응답 %+v", resp)
 			require.Equal(t, "https://app.example.com/consent?consent_challenge=c1", resp.location)
 			require.Empty(t, f.taken())

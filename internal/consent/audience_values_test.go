@@ -116,7 +116,7 @@ func TestStartMetadataClientResource(t *testing.T) {
 func TestDecideMetadataClientResource(t *testing.T) {
 	t.Run("https client_id 클라이언트가 resource를 보내면 그 resource를 audience로 수락한다", func(t *testing.T) {
 		m := metadataRequest{scope: []string{"mcp:read"}, query: redirectTo("https://app.example.com/cb")}
-		f := &fakeOry{requests: map[string]string{"c1": m.json()}, sessions: map[string]string{"ory_kratos_session=me": "identity-1"}}
+		f := &fakeOry{requests: map[string]string{"c1": m.json()}, sessions: map[string]string{"ory_kratos_session=me": freshSession("identity-1", "totp")}}
 		resp := requestPost(t, newTestService(t, f, ""), `{"consent_challenge":"c1","accept":true}`)
 		require.Equal(t, 200, resp.status, "응답 %+v", resp)
 		puts := f.taken()
@@ -128,7 +128,7 @@ func TestDecideMetadataClientResource(t *testing.T) {
 		query := redirectTo("https://app.example.com/cb")
 		query["resource"] = nil
 		m := metadataRequest{scope: []string{"mcp:read"}, query: query}
-		f := &fakeOry{requests: map[string]string{"c1": m.json()}, sessions: map[string]string{"ory_kratos_session=me": "identity-1"}}
+		f := &fakeOry{requests: map[string]string{"c1": m.json()}, sessions: map[string]string{"ory_kratos_session=me": freshSession("identity-1", "totp")}}
 		resp := requestPost(t, newTestService(t, f, ""), `{"consent_challenge":"c1","accept":true}`)
 		require.Equal(t, 200, resp.status, "응답 %+v", resp)
 		puts := f.taken()

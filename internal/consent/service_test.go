@@ -53,8 +53,12 @@ func (f fakeIdentities) Identity(context.Context, string) (*kratosapi.Identity, 
 // fakeSessions는 세션 토큰 → identity id인 whoami 자리다.
 type fakeSessions map[string]string
 
-func (f fakeSessions) IdentityID(_ context.Context, token, _ string) (string, error) {
-	return f[token], nil
+func (f fakeSessions) Session(_ context.Context, token, _ string) (*kratosapi.Session, error) {
+	id, ok := f[token]
+	if !ok {
+		return nil, nil
+	}
+	return &kratosapi.Session{Identity: &kratosapi.Identity{Id: id}}, nil
 }
 
 var inactiveIdentityJSON = strings.Replace(identityJSON, `"state":"active"`, `"state":"inactive"`, 1)
@@ -71,7 +75,7 @@ func TestServiceStart(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			requests := &fakeRequests{request: consentRequestJSON(c.skip, false)}
 			s := &consent.Service{Requests: requests, Identities: fakeIdentities{identityJSON}}
-			redirect, err := s.Start(t.Context(), "c1")
+			redirect, err := s.Start(t.Context(), consent.Session{}, "c1")
 			require.NoError(t, err)
 			require.Equal(t, "https://auth.example.com/oauth2/auth?"+c.action+"=1", redirect)
 			require.Equal(t, []string{c.action}, requests.actions)

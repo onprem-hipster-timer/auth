@@ -1,6 +1,7 @@
 // Package urlclient는 client_id가 https 주소여서 policy 서비스가 문서로 Hydra에 만든 클라이언트(owner가 oauthflow.Owner)의
-// 인가 요청을 인가 서비스(internal/consent)를 위해 읽는다. 인가 화면이 보여 줄 값(Describe)과 수락할 때 줄 scope(GrantScope)를
-// 정한다.
+// 인가 요청을 인가 서비스(internal/consent)를 위해 읽는다. 인가 화면이 보여 줄 값(Describe), 수락할 때 줄 scope(GrantScope), 세션이
+// 최근 2단계 인증을 마쳤는지(SecondFactorFresh)를 정한다. 이 클라이언트에 resource를 요구하는 audience 판정(Audience)은 모든
+// 클라이언트의 인가 요청에 쓴다.
 package urlclient
 
 import (

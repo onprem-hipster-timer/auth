@@ -20,7 +20,7 @@ type fakeOry struct {
 	mu       sync.Mutex
 	requests map[string]string // consent_challenge → 인가 요청 본문(없으면 404)
 	status   int               // 0이 아니면 인가 요청 조회에 이 상태로 답한다
-	sessions map[string]string // X-Session-Token이나 Cookie 값 → identity id
+	sessions map[string]string // X-Session-Token이나 Cookie 값 → identity id(또는 {로 시작하는 whoami 본문 전체)
 	identity string            // identity-1의 본문(비어 있으면 identityJSON)
 	idStatus int               // 0이 아니면 identity-1 조회에 이 상태로 답한다
 	puts     []put             // 받은 수락·거부
@@ -49,16 +49,7 @@ func (f *fakeOry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	switch {
 	case r.URL.Path == "/sessions/whoami":
-		key := r.Header.Get("X-Session-Token")
-		if key == "" {
-			key = r.Header.Get("Cookie")
-		}
-		id, ok := f.sessions[key]
-		if !ok {
-			w.WriteHeader(http.StatusUnauthorized)
-			return
-		}
-		_, _ = io.WriteString(w, `{"identity":{"id":"`+id+`"}}`)
+		f.whoami(w, r)
 	case r.URL.Path == "/admin/identities/identity-1":
 		switch {
 		case f.idStatus != 0:
@@ -88,6 +79,23 @@ func (f *fakeOry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"redirect_to":"https://auth.example.com/oauth2/auth?`+action+`=1"}`)
 	default:
 		w.WriteHeader(http.StatusNotFound)
+	}
+}
+
+// whoami는 요청의 X-Session-Token이나 Cookie로 sessions의 세션을 답한다. 없으면 401이다.
+func (f *fakeOry) whoami(w http.ResponseWriter, r *http.Request) {
+	key := r.Header.Get("X-Session-Token")
+	if key == "" {
+		key = r.Header.Get("Cookie")
+	}
+	id, ok := f.sessions[key]
+	switch {
+	case !ok:
+		w.WriteHeader(http.StatusUnauthorized)
+	case strings.HasPrefix(id, "{"):
+		_, _ = io.WriteString(w, id)
+	default:
+		_, _ = io.WriteString(w, `{"identity":{"id":"`+id+`"}}`)
 	}
 }
 
