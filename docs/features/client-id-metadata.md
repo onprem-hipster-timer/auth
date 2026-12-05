@@ -14,6 +14,26 @@
 
 켜면 discovery 문서(`/.well-known/openid-configuration`, `/.well-known/oauth-authorization-server`)의 `client_id_metadata_document_supported`가 `true`입니다.
 
+## 문서 주소의 이름 풀이
+
+문서 주소의 호스트 이름은 기본으로 policy 서비스가 실행되는 환경의 이름 풀이로 풉니다.
+
+`.env`(Kubernetes에서는 `auth-env` Secret)의 `CLIENT_ID_METADATA_RESOLVER`에 DNS over HTTPS([RFC 8484](https://www.rfc-editor.org/rfc/rfc8484)) 주소를 넣으면 문서 주소의 호스트 이름을 그 주소에만 묻습니다. 시스템의 이름 풀이와 `/etc/hosts`는 쓰지 않습니다.
+
+```
+CLIENT_ID_METADATA_RESOLVER=https://dns.quad9.net/dns-query
+```
+
+이 값을 넣으면 그 resolver가 사용할 수 있는 주소로 답하지 않은 이름의 문서는 받지 않습니다. 이름을 걸러 내는 resolver를 지정하면 그 resolver가 막은 이름의 `client_id`는 확인하지 못한 인가 요청이 됩니다.
+
+resolver가 `0.0.0.0`이나 `::`로 답한 이름은 400으로 응답합니다. 이름이 없다는 답(NXDOMAIN)이나 주소가 없는 답, resolver의 오류 응답과 시간 초과는 503으로 응답합니다.
+
+resolver 주소의 호스트 이름은 시스템의 이름 풀이로 풉니다. resolver에는 Smokescreen을 거치지 않고 바로 연결하므로, 내부 네트워크의 resolver도 지정할 수 있습니다.
+
+값은 사용자 정보와 프래그먼트가 없는 `https://` 주소여야 합니다. 다른 값이면 policy 서비스와 `config`가 실행되지 않습니다.
+
+이름을 걸러 내는 DNS over HTTPS resolver의 예는 Quad9(`https://dns.quad9.net/dns-query`), DNS4EU의 Protective Resolution(`https://protective.joindns4.eu/dns-query`), Control D의 Malware 필터(`https://freedns.controld.com/p1`)입니다. 걸러 내는 기준은 각 서비스의 문서에 있습니다.
+
 ## 클라이언트가 준비할 문서
 
 클라이언트는 `client_id` 주소에서 `application/json`으로 다음 문서를 응답합니다.
@@ -65,7 +85,7 @@
 
 | 상태 | 본문 | 경우 |
 | --- | --- | --- |
-| 503 | `{"error":{"id":"invalid_client","code":503,"status":"Service Unavailable","reason":"클라이언트를 확인할 수 없습니다."}}` | 문서 주소나 Hydra에 연결하지 못했거나 시간 안에 응답이 없을 때, 5xx 응답, 1분 동안 새로 받은 문서 수가 아래 [값](#값)의 상한에 닿았을 때 |
+| 503 | `{"error":{"id":"invalid_client","code":503,"status":"Service Unavailable","reason":"클라이언트를 확인할 수 없습니다."}}` | 문서 주소나 Hydra에 연결하지 못했거나 시간 안에 응답이 없을 때, 5xx 응답, 1분 동안 새로 받은 문서 수가 아래 [값](#값)의 상한(모든 클라이언트 합계 또는 등록 가능 도메인마다)에 닿았을 때 |
 | 400 | `{"error":{"id":"invalid_client","code":400,"status":"Bad Request","reason":"클라이언트를 확인할 수 없습니다."}}` | 그 밖의 경우 |
 
 까닭은 policy 서비스 로그의 `client_id 문서로 확인하지 못한 인가 요청` 줄에 남습니다.
@@ -91,6 +111,18 @@ auth는 문서를 받은 뒤 마지막으로 맞춘 값과 같으면 Hydra를 �
 `max-age`가 아래 값의 최대 시간보다 길어도 최대 시간이 지나면 다시 받습니다.
 
 받지 못했거나 받지 않는 문서는 기억하지 않습니다. 다음 인가 요청에서 다시 받습니다.
+
+## 새로 받는 문서 수의 상한
+
+1분 동안 새로 받는 문서의 수에는 상한이 둘 있습니다. 모든 클라이언트를 합친 상한과 등록 가능 도메인마다의 상한입니다. 값은 아래 [값](#값)에 있습니다.
+
+등록 가능 도메인은 [Public Suffix List](https://publicsuffix.org/)의 공개 접미사에 라벨 하나를 더한 이름입니다. `a.example.com`과 `b.example.com`은 같은 `example.com`으로 셉니다.
+
+등록 가능 도메인의 상한에 닿은 요청은 모든 클라이언트를 합친 수에 세지 않습니다.
+
+`co.uk`처럼 호스트가 공개 접미사 자체인 `client_id`는 문서를 받지 않고 400으로 응답합니다.
+
+기억한 문서를 다시 쓰는 요청은 세지 않습니다.
 
 문서를 바꾸면 기억한 문서가 만료된 뒤의 인가 요청부터 바뀐 문서를 씁니다. 이미 발급한 토큰과 리프레시 토큰은 그대로입니다.
 

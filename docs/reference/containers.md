@@ -47,6 +47,8 @@ Smokescreen은 `config`가 쓴 설정 파일(`/config/smokescreen.json`)을 읽�
 
 policy 서비스가 연결하지 않는 대역은 Smokescreen도 연결하지 않습니다. policy 서비스는 이름 풀이로 확인한 IP 주소로 CONNECT를 요청하고, Smokescreen은 그 주소를 다시 확인합니다.
 
+Smokescreen은 연결하는 포트를 제한하지 않습니다. 배포 환경의 네트워크 설정(Kubernetes NetworkPolicy, 호스트 방화벽)에서 인터넷으로 나가는 연결을 TCP 443으로 제한하세요. 데이터베이스, SMTP 서버처럼 정해진 곳으로 가는 연결은 그 주소와 포트만 따로 허용합니다.
+
 ## Compose 서비스
 
 `deploy/compose.yaml`에 정의된 서비스입니다.

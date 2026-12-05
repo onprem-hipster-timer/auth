@@ -8,4 +8,5 @@
 | `POST <TURNSTILE_VERIFY_URL>`(secret, response 폼) | 게스트 요청 | 연결 3초, 응답 5초 | 요청을 전달하지 않음 |
 | `POST <MAIL_SUBMIT_HOOK_URL>`(본문 `{}`, `MAIL_SUBMIT_HOOK_HEADER` 헤더 포함) | 메일 발송이 필요한 POST 요청에 Kratos가 200 또는 303으로 응답했을 때(`MAIL_SUBMIT_HOOK_URL` 설정 시) | 10초 | 로그를 남기고 응답은 그대로 전달 |
 | `GET <client_id>`(Client ID Metadata Document, `CLIENT_ID_METADATA_PROXY`의 프록시를 거침) | `client_id`가 `https://` 주소인 인가 요청 중 기억한 문서가 없을 때(`CLIENT_ID_METADATA_ENABLED` 설정 시) | 연결 3초, 전체 5초 | 요청을 전달하지 않고 503 또는 400 `invalid_client`로 응답 |
+| `POST <CLIENT_ID_METADATA_RESOLVER>`(DNS over HTTPS, A와 AAAA 질의 하나씩) | `GET <client_id>`를 보내기 전(`CLIENT_ID_METADATA_RESOLVER` 설정 시) | 질의 둘을 합쳐 3초 | 요청을 전달하지 않고 503 또는 400 `invalid_client`로 응답 |
 | `http://127.0.0.1:4445/admin/clients`(조회, 생성, 수정) | 문서를 새로 받았고 마지막으로 맞춘 Hydra 클라이언트와 다를 때(`CLIENT_ID_METADATA_ENABLED` 설정 시) | 연결 3초, 응답 5초 | 요청을 전달하지 않고 503 또는 400 `invalid_client`로 응답 |
