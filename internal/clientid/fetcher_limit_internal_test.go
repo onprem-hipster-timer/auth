@@ -33,18 +33,18 @@ func TestFetchLimit(t *testing.T) {
 	t.Run("도메인의 상한에 닿으면 이름 풀이와 연결 없이 다시 시도할 수 있는 연결 오류이고 모두 합친 수를 쓰지 않는다", func(t *testing.T) {
 		f := offline(t)
 		f.limit = cache.NewLimit(2, 1, 10, time.Now)
-		require.NoError(t, f.limit.Take("https://a.example.com/c"))
+		require.NoError(t, f.limit.Take("https://a.example.com/c", true))
 		_, err := f.Fetch(t.Context(), "https://b.example.com/c")
 		requireLimited(t, err, true, cache.ErrLimit)
-		require.NoError(t, f.limit.Take("https://client.example.org/c"))
-		assert.ErrorIs(t, f.limit.Take("https://client.example.net/c"), cache.ErrLimit)
+		require.NoError(t, f.limit.Take("https://client.example.org/c", true))
+		assert.ErrorIs(t, f.limit.Take("https://client.example.net/c", true), cache.ErrLimit)
 	})
 	t.Run("주소 모양이 맞지 않는 client_id는 도메인과 모두 합친 수를 쓰지 않는다", func(t *testing.T) {
 		f := offline(t)
 		f.limit = cache.NewLimit(1, 1, 10, time.Now)
 		_, err := f.Fetch(t.Context(), "http://client.example.com/oauth/client.json")
 		require.Error(t, err)
-		assert.NoError(t, f.limit.Take("https://client.example.com/c"))
+		assert.NoError(t, f.limit.Take("https://client.example.com/c", true))
 	})
 	for _, clientID := range []string{"https://co.uk/oauth/client.json", "https://github.io/oauth/client.json"} {
 		t.Run("호스트가 공개 접미사인 "+clientID+"는 이름 풀이와 연결 없이 다시 시도할 수 없는 연결 오류이고 수를 쓰지 않는다", func(t *testing.T) {
@@ -52,7 +52,7 @@ func TestFetchLimit(t *testing.T) {
 			f.limit = cache.NewLimit(1, 1, 10, time.Now)
 			_, err := f.Fetch(t.Context(), clientID)
 			requireLimited(t, err, false, cache.ErrNoDomain)
-			assert.NoError(t, f.limit.Take("https://client.example.com/c"))
+			assert.NoError(t, f.limit.Take("https://client.example.com/c", true))
 		})
 	}
 }
@@ -70,7 +70,7 @@ func TestFetchLimitRealDocuments(t *testing.T) {
 				ClientID string `json:"client_id"`
 			}
 			require.NoError(t, json.Unmarshal(body, &doc))
-			assert.NoError(t, f.limit.Take(doc.ClientID), file)
+			assert.NoError(t, f.limit.Take(doc.ClientID, true), file)
 		}
 	})
 }

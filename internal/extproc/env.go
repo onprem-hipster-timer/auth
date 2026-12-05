@@ -5,7 +5,6 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/adapter/mailhook"
 	"github.com/onprem-hipster-timer/auth/internal/adapter/turnstile"
-	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
@@ -38,16 +37,11 @@ func ServerFromEnv() (*Server, error) {
 			Turnstile: turnstile.New(envvar.TurnstileVerifyURL.Value(), envvar.TurnstileSecretKey.Value()),
 		}
 	}
-	clientIDs, err := envFlag(envvar.ClientIDMetadataEnabled)
+	clientIDs, err := oauthflow.FromEnv()
 	if err != nil {
 		return nil, err
-	}
-	settings, err := clientconfig.FromEnv()
-	if err != nil {
-		return nil, err
-	}
-	if clientIDs {
-		s.ClientIDs = oauthflow.NewLocal(settings)
+	} else if clientIDs != nil {
+		s.ClientIDs = clientIDs
 	}
 	hook, err := mailhook.New(envvar.MailSubmitHookURL.Value(), envvar.MailSubmitHookHeader.Value())
 	if err != nil {

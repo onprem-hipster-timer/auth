@@ -21,6 +21,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/cache"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/doh"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/hydraclient"
+	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
@@ -90,6 +91,20 @@ func New(opts clientid.Options, hydraAdminURL string, settings clientconfig.Sett
 		clients:    cache.New[clientid.Client](MaxCachedClients, time.Now),
 		synced:     cache.New[string](MaxCachedClients, time.Now),
 	}
+}
+
+// FromEnv는 CLIENT_ID_METADATA_ENABLED를 켰으면 clientconfig.FromEnv의 설정으로 만든 NewLocal이고, 껐으면 nil이다. 값을 사용할
+// 수 없으면(끈 경우 포함) 이유를 한 줄로 적은 오류를 반환한다.
+func FromEnv() (*Service, error) {
+	enabled, err := envvar.ClientIDMetadataEnabled.Bool()
+	if err != nil {
+		return nil, fmt.Errorf("%s를 읽을 수 없음: %w", envvar.ClientIDMetadataEnabled.Name, err)
+	}
+	settings, err := clientconfig.FromEnv()
+	if err != nil || !enabled {
+		return nil, err
+	}
+	return NewLocal(settings), nil
 }
 
 // NewLocal은 운영 설정(빈 clientid.Options)과 settings로 문서를 가져오고 같은 네트워크 네임스페이스의 Hydra 관리 API

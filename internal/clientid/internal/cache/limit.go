@@ -36,13 +36,9 @@ func NewLimit(total, perDomain, maxDomains int, now func() time.Time) *Limit {
 
 // Take는 clientID(urlshape.Check를 통과한 주소)의 문서를 하나 새로 가져와도 되면 도메인과 전체에서 하나씩 쓰고 nil이다.
 // 호스트의 등록 가능 도메인을 정할 수 없으면 아무것도 쓰지 않고 ErrNoDomain을 담은 오류다. 도메인의 상한에 닿았으면 전체에서
-// 쓰지 않고, 전체의 상한에 닿았으면 그대로 ErrLimit을 담은 오류다.
-func (l *Limit) Take(clientID string) error { return l.take(clientID, true) }
-
-// TakeDomain은 Take와 같되 전체에서는 쓰지 않고 전체의 상한도 보지 않는다.
-func (l *Limit) TakeDomain(clientID string) error { return l.take(clientID, false) }
-
-func (l *Limit) take(clientID string, total bool) error {
+// 쓰지 않고, 전체의 상한에 닿았으면 그대로 ErrLimit을 담은 오류다. total이 false이면 전체에서는 쓰지 않고 전체의 상한도 보지
+// 않는다.
+func (l *Limit) Take(clientID string, total bool) error {
 	u, err := url.Parse(clientID)
 	if err != nil {
 		return errors.Join(ErrNoDomain, err)

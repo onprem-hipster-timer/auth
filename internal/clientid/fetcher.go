@@ -117,11 +117,7 @@ func (f *Fetcher) Fetch(ctx context.Context, clientID string) (Document, error) 
 // fetch는 clientID의 문서를 한 번 요청한다. 요청할 자리를 기다리는 시간을 포함해 FetchTimeout까지 기다리고, 그 안에
 // 자리가 나지 않으면 Transient인 ReasonUnreachable이다.
 func (f *Fetcher) fetch(ctx context.Context, clientID string) (Document, error) {
-	take := f.limit.Take
-	if f.Trusted != nil && f.Trusted(clientID) {
-		take = f.limit.TakeDomain
-	}
-	if err := take(clientID); err != nil {
+	if err := f.limit.Take(clientID, f.Trusted == nil || !f.Trusted(clientID)); err != nil {
 		return Document{}, fail(ReasonUnreachable, errors.Is(err, cache.ErrLimit), err)
 	}
 	ctx, cancel := context.WithTimeout(ctx, FetchTimeout)
