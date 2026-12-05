@@ -78,3 +78,28 @@ func TestEnvoyWithFeaturesHydraClientIDMetadata(t *testing.T) {
 		require.Equal(t, clientIDRefused(400), resp.body)
 	})
 }
+
+func TestEnvoyWithFeaturesHydraClientIDMetadataAddressLimit(t *testing.T) {
+	c := newMetadataClient(t, "limit.example.com", metadataCallback)
+	startClientIDPolicy(t, c)
+
+	t.Run("같은 주소의 인가 요청은 60번 남짓 policy 서비스와 Hydra에 닿은 뒤 Envoy가 429로 답한다", func(t *testing.T) {
+		path := "/oauth2/auth?" + url.Values{"client_id": {"registered-client"}, "response_type": {"code"}}.Encode()
+		header := http.Header{"X-Forwarded-For": {"203.0.113.91"}}
+		passed := -1
+		var last reply
+		for i := range addressLimit + 10 {
+			last = send(t, "GET", path, header, "")
+			require.NoError(t, last.err)
+			if last.status == 429 {
+				passed = i
+				break
+			}
+		}
+		require.GreaterOrEqual(t, passed, addressLimit, "429 전에 넘긴 요청")
+		require.LessOrEqual(t, passed, addressLimit+5, "429 전에 넘긴 요청")
+		requireRateLimited(t, last)
+		other := send(t, "GET", path, http.Header{"X-Forwarded-For": {"203.0.113.92"}}, "")
+		require.NotEqual(t, 429, other.status, "다른 주소의 응답: %+v", other)
+	})
+}
