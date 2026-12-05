@@ -105,7 +105,7 @@ flowchart TB
 
 ## 경로 구분
 
-Envoy는 경로를 정규화한 다음 `/identity/`로 시작하는지 확인합니다. 대소문자를 구분합니다. `/identity/`로 시작하면 접두사를 제거한 경로를 Kratos로 전달합니다. `/consent`와 `/consent/`로 시작하는 경로는 인가 서비스로, 그 밖의 경로는 Hydra로 경로를 그대로 전달합니다.
+Envoy는 경로를 정규화한 다음 `/identity/`로 시작하는지 확인합니다. 대소문자를 구분합니다. `/identity/`로 시작하면 접두사를 제거한 경로를 Kratos로 전달합니다. `/consent`와 `/consent/`로 시작하는 경로는 인가 서비스로, 그 밖의 경로는 Hydra로 경로를 그대로 전달합니다. 경로가 정확히 `/`인 요청은 전달하지 않고 본문 없이 404로 응답합니다.
 
 {% include-markdown "../_generated/paths.md" %}
 

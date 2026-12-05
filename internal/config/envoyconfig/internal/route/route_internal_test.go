@@ -58,6 +58,22 @@ func TestPublicHostAdminPrefix(t *testing.T) {
 	}
 }
 
+func TestPublicHostRoot(t *testing.T) {
+	t.Run("경로가 정확히 /인 요청은 Hydra 경로보다 앞에서 policy 서비스를 거치지 않고 404로 응답한다", func(t *testing.T) {
+		routes := PublicHost(Options{}, nil).GetRoutes()
+		for i, r := range routes {
+			if r.GetMatch().GetPath() == "/" {
+				require.Equal(t, uint32(http.StatusNotFound), r.GetDirectResponse().GetStatus(), "경로 %v", r)
+				require.True(t, proto.Equal(httpfilter.ExtProcDisabled(), r.GetTypedPerFilterConfig()[httpfilter.ExtProcName]), "경로 %v", r)
+				require.Equal(t, cluster.HydraName, routes[len(routes)-1].GetRoute().GetCluster())
+				require.Less(t, i, len(routes)-1)
+				return
+			}
+		}
+		require.Fail(t, "/ 경로가 없음")
+	})
+}
+
 func TestPublicHostAddressLimit(t *testing.T) {
 	limited := func(o Options) []*routev3.Route {
 		var list []*routev3.Route
