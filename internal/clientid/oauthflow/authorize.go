@@ -85,7 +85,7 @@ func toHydra(uri string) (string, string) {
 	if !ok || host == hydraLoopback {
 		return uri, ""
 	}
-	return "http://" + hydraLoopback + uri[len("http://")+len(host):], host
+	return clientid.LoopbackScheme + hydraLoopback + uri[len(clientid.LoopbackScheme)+len(host):], host
 }
 
 // restore는 Hydra로 보낸 127.0.0.1 표기의 루프백 redirect URI sent를 host(localhost 또는 [::1]) 표기로 되돌린 주소다.
@@ -94,7 +94,7 @@ func restore(sent, host string) (string, bool) {
 	if !ok || h != hydraLoopback || host != "localhost" && host != "[::1]" {
 		return "", false
 	}
-	original := "http://" + host + sent[len("http://"+hydraLoopback):]
+	original := clientid.LoopbackScheme + host + sent[len(clientid.LoopbackScheme+hydraLoopback):]
 	back, _ := toHydra(original)
 	return original, back == sent
 }
