@@ -11,9 +11,10 @@ import (
 
 func TestRenderGolden(t *testing.T) {
 	for name, h := range map[string]kratosconfig.Hooks{
-		"no-hook":      {SchemaID: "guest"},
-		"hook-enabled": {Enabled: true, SchemaID: "guest"},
-		"no-schema-id": {},
+		"no-hook":       {SchemaID: "guest"},
+		"hook-enabled":  {Enabled: true, SchemaID: "guest"},
+		"no-schema-id":  {},
+		"second-factor": {SchemaID: "guest", SecondFactor: true},
 	} {
 		t.Run("Render 결과는 testdata/"+name+".json과 글자 하나까지 같다", func(t *testing.T) {
 			want, err := os.ReadFile("testdata/" + name + ".json")

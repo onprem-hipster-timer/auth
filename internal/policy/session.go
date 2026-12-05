@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 
+	"github.com/onprem-hipster-timer/auth/internal/config/kratosconfig"
 	"github.com/onprem-hipster-timer/auth/internal/ory/kratosapi"
 	"github.com/onprem-hipster-timer/auth/internal/policy/internal/inspect"
 	"github.com/onprem-hipster-timer/auth/internal/policy/internal/submission"
@@ -19,24 +20,27 @@ type SessionFinder interface {
 const emailRecoveryMethod = kratosapi.SessionAuthenticationMethodMethodCodeRecovery
 
 // settingsRefusal은 GET 밖의 설정 제출이 메일 복구 코드로 본인 확인한 세션의 비밀번호 변경이나, Guest가 켜져 있을 때
-// 게스트 세션의 profile 제출이 아니면 거절 응답을 돌려준다. 넘길 제출이면 그 세션의 identity id(없으면 빈 값)와
-// 게스트 세션인지(Guest가 켜져 있을 때만 true)를 돌려준다.
+// 게스트 세션의 profile 제출, SecondFactor가 켜져 있을 때 게스트가 아닌 세션의 2단계 인증(totp, lookup_secret) 제출이 아니면
+// 거절 응답을 돌려준다. 넘길 제출이면 Turnstile을 확인할 제출인지(게스트 세션의 제출, 2단계 인증 제출)를 돌려준다.
 //
-//   - 제출의 method가 password가 아니고, Guest가 켜져 있을 때 profile도 아니면
-//     403 settings_require_email_recovery
+//   - 제출의 method가 password가 아니고, Guest가 켜져 있을 때 profile도, SecondFactor가 켜져 있을 때 totp, lookup_secret도
+//     아니면 403 settings_require_email_recovery
 //   - X-Session-Token과 Cookie가 모두 없거나 비면 Kratos에 묻지 않고 403. 있으면 두 헤더를 그대로 whoami에 보낸다
 //   - profile: whoami 세션의 identity.schema_id가 Guest.SchemaID이고 identity.id와 traits.handle이 있으며, 본문의
 //     traits.handle이 세션의 handle과 같으면(inspect.SameHandle) 전달한다(인증 방법은 보지 않는다). handle이 다르면
 //     403 guest_handle_immutable, 그 밖에는 403 settings_require_email_recovery
-//   - password: whoami 세션의 authentication_methods 마지막 방법이 code_recovery가 아니면 403
-//     (세션이 없거나 끝났거나 whoami 본문을 세션으로 읽을 수 없는 경우 포함)
+//   - totp, lookup_secret: whoami 세션의 identity.schema_id가 회원 schema(kratosconfig.DefaultSchemaID)이면 전달한다. 최근
+//     로그인과 2단계 인증은 Kratos가 확인한다
+//   - password: whoami 세션의 authentication_methods 중 2단계 인증이 아닌 마지막 방법이 code_recovery가 아니면 403
+//     (세션이 없거나 끝났거나 2단계 인증을 마치지 않았거나 whoami 본문을 세션으로 읽을 수 없는 경우 포함)
 //   - Kratos에 닿지 않거나 시간 안에 답하지 않으면 502
 func (rules *Rules) settingsRefusal(
 	ctx context.Context, r *request,
-) (refusal *Refusal, guest bool) {
+) (refusal *Refusal, verify bool) {
 	method := r.submission.Method()
 	guestProfile := method == submission.MethodProfile && rules.Guest != nil
-	if method != submission.MethodPassword && !guestProfile || r.sessionToken == "" && r.cookie == "" {
+	secondFactor := rules.SecondFactor && submission.SecondFactorMethod(method)
+	if method != submission.MethodPassword && !guestProfile && !secondFactor || r.sessionToken == "" && r.cookie == "" {
 		return errorResponse(settingsForbidden), false
 	}
 	session, err := rules.Sessions.Session(ctx, r.sessionToken, r.cookie)
@@ -44,21 +48,33 @@ func (rules *Rules) settingsRefusal(
 		log.Printf("Kratos 공개 API에 닿지 않음: %v", err)
 		return errorResponse(sessionUnavailable), false
 	}
-	if guestProfile {
-		current, hasHandle := inspect.Handle(session)
-		switch {
-		case inspect.IdentityID(session) == "" || !rules.guestSession(session) || !hasHandle:
+	switch {
+	case guestProfile:
+		return rules.guestProfileRefusal(session, r), true
+	case secondFactor:
+		if identity := inspect.Identity(session); identity == nil || identity.Id == "" ||
+			identity.SchemaId != kratosconfig.DefaultSchemaID {
 			return errorResponse(settingsForbidden), false
-		case !inspect.SameHandle(current, r.submission):
-			return errorResponse(guestHandleImmutable), false
 		}
 		return nil, true
 	}
-	if inspect.LastAuthenticationMethod(session) != emailRecoveryMethod {
+	if inspect.LastFirstFactorMethod(session) != emailRecoveryMethod {
 		log.Printf("메일 복구 세션이 아닌 설정 제출을 거절함")
 		return errorResponse(settingsForbidden), false
 	}
 	return nil, rules.Guest != nil && rules.guestSession(session)
+}
+
+// guestProfileRefusal은 게스트 세션 session의 profile 제출에 답할 거절 응답이다. 넘길 제출이면 nil이다.
+func (rules *Rules) guestProfileRefusal(session *kratosapi.Session, r *request) *Refusal {
+	current, hasHandle := inspect.Handle(session)
+	switch {
+	case inspect.IdentityID(session) == "" || !rules.guestSession(session) || !hasHandle:
+		return errorResponse(settingsForbidden)
+	case !inspect.SameHandle(current, r.submission):
+		return errorResponse(guestHandleImmutable)
+	}
+	return nil
 }
 
 // guestSession은 whoami 세션의 identity.schema_id가 Guest.SchemaID인지 답한다.

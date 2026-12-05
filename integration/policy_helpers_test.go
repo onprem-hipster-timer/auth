@@ -137,7 +137,8 @@ func policyRules(verifyURL string) policy.Rules {
 	return policy.Rules{
 		LimitIdentifiers: true,
 		Sessions:         whoami.New("http://127.0.0.1:" + strconv.Itoa(layout.KratosPort)),
-		Guest:            &policy.Guest{SchemaID: "guest", Turnstile: turnstile.New(verifyURL, "integration-secret")},
+		Guest:            &policy.Guest{SchemaID: "guest"},
+		Turnstile:        turnstile.New(verifyURL, "integration-secret"),
 	}
 }
 

@@ -47,8 +47,8 @@ func TestTurnstileRefusal(t *testing.T) {
 	t.Run("siteverify가 시간 상한 안에 답하지 않으면 503으로 답한다", func(t *testing.T) {
 		siteverify := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { time.Sleep(500 * time.Millisecond) }))
 		t.Cleanup(siteverify.Close)
-		rules := &Rules{Guest: &Guest{SchemaID: "guest", Turnstile: turnstile.New(siteverify.URL, "test-secret")}}
-		r := &request{method: http.MethodPost, submitPath: layout.LoginSubmitPath, turnstileToken: "t", guest: true}
+		rules := &Rules{Guest: &Guest{SchemaID: "guest"}, Turnstile: turnstile.New(siteverify.URL, "test-secret")}
+		r := &request{method: http.MethodPost, submitPath: layout.LoginSubmitPath, turnstileToken: "t", verify: true}
 		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 		defer cancel()
 		resp := rules.turnstileRefusal(ctx, r)

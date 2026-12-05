@@ -1,0 +1,135 @@
+{
+  "feature_flags": {
+    "choose_recovery_address": false,
+    "use_continue_with_transitions": true
+  },
+  "identity": {
+    "default_schema_id": "default",
+    "schemas": [
+      {
+        "id": "default",
+        "url": "file:///etc/config/kratos/identity.schema.json"
+      },
+      {
+        "id": "guest",
+        "url": "file:///etc/config/kratos/guest.schema.json"
+      }
+    ]
+  },
+  "oauth2_provider": {
+    "url": "http://127.0.0.1:4445"
+  },
+  "selfservice": {
+    "flows": {
+      "login": {
+        "after": {
+          "hooks": [],
+          "password": {
+            "hooks": [
+              {
+                "hook": "require_verified_address"
+              }
+            ]
+          }
+        }
+      },
+      "recovery": {
+        "after": {
+          "hooks": [
+            {
+              "hook": "revoke_active_sessions"
+            }
+          ]
+        },
+        "use": "code"
+      },
+      "registration": {
+        "after": {
+          "hooks": [],
+          "oidc": {
+            "hooks": [
+              {
+                "hook": "session"
+              }
+            ]
+          },
+          "password": {
+            "hooks": [
+              {
+                "hook": "show_verification_ui"
+              }
+            ]
+          }
+        }
+      },
+      "settings": {
+        "after": {
+          "hooks": [],
+          "oidc": {
+            "hooks": []
+          },
+          "password": {
+            "hooks": [
+              {
+                "hook": "revoke_active_sessions"
+              }
+            ]
+          },
+          "profile": {
+            "hooks": []
+          }
+        },
+        "required_aal": "highest_available"
+      },
+      "verification": {
+        "after": {
+          "hooks": []
+        },
+        "use": "code"
+      }
+    },
+    "methods": {
+      "lookup_secret": {
+        "enabled": true
+      },
+      "totp": {
+        "enabled": true
+      }
+    }
+  },
+  "serve": {
+    "admin": {
+      "host": "127.0.0.1",
+      "port": 4434,
+      "tls": {
+        "cert": {
+          "base64": "",
+          "path": ""
+        },
+        "key": {
+          "base64": "",
+          "path": ""
+        }
+      }
+    },
+    "public": {
+      "host": "127.0.0.1",
+      "port": 4433,
+      "tls": {
+        "cert": {
+          "base64": "",
+          "path": ""
+        },
+        "key": {
+          "base64": "",
+          "path": ""
+        }
+      }
+    }
+  },
+  "session": {
+    "whoami": {
+      "required_aal": "highest_available"
+    }
+  }
+}

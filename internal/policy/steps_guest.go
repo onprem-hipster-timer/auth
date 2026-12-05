@@ -19,14 +19,15 @@ var guestLoginStep = CheckStep{
 	},
 }
 
-// turnstileStep은 게스트 요청의 Turnstile 토큰을 확인하는 단계다.
+// turnstileStep은 게스트 요청과 2단계 인증 제출의 Turnstile 토큰을 확인하는 단계다.
 var turnstileStep = CheckStep{
 	Name: "Turnstile",
-	Requests: "앞 단계에서 게스트 요청으로 분류된 로그인, 설정 변경 요청. X-Turnstile-Token이 없거나, 최대 길이를 초과하거나, " +
+	Requests: "앞 단계에서 게스트 요청이나 2단계 인증 설정 변경으로 분류된 로그인, 설정 변경 요청과, 2단계 인증을 켠 경우 method가 " +
+		"totp, lookup_secret인 로그인 요청. X-Turnstile-Token이 없거나, 최대 길이를 초과하거나, " +
 		"검증에 실패하거나, 이미 사용된 토큰이면 verification_failed로 응답한다. " +
 		"Turnstile에 연결할 수 없거나 응답을 해석할 수 없으면 verification_unavailable로 응답한다",
 	Responses: []Response{verifyFailed, verifyUnavailable},
-	Setting:   &envvar.GuestEnabled,
+	Setting:   &envvar.TurnstileSecretKey,
 	refuse: func(rules *Rules, ctx context.Context, r *request) *Refusal {
 		return rules.turnstileRefusal(ctx, r)
 	},

@@ -19,23 +19,13 @@ func ServerFromEnv() (*Server, error) {
 	}
 	// Hydra의 issuer(urls.self.issuer)는 AUTH_PUBLIC_URL 뒤에 /를 붙인 값이다(deploy/compose.yaml의 URLS_SELF_ISSUER)
 	s.Issuer = envvar.AuthPublicURL.Value() + "/"
-	rateLimit, err := envFlag(envvar.RateLimitEnabled)
+	rateLimit, err := envvar.Flag(envvar.RateLimitEnabled)
 	if err != nil {
 		return nil, err
 	}
 	s.Rules.LimitIdentifiers = rateLimit
-	guest, err := envFlag(envvar.GuestEnabled)
-	if err != nil {
+	if err := verificationFromEnv(&s.Rules); err != nil {
 		return nil, err
-	}
-	if guest {
-		if envvar.TurnstileSecretKey.Value() == "" {
-			return nil, fmt.Errorf("%s=true에는 %s 값이 필요함", envvar.GuestEnabled.Name, envvar.TurnstileSecretKey.Name)
-		}
-		s.Rules.Guest = &policy.Guest{
-			SchemaID:  envvar.GuestSchemaID.Value(),
-			Turnstile: turnstile.New(envvar.TurnstileVerifyURL.Value(), envvar.TurnstileSecretKey.Value()),
-		}
 	}
 	clientIDs, err := oauthflow.FromEnv()
 	if err != nil {
@@ -51,11 +41,24 @@ func ServerFromEnv() (*Server, error) {
 	return s, nil
 }
 
-// envFlag는 환경 변수 v를 envvar.Var.Bool로 읽는다.
-func envFlag(v envvar.Var) (bool, error) {
-	enabled, err := v.Bool()
+// verificationFromEnv는 게스트 규칙, 2단계 인증 규칙과 Turnstile 확인을 rules에 둔다. TURNSTILE_SECRET_KEY가 있으면 언제나
+// Turnstile을 둔다. 함께 켜야 하는 설정은 envvar.CheckRequired가 검사한다.
+func verificationFromEnv(rules *policy.Rules) error {
+	guest, err := envvar.Flag(envvar.GuestEnabled)
 	if err != nil {
-		return false, fmt.Errorf("%s를 읽을 수 없음: %w", v.Name, err)
+		return err
 	}
-	return enabled, nil
+	if rules.SecondFactor, err = envvar.Flag(envvar.SecondFactorEnabled); err != nil {
+		return err
+	}
+	if err := envvar.CheckRequired(); err != nil {
+		return err
+	}
+	if secret := envvar.TurnstileSecretKey.Value(); secret != "" {
+		rules.Turnstile = turnstile.New(envvar.TurnstileVerifyURL.Value(), secret)
+	}
+	if guest {
+		rules.Guest = &policy.Guest{SchemaID: envvar.GuestSchemaID.Value()}
+	}
+	return nil
 }
