@@ -3,6 +3,7 @@
 package clientid
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -13,6 +14,8 @@ import (
 	"strconv"
 	"syscall"
 	"time"
+
+	"golang.org/x/sync/singleflight"
 
 	"github.com/onprem-hipster-timer/auth/internal/adapter/outbound"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/address"
@@ -27,6 +30,8 @@ const (
 	FetchTimeout           = 5 * time.Second
 	MaxResponseHeaderBytes = 16 << 10
 	MaxBodyBytes           = 5 << 10
+	// MaxConcurrentFetches는 동시에 가져오는 문서 수의 상한이다.
+	MaxConcurrentFetches = 16
 )
 
 // UserAgent는 문서 요청의 User-Agent다.
@@ -68,15 +73,18 @@ func (o Options) port() uint16 {
 	return o.Port
 }
 
-// Fetcher는 client_id 주소에서 문서를 가져온다.
+// Fetcher는 client_id 주소에서 문서를 가져온다. 같은 주소를 동시에 가져오면 한 번만 요청해 결과를 나누고,
+// 동시에 요청하는 문서는 MaxConcurrentFetches개까지다.
 type Fetcher struct {
 	opts   Options
 	dialer *net.Dialer
+	group  singleflight.Group
+	slots  chan struct{}
 }
 
 // New는 opts로 문서를 가져오는 Fetcher다.
 func New(opts Options) *Fetcher {
-	return &Fetcher{opts: opts, dialer: opts.dialer()}
+	return &Fetcher{opts: opts, dialer: opts.dialer(), slots: make(chan struct{}, MaxConcurrentFetches)}
 }
 
 // transport는 문서 하나를 가져오는 데만 쓰는 Transport다. 가져올 때마다 새로 만들어 연결을 다시 쓰지 않는다.
@@ -104,13 +112,39 @@ func (f *Fetcher) transport() *http.Transport {
 // clientID가 urlshape.Check를 통과하지 못하면 이름 풀이나 연결 없이 ReasonInvalidURL이다.
 //
 // 요청은 GET 하나이고 Accept, User-Agent 외의 헤더, 쿠키, 인증 정보를 보내지 않는다. 리다이렉트는 따라가지 않는다.
-// 전체는 FetchTimeout까지 기다린다. 200이 아닌 응답은 ReasonStatus이고 5xx만 Transient다.
+// 200이 아닌 응답은 ReasonStatus이고 5xx만 Transient다. 같은 clientID를 이미 가져오는 중이면 그 결과를 함께 받는다.
+// ctx가 끝나면 기다리기를 그만두고 Transient인 ReasonUnreachable이다. 함께 받는 다른 호출의 요청은 이어진다.
 func (f *Fetcher) Fetch(ctx context.Context, clientID string) (Document, error) {
 	if err := urlshape.Check(clientID); err != nil {
 		return Document{}, fail(ReasonInvalidURL, false, err)
 	}
+	result := f.group.DoChan(clientID, func() (any, error) {
+		return f.fetch(context.WithoutCancel(ctx), clientID)
+	})
+	select {
+	case r := <-result:
+		if r.Err != nil {
+			return Document{}, r.Err
+		}
+		doc := r.Val.(Document)
+		doc.Body = bytes.Clone(doc.Body)
+		return doc, nil
+	case <-ctx.Done():
+		return Document{}, fail(ReasonUnreachable, true, ctx.Err())
+	}
+}
+
+// fetch는 clientID의 문서를 한 번 요청한다. 요청할 자리를 기다리는 시간을 포함해 FetchTimeout까지 기다리고, 그 안에
+// 자리가 나지 않으면 Transient인 ReasonUnreachable이다.
+func (f *Fetcher) fetch(ctx context.Context, clientID string) (Document, error) {
 	ctx, cancel := context.WithTimeout(ctx, FetchTimeout)
 	defer cancel()
+	select {
+	case f.slots <- struct{}{}:
+		defer func() { <-f.slots }()
+	case <-ctx.Done():
+		return Document{}, fail(ReasonUnreachable, true, ctx.Err())
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, clientID, http.NoBody)
 	if err != nil {
 		return Document{}, fail(ReasonInvalidURL, false, err)
