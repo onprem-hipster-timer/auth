@@ -11,11 +11,15 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 )
 
-const metadataClientID = "https://app.example.com/oauth/client.json"
+const (
+	metadataClientID = "https://app.example.com/oauth/client.json"
+	// metadataResource는 metadataRequest의 클라이언트에 audience로 등록되어 있고, 인가 요청이 따로 정하지 않으면 보내는 resource다
+	metadataResource = "https://mcp.example.com/mcp"
+)
 
 // metadataRequest는 client_id가 https 주소인 클라이언트의 인가 요청이다. 문서로 만든 Hydra 클라이언트(owner
 // client-id-metadata-document)이고, 인가 요청 주소의 redirect_uri와 쿼리 매개변수는 query, metadata의 new_domain은
-// newDomain(빈 값이면 metadata 없음)이다.
+// newDomain(빈 값이면 metadata 없음)이다. query에 resource 키가 없으면 resource로 metadataResource를 보낸다.
 type metadataRequest struct {
 	scope       []string
 	query       url.Values
@@ -26,11 +30,14 @@ type metadataRequest struct {
 
 func (m metadataRequest) json() string {
 	query := url.Values{"client_id": {metadataClientID}, "response_type": {"code"}}
+	if _, ok := m.query["resource"]; !ok {
+		query["resource"] = []string{metadataResource}
+	}
 	for k, v := range m.query {
 		query[k] = v
 	}
 	client := map[string]any{"client_id": metadataClientID, "client_name": "예시 앱", "owner": "client-id-metadata-document",
-		"skip_consent": m.skipConsent}
+		"skip_consent": m.skipConsent, "audience": []string{metadataResource}}
 	if m.newDomain != "" {
 		client["metadata"] = map[string]any{"new_domain": m.newDomain}
 	}
@@ -69,7 +76,7 @@ func TestDescribeMetadataClient(t *testing.T) {
 		got := describeMetadata(t, metadataRequest{scope: all, query: redirectTo("https://cb.example.net/done"), newDomain: "yes"},
 			clientconfig.Default())
 		require.Equal(t, map[string]any{
-			"client_id": metadataClientID, "client_name": "", "requested_access_token_audience": []any{},
+			"client_id": metadataClientID, "client_name": "", "requested_access_token_audience": []any{metadataResource},
 			"requested_scope": []any{"mcp:read", "mcp:write", "offline_access"},
 			"client_id_metadata": map[string]any{
 				"trusted": false, "client_id_host": "app.example.com", "declared_name": "예시 앱", "redirect_host": "cb.example.net",

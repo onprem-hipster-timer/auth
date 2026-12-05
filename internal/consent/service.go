@@ -118,7 +118,7 @@ func (s *Service) Describe(ctx context.Context, session Session, challenge strin
 	out := Description{
 		ClientID:          value(value(req.Client).ClientId),
 		ClientName:        value(value(req.Client).ClientName),
-		RequestedAudience: granted,
+		RequestedAudience: nonNil(granted),
 		RequestedScope:    nonNil(value(req.RequestedScope)),
 	}
 	if urlclient.Is(req) {
