@@ -110,8 +110,8 @@ func FromEnv() (*Service, error) {
 // NewLocal은 운영 설정(빈 clientid.Options)과 settings로 문서를 가져오고 같은 네트워크 네임스페이스의 Hydra 관리 API
 // (layout.HydraAdminHost:layout.HydraAdminPort)로 클라이언트를 맞추는 Service다.
 func NewLocal(settings clientconfig.Settings) *Service {
-	return New(clientid.Options{},
-		"http://"+net.JoinHostPort(layout.HydraAdminHost, strconv.Itoa(layout.HydraAdminPort)), settings)
+	hydraAdmin := net.JoinHostPort(layout.HydraAdminHost, strconv.Itoa(layout.HydraAdminPort))
+	return New(clientid.Options{}, "http://"+hydraAdmin, settings) // NOSONAR go:S5332 같은 네트워크 네임스페이스의 루프백 주소다.
 }
 
 // Status는 Authorize, AuthorizeForm이 돌려준 err에 답할 HTTP 상태다. 다시 시도하면 넘길 수도 있는 실패는 503, 그 밖에는 400이다.
