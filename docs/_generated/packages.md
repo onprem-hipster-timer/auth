@@ -39,6 +39,7 @@
 
 | 패키지 |
 | --- |
+| `internal/clientid` |
 | `internal/clientid/internal/address` |
 | `internal/clientid/internal/urlshape` |
 
@@ -119,7 +120,7 @@
 | `internal/extproc` |  |  | ● | ● |
 | `internal/policy` | ● | ● |  | ● |
 | `internal/consent` | ● | ● | ● | ● |
-| `internal/clientid` |  |  |  |  |
+| `internal/clientid` |  |  | ● |  |
 
 <!-- packages:usage:end -->
 
