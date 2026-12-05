@@ -8,6 +8,8 @@
 //   - 메일 제출: 규칙이 가린 메일 제출이 성공하면 응답을 내보내기 전에 Courier.Start를 부른다. 실패는 로그로만 남기고 응답은
 //     그대로 내보낸다
 //
+// Hydra로 가는 요청 중 Envoy가 policy 서비스를 거치게 한 경로(layout.HydraAuthPath, layout.DiscoveryPaths)는 응답을 고친다(hydra.go).
+//
 // Envoy는 요청 헤더만 보내도록 설정돼 있다. 본문과 응답 헤더는 요청 헤더에 답하면서 필요한 요청에만 켠다(mode_override).
 // 본문을 읽는 요청은 본문이 다 온 뒤에 검사한다.
 package extproc
@@ -40,6 +42,8 @@ type Server struct {
 	// Rules는 요청을 판정하는 규칙이다
 	Rules   policy.Rules
 	Courier Courier
+	// Issuer는 Hydra의 discovery 문서의 issuer와 같은 값이다. 인가 응답에 iss로 더한다
+	Issuer string
 }
 
 // Process는 HTTP 요청 하나의 ext_proc 스트림을 처리한다.
@@ -78,12 +82,14 @@ func (s *Server) respond(
 		return s.onRequestBody(ctx, r, m.RequestBody.GetBody()), nil
 	case *extprocv3.ProcessingRequest_ResponseHeaders:
 		return s.onResponseHeaders(ctx, r, m.ResponseHeaders.GetHeaders()), nil
+	case *extprocv3.ProcessingRequest_ResponseBody:
+		return s.onHydraResponseBody(r, m.ResponseBody.GetBody()), nil
 	default:
 		return nil, fmt.Errorf("처리하지 않는 메시지: %T", m)
 	}
 }
 
-// onRequestHeadersMessage는 요청 헤더로 r을 채워 검사한다. Kratos로 가지 않는 요청은 r을 채우지 않고 그대로 넘긴다.
+// onRequestHeadersMessage는 요청 헤더로 r을 채워 검사한다. Kratos로 가지 않는 요청은 onHydraRequestHeaders로 답한다.
 func (s *Server) onRequestHeadersMessage(
 	ctx context.Context, r *request, msg *extprocv3.HttpHeaders,
 ) *extprocv3.ProcessingResponse {
@@ -91,7 +97,7 @@ func (s *Server) onRequestHeadersMessage(
 	method := header(headers, ":method")
 	path, toKratos := layout.KratosPath(header(headers, ":path"))
 	if !toKratos {
-		return continueRequestHeaders(nil, nil)
+		return onHydraRequestHeaders(r, header(headers, ":path"))
 	}
 	*r = request{Request: policy.Request{
 		Method:         method,
@@ -105,10 +111,14 @@ func (s *Server) onRequestHeadersMessage(
 	return s.onRequestHeaders(ctx, r, msg.GetEndOfStream())
 }
 
-// onResponseHeaders는 Kratos 응답 상태를 기억하고, 메일 제출이 성공했으면 Courier.Start를 부른다.
+// onResponseHeaders는 응답을 고치는 Hydra 요청이면 onHydraResponseHeaders로 답한다. 그 밖에는 Kratos 응답 상태를
+// 기억하고, 메일 제출이 성공했으면 Courier.Start를 부른다.
 func (s *Server) onResponseHeaders(
 	ctx context.Context, r *request, headers *corev3.HeaderMap,
 ) *extprocv3.ProcessingResponse {
+	if r.hydra != notRewritten {
+		return s.onHydraResponseHeaders(r, headers)
+	}
 	r.status = header(headers, ":status")
 	if r.startsCourier && policy.MailSubmitAccepted(r.status) {
 		if err := s.Courier.Start(ctx); err != nil {

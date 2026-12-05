@@ -54,7 +54,7 @@ sequenceDiagram
     S->>H: 인가 요청 수락<br/>(scope, audience, 클레임)
     S-->>B: 303 Hydra
     B->>H: GET /oauth2/auth<br/>(consent_verifier)
-    H-->>B: 302 redirect_uri (code)
+    H-->>B: 303 redirect_uri (code, iss)
     B->>C: code
     C->>H: POST /oauth2/token<br/>(code, code_verifier)
     H-->>C: 액세스 토큰, ID 토큰,<br/>리프레시 토큰
@@ -65,7 +65,7 @@ sequenceDiagram
 3. 로그인 화면이 `login_challenge`로 Kratos의 브라우저 플로우를 만들고 로그인을 제출합니다([로그인 화면의 요청](#로그인-화면의-요청)).
 4. Kratos가 Hydra에 로그인 수락을 보내고, 로그인 화면에는 다음에 이동할 주소(`redirect_browser_to`)를 422로 응답합니다.
 5. Hydra가 브라우저를 인가 서비스로 보냅니다. 인가 서비스는 클라이언트 설정에 따라 바로 수락하거나 인가 화면으로 보냅니다([인가](../features/consent.md)).
-6. Hydra가 브라우저를 클라이언트의 `redirect_uri`로 보냅니다. 주소에 `code`가 붙습니다.
+6. Hydra가 브라우저를 클라이언트의 `redirect_uri`로 보냅니다. 주소에 `code`와 `iss`가 붙습니다.
 7. 클라이언트가 `code`와 `code_verifier`를 토큰 엔드포인트에 보내 토큰을 받습니다([클라이언트와 토큰](../features/clients.md)).
 
 브라우저 플로우의 제출 요청에는 [검사 순서](checks.md)의 검사가 적용됩니다. 로그인한 계정과 세션은 Kratos의 로그에 남습니다([로그인과 회원 가입](../reference/logs.md#로그인과-회원-가입)).

@@ -47,6 +47,14 @@ const (
 	KratosHookListenPort = 8082
 )
 
+// HydraAuthPath는 Hydra 공개 API의 인가 엔드포인트 경로다. Envoy는 이 경로(끝 슬래시 하나까지 같은 경로로 본다)의 요청을
+// policy 서비스를 거쳐 Hydra로 전달하고, policy 서비스는 Hydra가 클라이언트에 보내는 인가 응답에 iss를 더한다(RFC 9207).
+const HydraAuthPath = "/oauth2/auth"
+
+// DiscoveryPaths는 Hydra가 같은 authorization server metadata 문서로 응답하는 경로다. Envoy는 이 경로(끝 슬래시 하나까지 같은
+// 경로로 본다)의 요청을 policy 서비스를 거쳐 Hydra로 전달하고, policy 서비스는 문서에 필드를 더한다.
+var DiscoveryPaths = []string{"/.well-known/openid-configuration", "/.well-known/oauth-authorization-server"}
+
 // HydraTokenPath는 Hydra 공개 API의 토큰 엔드포인트 경로다. Envoy 훅 리스너가 훅 클라이언트의 액세스 토큰을 이곳에서 받는다.
 const HydraTokenPath = "/oauth2/token" //nolint:gosec // 경로이고 비밀 값이 아니다
 

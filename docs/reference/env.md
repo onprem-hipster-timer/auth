@@ -30,4 +30,4 @@
 `KRATOS_HOOK_AUTHORIZATION`에 값이 있으면 `config`가 변수 이름과 안내를 출력하고 종료합니다. 훅 요청의 `Authorization` 헤더는 auth가 발급한 액세스 토큰이므로, 이 변수를 `.env`에서 지우고 `KRATOS_HOOK_AUDIENCE`를 설정합니다([애플리케이션 훅](../features/guest.md#애플리케이션-훅)).
 
 !!! warning "잘못된 값과 실행 실패"
-    표에서 "실행되지 않는다"고 표시한 값이 잘못되어 있으면 `config`나 policy 서비스가 원인을 한 줄 출력하고 종료 코드 1로 종료합니다. policy 서비스만 종료된 경우 Envoy는 policy 서비스가 검사하는 Kratos 요청에 500으로 응답합니다([policy 서비스 장애](../flow/request.md#policy-서비스-장애)).
+    표에서 "실행되지 않는다"고 표시한 값이 잘못되어 있으면 `config`나 policy 서비스가 원인을 한 줄 출력하고 종료 코드 1로 종료합니다. policy 서비스만 종료된 경우 Envoy는 policy 서비스를 거치는 요청에 500으로 응답합니다([policy 서비스 장애](../flow/request.md#policy-서비스-장애)).

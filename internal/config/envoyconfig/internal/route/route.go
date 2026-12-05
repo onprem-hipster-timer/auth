@@ -32,7 +32,7 @@ func PublicHost(o Options, admin []*routev3.Route) *routev3.VirtualHost {
 	}
 	list := append(
 		[]*routev3.Route{settings, kratosUncheckedRoute(), kratos},
-		append(consentRoutes(), rootNotFound(), hydra)...,
+		append(consentRoutes(), rootNotFound(), hydraRewrittenRoute(), hydra)...,
 	)
 	// layout.AdminPrefix 하위 요청은 Kratos 공개 API로 전달하지 않는다
 	if len(admin) > 0 {
@@ -133,6 +133,17 @@ func settingsSubmitRoute() *routev3.Route {
 	}
 	r.RequestHeadersToRemove = slices.Clone(layout.SettingsSubmitRemovedHeaders)
 	return r
+}
+
+// hydraRewrittenRoute는 policy 서비스가 응답을 고치는 Hydra 경로(layout.HydraAuthPath, layout.DiscoveryPaths)를 policy 서비스를
+// 거쳐 Hydra로 전달하는 경로다(대소문자 구분). Hydra는 끝에 슬래시 하나를 붙인 경로에도 같게 응답하므로 그 경로도 받는다.
+func hydraRewrittenRoute() *routev3.Route {
+	var paths []string
+	for _, p := range append([]string{layout.HydraAuthPath}, layout.DiscoveryPaths...) {
+		paths = append(paths, regexp.QuoteMeta(p))
+	}
+	regex := &matcherv3.RegexMatcher{Regex: "(" + strings.Join(paths, "|") + ")/?"}
+	return route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_SafeRegex{SafeRegex: regex}}, cluster.HydraName)
 }
 
 // consentRoutes는 layout.ConsentPath(정확히 같은 경로)와 그 하위 경로를 경로 그대로 인가 서비스로 전달하는 경로다(대소문자 구분).

@@ -29,6 +29,24 @@ Hydra는 로그인한 브라우저를 기억합니다. `prompt` 없이 인가 �
 !!! warning "audience 지정"
     인가 요청에 `audience`와 `resource`를 모두 지정하지 않으면 액세스 토큰의 `aud`가 빈 배열입니다. `aud`를 검증하는 애플리케이션 서버는 이 토큰을 거부합니다.
 
+## 인가 응답
+
+Hydra가 클라이언트의 `redirect_uri`로 보내는 인가 응답에는 `iss`가 있습니다([RFC 9207](https://www.rfc-editor.org/rfc/rfc9207)). 성공 응답과 오류 응답에 모두 있습니다.
+
+`iss`의 값은 issuer(`AUTH_PUBLIC_URL` 뒤에 `/`를 붙인 값)이며, discovery 문서의 `issuer`와 글자 하나까지 같습니다.
+
+`iss`의 위치는 인가 요청의 `response_mode`에 따라 다릅니다. `code`, `state` 같은 다른 값과 같은 곳에 있습니다.
+
+| `response_mode` | `iss`의 위치 |
+| --- | --- |
+| `query`(인가 코드의 기본값) | `redirect_uri`의 쿼리 문자열 끝 |
+| `fragment` | 프래그먼트 끝 |
+| `form_post` | 폼의 hidden 입력 |
+
+discovery 문서는 `authorization_response_iss_parameter_supported`가 `true`입니다.
+
+클라이언트는 받은 `iss`가 discovery 문서의 `issuer`와 같은지 확인한 뒤 `code`를 토큰 엔드포인트에 제출합니다. `issuer`는 `/`로 끝납니다.
+
 ## 토큰 클레임
 
 액세스 토큰은 JWT(RS256)이며, ID 토큰에도 같은 계정 클레임이 들어갑니다.
