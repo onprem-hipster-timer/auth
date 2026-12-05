@@ -76,6 +76,7 @@
 | 패키지 |
 | --- |
 | `internal/consent` |
+| `internal/consent/internal/approvals` |
 | `internal/consent/internal/hydra` |
 | `internal/consent/internal/kratosadmin` |
 | `internal/consent/internal/reply` |

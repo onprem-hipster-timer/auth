@@ -7,6 +7,7 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
+	"github.com/onprem-hipster-timer/auth/internal/consent/internal/approvals"
 	"github.com/onprem-hipster-timer/auth/internal/consent/internal/urlclient"
 	"github.com/onprem-hipster-timer/auth/internal/ory/hydraapi"
 	"github.com/onprem-hipster-timer/auth/internal/ory/kratosapi"
@@ -48,6 +49,8 @@ type Service struct {
 	Logouts    LogoutRequests
 	Identities IdentityReader
 	Sessions   SessionFinder
+	// Approved는 사용자가 승인한 클라이언트를 읽고 철회한다(layout.ApprovalsPath)
+	Approved approvals.Store
 	// ClientIDs는 client_id가 https 주소인 클라이언트의 믿는 클라이언트와 읽기, 쓰기 scope다
 	ClientIDs clientconfig.Settings
 }
