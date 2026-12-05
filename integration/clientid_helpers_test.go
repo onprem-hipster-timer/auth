@@ -21,7 +21,6 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
-	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
 // metadataClient는 테스트 안의 TLS 서버가 client_id 주소의 문서로 답하는 클라이언트다. 문서 서버는 이름 풀이가 host를
@@ -56,22 +55,25 @@ func newMetadataClient(t *testing.T, host string, redirectURIs ...string) *metad
 	return c
 }
 
-// startClientIDPolicy는 문서를 c의 서버에서 가져오는 ClientIDs를 둔 policy 서비스와 인가 서비스(startConsent)를 띄우고 Envoy가
-// policy 서비스를 거쳐 답할 때까지 기다린다. 테스트가 끝나면 멈춘다.
-func startClientIDPolicy(t *testing.T, c *metadataClient) {
+// startClientIDPolicy는 문서를 c의 서버에서 가져오는 ClientIDs를 둔 policy 서비스(규칙은 policyRules)와 인가 서비스(startConsent)를
+// 띄우고 Envoy가 policy 서비스를 거쳐 답할 때까지 기다린다. 기록용 siteverify를 돌려준다. 테스트가 끝나면 멈춘다.
+func startClientIDPolicy(t *testing.T, c *metadataClient) *siteverify {
 	t.Helper()
 	startConsent(t)
+	turnstile, verifyURL := newSiteverify(t)
 	hydraAdmin := "http://127.0.0.1:" + strconv.Itoa(layout.HydraAdminPort)
 	settings := clientconfig.Default()
 	settings.Resources = []string{mcpResource}
 	server := extproc.NewGRPCServer(&extproc.Server{
-		Courier: &mailhook.Hook{}, Rules: policy.Rules{LimitIdentifiers: true}, Issuer: testIssuer,
+		Courier: &mailhook.Hook{}, Rules: policyRules(verifyURL), Issuer: testIssuer,
 		ClientIDs: oauthflow.New(clientidtest.Options(t, c.server, c.host), hydraAdmin, settings),
 	})
 	lis := listen(t, layout.PolicyPort)
 	go func() { _ = server.Serve(lis) }()
 	t.Cleanup(server.Stop)
 	waitForEnvoy(t, "/health/ready")
+	waitForEnvoy(t, "/identity/health/ready")
+	return turnstile
 }
 
 // metadataAuthorization은 c의 인가 코드 + PKCE 요청 하나다. scope는 공백으로 구분한 요청 scope, resources는 요청 resource다.

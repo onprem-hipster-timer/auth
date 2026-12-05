@@ -13,12 +13,11 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataResource(t *testing.T) {
 	startClientIDPolicy(t, c)
 	consentServer.use(metadataScreen)
 	t.Cleanup(func() { consentServer.use("") })
-	_, keys := discovery(t)
 	email, subject := newNamedMember(t, "회원")
 
 	t.Run("resource를 보내고 수락하면 액세스 토큰과 갱신한 토큰의 aud에 그 resource가 있다", func(t *testing.T) {
 		a, b := newMetadataAuthorization(t, c.id, metadataCallback), loggedIn(t, email)
-		issued, refreshed := a.tokenClaim(t, a.decide(t, b, a.consentChallenge(t, b, subject), false), keys, "aud")
+		issued, refreshed := a.tokenClaim(t, a.decide(t, b, a.consentChallenge(t, b, subject), false), "aud")
 		require.Contains(t, issued, mcpResource)
 		require.Contains(t, refreshed, mcpResource)
 	})

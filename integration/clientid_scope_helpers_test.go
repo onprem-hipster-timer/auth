@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -41,13 +42,14 @@ func (a metadataAuthorization) decide(t *testing.T, b *browser, screen string, w
 }
 
 // tokenScopes는 a의 code를 토큰으로 바꾼 액세스 토큰의 scp와, 리프레시 토큰으로 갱신한 액세스 토큰의 scp다.
-func (a metadataAuthorization) tokenScopes(t *testing.T, code string, keys []map[string]any) (issued, refreshed []any) {
+func (a metadataAuthorization) tokenScopes(t *testing.T, code string) (issued, refreshed []any) {
 	t.Helper()
-	return a.tokenClaim(t, code, keys, "scp")
+	return a.tokenClaim(t, code, "scp")
 }
 
-// tokenClaim은 a의 code를 토큰으로 바꾼 액세스 토큰과 리프레시 토큰으로 갱신한 액세스 토큰의 목록 클레임 name이다.
-func (a metadataAuthorization) tokenClaim(t *testing.T, code string, keys []map[string]any, name string) (issued, refreshed []any) {
+// tokenClaim은 a의 code를 토큰으로 바꾼 액세스 토큰과 리프레시 토큰으로 갱신한 액세스 토큰의 목록 클레임 name이다. 서명은 토큰을
+// 받은 뒤의 discovery 문서가 게시한 키로 확인한다.
+func (a metadataAuthorization) tokenClaim(t *testing.T, code, name string) (issued, refreshed []any) {
 	t.Helper()
 	resp := tokenRequest(t, url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {a.redirectURI},
 		"client_id": {a.clientID}, "code_verifier": {a.verifier}, "resource": a.resources})
@@ -60,14 +62,26 @@ func (a metadataAuthorization) tokenClaim(t *testing.T, code string, keys []map[
 	require.Equal(t, 200, again.status, "갱신 응답: %s", again.body)
 	var renewed tokens
 	require.NoError(t, json.Unmarshal([]byte(again.body), &renewed))
+	_, keys := discovery(t)
 	return claimList(t, got.AccessToken, keys, name), claimList(t, renewed.AccessToken, keys, name)
 }
 
-// loggedIn은 email 회원으로 Kratos에 로그인한 브라우저다.
+// loggedIn은 email 회원으로 Kratos에 로그인하고 TOTP를 등록해 방금 2단계 인증을 마친 AAL2 세션의 브라우저다. 이미 TOTP를 등록한
+// 회원이면 비밀번호 뒤 그 TOTP로 2단계 로그인을 한다.
 func loggedIn(t *testing.T, email string) *browser {
 	t.Helper()
 	b := newBrowser(t)
 	resp := browserLogin(t, b, "", email, nil)
+	if secret, ok := totpSecrets.Load(email); ok {
+		locationChange(t, resp)
+		step := secondStep(t, b, "aal=aal2", turnstileHeader("login"), map[string]any{"method": "totp", "totp_code": totpCode(t, secret.(string))})
+		require.Equal(t, 200, step.status, "2단계 로그인 응답: %s", step.body)
+		return b
+	}
 	require.Equal(t, 200, resp.status, "로그인 응답: %s", resp.body)
+	totpSecrets.Store(email, enrolTOTP(t, b))
 	return b
 }
+
+// totpSecrets는 loggedIn이 TOTP를 등록한 회원의 이메일 → TOTP 비밀 값이다.
+var totpSecrets sync.Map
