@@ -8,9 +8,15 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// sessionWith는 identity의 whoami 본문이다. aal은 세션의 AAL이고, methods는 인증 방법과 마친 지 지난 시간의 쌍이다.
+// sessionWith는 회원 identity의 whoami 본문이다. aal은 세션의 AAL이고, methods는 인증 방법과 마친 지 지난 시간의 쌍이다.
 func sessionWith(identity, aal string, methods ...any) string {
-	out := `{"identity":{"id":"` + identity + `"},"authenticator_assurance_level":"` + aal + `","authentication_methods":[`
+	return schemaSessionWith("default", identity, aal, methods...)
+}
+
+// schemaSessionWith는 sessionWith와 같되 identity의 schema id가 schema다.
+func schemaSessionWith(schema, identity, aal string, methods ...any) string {
+	out := `{"identity":{"id":"` + identity + `","schema_id":"` + schema + `"},"authenticator_assurance_level":"` + aal +
+		`","authentication_methods":[`
 	for i := 0; i+1 < len(methods); i += 2 {
 		if i > 0 {
 			out += ","
@@ -73,7 +79,7 @@ var staleSessions = map[string]string{
 	"AAL1인데 방금 TOTP를 적은 세션":               sessionWith("identity-1", "aal1", "totp", time.Second),
 	"AAL2인데 2단계 인증 방법이 없는 세션":             sessionWith("identity-1", "aal2", "password", time.Second, "code", time.Second),
 	"AAL2인데 방금 마친 방법이 TOTP나 복구 코드가 아닌 세션": sessionWith("identity-1", "aal2", "password", time.Second, "webauthn", time.Second),
-	"마친 시각이 없는 TOTP의 AAL2 세션":             `{"identity":{"id":"identity-1"},"authenticator_assurance_level":"aal2","authentication_methods":[{"method":"totp"}]}`,
+	"마친 시각이 없는 TOTP의 AAL2 세션":             `{"identity":{"id":"identity-1","schema_id":"default"},"authenticator_assurance_level":"aal2","authentication_methods":[{"method":"totp"}]}`,
 }
 
 // secondFactorRequiredJSON은 2단계 인증을 새로 마쳐야 하는 세션에 인가 서비스가 답하는 본문이다.

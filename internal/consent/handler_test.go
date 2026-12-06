@@ -101,7 +101,7 @@ func (f *fakeOry) whoami(w http.ResponseWriter, r *http.Request) {
 	case strings.HasPrefix(id, "{"):
 		_, _ = io.WriteString(w, id)
 	default:
-		_, _ = io.WriteString(w, `{"identity":{"id":"`+id+`"}}`)
+		_, _ = io.WriteString(w, `{"identity":{"id":"`+id+`","schema_id":"default"}}`)
 	}
 }
 

@@ -232,6 +232,8 @@ flowchart TD
 
 인가 서비스는 수락하기 전에 Kratos에서 계정을 조회합니다. 계정이 없거나 비활성화되어 있으면(`state`가 `active`가 아님) 수락하지 않고 거부하며, 클라이언트는 `redirect_uri`에서 `error=access_denied`를 받습니다. 화면 없는 수락과 인가 화면의 수락에 모두 적용됩니다.
 
+URL `client_id` 클라이언트의 인가 요청은 subject가 게스트이면 거부하며, 클라이언트는 `redirect_uri`에서 `error=access_denied`를 받습니다([URL client_id 클라이언트의 인가](second-factor.md#url-client_id-클라이언트의-인가)). 다른 클라이언트의 인가는 게스트도 이전과 같습니다.
+
 비활성화된 계정의 세션은 Kratos가 인정하지 않으므로, 인가 화면의 두 요청은 계정이 비활성화된 뒤에는 403(`consent_forbidden`)으로 응답합니다.
 
 ## 토큰 갱신
