@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/onprem-hipster-timer/auth/internal/clientid"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
 )
 
@@ -70,7 +71,7 @@ func TestAuthorizePrompt(t *testing.T) {
 			a, err := e.service.Authorize(t.Context(), authPath("https://app.example.com/cb", "prompt", sent))
 			require.NoError(t, err)
 			assert.Empty(t, a.Path)
-			a, err = e.service.Authorize(t.Context(), authPath("http://localhost:5000/callback", "prompt", sent))
+			a, err = e.service.Authorize(t.Context(), authPath(clientid.LoopbackScheme+"localhost:5000/callback", "prompt", sent))
 			require.NoError(t, err)
 			assert.Equal(t, []string{sent}, query(t, a.Path)["prompt"])
 		})
@@ -99,18 +100,18 @@ func TestAuthorizeLoopback(t *testing.T) {
 		})
 	}
 	t.Run("127.0.0.1 표기와 표기 매개변수로 온 요청은 바꾸지 않고 인가 응답 주소를 원래 표기로 되돌린다", func(t *testing.T) {
-		e := newEnv(t, "http://localhost:3118/callback")
-		a, err := e.service.Authorize(t.Context(), authPath("http://127.0.0.1:49152/callback", oauthflow.HostParam, "localhost"))
+		e := newEnv(t, clientid.LoopbackScheme+"localhost:3118/callback")
+		a, err := e.service.Authorize(t.Context(), authPath(clientid.LoopbackScheme+"127.0.0.1:49152/callback", oauthflow.HostParam, "localhost"))
 		require.NoError(t, err)
-		assert.Equal(t, oauthflow.Authorization{HydraRedirectURI: "http://127.0.0.1:49152/callback",
-			RedirectURI: "http://localhost:49152/callback"}, a)
+		assert.Equal(t, oauthflow.Authorization{HydraRedirectURI: clientid.LoopbackScheme + "127.0.0.1:49152/callback",
+			RedirectURI: clientid.LoopbackScheme + "localhost:49152/callback"}, a)
 	})
 	t.Run("Hydra의 verifier가 있어도 없어도 같은 규칙으로 다룬다", func(t *testing.T) {
-		e := newEnv(t, "https://app.example.com/cb", "http://localhost:3118/callback")
+		e := newEnv(t, "https://app.example.com/cb", clientid.LoopbackScheme+"localhost:3118/callback")
 		for _, path := range []string{
-			authPath("https://app.example.com/cb"), authPath("http://localhost:49152/callback"),
-			authPath("http://127.0.0.1:49152/callback", oauthflow.HostParam, "localhost"),
-			authPath("http://127.0.0.1:49152/callback", oauthflow.HostParam, "[::1]"),
+			authPath("https://app.example.com/cb"), authPath(clientid.LoopbackScheme + "localhost:49152/callback"),
+			authPath(clientid.LoopbackScheme+"127.0.0.1:49152/callback", oauthflow.HostParam, "localhost"),
+			authPath(clientid.LoopbackScheme+"127.0.0.1:49152/callback", oauthflow.HostParam, "[::1]"),
 			authPath("https://app.example.com/cb", oauthflow.HostParam, "localhost"),
 		} {
 			want, wantErr := e.service.Authorize(t.Context(), path)
@@ -135,9 +136,9 @@ func TestAuthorizeRefused(t *testing.T) {
 		"client_id가 둘인 요청":                authPath("https://app.example.com/cb", "client_id", "c1"),
 		"표기 매개변수가 둘인 요청": authPath("https://app.example.com/cb", oauthflow.HostParam, "localhost",
 			oauthflow.HostParam, "localhost"),
-		"받지 않는 표기 매개변수":                       authPath("http://127.0.0.1:5000/callback", oauthflow.HostParam, "example.com"),
-		"문서와 다른 표기 매개변수":                      authPath("http://127.0.0.1:5000/callback", oauthflow.HostParam, "[::1]"),
-		"127.0.0.1이 아닌 redirect_uri와 표기 매개변수": authPath("http://localhost:5000/callback", oauthflow.HostParam, "localhost"),
+		"받지 않는 표기 매개변수":                       authPath(clientid.LoopbackScheme+"127.0.0.1:5000/callback", oauthflow.HostParam, "example.com"),
+		"문서와 다른 표기 매개변수":                      authPath(clientid.LoopbackScheme+"127.0.0.1:5000/callback", oauthflow.HostParam, "[::1]"),
+		"127.0.0.1이 아닌 redirect_uri와 표기 매개변수": authPath(clientid.LoopbackScheme+"localhost:5000/callback", oauthflow.HostParam, "localhost"),
 		"https redirect_uri와 표기 매개변수":         authPath("https://app.example.com/cb", oauthflow.HostParam, "localhost"),
 		"request가 있는 요청":                      authPath("https://app.example.com/cb", "request", "e30.e30."),
 		"request_uri가 있는 요청":                  authPath("https://app.example.com/cb", "request_uri", "https://app.example.com/r.jwt"),
