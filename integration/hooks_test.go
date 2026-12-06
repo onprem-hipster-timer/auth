@@ -30,7 +30,6 @@ func TestEnvoyWithFeaturesKratosHooks(t *testing.T) {
 		require.Len(t, got[0].body, 2, "훅 요청 본문")
 		c := requireHookToken(t, got[0])
 		t.Logf("훅 요청 토큰의 클레임: %+v", c)
-		require.InDelta(t, testEnvDuration(t, "ACCESS_TOKEN_TTL").Seconds(), float64(c.Exp-c.Iat), 1, "exp - iat")
 	})
 
 	t.Run("게스트 세션의 이름 변경은 같은 토큰과 바뀐 traits로 /hooks/settings/profile을 호출하고 훅이 허용하면 저장된다", func(t *testing.T) {

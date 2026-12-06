@@ -3,13 +3,16 @@
 package integration
 
 import (
+	"encoding/json"
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 // hookTokenClaims는 훅 요청 토큰에서 애플리케이션이 확인하는 클레임이다.
@@ -42,6 +45,27 @@ func requireHookToken(t *testing.T, call hookCall) hookTokenClaims {
 	require.Equal(t, envvar.KratosHookClientID.Value(), c.ClientID, "client_id")
 	require.Greater(t, c.Exp, call.at.Unix(), "받은 시각에 만료된 토큰")
 	return c
+}
+
+// requireHookTokenLifetime은 훅 클라이언트로 직접 받은 토큰의 exp가 요청 전후 시각에 ttl을 더한 범위에 있는지 확인한다.
+// Hydra는 exp를 정한 뒤 서명 키 준비와 토큰 훅을 처리하고 iat를 기록하므로 exp - iat는 처리 시간만큼 짧아질 수 있다.
+func requireHookTokenLifetime(t *testing.T, ttl time.Duration) {
+	t.Helper()
+	data, err := os.ReadFile(layout.HookClientDir + "/" + layout.HookClientFile)
+	require.NoError(t, err)
+	var clients []struct {
+		ID     string `json:"client_id"`
+		Secret string `json:"client_secret"`
+	}
+	require.NoError(t, json.Unmarshal(data, &clients))
+	require.Len(t, clients, 1)
+	start := time.Now()
+	token := credentialsToken(t, clients[0].ID, clients[0].Secret, envvar.KratosHookAudience.Value())
+	end := time.Now()
+	c := requireHookToken(t, hookCall{key: "Bearer " + token, at: end})
+	require.GreaterOrEqual(t, c.Exp, start.Add(ttl).Unix(), "exp는 요청 시작 시각 + TTL 이후")
+	require.LessOrEqual(t, c.Exp, end.Add(ttl).Unix(), "exp는 응답 시각 + TTL 이전")
+	t.Logf("토큰 요청 %v, exp - iat %ds, ACCESS_TOKEN_TTL %v", end.Sub(start), c.Exp-c.Iat, ttl)
 }
 
 // testEnvValue는 test.env의 name 값이다.

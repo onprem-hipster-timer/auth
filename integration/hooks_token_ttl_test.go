@@ -60,6 +60,10 @@ func TestEnvoyWithHookTokenTTL(t *testing.T) {
 	token := guestLogin(t, handle)
 	hooks.take()
 
+	t.Run("훅 토큰의 만료 시각은 ACCESS_TOKEN_TTL로 정한다", func(t *testing.T) {
+		requireHookTokenLifetime(t, ttl)
+	})
+
 	t.Run("토큰이 만료되기 전에 새 토큰으로 바뀌고 그 사이 훅 요청은 모두 성공한다", func(t *testing.T) {
 		seen := map[string]hookTokenClaims{}
 		for end, i := time.Now().Add(3*ttl), 0; time.Now().Before(end); i++ {
@@ -68,7 +72,6 @@ func TestEnvoyWithHookTokenTTL(t *testing.T) {
 			require.Equal(t, 200, resp.status, "설정 응답 %s", resp.body)
 			require.Len(t, got, 1)
 			c := requireHookToken(t, got[0])
-			require.InDelta(t, ttl.Seconds(), float64(c.Exp-c.Iat), 1, "exp - iat")
 			seen[c.Jti] = c
 			time.Sleep(500 * time.Millisecond)
 		}
