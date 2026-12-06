@@ -148,6 +148,13 @@ func Responses() [][]string {
 func ClientIDMetadataValues() [][]string {
 	return [][]string{
 		{"항목", "값"},
+		{"`client_id` 주소의 최대 길이", count(clientid.MaxURLLength) + "자"},
+		{"호스트의 최대 길이와 라벨(점으로 나눈 부분)의 최대 개수", count(clientid.MaxHostLength) + "자, " +
+			count(clientid.MaxHostLabels) + "개"},
+		{"라벨 하나의 최대 길이", count(clientid.MaxLabelLength) + "자"},
+		{"받지 않는 호스트 접미사", codes(clientid.RefusedHostSuffixes())},
+		{"문서 주소에 연결하는 포트", strconv.Itoa(clientid.Port)},
+		{"이름 하나에서 연결을 시도하는 주소의 최대 개수", count(clientid.MaxAddresses) + "개"},
 		{"문서 하나를 받는 시간", "연결 " + seconds(clientid.ConnectTimeout) + ", TLS " + seconds(clientid.TLSHandshakeTimeout) +
 			", 응답 헤더 " + seconds(clientid.ResponseHeaderTimeout) + ", 기다리는 시간을 포함한 전체 " + seconds(clientid.FetchTimeout)},
 		{"문서 본문의 최대 크기", count(clientid.MaxBodyBytes) + "바이트"},
@@ -163,4 +170,32 @@ func ClientIDMetadataValues() [][]string {
 		{"Hydra 관리 API 호출 시간", "연결 " + seconds(oauthflow.HydraConnectTimeout) + ", 응답 " +
 			seconds(oauthflow.HydraResponseTimeout)},
 	}
+}
+
+// ClientIDRefusedRanges는 URL client_id의 문서를 받을 때 연결하지 않는 대역 표다. IPv4를 담은 IPv6 대역(::ffff:0:0/96)은
+// 그 IPv4 주소로 확인하므로 싣지 않는다.
+func ClientIDRefusedRanges() [][]string {
+	var v4, v6 []string
+	for _, p := range clientid.RefusedRanges() {
+		switch {
+		case p.Addr().Is4():
+			v4 = append(v4, p.String())
+		case !p.Addr().Is4In6():
+			v6 = append(v6, p.String())
+		}
+	}
+	return [][]string{
+		{"종류", "연결하지 않는 대역"},
+		{"IPv4", codes(v4)},
+		{"IPv6", codes(v6)},
+	}
+}
+
+// codes는 values를 하나씩 코드로 써서 쉼표로 이은 것이다.
+func codes(values []string) string {
+	out := make([]string, len(values))
+	for i, v := range values {
+		out[i] = code(v)
+	}
+	return strings.Join(out, ", ")
 }

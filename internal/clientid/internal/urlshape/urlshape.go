@@ -5,6 +5,7 @@ package urlshape
 import (
 	"errors"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -23,6 +24,11 @@ const scheme = "https://"
 // refusedSuffixes는 호스트 이름이 이것으로 끝나면 받지 않는 접미사다.
 var refusedSuffixes = []string{
 	".localhost", ".local", ".internal", ".lan", ".home.arpa", ".onion", ".test", ".invalid", ".example", ".arpa",
+}
+
+// RefusedSuffixes는 Check가 받지 않는 호스트 접미사다.
+func RefusedSuffixes() []string {
+	return slices.Clone(refusedSuffixes)
 }
 
 // Check는 clientID가 아래 모양이면 nil이다.
