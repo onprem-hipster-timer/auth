@@ -1,6 +1,8 @@
 package consent_test
 
 import (
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -40,6 +42,29 @@ func TestGuestMetadataClient(t *testing.T) {
 		require.Equal(t, 403, resp.status, "응답 %+v", resp)
 		require.Equal(t, forbiddenJSON, resp.body)
 		require.Empty(t, puts)
+	})
+}
+
+// rejectFailing은 인가 요청 거부에 500으로 답하는 fakeOry다.
+type rejectFailing struct{ *fakeOry }
+
+func (f rejectFailing) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodPut && strings.HasSuffix(r.URL.Path, "/reject") {
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	f.fakeOry.ServeHTTP(w, r)
+}
+
+func TestGuestRejectUnavailable(t *testing.T) {
+	t.Run("게스트 세션으로 인가 요청 값을 읽을 때 Hydra가 거부에 500으로 답하면 502로 답한다", func(t *testing.T) {
+		m := metadataRequest{scope: []string{"mcp:read"}, query: redirectTo("https://app.example.com/cb")}
+		f := &fakeOry{requests: map[string]string{"c1": m.json()},
+			sessions: map[string]string{"ory_kratos_session=me": schemaSessionWith("guest", "identity-1", "aal1", "password", time.Second)}}
+		resp := request(t, "GET", newTestService(t, rejectFailing{f}, "")+"/consent/request?consent_challenge=c1",
+			http.Header{"Cookie": {"ory_kratos_session=me"}}, "")
+		require.Equal(t, 502, resp.status, "응답 %+v", resp)
+		require.Equal(t, unavailableJSON, resp.body)
 	})
 }
 

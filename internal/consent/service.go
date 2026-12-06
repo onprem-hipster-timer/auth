@@ -1,6 +1,7 @@
 package consent
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -151,10 +152,8 @@ func (s *Service) Describe(ctx context.Context, session Session, challenge strin
 	switch {
 	case urlclient.Is(req) && !urlclient.Member(found):
 		// 거부한 인가 요청을 다시 읽을 때 Hydra가 답하는 것과 같다
-		if _, err := s.reject(ctx, challenge, rejection); err != nil {
-			return Description{}, err
-		}
-		return Description{}, apierror.InvalidConsentChallenge(http.StatusGone)
+		_, err = s.reject(ctx, challenge, rejection)
+		return Description{}, cmp.Or(err, error(apierror.InvalidConsentChallenge(http.StatusGone)))
 	case urlclient.Is(req) && !urlclient.SecondFactorFresh(found, time.Now()):
 		return Description{}, apierror.SecondFactorRequired
 	}
