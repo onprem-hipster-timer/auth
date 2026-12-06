@@ -47,6 +47,16 @@ Smokescreen은 `config`가 쓴 설정 파일(`/config/smokescreen.json`)을 읽�
 
 policy 서비스가 연결하지 않는 대역은 Smokescreen도 연결하지 않습니다. policy 서비스는 이름 풀이로 확인한 IP 주소로 CONNECT를 요청하고, Smokescreen은 그 주소를 다시 확인합니다.
 
+Smokescreen은 `smokescreen.json`의 `deny_ranges`와 상관없이 아래 주소에도 연결하지 않습니다.
+
+- 전역 유니캐스트가 아닌 주소(지정되지 않은 주소, 루프백, 멀티캐스트, 링크 로컬, IPv4 브로드캐스트)
+- 사설 대역(`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`)
+- CGNAT 대역(`100.64.0.0/10`)
+- IPv4를 담은 IPv6 대역(`64:ff9b::/96`, `64:ff9b:1::/48`, `2002::/16`, `2001::/32`)
+- Smokescreen 자신의 네트워크 인터페이스 주소(시작할 때 읽은 주소)
+
+`config`가 쓰는 `smokescreen.json`에는 `allow_ranges`와 `most_specific_ip_rules`가 없어, 이 주소로 가는 연결을 허용하는 예외가 없습니다.
+
 Smokescreen은 연결하는 포트를 제한하지 않습니다. 배포 환경의 네트워크 설정(Kubernetes NetworkPolicy, 호스트 방화벽)에서 인터넷으로 나가는 연결을 TCP 443으로 제한하세요. 데이터베이스, SMTP 서버처럼 정해진 곳으로 가는 연결은 그 주소와 포트만 따로 허용합니다.
 
 ## Compose 서비스
