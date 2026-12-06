@@ -31,8 +31,9 @@ policy 서비스와 Envoy 설정은 Kratos의 다음 동작에 의존합니다. 
 
 인가 서비스는 Hydra와 Kratos의 다음 동작에 의존합니다.
 
-- Hydra 관리 API의 인가 요청 조회, 수락, 거부(`/admin/oauth2/auth/requests/consent`)와 응답의 `subject`, `skip`, `client.skip_consent`, `requested_scope`, `requested_access_token_audience`, `redirect_to`
+- Hydra 관리 API의 인가 요청 조회, 수락, 거부(`/admin/oauth2/auth/requests/consent`)와 응답의 `subject`, `skip`, `client.skip_consent`, `requested_scope`, `requested_access_token_audience`, `request_url`, `client.audience`, `redirect_to`
 - 인가 요청 수락의 `session.access_token`, `session.id_token`과 Hydra의 `oauth2.allowed_top_level_claims`
+- Hydra가 인가 요청의 `resource`를 처리하지 않고 `request_url`에 그대로 남기는 것, 수락의 `grant_access_token_audience`에 넣은 값이 인가 요청의 `audience`에 없어도 액세스 토큰의 `aud`에 들어가는 것
 - Kratos 관리 API의 계정 조회 응답(`schema_id`, `traits`, `verifiable_addresses`)
 
 ## 수동 갱신 항목

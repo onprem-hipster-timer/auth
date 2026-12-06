@@ -17,6 +17,7 @@
 | `redirect_uri` | 등록한 주소 |
 | `scope` | 등록한 scope 중 요청할 값(공백으로 구분) |
 | `audience` | 등록한 audience 중 요청할 값 |
+| `resource` | 등록한 audience 중 토큰을 사용할 서버의 값. `audience` 대신 보내거나 함께 보낼 수 있습니다([액세스 토큰의 audience](consent.md#액세스-토큰의-audience)) |
 | `state` | 클라이언트가 생성한 임의의 값. 돌아온 값과 일치하는지 확인합니다 |
 | `code_challenge`, `code_challenge_method` | PKCE 값과 `S256` |
 | `prompt` | 선택. `login`이면 Hydra가 기억한 로그인을 쓰지 않고 로그인 화면을 엽니다 |
@@ -26,7 +27,7 @@ Hydra는 로그인한 브라우저를 기억합니다. `prompt` 없이 인가 �
 받은 `code`는 `POST /oauth2/token`에 `grant_type=authorization_code`, `code`, `redirect_uri`, `client_id`, `code_verifier`와 함께 제출합니다. 액세스 토큰이 만료되면 `grant_type=refresh_token`과 `refresh_token`으로 갱신합니다. 리프레시 토큰은 한 번만 사용할 수 있고, 갱신할 때마다 새로 발급됩니다. 구현 순서는 [클라이언트 앱](../integrate/client.md)을 참고하세요.
 
 !!! warning "audience 지정"
-    인가 요청에 `audience`를 지정하지 않으면 액세스 토큰의 `aud`가 빈 배열입니다. `aud`를 검증하는 애플리케이션 서버는 이 토큰을 거부합니다.
+    인가 요청에 `audience`와 `resource`를 모두 지정하지 않으면 액세스 토큰의 `aud`가 빈 배열입니다. `aud`를 검증하는 애플리케이션 서버는 이 토큰을 거부합니다.
 
 ## 토큰 클레임
 
@@ -36,7 +37,7 @@ Hydra는 로그인한 브라우저를 기억합니다. `prompt` 없이 인가 �
 | --- | --- |
 | `iss` | `AUTH_PUBLIC_URL` 뒤에 `/`를 붙인 값 |
 | `sub` | 계정의 identity id |
-| `aud` | 인가 요청에 지정한 `audience`의 배열 |
+| `aud` | 인가 요청에 지정한 `audience`와 `resource`의 배열 |
 | `client_id` | 토큰을 받은 클라이언트의 id |
 | `scp` | 허용된 scope의 배열 |
 | `schema_id` | 계정의 identity schema id(게스트는 `KRATOS_GUEST_SCHEMA_ID`) |

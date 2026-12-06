@@ -38,6 +38,8 @@
   &code_challenge_method=S256
 ```
 
+`audience` 대신 `resource`를 보내는 클라이언트는 `&resource=<값>`을 붙입니다. 값은 클라이언트에 등록한 audience와 글자 하나까지 같아야 합니다([액세스 토큰의 audience](../features/consent.md#액세스-토큰의-audience)).
+
 이전 로그인과 관계없이 매번 로그인 화면을 열려면 `&prompt=login`을 붙입니다([인가 요청과 토큰 요청](../features/clients.md#인가-요청과-토큰-요청)).
 
 | 앱 | 여는 방법 |
@@ -62,6 +64,8 @@
 - 사용자가 인가 화면에서 거부함
 - 인가 화면이 설정되지 않은 클라이언트임
 - 계정이 삭제되었거나 비활성화됨
+
+클라이언트에 등록되지 않은 `resource`를 보내면 `error=invalid_target`을 받습니다.
 
 ## 3. 토큰 요청
 
