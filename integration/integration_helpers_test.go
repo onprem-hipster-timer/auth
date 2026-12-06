@@ -28,6 +28,9 @@ import (
 
 var envoyURL = "http://127.0.0.1:" + strconv.Itoa(layout.ListenPort)
 
+// testIssuer는 policy 서비스가 인가 응답에 더하는 iss다. test.env의 AUTH_PUBLIC_URL(envoyURL) 뒤에 /를 붙인 Hydra의 issuer와 같다.
+var testIssuer = envoyURL + "/"
+
 // siteverify는 Turnstile siteverify 자리의 서버다. 받은 토큰을 기록하고, reject로 시작하는 토큰은 통과시키지 않고,
 // slow로 시작하는 토큰은 4.7초 뒤에 통과시킨다.
 type siteverify struct {

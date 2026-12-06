@@ -56,10 +56,10 @@
 
 | 결과 | 콜백 주소의 쿼리 |
 | --- | --- |
-| 성공 | `code`, `state`, `scope` |
-| 실패 | `error`, `error_description`, `state` |
+| 성공 | `code`, `state`, `scope`, `iss` |
+| 실패 | `error`, `error_description`, `state`, `iss` |
 
-받은 `state`가 보관한 값과 다르면 처리를 중단합니다. 다음 경우에는 `error=access_denied`를 받습니다.
+받은 `state`가 보관한 값과 다르면 처리를 중단합니다. 쿼리에서 읽은 `iss`가 discovery 문서의 `issuer`와 다를 때도 중단합니다([인가 응답](../features/clients.md#인가-응답)). 다음 경우에는 `error=access_denied`를 받습니다.
 
 - 사용자가 인가 화면에서 거부함
 - 인가 화면이 설정되지 않은 클라이언트임

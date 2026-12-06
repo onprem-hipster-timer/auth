@@ -2,6 +2,7 @@ package route
 
 import (
 	"net/http"
+	"regexp"
 	"testing"
 
 	routev3 "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
@@ -15,15 +16,29 @@ import (
 
 func TestPublicHostExtProc(t *testing.T) {
 	routes := PublicHost(Options{}, nil).GetRoutes()
-	t.Run("Hydra 경로와 인가 서비스 경로는 policy 서비스를 거치지 않는다", func(t *testing.T) {
+	t.Run("Hydra 경로와 인가 서비스 경로는 응답을 고치는 Hydra 경로 밖에서 policy 서비스를 거치지 않는다", func(t *testing.T) {
 		var got []string
 		for _, r := range routes {
-			if name := r.GetRoute().GetCluster(); name == cluster.HydraName || name == cluster.ConsentName {
-				require.True(t, proto.Equal(httpfilter.ExtProcDisabled(), r.GetTypedPerFilterConfig()[httpfilter.ExtProcName]), "경로 %v", r)
-				got = append(got, name)
+			name := r.GetRoute().GetCluster()
+			if name != cluster.HydraName && name != cluster.ConsentName {
+				continue
 			}
+			disabled := proto.Equal(httpfilter.ExtProcDisabled(), r.GetTypedPerFilterConfig()[httpfilter.ExtProcName])
+			require.Equal(t, r.GetMatch().GetSafeRegex() == nil, disabled, "경로 %v", r)
+			got = append(got, name)
 		}
-		require.Equal(t, []string{cluster.ConsentName, cluster.ConsentName, cluster.HydraName}, got)
+		require.Equal(t, []string{cluster.ConsentName, cluster.ConsentName, cluster.HydraName, cluster.HydraName}, got)
+	})
+	t.Run("응답을 고치는 Hydra 경로는 인가 엔드포인트와 discovery 경로, 그 끝에 슬래시 하나를 붙인 경로만 받는다", func(t *testing.T) {
+		regex := regexp.MustCompile("^(?:" + hydraRewrittenRoute().GetMatch().GetSafeRegex().GetRegex() + ")$")
+		for _, path := range []string{"/oauth2/auth", "/oauth2/auth/", "/.well-known/openid-configuration",
+			"/.well-known/openid-configuration/", "/.well-known/oauth-authorization-server", "/.well-known/oauth-authorization-server/"} {
+			require.True(t, regex.MatchString(path), path)
+		}
+		for _, path := range []string{"/oauth2/auth//", "/OAUTH2/AUTH", "/oauth2/token", "/oauth2/authx", "/.well-known/jwks.json",
+			"/.well-known/openid-configurationx", "/oauth2/sessions/logout"} {
+			require.False(t, regex.MatchString(path), path)
+		}
 	})
 }
 

@@ -122,6 +122,7 @@ func startPolicy(t *testing.T) *policyEnv {
 	env.policy = &extproc.Server{
 		Courier: env.mail,
 		Rules:   policyRules(verifyURL),
+		Issuer:  testIssuer,
 	}
 	env.servePolicy(t)
 

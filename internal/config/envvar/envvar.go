@@ -63,6 +63,11 @@ var (
 		Name:   "TURNSTILE_SECRET_KEY",
 		Effect: "Turnstile siteverify에 전송하는 비밀 키. 게스트 기능을 활성화한 상태에서 설정하지 않으면 실행되지 않는다",
 	}
+	AuthPublicURL = Var{
+		Name: "AUTH_PUBLIC_URL",
+		Effect: "클라이언트가 접속하는 외부 주소. Hydra의 issuer는 이 값 뒤에 `/`를 붙인 값이다. policy 서비스는 Hydra가 클라이언트에 " +
+			"보내는 인가 응답에 이 issuer를 `iss`로 추가한다. 설정하지 않으면 실행되지 않는다",
+	}
 	TurnstileVerifyURL = Var{
 		Name:    "TURNSTILE_VERIFY_URL",
 		Default: "https://challenges.cloudflare.com/turnstile/v0/siteverify",
@@ -166,6 +171,7 @@ var Policy = []Var{
 	GuestSchemaID,
 	TurnstileSecretKey,
 	TurnstileVerifyURL,
+	AuthPublicURL,
 }
 
 // Config는 policy 이미지가 Envoy 설정과 Kratos 추가 설정을 생성할 때(cmd/policy config) 읽는 환경 변수 전부다.
