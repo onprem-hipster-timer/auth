@@ -119,21 +119,13 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataGuest(t *testing.T) {
 	startClientIDPolicy(t, c)
 	consentServer.use(metadataScreen)
 	t.Cleanup(func() { consentServer.use("") })
-	t.Run("게스트의 인가 요청은 인가 화면으로 가고, 거부하면 redirect URI로 access_denied를 받는다", func(t *testing.T) {
+	t.Run("게스트의 인가 요청은 인가 화면 없이 redirect URI로 access_denied를 받는다", func(t *testing.T) {
 		handle := strconv.FormatInt(time.Now().UnixNano(), 36) + "@guest.invalid"
 		newGuestIdentity(t, handle, "민수")
 		a := newMetadataAuthorization(t, c.id, metadataCallback)
-		b := newBrowser(t)
-		screen := a.metadataLogin(t, b, handle, turnstileHeader("guest"), "")
-		require.True(t, strings.HasPrefix(screen, metadataScreen+"?consent_challenge="), "Location %q", screen)
-		body, _ := json.Marshal(map[string]any{"consent_challenge": challengeOf(t, screen), "accept": false})
-		resp := consentAPI(t, b, "POST", layout.ConsentPath, string(body))
-		require.Equal(t, 200, resp.status, "응답 %+v", resp)
-		var out struct {
-			RedirectTo string `json:"redirect_to"`
-		}
-		require.NoError(t, json.Unmarshal([]byte(resp.body), &out))
-		final := redirected(t, b, out.RedirectTo)
+		final := a.metadataLogin(t, newBrowser(t), handle, turnstileHeader("guest"), "")
+		require.True(t, strings.HasPrefix(final, metadataCallback+"?"), "Location %q", final)
 		require.Equal(t, "access_denied", locationQuery(t, final).Get("error"), "Location %q", final)
+		require.Empty(t, locationQuery(t, final).Get("code"), "Location %q", final)
 	})
 }
