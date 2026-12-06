@@ -152,6 +152,74 @@ sequenceDiagram
 - 게스트의 이름 변경 요청에도 Turnstile 토큰이 필요합니다. handle은 변경할 수 없습니다.
 - 422 응답 이후의 순서와 받는 토큰의 형식은 회원과 같습니다. 애플리케이션 서버는 토큰의 `schema_id`로 회원과 게스트를 구분합니다.
 
+## URL client_id 클라이언트의 로그인
+
+`client_id`가 `https://` 주소인 클라이언트는 Hydra에 등록하지 않고 로그인합니다. 위의 인가 코드 Flow를 그대로 따르며, auth가 인가 요청을 Hydra에 넘기기 전에 그 주소의 문서로 클라이언트를 확인합니다. `CLIENT_ID_METADATA_ENABLED`를 설정했을 때만 동작합니다([URL client_id](../features/client-id-metadata.md)).
+
+| | 등록한 클라이언트 | URL `client_id` 클라이언트 |
+| --- | --- | --- |
+| Hydra의 클라이언트 | 운영자가 등록 | auth가 `client_id` 주소의 문서를 확인해 생성 |
+| 인가 요청의 `resource` | 선택 | 필수 |
+| 요청할 수 있는 scope | 등록한 scope | 읽기, 쓰기, `offline_access` |
+| 사용자 | 회원과 게스트 | 2단계 인증을 거친 회원 |
+| 인가 화면 | 등록 옵션과 이전 허용에 따라 생략 | 언제나 표시 |
+| 토큰의 계정 클레임 | `email`, `email_verified`, `name`, `schema_id` | `schema_id` |
+
+인가 요청에서 로그인 화면까지의 순서입니다.
+
+```mermaid
+sequenceDiagram
+    participant B as 브라우저
+    participant P as policy 서비스
+    participant D as client_id 주소
+    participant H as Hydra
+    B->>P: GET /oauth2/auth<br/>(client_id, redirect_uri, resource)
+    P->>D: GET client_id<br/>(Smokescreen을 거침)
+    D-->>P: 클라이언트 정보 문서
+    Note over P: 문서와 redirect_uri 확인
+    P->>H: 클라이언트 생성 또는 수정<br/>(관리 API)
+    P->>H: 인가 요청 전달
+    H-->>B: 302 로그인 화면<br/>(login_challenge)
+```
+
+로그인 뒤 인가 화면에서 토큰까지의 순서입니다.
+
+```mermaid
+sequenceDiagram
+    participant C as 클라이언트
+    participant B as 브라우저
+    participant H as Hydra
+    participant S as 인가 서비스
+    participant A as 인가 화면
+    participant K as Kratos
+    H-->>B: 302 /consent<br/>(consent_challenge)
+    B->>S: GET /consent
+    S-->>B: 303 인가 화면
+    A->>S: GET /consent/request
+    opt 2단계 인증을 거치지 않은 세션
+        S-->>A: 403 second_factor_required
+        A->>K: 2단계 인증 로그인
+        K-->>A: 인가 화면으로 복귀
+        A->>S: GET /consent/request
+    end
+    S-->>A: 클라이언트 정보와 요청한 권한
+    A->>S: POST /consent<br/>(accept, write)
+    S->>H: 인가 요청 수락<br/>(scope, audience)
+    S-->>A: redirect_to
+    B->>H: GET /oauth2/auth<br/>(consent_verifier)
+    H-->>B: 303 redirect_uri (code, iss)
+    B->>C: code
+    C->>H: POST /oauth2/token<br/>(code, code_verifier)
+    H-->>C: 액세스 토큰, 리프레시 토큰
+```
+
+- 받은 문서는 기억해 두고 다시 씁니다. 기억한 문서가 있는 인가 요청은 문서를 받지 않습니다([문서를 다시 받는 시점](../features/client-id-metadata.md#문서를-다시-받는-시점)).
+- 문서를 확인하지 못한 인가 요청은 Hydra로 전달되지 않습니다. auth가 `redirect_uri`로 보내지 않고 400이나 503으로 응답합니다([확인하지 못한 인가 요청](../features/client-id-metadata.md#확인하지-못한-인가-요청)).
+- `resource`가 없거나 목록에 없는 인가 요청은 인가 화면 없이 `invalid_target`으로 거부됩니다([resource](../features/client-id-metadata.md#resource)).
+- 게스트의 세션이면 인가 요청이 `access_denied`로 거부됩니다. 2단계 인증을 등록하지 않은 회원은 인가 화면이 등록 화면으로 보냅니다([2단계 인증](../features/second-factor.md#url-client_id-클라이언트의-인가)).
+- 쓰기 scope는 사용자가 인가 화면에서 쓰기를 켰을 때만 토큰에 들어갑니다([요청할 수 있는 scope](../features/client-id-metadata.md#요청할-수-있는-scope)).
+- 토큰 요청도 policy 서비스를 거쳐 Hydra로 전달됩니다.
+
 ## API 플로우
 
 Kratos의 API 플로우(`/identity/self-service/<플로우>/api`)도 호출할 수 있습니다. 다만 API 플로우의 로그인은 Hydra에 전달되지 않으므로, 세션 토큰만 받고 인가 코드 Flow는 이어지지 않습니다. [설치](../start/install.md#5-동작-확인)의 동작 확인 명령은 API 플로우를 사용합니다.

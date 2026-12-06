@@ -11,6 +11,7 @@ auth는 프로세스 다섯 개와 훅 클라이언트를 등록하는 컨테이
 | 인가 서비스 | policy 서비스와 같은 이미지(`consent` 명령) | Hydra의 인가 요청을 처리합니다([인가](../features/consent.md)) |
 | Kratos | `oryd/kratos` | 회원 가입, 로그인, 이메일 인증, 계정 복구, 설정 변경, 세션을 처리합니다 |
 | Hydra | `oryd/hydra` | OAuth 2.0과 OpenID Connect를 처리합니다 |
+| Smokescreen | 이 저장소가 빌드한 `github.com/stripe/smokescreen` 이미지 | `CLIENT_ID_METADATA_ENABLED`를 켰을 때 policy 서비스가 클라이언트 정보 문서를 받는 연결을 중계합니다([URL client_id](../features/client-id-metadata.md)) |
 | hook-client | `oryd/hydra` | `KRATOS_HOOK_URL`을 설정했을 때 Envoy가 훅 요청 토큰을 받는 OAuth 2.0 클라이언트를 Hydra에 등록합니다([훅 요청 토큰](../features/guest.md#훅-요청-토큰)) |
 
 이미지 버전은 [Compose 서비스](../reference/containers.md#compose-서비스)에서 확인할 수 있습니다.
@@ -24,8 +25,10 @@ flowchart TB
         consent["<b>인가 서비스</b><br/>인가 요청 처리 · 토큰 클레임"]
         policy["<b>policy 서비스</b><br/>Kratos 요청 검사<br/>Hydra 응답에 값 추가"]
         hydra["<b>Hydra</b><br/>OAuth 2.0 · 토큰"]
+        smokescreen["<b>Smokescreen</b><br/>선택"]
     end
     subgraph external["외부 서비스"]
+        document{{"<b>client_id 주소</b><br/>선택"}}
         turnstile{{"<b>Turnstile</b><br/>선택"}}
         hook{{"<b>메일 제출 훅</b><br/>선택"}}
         db[("<b>데이터베이스</b>")]
@@ -38,6 +41,8 @@ flowchart TB
     policy -.-> hook
     hydra --> db
     policy -.-> turnstile
+    policy -.-> smokescreen
+    smokescreen -.-> document
     kratos --> db
     envoy -->|"/identity/"| kratos
     envoy -->|"나머지 경로"| hydra
@@ -52,12 +57,12 @@ flowchart TB
     class policy,consent go
     class kratos,hydra ory
     class db,smtp infra
-    class turnstile,hook opt
+    class turnstile,hook,smokescreen,document opt
     style ns fill:transparent,stroke:#2496ED,stroke-width:2px,stroke-dasharray:6 4
     style external fill:transparent,stroke:#B0BEC5,stroke-width:1px,stroke-dasharray:3 3
 ```
 
-점선은 게스트 기능을 활성화했거나 `MAIL_SUBMIT_HOOK_URL`을 설정했을 때만 발생하는 호출입니다([외부 호출](../reference/outbound.md)).
+점선은 게스트 기능이나 URL `client_id`를 켰거나 `MAIL_SUBMIT_HOOK_URL`을 설정했을 때만 발생하는 호출입니다([외부 호출](../reference/outbound.md)).
 
 ## 서비스 사이의 호출
 
@@ -73,6 +78,7 @@ flowchart TB
     kratos -->|"로그인 요청 조회, 수락<br/>관리 API"| hydra
     hydra -->|"토큰 갱신 훅"| consent
     consent -->|"세션 조회 · 공개 API<br/>계정 조회 · 관리 API"| kratos
+    policy -.->|"URL client_id 클라이언트<br/>조회, 생성, 수정 · 관리 API"| hydra
 
     classDef proxy fill:transparent,stroke:#AC6199,stroke-width:2px
     classDef go fill:transparent,stroke:#00ADD8,stroke-width:2px
@@ -83,7 +89,7 @@ flowchart TB
     class kratos,hydra ory
 ```
 
-각 호출의 시점과 주고받는 값은 [Kratos와 Hydra](kratos-hydra.md)에 있습니다.
+점선은 `CLIENT_ID_METADATA_ENABLED`를 켰을 때만 발생하는 호출입니다. 각 호출의 시점과 주고받는 값은 [Kratos와 Hydra](kratos-hydra.md)에 있습니다.
 
 ## 구간별 인증 수단
 
