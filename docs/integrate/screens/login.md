@@ -45,6 +45,7 @@
 | 응답 | 의미 | 처리 |
 | --- | --- | --- |
 | 422 `browser_location_change_required` | 로그인 성공 | `redirect_browser_to`로 이동합니다. Hydra가 인가 요청을 이어 갑니다 |
+| 422 `browser_location_change_required`(`redirect_browser_to`에 `aal=aal2`) | 2단계 인증을 등록한 회원의 1단계 인증 성공 | [2단계 로그인](second-factor.md#2단계-로그인)을 받습니다 |
 | 400(플로우 본문) | 이메일 또는 비밀번호가 맞지 않음 | 메시지를 표시합니다 |
 | 403 `session_verified_address_required` | 이메일 인증 전 계정 | 응답의 `error.details.continue_with`에서 `action`이 `show_verification_ui`인 항목의 `flow.id`를 읽습니다. Kratos가 인증 코드를 다시 보냅니다 |
 | 200(본문에 `session`이 있음) | `login_challenge` 없이 연 화면의 로그인 성공 | 이어 갈 인가 요청이 없으므로 로그인했다는 안내만 표시합니다 |

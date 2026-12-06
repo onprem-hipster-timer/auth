@@ -61,6 +61,14 @@ func TestAdminPathRegex(t *testing.T) {
 		{"DELETE /admin/identities/{id}", "/identity/admin/identities//a", false},
 		{"DELETE /admin/identities/{id}/sessions", "/identity/admin/identities/7f1c/sessions", true},
 		{"DELETE /admin/identities/{id}/sessions", "/identity/admin/identities/7f1c/sessions/", false},
+		{"DELETE /admin/identities/{id}/credentials/totp", "/identity/admin/identities/7f1c/credentials/totp", true},
+		{"DELETE /admin/identities/{id}/credentials/totp", "/identity/admin/identities/7f1c/credentials/TOTP", false},
+		{"DELETE /admin/identities/{id}/credentials/totp", "/identity/admin/identities/7f1c/credentials/totp/", false},
+		{"DELETE /admin/identities/{id}/credentials/totp", "/identity/admin/identities/7f1c/credentials/totp?x=1", false},
+		{"DELETE /admin/identities/{id}/credentials/totp", "/identity/admin/identities/7f1c/credentials/password", false},
+		{"DELETE /admin/identities/{id}/credentials/lookup_secret", "/identity/admin/identities/7f1c/credentials/lookup_secret", true},
+		{"DELETE /admin/identities/{id}/credentials/lookup_secret", "/identity/admin/identities/7f1c/credentials/oidc", false},
+		{"DELETE /admin/identities/{id}/credentials/lookup_secret", "/identity/admin/identities/7f1c/credentials/lookup_secret?identifier=x", false},
 	}
 	for _, c := range cases {
 		name := map[bool]string{true: "에 맞는다", false: "에 맞지 않는다"}[c.match]

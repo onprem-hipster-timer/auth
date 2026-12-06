@@ -17,18 +17,16 @@ import (
 // 이 매개변수를 그대로 남기고, policy 서비스는 그 요청의 인가 응답 주소를 이 표기로 되돌린다.
 const HostParam = "loopback_redirect_host"
 
-// verifierParams는 Hydra가 로그인·인가 뒤 브라우저를 다시 보내는 인가 요청에 붙이는 매개변수다.
-var verifierParams = []string{"login_verifier", "consent_verifier"}
-
 // Authorize는 Hydra의 인가 엔드포인트로 가는 요청의 :path를 보고 Hydra로 넘길 때 바꿀 것을 돌려준다. 받지 않는 요청이면 *Error다.
 //
 // client_id 값 중 https://로 시작하는 것이 없으면 빈 Authorization이다. 있으면 client_id와 redirect_uri가 하나씩이어야 하고,
-// request, request_uri가 없어야 하며, 문서를 읽은 클라이언트가 그 redirect_uri를 받아야 한다(clientid.Client.AllowsRedirectURI).
+// request, request_uri가 없어야 하며, 문서를 읽은 클라이언트가 클라이언트 표기의 redirect_uri를 받아야
+// 한다(clientid.Client.AllowsRedirectURI).
 //
-// 처음 인가 요청(verifierParams가 없음)의 redirect_uri가 localhost나 [::1] 표기의 루프백 http 주소이면, Hydra로 보내는
-// redirect_uri를 127.0.0.1 표기로 바꾸고 HostParam에 원래 표기를 담는다. 그 밖에는 클라이언트가 보낸 HostParam을 뺀다.
-// 다시 보낸 인가 요청은 바꾸지 않고, HostParam이 있으면 원래 표기로 되돌린 redirect_uri를 같은 방법으로 확인한다.
-// 표기를 바꾸는 요청의 response_mode는 없거나 query, fragment여야 한다.
+// 클라이언트 표기의 redirect_uri는 HostParam이 없으면 redirect_uri 그대로이고, 있으면 127.0.0.1 표기의 redirect_uri를 HostParam의
+// 표기로 되돌린 주소다(되돌릴 수 없으면 받지 않는다). Hydra로는 언제나 클라이언트 표기를 toHydra로 바꾼 redirect_uri와, 바꿨으면
+// 원래 표기를 담은 HostParam을 보낸다. Hydra가 로그인·인가 뒤 다시 보내는 인가 요청은 이미 그 모양이므로 바꾸지 않는다. 표기를
+// 바꾸는 요청의 response_mode는 없거나 query, fragment여야 한다.
 func (s *Service) Authorize(ctx context.Context, path string) (Authorization, error) {
 	p, rawQuery, _ := strings.Cut(path, "?")
 	// Hydra가 읽는 것과 같이 읽을 수 없는 항목만 버리고 읽는다
@@ -44,9 +42,8 @@ func (s *Service) Authorize(ctx context.Context, path string) (Authorization, er
 		return Authorization{}, refuse(errors.New("client_id가 https 주소인 인가 요청의 request, request_uri"))
 	}
 	sent := query.Get("redirect_uri")
-	again := slices.ContainsFunc(verifierParams, query.Has)
 	original := sent
-	if again && query.Has(HostParam) {
+	if query.Has(HostParam) {
 		var ok bool
 		if original, ok = restore(sent, query.Get(HostParam)); !ok {
 			return Authorization{}, refuse(errors.New("되돌릴 수 없는 " + HostParam))
@@ -67,12 +64,9 @@ func (s *Service) Authorize(ctx context.Context, path string) (Authorization, er
 	if host != "" {
 		a.HydraRedirectURI, a.RedirectURI = hydraURI, original
 	}
-	if !again && (host != "" || query.Has(HostParam)) {
+	if hydraURI != sent || host != query.Get(HostParam) {
 		query.Set("redirect_uri", hydraURI)
-		query.Del(HostParam)
-		if host != "" {
-			query.Set(HostParam, host)
-		}
+		query.Set(HostParam, host)
 		a.Path = p + "?" + query.Encode()
 	}
 	return a, nil

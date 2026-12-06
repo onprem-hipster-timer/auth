@@ -6,9 +6,10 @@
 | `MAIL_SUBMIT_HOOK_HEADER` | policy 서비스 | 없음 | 메일 제출 훅 요청에 추가할 헤더(`이름: 값` 형식). 설정하지 않으면 추가하지 않는다. 형식이 잘못되면 실행되지 않는다 |
 | `RATE_LIMIT_ENABLED` | policy 서비스 | `true` | 요청 제한 사용 여부. `true`, `false`, `1`, `0` 등을 지정한다. 해석할 수 없는 값이면 실행되지 않는다 |
 | `GUEST_ENABLED` | policy 서비스 | `false` | 게스트 기능 사용 여부. `true`, `false`, `1`, `0` 등을 지정한다. 해석할 수 없는 값이면 실행되지 않는다 |
+| `SECOND_FACTOR_ENABLED` | policy 서비스 | `false` | 2단계 인증(TOTP, 복구 코드) 사용 여부. `true`, `false`, `1`, `0` 등을 지정한다. 켜면 Kratos의 TOTP와 복구 코드(`lookup_secret`)를 켜고, 2단계 인증을 등록한 회원은 로그인할 때마다 2단계 인증을 거친다. `TURNSTILE_SECRET_KEY`가 필요하다. `CLIENT_ID_METADATA_ENABLED`를 켜려면 이 값도 켜야 한다. 해석할 수 없는 값이면 실행되지 않는다 |
 | `KRATOS_GUEST_SCHEMA_ID` | policy 서비스 | `guest` | 게스트 계정의 Kratos identity schema id |
-| `TURNSTILE_SECRET_KEY` | policy 서비스 | 없음 | Turnstile siteverify에 전송하는 비밀 키. 게스트 기능을 활성화한 상태에서 설정하지 않으면 실행되지 않는다 |
-| `TURNSTILE_VERIFY_URL` | policy 서비스 | `https://challenges.cloudflare.com/turnstile/v0/siteverify` | Turnstile 토큰을 검증하는 siteverify 주소. 게스트 기능을 활성화했을 때만 사용한다. 시작 시 검증하지 않는다. 연결할 수 없는 주소이면 게스트 요청마다 `verification_unavailable`로 응답하고 `Turnstile 확인 실패` 로그를 남긴다 |
+| `TURNSTILE_SECRET_KEY` | policy 서비스 | 없음 | Turnstile siteverify에 전송하는 비밀 키. 설정하면 게스트 요청과 2단계 인증 제출의 `X-Turnstile-Token`을 확인한다. 게스트 기능이나 2단계 인증을 켠 상태에서 설정하지 않으면 실행되지 않는다 |
+| `TURNSTILE_VERIFY_URL` | policy 서비스 | `https://challenges.cloudflare.com/turnstile/v0/siteverify` | Turnstile 토큰을 검증하는 siteverify 주소. `TURNSTILE_SECRET_KEY`를 설정했을 때만 사용한다. 시작 시 검증하지 않는다. 연결할 수 없는 주소이면 확인할 요청마다 `verification_unavailable`로 응답하고 `Turnstile 확인 실패` 로그를 남긴다 |
 | `AUTH_PUBLIC_URL` | policy 서비스 | 없음 | 클라이언트가 접속하는 외부 주소. Hydra의 issuer는 이 값 뒤에 `/`를 붙인 값이다. policy 서비스는 Hydra가 클라이언트에 보내는 인가 응답에 이 issuer를 `iss`로 추가한다. 설정하지 않으면 실행되지 않는다 |
 | `CLIENT_ID_METADATA_ENABLED` | policy 서비스 | `false` | client_id가 `https://`로 시작하는 OAuth 2.0 클라이언트를 그 주소의 Client ID Metadata Document로 받을지 여부. `true`, `false`, `1`, `0` 등을 지정한다. 켜면 policy 서비스가 인가 요청마다 문서를 확인하고 Hydra에 같은 공개 클라이언트를 만들거나 바꾸며, Envoy가 토큰 요청도 policy 서비스를 거쳐 Hydra로 전달한다. 해석할 수 없는 값이면 실행되지 않는다 |
 | `CLIENT_ID_METADATA_PROXY` | policy 서비스 | `127.0.0.1:4750` | Client ID Metadata Document를 가져올 때 거치는 HTTP CONNECT 프록시의 `호스트:포트`. 기본값은 배포 구성의 Smokescreen이 받는 주소다. 문서는 언제나 이 프록시를 거쳐 가져온다. 시작 시 검증하지 않으며, 연결할 수 없는 주소이면 문서를 가져오지 못한다 |
@@ -35,6 +36,7 @@
 | `KRATOS_HOOK_AUDIENCE` | config(Envoy 설정 생성) | 없음 | 훅 요청 토큰의 aud. 애플리케이션 API가 검증하는 audience와 다른 값을 지정한다. `KRATOS_HOOK_URL`을 설정하고 이 값을 비워 두거나, 공백이 있는 값이면 실행되지 않는다 |
 | `KRATOS_HOOK_CLIENT_ID` | config(Envoy 설정 생성) | `kratos-hook` | 훅 요청 토큰을 발급받는 Hydra OAuth 2.0 클라이언트의 id이자 토큰의 sub. 영문자, 숫자, `.`, `_`, `-`가 아닌 문자가 있으면 실행되지 않는다 |
 | `KRATOS_GUEST_SCHEMA_ID` | config(Envoy 설정 생성) | `guest` | 게스트 계정의 Kratos identity schema id |
+| `SECOND_FACTOR_ENABLED` | config(Envoy 설정 생성) | `false` | 2단계 인증(TOTP, 복구 코드) 사용 여부. `true`, `false`, `1`, `0` 등을 지정한다. 켜면 Kratos의 TOTP와 복구 코드(`lookup_secret`)를 켜고, 2단계 인증을 등록한 회원은 로그인할 때마다 2단계 인증을 거친다. `TURNSTILE_SECRET_KEY`가 필요하다. `CLIENT_ID_METADATA_ENABLED`를 켜려면 이 값도 켜야 한다. 해석할 수 없는 값이면 실행되지 않는다 |
 | `CLIENT_ID_METADATA_ENABLED` | config(Envoy 설정 생성) | `false` | client_id가 `https://`로 시작하는 OAuth 2.0 클라이언트를 그 주소의 Client ID Metadata Document로 받을지 여부. `true`, `false`, `1`, `0` 등을 지정한다. 켜면 policy 서비스가 인가 요청마다 문서를 확인하고 Hydra에 같은 공개 클라이언트를 만들거나 바꾸며, Envoy가 토큰 요청도 policy 서비스를 거쳐 Hydra로 전달한다. 해석할 수 없는 값이면 실행되지 않는다 |
 | `CLIENT_ID_METADATA_READ_SCOPE` | config(Envoy 설정 생성) | `mcp:read` | `client_id`가 https 주소인 클라이언트가 요청할 수 있는 읽기 scope. 요청하면 인가 화면에서 허용할 때 함께 준다. scope 이름으로 쓸 수 없는 값, `offline_access`, `offline`, `openid`, 쓰기 scope와 같은 값이면 실행되지 않는다 |
 | `CLIENT_ID_METADATA_WRITE_SCOPE` | config(Envoy 설정 생성) | `mcp:write` | `client_id`가 https 주소인 클라이언트가 요청할 수 있는 쓰기 scope. 요청해도 사용자가 인가 화면에서 켰을 때만 준다. scope 이름으로 쓸 수 없는 값, `offline_access`, `offline`, `openid`, 읽기 scope와 같은 값이면 실행되지 않는다 |

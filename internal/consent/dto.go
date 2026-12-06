@@ -39,6 +39,8 @@ type redirectResponse struct {
 type refreshRequest struct {
 	Subject string `json:"subject"`
 	Session struct {
+		// Extra는 인가 때 액세스 토큰에 넣은 클레임이다
+		Extra   map[string]any `json:"extra"`
 		IDToken struct {
 			Claims struct {
 				Extra struct {

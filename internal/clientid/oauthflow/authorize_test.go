@@ -2,12 +2,14 @@ package oauthflow_test
 
 import (
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/onprem-hipster-timer/auth/internal/clientid"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
 )
 
@@ -40,7 +42,7 @@ func TestAuthorizeUntouched(t *testing.T) {
 		assert.Zero(t, e.doc.count())
 		assert.Empty(t, e.hydra.took())
 	})
-	t.Run("문서에 있는 https redirect_uri의 요청은 바꾸지 않고 넘기며 Hydra에 같은 공개 클라이언트를 만든다", func(t *testing.T) {
+	t.Run("문서에 있는 https redirect_uri의 요청은 redirect_uri를 바꾸지 않고 넘기며 Hydra에 같은 공개 클라이언트를 만든다", func(t *testing.T) {
 		e := newEnv(t, "https://app.example.com/cb", "http://localhost:3118/callback", "http://127.0.0.1/callback")
 		a, err := e.service.Authorize(t.Context(), authPath("https://app.example.com/cb"))
 		require.NoError(t, err)
@@ -62,6 +64,25 @@ func TestAuthorizeUntouched(t *testing.T) {
 	})
 }
 
+func TestAuthorizePrompt(t *testing.T) {
+	e := newEnv(t, "https://app.example.com/cb", "http://localhost/callback")
+	for _, sent := range []string{"login", "consent", "none", "select_account login"} {
+		t.Run("prompt "+strconv.Quote(sent)+"는 바꾸지 않고 넘긴다", func(t *testing.T) {
+			a, err := e.service.Authorize(t.Context(), authPath("https://app.example.com/cb", "prompt", sent))
+			require.NoError(t, err)
+			assert.Empty(t, a.Path)
+			a, err = e.service.Authorize(t.Context(), authPath(clientid.LoopbackScheme+"localhost:5000/callback", "prompt", sent))
+			require.NoError(t, err)
+			assert.Equal(t, []string{sent}, query(t, a.Path)["prompt"])
+		})
+	}
+	t.Run("prompt가 없는 요청에 prompt를 더하지 않는다", func(t *testing.T) {
+		a, err := e.service.Authorize(t.Context(), authPath("http://localhost:5000/callback"))
+		require.NoError(t, err)
+		assert.False(t, query(t, a.Path).Has("prompt"))
+	})
+}
+
 func TestAuthorizeLoopback(t *testing.T) {
 	for _, host := range []string{"localhost", "[::1]"} {
 		t.Run(host+" 표기의 redirect_uri는 127.0.0.1 표기로 바꿔 넘기고 원래 표기를 매개변수로 더한다", func(t *testing.T) {
@@ -78,28 +99,30 @@ func TestAuthorizeLoopback(t *testing.T) {
 			assert.Equal(t, []any{"http://127.0.0.1/callback"}, e.hydra.stored()["redirect_uris"])
 		})
 	}
-	t.Run("처음 요청에 클라이언트가 보낸 표기 매개변수는 빼고 넘긴다", func(t *testing.T) {
-		e := newEnv(t, "https://app.example.com/cb", "http://localhost/callback")
-		a, err := e.service.Authorize(t.Context(), authPath("https://app.example.com/cb", oauthflow.HostParam, "localhost"))
+	t.Run("127.0.0.1 표기와 표기 매개변수로 온 요청은 바꾸지 않고 인가 응답 주소를 원래 표기로 되돌린다", func(t *testing.T) {
+		e := newEnv(t, clientid.LoopbackScheme+"localhost:3118/callback")
+		a, err := e.service.Authorize(t.Context(), authPath(clientid.LoopbackScheme+"127.0.0.1:49152/callback", oauthflow.HostParam, "localhost"))
 		require.NoError(t, err)
-		assert.False(t, query(t, a.Path).Has(oauthflow.HostParam))
-		assert.Equal(t, "https://app.example.com/cb", query(t, a.Path).Get("redirect_uri"))
-		assert.Empty(t, a.HydraRedirectURI)
+		assert.Equal(t, oauthflow.Authorization{HydraRedirectURI: clientid.LoopbackScheme + "127.0.0.1:49152/callback",
+			RedirectURI: clientid.LoopbackScheme + "localhost:49152/callback"}, a)
 	})
-	t.Run("다시 보낸 요청은 바꾸지 않고 인가 응답 주소를 원래 표기로 되돌린다", func(t *testing.T) {
-		e := newEnv(t, "http://localhost:3118/callback")
-		for _, verifier := range []string{"login_verifier", "consent_verifier"} {
-			a, err := e.service.Authorize(t.Context(), authPath("http://127.0.0.1:49152/callback", verifier, "v", oauthflow.HostParam, "localhost"))
-			require.NoError(t, err)
-			assert.Equal(t, oauthflow.Authorization{HydraRedirectURI: "http://127.0.0.1:49152/callback",
-				RedirectURI: "http://localhost:49152/callback"}, a)
+	t.Run("Hydra의 verifier가 있어도 없어도 같은 규칙으로 다룬다", func(t *testing.T) {
+		e := newEnv(t, "https://app.example.com/cb", clientid.LoopbackScheme+"localhost:3118/callback")
+		for _, path := range []string{
+			authPath("https://app.example.com/cb"), authPath(clientid.LoopbackScheme + "localhost:49152/callback"),
+			authPath(clientid.LoopbackScheme+"127.0.0.1:49152/callback", oauthflow.HostParam, "localhost"),
+			authPath(clientid.LoopbackScheme+"127.0.0.1:49152/callback", oauthflow.HostParam, "[::1]"),
+			authPath("https://app.example.com/cb", oauthflow.HostParam, "localhost"),
+		} {
+			want, wantErr := e.service.Authorize(t.Context(), path)
+			for _, extra := range []string{"&login_verifier=v", "&consent_verifier=v", "&login_verifier=", "&login_verifier=v&login_verifier=w"} {
+				got, err := e.service.Authorize(t.Context(), path+extra)
+				require.Equal(t, wantErr == nil, err == nil, path+extra)
+				assert.Equal(t, want.HydraRedirectURI, got.HydraRedirectURI, path+extra)
+				assert.Equal(t, want.RedirectURI, got.RedirectURI, path+extra)
+				assert.Equal(t, want.Path == "", got.Path == "", path+extra)
+			}
 		}
-	})
-	t.Run("표기 매개변수가 없는 다시 보낸 요청은 되돌리지 않는다", func(t *testing.T) {
-		e := newEnv(t, "http://127.0.0.1/callback")
-		a, err := e.service.Authorize(t.Context(), authPath("http://127.0.0.1:49152/callback", "consent_verifier", "v"))
-		require.NoError(t, err)
-		assert.Equal(t, oauthflow.Authorization{}, a)
 	})
 }
 
@@ -113,15 +136,13 @@ func TestAuthorizeRefused(t *testing.T) {
 		"client_id가 둘인 요청":                authPath("https://app.example.com/cb", "client_id", "c1"),
 		"표기 매개변수가 둘인 요청": authPath("https://app.example.com/cb", oauthflow.HostParam, "localhost",
 			oauthflow.HostParam, "localhost"),
-		"다시 보낸 요청의 받지 않는 표기 매개변수": authPath("http://127.0.0.1:5000/callback", "consent_verifier", "v",
-			oauthflow.HostParam, "example.com"),
-		"다시 보낸 요청의 문서와 다른 표기 매개변수": authPath("http://127.0.0.1:5000/callback", "consent_verifier", "v",
-			oauthflow.HostParam, "[::1]"),
-		"다시 보낸 요청의 127.0.0.1이 아닌 redirect_uri와 표기 매개변수": authPath("http://localhost:5000/callback",
-			"login_verifier", "v", oauthflow.HostParam, "localhost"),
-		"request가 있는 요청":       authPath("https://app.example.com/cb", "request", "e30.e30."),
-		"request_uri가 있는 요청":   authPath("https://app.example.com/cb", "request_uri", "https://app.example.com/r.jwt"),
-		"표기를 바꾸는 form_post 요청": authPath("http://localhost:5000/callback", "response_mode", "form_post"),
+		"받지 않는 표기 매개변수":                       authPath(clientid.LoopbackScheme+"127.0.0.1:5000/callback", oauthflow.HostParam, "example.com"),
+		"문서와 다른 표기 매개변수":                      authPath(clientid.LoopbackScheme+"127.0.0.1:5000/callback", oauthflow.HostParam, "[::1]"),
+		"127.0.0.1이 아닌 redirect_uri와 표기 매개변수": authPath(clientid.LoopbackScheme+"localhost:5000/callback", oauthflow.HostParam, "localhost"),
+		"https redirect_uri와 표기 매개변수":         authPath("https://app.example.com/cb", oauthflow.HostParam, "localhost"),
+		"request가 있는 요청":                      authPath("https://app.example.com/cb", "request", "e30.e30."),
+		"request_uri가 있는 요청":                  authPath("https://app.example.com/cb", "request_uri", "https://app.example.com/r.jwt"),
+		"표기를 바꾸는 form_post 요청":                authPath(clientid.LoopbackScheme+"localhost:5000/callback", "response_mode", "form_post"),
 	} {
 		t.Run(name+"은 넘기지 않는다", func(t *testing.T) {
 			_, err := e.service.Authorize(t.Context(), path)

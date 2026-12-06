@@ -52,20 +52,33 @@ flowchart TB
 
 ## 인가 요청의 처리
 
-로그인이 끝나면 Hydra는 브라우저를 `/consent`로 보냅니다. 인가 서비스는 이 요청을 받아 클라이언트에 줄 scope와 audience를 확정하고, 토큰에 넣을 계정 클레임을 Kratos의 계정 정보로 정합니다.
+로그인이 끝나면 Hydra는 브라우저를 `/consent`로 보냅니다. 인가 서비스는 이 요청을 받아 클라이언트에 줄 scope와 audience를 확정하고, 토큰에 넣을 계정 클레임을 Kratos의 계정 정보로 정합니다. `client_id`가 `https://` 주소인 클라이언트의 토큰에는 계정 클레임 중 `schema_id`만 넣습니다.
 
 ```mermaid
 flowchart TD
     start(["GET /consent?consent_challenge=..."]) --> resource{"등록되지 않은<br/>resource"}
     resource -- "있음" --> target["거부(invalid_target)"]
-    resource -- "없음" --> skip{"화면 없이<br/>수락할 수 있는 요청"}
+    resource -- "없음" --> kind{"URL client_id<br/>클라이언트"}
+    kind -- "아니요" --> skip{"화면 없이<br/>수락할 수 있는 요청"}
+    kind -- "예" --> sent{"resource를<br/>보낸 요청"}
+    sent -- "아니요" --> target
+    sent -- "예" --> member{"인가 요청 사용자인<br/>회원의 세션"}
+    member -- "아니요" --> reject
+    member -- "예" --> ui
     skip -- "예" --> account{"계정이 있고<br/>active"}
     skip -- "아니요" --> ui{"CONSENT_UI_URL 설정"}
     ui -- "예" --> screen["인가 화면으로 이동"]
     ui -- "아니요" --> reject["거부(access_denied)"]
     screen -- "POST /consent" --> decide{"accept"}
-    decide -- "true" --> account
     decide -- "false" --> reject
+    decide -- "true" --> decided{"URL client_id<br/>클라이언트"}
+    decided -- "아니요" --> account
+    decided -- "예" --> factor{"2단계 인증을<br/>거친 세션"}
+    factor -- "아니요" --> required["403 second_factor_required<br/>인가 요청은 그대로 남음"]
+    required -. "2단계 인증 뒤 다시 제출" .-> decide
+    factor -- "예" --> grant{"offline_access 밖에<br/>줄 scope"}
+    grant -- "없음" --> reject
+    grant -- "있음" --> account
     account -- "예" --> accept["수락"]
     account -- "아니요" --> reject
     accept --> done(["Hydra로 이동"])
@@ -89,6 +102,8 @@ flowchart TD
 `resource`는 끝의 `/`, 포트 표기, 대소문자가 다르면 다른 값입니다. 등록된 값이 `https://mcp.example.com/mcp`이면 `https://mcp.example.com/mcp/`는 등록되지 않은 값입니다.
 
 등록되지 않은 `resource`가 하나라도 있으면 인가 요청을 거부하며, 클라이언트는 `redirect_uri`에서 `error=invalid_target`을 받습니다. 인가 화면을 거치는 클라이언트의 요청은 화면을 열기 전에 거부합니다.
+
+`client_id`가 `https://` 주소인 클라이언트의 인가 요청은 브라우저의 Kratos 세션이 인가 요청의 사용자인 회원의 세션이고 2단계 인증을 거쳤을 때만 수락합니다([2단계 인증](second-factor.md#url-client_id-클라이언트의-인가)).
 
 ## 화면 없는 수락
 
@@ -161,11 +176,13 @@ flowchart TD
 
 인가 서비스는 수락하기 전에 Kratos에서 계정을 조회합니다. 계정이 없거나 비활성화되어 있으면(`state`가 `active`가 아님) 수락하지 않고 거부하며, 클라이언트는 `redirect_uri`에서 `error=access_denied`를 받습니다. 화면 없는 수락과 인가 화면의 수락에 모두 적용됩니다.
 
+URL `client_id` 클라이언트의 인가 요청은 subject가 게스트이면 거부하며, 클라이언트는 `redirect_uri`에서 `error=access_denied`를 받습니다([URL client_id 클라이언트의 인가](second-factor.md#url-client_id-클라이언트의-인가)). 다른 클라이언트의 인가는 게스트도 이전과 같습니다.
+
 비활성화된 계정의 세션은 Kratos가 인정하지 않으므로, 인가 화면의 두 요청은 계정이 비활성화된 뒤에는 403(`consent_forbidden`)으로 응답합니다.
 
 ## 토큰 갱신
 
-인가 서비스는 Hydra가 리프레시 토큰을 갱신할 때 호출하는 훅도 처리합니다. 갱신할 때마다 Kratos에서 계정을 조회해 클레임을 다시 정하고, 계정이 없거나 비활성화되어 있으면 갱신을 거부합니다([갱신 시 계정 확인](clients.md#갱신-시-계정-확인)). 이 훅은 네트워크 네임스페이스 안에서만 호출할 수 있으며 Envoy는 전달하지 않습니다.
+인가 서비스는 Hydra가 리프레시 토큰을 갱신할 때 호출하는 훅도 처리합니다. 갱신할 때마다 Kratos에서 계정을 조회해 클레임을 다시 정하고(인가 때 `schema_id`만 담은 토큰은 갱신해도 `schema_id`만 담습니다), 계정이 없거나 비활성화되어 있으면 갱신을 거부합니다([갱신 시 계정 확인](clients.md#갱신-시-계정-확인)). 이 훅은 네트워크 네임스페이스 안에서만 호출할 수 있으며 Envoy는 전달하지 않습니다.
 
 ## 로그아웃 요청
 
@@ -186,6 +203,7 @@ flowchart TD
 | `id_token_hint` 없이 시작한 로그아웃 요청 | 400 `id_token_hint_required` |
 | `POST /consent`의 본문이 JSON이 아니거나 `consent_challenge`, `accept`가 없거나 `write`가 불리언이 아님 | 400 `invalid_request_body` |
 | 세션이 없거나 세션의 계정이 인가 요청의 사용자와 다름 | 403 `consent_forbidden` |
+| URL `client_id` 클라이언트의 인가 요청을 2단계 인증을 거치지 않은 회원의 세션으로 읽거나 수락함 | 403 `second_factor_required`([2단계 인증](second-factor.md#url-client_id-클라이언트의-인가)) |
 | Hydra나 Kratos에 연결할 수 없거나 제한 시간 초과 | 502 |
 
 인가 서비스가 중단되면 `/healthz`가 503으로 응답합니다([상태 확인](../flow/request.md#상태-확인)).

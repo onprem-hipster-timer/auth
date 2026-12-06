@@ -50,7 +50,58 @@ func FixedSettings() (string, error) {
 			"\nauth가 정하는 변수(" + code(s.file) + "에 쓸 수 없음): " + strings.Join(managed, ", ") + "\n" +
 			"\n<!-- fixed-settings:" + s.marker + ":end -->\n")
 	}
+	section, err := secondFactorSection()
+	if err != nil {
+		return "", err
+	}
+	b.WriteString("\n<!-- fixed-settings:kratos-second-factor:start -->\n\n" + section +
+		"\n<!-- fixed-settings:kratos-second-factor:end -->\n")
 	return b.String(), nil
+}
+
+// secondFactorSection은 SECOND_FACTOR_ENABLED를 켜면 config가 Kratos 추가 설정에 더하는 설정 키와 값의 표다.
+func secondFactorSection() (string, error) {
+	off, err := kratosconfig.Render(kratosconfig.Hooks{SchemaID: envvar.GuestSchemaID.Default})
+	if err != nil {
+		return "", err
+	}
+	on, err := kratosconfig.Render(kratosconfig.Hooks{SchemaID: envvar.GuestSchemaID.Default, SecondFactor: true})
+	if err != nil {
+		return "", err
+	}
+	offKeys, err := operatorenv.Keys(off)
+	if err != nil {
+		return "", err
+	}
+	var added map[string]any
+	if err := json.Unmarshal(on, &added); err != nil {
+		return "", err
+	}
+	for _, key := range offKeys {
+		removePath(added, key)
+	}
+	out, err := json.Marshal(added)
+	if err != nil {
+		return "", err
+	}
+	return fixedSection(out)
+}
+
+// removePath는 config에서 점으로 구분한 key 자리의 값을 지우고, 비게 된 상위 객체도 지운다.
+func removePath(config map[string]any, key string) {
+	head, rest, nested := strings.Cut(key, ".")
+	if !nested {
+		delete(config, head)
+		return
+	}
+	child, ok := config[head].(map[string]any)
+	if !ok {
+		return
+	}
+	removePath(child, rest)
+	if len(child) == 0 {
+		delete(config, head)
+	}
 }
 
 // fixedSection은 추가 설정 config의 설정 키와 값을 적은 표다.

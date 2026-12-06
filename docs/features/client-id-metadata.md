@@ -6,7 +6,7 @@
 
 ## 켜는 방법
 
-`.env`에 `CLIENT_ID_METADATA_ENABLED=true`를 넣고 배포 디렉터리에서 `docker compose up -d`를 다시 실행합니다. Kubernetes에서는 같은 값을 `auth-env` Secret에 넣고 Pod를 다시 만듭니다.
+`.env`에 `CLIENT_ID_METADATA_ENABLED=true`를 넣고 배포 디렉터리에서 `docker compose up -d`를 다시 실행합니다. [2단계 인증](second-factor.md)(`SECOND_FACTOR_ENABLED=true`)도 켜야 하며, 켜지 않으면 policy 서비스와 `config`가 실행되지 않습니다. Kubernetes에서는 같은 값을 `auth-env` Secret에 넣고 Pod를 다시 만듭니다.
 
 켜면 Envoy가 토큰 요청(`/oauth2/token`)도 policy 서비스를 거쳐 Hydra로 전달합니다.
 
@@ -77,6 +77,8 @@ resolver 주소의 호스트 이름은 시스템의 이름 풀이로 풉니다. 
 
 `request`나 `request_uri` 매개변수가 있는 인가 요청은 받지 않습니다. 매개변수는 모두 쿼리 문자열에 직접 담습니다.
 
+`prompt`는 바꾸지 않고 Hydra로 넘깁니다. Hydra는 브라우저에 기억한 로그인이 있으면 로그인 화면 없이 그 로그인을 씁니다. 새로 로그인받으려는 클라이언트는 `prompt=login`이나 `max_age`를 보냅니다([OpenID Connect Core 1.0 3.1.2.1](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)).
+
 요청 제한을 켜 두었으면(`RATE_LIMIT_ENABLED`) Envoy가 인가 엔드포인트(`/oauth2/auth`)의 요청을 클라이언트 주소마다 셉니다. 허용 횟수는 [요청 제한](rate-limits.md)의 클라이언트 IP 제한과 같고, Kratos로 가는 요청과 함께 셉니다.
 
 로그인 한 번에 인가 엔드포인트 요청은 세 번입니다. 처음 요청, 로그인 뒤 요청, 인가 화면 뒤 요청을 모두 셉니다.
@@ -91,7 +93,7 @@ URL `client_id` 클라이언트가 요청할 수 있는 scope는 셋입니다.
 | 쓰기 | `CLIENT_ID_METADATA_WRITE_SCOPE`(기본값 `mcp:write`) | 사용자가 인가 화면에서 쓰기를 켜고 허용했을 때만 줍니다 |
 | 리프레시 토큰 | `offline_access` | 사용자가 허용하면 줍니다 |
 
-준 scope만 액세스 토큰의 `scp`에 들어갑니다. 리프레시 토큰으로 갱신한 액세스 토큰의 `scp`도 처음과 같습니다.
+준 scope만 액세스 토큰의 `scp`에 들어갑니다. 액세스 토큰에는 계정의 이메일 주소와 이름이 들어가지 않습니다([토큰 클레임](clients.md#토큰-클레임)). 리프레시 토큰으로 갱신한 액세스 토큰의 `scp`도 처음과 같습니다.
 
 리프레시 토큰은 `offline_access`를 요청한 인가에만 발급됩니다.
 
@@ -124,6 +126,8 @@ CLIENT_ID_METADATA_RESOURCES=https://mcp.example.com/mcp
 값은 프래그먼트가 없는 `https://` 절대 주소여야 합니다. 다른 값이면 policy 서비스와 `config`가 실행되지 않습니다.
 
 ## 인가 화면
+
+URL `client_id` 클라이언트의 인가는 2단계 인증을 거친 회원의 세션에서만 수락됩니다([2단계 인증](second-factor.md#url-client_id-클라이언트의-인가)).
 
 URL `client_id` 클라이언트의 인가 요청은 이전에 허용했어도 언제나 인가 화면을 거칩니다. `CONSENT_UI_URL`이 비어 있으면 `access_denied`로 거부됩니다.
 
@@ -191,6 +195,8 @@ Hydra 클라이언트의 `metadata.new_domain`에는 [최근 등록된 도메인
 루프백 redirect URI는 Hydra 클라이언트에 포트 없이 `127.0.0.1` 표기로 등록됩니다. auth는 `localhost`, `[::1]` 표기의 인가 요청과 토큰 요청을 Hydra에 `127.0.0.1` 표기로 넘기고, 인가 응답을 원래 표기로 되돌립니다.
 
 이 표기를 기억하려고 auth는 Hydra로 넘기는 인가 요청에 `loopback_redirect_host` 매개변수를 더합니다. Hydra 로그인 요청의 `request_url`에도 이 매개변수가 있습니다.
+
+`loopback_redirect_host`가 있는 인가 요청은 `127.0.0.1` 표기의 `redirect_uri`를 이 매개변수의 표기로 되돌린 주소를 문서의 `redirect_uris`와 비교합니다. 되돌릴 수 없거나 문서에 없는 주소이면 받지 않습니다.
 
 auth는 문서를 받은 뒤 마지막으로 맞춘 값과 같으면 Hydra를 부르지 않습니다.
 

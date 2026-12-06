@@ -18,7 +18,6 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataScope(t *testing.T) {
 	startClientIDPolicy(t, c)
 	consentServer.use(metadataScreen)
 	t.Cleanup(func() { consentServer.use("") })
-	_, keys := discovery(t)
 	email, subject := newNamedMember(t, "회원")
 	readWrite := func() metadataAuthorization {
 		a := newMetadataAuthorization(t, c.id, metadataCallback)
@@ -43,13 +42,13 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataScope(t *testing.T) {
 			`"requested_scope":["mcp:read","mcp:write","offline_access"],"client_id_metadata":{"trusted":false,`+
 			`"client_id_host":"scope.example.com","declared_name":"통합 테스트 앱","redirect_host":"app.example.com",`+
 			`"loopback_redirect":false,"new_domain":"unknown","read_requested":true,"write_requested":true}}`, described.body)
-		issued, refreshed := a.tokenScopes(t, a.decide(t, b, screen, false), keys)
+		issued, refreshed := a.tokenScopes(t, a.decide(t, b, screen, false))
 		require.ElementsMatch(t, []any{"mcp:read", "offline_access"}, issued)
 		require.ElementsMatch(t, []any{"mcp:read", "offline_access"}, refreshed)
 	})
 	t.Run("쓰기를 켜고 수락하면 액세스 토큰과 갱신한 토큰의 scp에 쓰기 scope도 있다", func(t *testing.T) {
 		a, b := readWrite(), loggedIn(t, email)
-		issued, refreshed := a.tokenScopes(t, a.decide(t, b, a.consentChallenge(t, b, subject), true), keys)
+		issued, refreshed := a.tokenScopes(t, a.decide(t, b, a.consentChallenge(t, b, subject), true))
 		require.ElementsMatch(t, []any{"mcp:read", "mcp:write", "offline_access"}, issued)
 		require.ElementsMatch(t, []any{"mcp:read", "mcp:write", "offline_access"}, refreshed)
 	})
@@ -80,7 +79,6 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataOffline(t *testing.T) {
 	startClientIDPolicy(t, c)
 	consentServer.use(metadataScreen)
 	t.Cleanup(func() { consentServer.use("") })
-	_, keys := discovery(t)
 	email, subject := newNamedMember(t, "회원")
 
 	t.Run("offline_access 없이 읽기만 요청하면 토큰 응답에 리프레시 토큰이 없다", func(t *testing.T) {
@@ -93,6 +91,7 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataOffline(t *testing.T) {
 		var got tokens
 		require.NoError(t, json.Unmarshal([]byte(resp.body), &got))
 		require.Empty(t, got.RefreshToken, "토큰 응답: %s", resp.body)
+		_, keys := discovery(t)
 		require.Equal(t, []any{"mcp:read"}, claimList(t, got.AccessToken, keys, "scp"))
 	})
 }

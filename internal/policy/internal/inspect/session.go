@@ -46,14 +46,20 @@ func SameHandle(current string, sub *submission.Submission) bool {
 	return isString && NormalizeIdentifier(submitted) == NormalizeIdentifier(current)
 }
 
-// LastAuthenticationMethod는 whoami 세션의 authentication_methods 마지막 방법이다. 없으면 빈 값이다.
-func LastAuthenticationMethod(session *kratosapi.Session) kratosapi.SessionAuthenticationMethodMethod {
-	if session == nil || session.AuthenticationMethods == nil || len(*session.AuthenticationMethods) == 0 {
+// LastFirstFactorMethod는 whoami 세션의 authentication_methods 중 2단계 인증(totp, lookup_secret)이 아닌 마지막 방법이다.
+// 1단계 인증 뒤에 마친 2단계 인증은 건너뛴다. 없으면 빈 값이다.
+func LastFirstFactorMethod(session *kratosapi.Session) kratosapi.SessionAuthenticationMethodMethod {
+	if session == nil || session.AuthenticationMethods == nil {
 		return ""
 	}
-	last := (*session.AuthenticationMethods)[len(*session.AuthenticationMethods)-1]
-	if last.Method == nil {
-		return ""
+	methods := *session.AuthenticationMethods
+	for i := len(methods) - 1; i >= 0; i-- {
+		if methods[i].Method == nil {
+			return ""
+		}
+		if m := *methods[i].Method; !submission.SecondFactorMethod(string(m)) {
+			return m
+		}
 	}
-	return *last.Method
+	return ""
 }

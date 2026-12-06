@@ -1,6 +1,6 @@
 # 저장소 구조
 
-<!-- structure-reviewed: 2c29cb961777 -->
+<!-- structure-reviewed: a146cfd1e871 -->
 
 ## 한눈에 보기
 
@@ -26,7 +26,7 @@ flowchart TD
         direction TB
         consent["consent<br/>인가 서비스"]
         admin["hydra, kratosadmin<br/>관리 API 호출"]
-        urlclient["urlclient<br/>URL client_id의 인가 화면 값과 scope"]
+        urlclient["urlclient<br/>URL client_id의 인가 화면 값, scope, 2단계 인증 확인"]
         consent --> admin
         consent --> urlclient
     end
@@ -124,7 +124,7 @@ flowchart TD
 
     ??? note "consent | 인가 서비스"
 
-        Hydra가 로그인 뒤 브라우저를 보내는 인가 요청을 처리하고, 토큰에 넣을 클레임을 만듭니다. 요청 읽기는 `handler.go`, 판정은 `service.go`, 주고받는 값은 `dto.go`에 있습니다. 안쪽의 `hydra`, `kratosadmin`은 Hydra와 Kratos의 관리 API를 호출합니다. 안쪽의 `urlclient`는 `client_id`가 `https://` 주소인 클라이언트의 인가 요청에서 인가 화면이 보여 줄 값과 수락할 때 줄 scope를 정하며, `clientid`의 `oauthflow`, `clientconfig`를 씁니다.
+        Hydra가 로그인 뒤 브라우저를 보내는 인가 요청을 처리하고, 토큰에 넣을 클레임을 만듭니다. 요청 읽기는 `handler.go`, 판정은 `service.go`, 주고받는 값은 `dto.go`에 있습니다. 안쪽의 `hydra`, `kratosadmin`은 Hydra와 Kratos의 관리 API를 호출합니다. 안쪽의 `urlclient`는 `client_id`가 `https://` 주소인 클라이언트의 인가 요청에서 인가 화면이 보여 줄 값과 수락할 때 줄 scope, 세션이 최근 2단계 인증을 마쳤는지를 정하고, 모든 인가 요청의 `resource`를 audience로 바꾸며, `clientid`의 `oauthflow`, `clientconfig`를 씁니다. 안쪽의 `reply`는 인가 서비스의 JSON 응답과 오류 응답을 씁니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/consent:start -->" end="<!-- packages:internal/consent:end -->" %}
 

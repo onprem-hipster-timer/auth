@@ -23,6 +23,7 @@
 | [이메일 인증](verification.md) | `KRATOS_VERIFICATION_UI_URL` | 회원 가입 직후, 이메일 인증 전 로그인 | `flow` |
 | [계정 복구](recovery.md) | `KRATOS_RECOVERY_UI_URL` | 로그인 화면의 계정 복구 링크 | 화면이 정함 |
 | [설정 변경](settings.md) | `KRATOS_SETTINGS_UI_URL` | 계정 복구 코드를 제출한 뒤 | `flow` |
+| [2단계 인증](second-factor.md) | 로그인 화면, 설정 변경 화면과 같은 주소 | 2단계 인증을 등록한 회원의 1단계 인증 뒤(`SECOND_FACTOR_ENABLED`) | `flow` |
 | [오류](error.md) | `KRATOS_ERROR_UI_URL` | Kratos가 플로우를 진행할 수 없을 때 | `id` |
 | [인가](consent.md) | `CONSENT_UI_URL` | 인가 화면이 필요한 클라이언트의 인가 요청 | `consent_challenge` |
 

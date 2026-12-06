@@ -55,7 +55,7 @@ func redirectTo(uri string) url.Values { return url.Values{"redirect_uri": {uri}
 // describeMetadata는 settings로 띄운 인가 서비스에 m의 인가 요청 값을 subject의 세션으로 요청한 응답 본문을 읽은 값이다.
 func describeMetadata(t *testing.T, m metadataRequest, settings clientconfig.Settings) map[string]any {
 	t.Helper()
-	f := &fakeOry{requests: map[string]string{"c1": m.json()}, sessions: map[string]string{"ory_kratos_session=me": "identity-1"}}
+	f := &fakeOry{requests: map[string]string{"c1": m.json()}, sessions: map[string]string{"ory_kratos_session=me": secondFactorSession("identity-1", "totp")}}
 	resp := request(t, "GET", newTestServiceWith(t, f, "", settings)+"/consent/request?consent_challenge=c1",
 		http.Header{"Cookie": {"ory_kratos_session=me"}}, "")
 	require.Equal(t, 200, resp.status, "응답 %+v", resp)
@@ -133,7 +133,7 @@ func TestDescribeOtherRequests(t *testing.T) {
 	all := []string{"mcp:read", "mcp:write", "offline_access"}
 	t.Run("인가 요청 주소에 redirect_uri가 없으면 502로 응답한다", func(t *testing.T) {
 		f := &fakeOry{requests: map[string]string{"c1": metadataRequest{scope: all}.json()},
-			sessions: map[string]string{"ory_kratos_session=me": "identity-1"}}
+			sessions: map[string]string{"ory_kratos_session=me": secondFactorSession("identity-1", "totp")}}
 		resp := request(t, "GET", newTestService(t, f, "")+"/consent/request?consent_challenge=c1",
 			http.Header{"Cookie": {"ory_kratos_session=me"}}, "")
 		require.Equal(t, 502, resp.status, "응답 %+v", resp)

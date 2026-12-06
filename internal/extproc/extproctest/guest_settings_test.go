@@ -30,7 +30,8 @@ func newGuestSettingsStreams(t *testing.T, kratos *fakeWhoami, sv *siteverify, s
 	server := &extproc.Server{Courier: &fakeCourier{}}
 	server.Rules.Sessions = whoami.New(httpServer.URL)
 	if schemaID != "" {
-		server.Rules.Guest = &policy.Guest{SchemaID: schemaID, Turnstile: newTurnstile(t, sv, testSecret)}
+		server.Rules.Guest = &policy.Guest{SchemaID: schemaID}
+		server.Rules.Turnstile = newTurnstile(t, sv)
 	}
 	return streams(t, server)
 }
@@ -110,7 +111,7 @@ func TestProcessGuestSettingsSession(t *testing.T) {
 	t.Run("Kratos에 닿지 않으면 profile 제출은 502로 답한다", func(t *testing.T) {
 		httpServer := httptest.NewServer(http.NotFoundHandler())
 		httpServer.Close()
-		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: policy.Rules{Sessions: whoami.New(httpServer.URL), Guest: &policy.Guest{SchemaID: "guest", Turnstile: newTurnstile(t, &siteverify{}, testSecret)}}})
+		stream := streams(t, &extproc.Server{Courier: &fakeCourier{}, Rules: policy.Rules{Sessions: whoami.New(httpServer.URL), Guest: &policy.Guest{SchemaID: "guest"}, Turnstile: newTurnstile(t, &siteverify{})}})
 		resp := sessionSubmit(t, stream, jsonType, guestRename, "x-turnstile-token", "t")
 		require.Equal(t, 502, int(resp.GetImmediateResponse().GetStatus().GetCode()), "응답: %v", resp)
 	})

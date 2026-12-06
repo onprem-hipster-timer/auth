@@ -12,12 +12,17 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 )
 
-// FromEnv는 훅 환경 변수(envvar.Config)를 읽는다. KRATOS_HOOK_URL이 비어 있지 않으면 훅을 둔다. 주소와 토큰 설정의 검사는
-// envoyconfig.FromEnv가 한다.
+// FromEnv는 훅 환경 변수와 SECOND_FACTOR_ENABLED(envvar.Config)를 읽는다. KRATOS_HOOK_URL이 비어 있지 않으면 훅을 둔다. 주소와
+// 토큰 설정의 검사는 envoyconfig.FromEnv가 한다.
 func FromEnv() (Hooks, error) {
+	secondFactor, err := envvar.SecondFactorEnabled.Bool()
+	if err != nil {
+		return Hooks{}, fmt.Errorf("%s를 읽을 수 없음: %w", envvar.SecondFactorEnabled.Name, err)
+	}
 	h := Hooks{
-		Enabled:  strings.TrimSpace(envvar.KratosHookURL.Value()) != "",
-		SchemaID: envvar.GuestSchemaID.Value(),
+		Enabled:      strings.TrimSpace(envvar.KratosHookURL.Value()) != "",
+		SchemaID:     envvar.GuestSchemaID.Value(),
+		SecondFactor: secondFactor,
 	}
 	if h.SchemaID == DefaultSchemaID {
 		return Hooks{}, fmt.Errorf("%s가 회원 identity schema id(%s)와 같음", envvar.GuestSchemaID.Name, DefaultSchemaID)
