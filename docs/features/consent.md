@@ -92,7 +92,7 @@ flowchart TD
 
 등록되지 않은 `resource`가 하나라도 있으면 인가 요청을 거부하며, 클라이언트는 `redirect_uri`에서 `error=invalid_target`을 받습니다. 인가 화면을 거치는 클라이언트의 요청은 화면을 열기 전에 거부합니다.
 
-`client_id`가 `https://` 주소인 클라이언트의 인가 요청은 브라우저의 Kratos 세션이 인가 요청의 사용자의 세션이고 10분 안에 2단계 인증을 마쳤을 때만 인가 화면으로 보내고 수락합니다. 아니면 `access_denied`로 거부합니다([2단계 인증](second-factor.md#url-client_id-클라이언트의-인가)).
+`client_id`가 `https://` 주소인 클라이언트의 인가 요청은 브라우저의 Kratos 세션이 인가 요청의 사용자인 회원의 세션이고 2단계 인증을 거쳤을 때만 수락합니다([2단계 인증](second-factor.md#url-client_id-클라이언트의-인가)).
 
 ## 화면 없는 수락
 
@@ -259,7 +259,7 @@ URL `client_id` 클라이언트의 인가 요청은 subject가 게스트이면 �
 | `DELETE /consent/approvals`의 본문이 JSON이 아니거나 `client_id`가 없거나 빈 문자열임 | 400 `invalid_request_body` |
 | 세션이 없거나 세션의 계정이 인가 요청의 사용자와 다름 | 403 `consent_forbidden` |
 | `/consent/approvals`에 세션이 없음 | 403 `consent_forbidden` |
-| URL `client_id` 클라이언트의 인가 요청을 10분 안에 마친 2단계 인증이 없는 세션으로 읽거나 수락함 | 403 `second_factor_required`([2단계 인증](second-factor.md#url-client_id-클라이언트의-인가)) |
+| URL `client_id` 클라이언트의 인가 요청을 2단계 인증을 거치지 않은 회원의 세션으로 읽거나 수락함 | 403 `second_factor_required`([2단계 인증](second-factor.md#url-client_id-클라이언트의-인가)) |
 | Hydra나 Kratos에 연결할 수 없거나 제한 시간 초과 | 502 |
 
 인가 서비스가 중단되면 `/healthz`가 503으로 응답합니다([상태 확인](../flow/request.md#상태-확인)).

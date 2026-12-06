@@ -69,7 +69,7 @@ var (
 	IdentityNotFound = Error{"identity_not_found", http.StatusForbidden, "토큰의 subject인 identity가 없습니다."}
 	// IdentityInactive는 토큰을 갱신할 subject identity가 비활성일 때다.
 	IdentityInactive = Error{"identity_inactive", http.StatusForbidden, "토큰의 subject인 identity가 비활성 상태입니다."}
-	// SecondFactorRequired는 client_id가 https 주소인 클라이언트의 인가에 2단계 인증을 새로 마쳐야 하는 세션이다.
+	// SecondFactorRequired는 client_id가 https 주소인 클라이언트의 인가에 2단계 인증을 거치지 않은 회원의 세션이다.
 	SecondFactorRequired = Error{"second_factor_required", http.StatusForbidden, "2단계 인증을 마친 뒤 다시 시도하세요."}
 	// IDTokenHintRequired는 id_token_hint 없이 시작한 로그아웃 요청이다.
 	IDTokenHintRequired = Error{"id_token_hint_required", http.StatusBadRequest, "로그아웃 요청에 id_token_hint가 필요합니다."}

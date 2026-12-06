@@ -68,16 +68,11 @@
 
 ## URL client_id 클라이언트의 로그인
 
-[URL client_id](../../features/client-id-metadata.md) 클라이언트의 인가는 10분 안에 마친 2단계 인증이 있어야 수락됩니다. 로그인 플로우의 `oauth2_login_request.client.owner`가 `client-id-metadata-document`이면 이 클라이언트입니다.
+[URL client_id](../../features/client-id-metadata.md) 클라이언트의 인가는 2단계 인증을 거친 회원의 세션이어야 수락됩니다. 로그인 플로우의 `oauth2_login_request.client.owner`가 `client-id-metadata-document`이면 이 클라이언트입니다.
 
-Hydra는 이 클라이언트의 로그인 요청을 언제나 `skip`이 `false`로 보냅니다. 로그인 화면은 이 클라이언트의 로그인을 다음 순서로 받습니다.
+로그인 화면은 이 클라이언트의 로그인도 다른 클라이언트와 같이 받습니다. 2단계 인증을 등록한 회원은 Kratos가 2단계 로그인으로 보냅니다.
 
-1. `login_challenge`로 로그인 플로우를 만들어 `oauth2_login_request.client.owner`를 봅니다.
-2. 세션이 있으면(`/identity/sessions/whoami`가 200이나 403 `session_aal2_required`) `login/browser?refresh=true&aal=aal2&login_challenge=<값>`으로 플로우를 다시 만들고 2단계 인증만 받습니다.
-3. 세션이 없으면 1단계 인증을 받습니다. 등록한 회원은 Kratos가 2단계 로그인으로 보냅니다.
-4. 2단계 로그인 플로우에 `totp`, `lookup_secret` 그룹이 없으면 2단계 인증을 등록하지 않은 회원입니다. 등록 화면으로 보내 등록한 뒤 2로 돌아옵니다.
-
-비밀번호만 다시 받는 `refresh=true` 로그인은 2단계 인증 시각을 새로 하지 않습니다. 2단계 인증 없이 인가로 넘어가면 인가 화면이 403 `second_factor_required`를 받고 2단계 인증을 받으러 다시 이 화면으로 옵니다([2단계 인증 요구](consent.md#2단계-인증-요구)).
+2단계 인증을 등록하지 않은 회원은 인가 화면이 403 `second_factor_required`를 받고, 등록한 뒤 인가로 돌아옵니다([2단계 인증 요구](consent.md#2단계-인증-요구)).
 
 ## 참조
 

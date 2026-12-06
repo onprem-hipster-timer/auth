@@ -13,7 +13,7 @@ import (
 var guestSessions = map[string]string{
 	"게스트의 AAL1 세션":               schemaSessionWith("guest", "identity-1", "aal1", "password", time.Second),
 	"schema id가 없는 identity의 세션": `{"identity":{"id":"identity-1"},"authenticator_assurance_level":"aal1","authentication_methods":[]}`,
-	"방금 TOTP를 마친 게스트의 AAL2 세션":   schemaSessionWith("guest", "identity-1", "aal2", "password", time.Minute, "totp", time.Second),
+	"TOTP를 마친 게스트의 AAL2 세션":      schemaSessionWith("guest", "identity-1", "aal2", "password", time.Minute, "totp", time.Second),
 }
 
 func TestGuestMetadataClient(t *testing.T) {
