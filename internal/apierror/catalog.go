@@ -27,10 +27,10 @@ var (
 		"비밀번호는 메일로 받은 코드로 본인 확인을 마친 뒤에만 바꿀 수 있습니다."}
 	// GuestHandleImmutable은 게스트 세션의 handle 변경이다.
 	GuestHandleImmutable = Error{"guest_handle_immutable", http.StatusForbidden, "게스트 계정의 handle은 변경할 수 없습니다."}
-	// GuestVerificationFailed는 통과하지 못한 Turnstile 확인이다.
-	GuestVerificationFailed = Error{"guest_verification_failed", http.StatusForbidden, "확인을 통과하지 못했습니다. 다시 시도하세요."}
-	// GuestVerificationUnavailable은 Turnstile에 연결할 수 없거나 응답을 해석할 수 없을 때다.
-	GuestVerificationUnavailable = Error{"guest_verification_unavailable", http.StatusServiceUnavailable,
+	// VerificationFailed는 통과하지 못한 Turnstile 확인이다.
+	VerificationFailed = Error{"verification_failed", http.StatusForbidden, "확인을 통과하지 못했습니다. 다시 시도하세요."}
+	// VerificationUnavailable은 Turnstile에 연결할 수 없거나 응답을 해석할 수 없을 때다.
+	VerificationUnavailable = Error{"verification_unavailable", http.StatusServiceUnavailable,
 		"확인 서비스에 연결할 수 없습니다."}
 )
 
@@ -90,7 +90,7 @@ var (
 	Policy = []string{
 		"InvalidRequestBody", "Unavailable", "InvalidIdentifier", "InvalidMethod", "UndefinedField",
 		"InvalidFieldType", "AddressNotAccepted", "SettingsRequireEmailRecovery", "GuestHandleImmutable",
-		"GuestVerificationFailed", "GuestVerificationUnavailable", "ClientMetadataRefused",
+		"VerificationFailed", "VerificationUnavailable", "ClientMetadataRefused",
 	}
 	Envoy   = []string{"RateLimited"}
 	Consent = []string{

@@ -48,7 +48,7 @@ flowchart TB
 | 계정 조회 | Kratos 관리 API | 인가 요청을 수락하기 전, 토큰을 갱신할 때 |
 | 세션 조회 | Kratos 공개 API | 인가 화면의 요청을 받을 때 |
 
-설정 항목은 `CONSENT_UI_URL` 하나입니다([환경 변수](../reference/env.md)). 인가 요청과 계정 정보는 요청마다 Hydra와 Kratos에서 읽습니다. 전체 순서에서 인가 서비스가 호출되는 위치는 [Kratos와 Hydra](../flow/kratos-hydra.md#로그인에서-토큰-발급까지)에 있습니다.
+설정 항목은 `CONSENT_UI_URL`과, `client_id`가 `https://` 주소인 클라이언트에 쓰는 `CLIENT_ID_METADATA_TRUSTED_CLIENTS`, `CLIENT_ID_METADATA_READ_SCOPE`, `CLIENT_ID_METADATA_WRITE_SCOPE`입니다([환경 변수](../reference/env.md)). 인가 요청과 계정 정보는 요청마다 Hydra와 Kratos에서 읽습니다. 전체 순서에서 인가 서비스가 호출되는 위치는 [Kratos와 Hydra](../flow/kratos-hydra.md#로그인에서-토큰-발급까지)에 있습니다.
 
 ## 인가 요청의 처리
 
@@ -97,6 +97,8 @@ flowchart TD
 - `--skip-consent`로 등록한 클라이언트의 요청([클라이언트 등록](../integrate/registration.md#등록-옵션))
 - Hydra가 인가 화면을 생략할 수 있다고 판단한 요청(인가 요청의 `skip`이 `true`)
 
+`client_id`가 `https://` 주소인 클라이언트([URL client_id](client-id-metadata.md))의 요청은 두 경우에도 인가 화면을 거칩니다.
+
 ## 인가 화면
 
 그 밖의 클라이언트는 인가 화면에서 사용자의 수락이 필요합니다. `CONSENT_UI_URL`을 설정하면 인가 서비스가 브라우저를 그 주소로 보내며, 주소에 `consent_challenge`가 붙습니다. 설정하지 않으면 이런 클라이언트의 인가 요청은 `access_denied`로 거부됩니다.
@@ -106,11 +108,51 @@ flowchart TD
 | 요청 | 응답 |
 | --- | --- |
 | `GET /consent/request?consent_challenge=<값>` | 200. `client_id`, `client_name`, `requested_scope`, `requested_access_token_audience` |
-| `POST /consent` (JSON `{"consent_challenge": "<값>", "accept": true}`) | 200. `{"redirect_to": "<주소>"}`. 인가 화면은 브라우저를 이 주소로 이동시킵니다 |
+| `POST /consent` (JSON `{"consent_challenge": "<값>", "accept": true, "write": false}`) | 200. `{"redirect_to": "<주소>"}`. 인가 화면은 브라우저를 이 주소로 이동시킵니다 |
 
 `requested_access_token_audience`는 수락하면 액세스 토큰에 들어갈 [audience](#액세스-토큰의-audience)입니다. 인가 요청의 `resource`도 여기에 들어 있습니다.
 
 `accept`가 `false`이면 인가 요청을 거부하며, 클라이언트는 `redirect_uri`에서 `error=access_denied`를 받습니다.
+
+`accept`가 `true`이면 요청한 scope를 모두 허용합니다. `client_id`가 `https://` 주소인 클라이언트에는 `write`가 `true`일 때만 쓰기 scope를 허용합니다. `write`는 생략할 수 있고 기본값은 `false`이며, 다른 클라이언트에는 쓰지 않습니다.
+
+`client_id`가 `https://` 주소인 클라이언트의 인가 요청은 `accept`가 `true`여도 허용할 scope가 `offline_access`뿐이거나 없으면 `access_denied`로 거부합니다. 쓰기 scope만 요청하고 `write`를 켜지 않은 경우입니다.
+
+### URL client_id 클라이언트의 값
+
+`client_id`가 `https://` 주소인 클라이언트의 인가 요청이면 `GET /consent/request`의 응답에 `client_id_metadata`가 더해집니다. 다른 클라이언트의 응답에는 없습니다.
+
+```json
+{
+  "client_id": "https://tool.example.net/oauth/client.json",
+  "client_name": "",
+  "requested_access_token_audience": ["https://mcp.example.com/mcp"],
+  "requested_scope": ["mcp:read", "mcp:write", "offline_access"],
+  "client_id_metadata": {
+    "trusted": false,
+    "client_id_host": "tool.example.net",
+    "declared_name": "예시 도구",
+    "redirect_host": "localhost",
+    "loopback_redirect": true,
+    "new_domain": "unknown",
+    "read_requested": true,
+    "write_requested": true
+  }
+}
+```
+
+| 필드 | 값 |
+| --- | --- |
+| `trusted` | 클라이언트 이름을 보여 주는지. `client_id`가 `CLIENT_ID_METADATA_TRUSTED_CLIENTS`에 있고 `loopback_redirect`가 `false`일 때만 `true`입니다 |
+| `client_id_host` | `client_id` 주소의 호스트 |
+| `declared_name` | 문서의 `client_name`. 없으면 빈 문자열 |
+| `redirect_host` | 인가 응답을 받을 `redirect_uri`의 호스트. 클라이언트가 보낸 표기(`localhost`, `127.0.0.1`, `::1`)입니다 |
+| `loopback_redirect` | `redirect_uri`가 루프백 `http` 주소인지 |
+| `new_domain` | `client_id`의 호스트가 최근 등록된 도메인의 이름이면 `yes`, 아니면 `no`, 확인하지 않았거나 확인하지 못했으면 `unknown`([최근 등록된 도메인](client-id-metadata.md#최근-등록된-도메인)) |
+| `read_requested` | 읽기 scope(`CLIENT_ID_METADATA_READ_SCOPE`)를 요청했는지 |
+| `write_requested` | 쓰기 scope(`CLIENT_ID_METADATA_WRITE_SCOPE`)를 요청했는지 |
+
+`trusted`가 `false`이면 `client_name`은 빈 문자열입니다.
 
 !!! warning "인가 화면의 출처"
     인가 화면은 로그인 화면과 같은 조건을 충족해야 Kratos 세션 쿠키를 보낼 수 있습니다([로그인 화면의 출처](../flow/login.md#로그인-화면의-요청)).
@@ -142,7 +184,7 @@ flowchart TD
 | `logout_challenge`가 없음 | 400 `invalid_logout_challenge` |
 | Hydra가 로그아웃 요청을 찾지 못함 | Hydra의 상태 코드(알 수 없는 값은 404, 이미 끝난 로그아웃은 410)와 `invalid_logout_challenge` |
 | `id_token_hint` 없이 시작한 로그아웃 요청 | 400 `id_token_hint_required` |
-| `POST /consent`의 본문이 JSON이 아니거나 `consent_challenge`, `accept`가 없음 | 400 `invalid_request_body` |
+| `POST /consent`의 본문이 JSON이 아니거나 `consent_challenge`, `accept`가 없거나 `write`가 불리언이 아님 | 400 `invalid_request_body` |
 | 세션이 없거나 세션의 계정이 인가 요청의 사용자와 다름 | 403 `consent_forbidden` |
 | Hydra나 Kratos에 연결할 수 없거나 제한 시간 초과 | 502 |
 

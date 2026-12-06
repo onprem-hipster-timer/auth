@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"sync"
 	"testing"
 
 	"golang.org/x/net/dns/dnsmessage"
@@ -89,6 +90,39 @@ func dnsAnswer(query []byte, names map[string]string) ([]byte, error) {
 		_ = b.AResource(rh, dnsmessage.AResource{A: netip.MustParseAddr(addr).As4()})
 	}
 	return b.Finish()
+}
+
+// DoH는 names의 이름(끝 점 없음)을 그 IPv4 주소 하나로 답하고 없는 이름에는 NXDOMAIN으로 답하는 DNS over HTTPS 서버를
+// 루프백 주소에 띄우고, 그 주소(https://127.0.0.1:<포트>/dns-query)와 지금까지 질의받은 이름을 돌려주는 함수를 돌려준다. 서버
+// 인증서는 httptest의 테스트 인증서다. status가 200이 아니면 질의를 기록한 뒤 그 상태로만 답한다. 서버는 t가 끝나면 멈춘다.
+func DoH(t testing.TB, names map[string]string, status int) (endpoint string, asked func() []string) {
+	t.Helper()
+	var mu sync.Mutex
+	var seen []string
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		var p dnsmessage.Parser
+		if _, err := p.Start(body); err == nil {
+			if q, err := p.Question(); err == nil {
+				mu.Lock()
+				seen = append(seen, q.Name.String())
+				mu.Unlock()
+			}
+		}
+		answer, err := dnsAnswer(body, names)
+		if status != http.StatusOK || err != nil {
+			w.WriteHeader(status)
+			return
+		}
+		w.Header().Set("Content-Type", "application/dns-message")
+		_, _ = w.Write(answer)
+	}))
+	t.Cleanup(server.Close)
+	return server.URL + "/dns-query", func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]string(nil), seen...)
+	}
 }
 
 // Proxy는 모든 대상에 터널을 여는 HTTP CONNECT 프록시를 루프백 주소에 띄우고 그 호스트:포트를 돌려준다.

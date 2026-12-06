@@ -13,8 +13,14 @@
     <h1 id="title">로그인</h1>
     <p id="notice" aria-live="polite"></p>
     <section id="request" hidden>
+      <ul id="warnings" class="warnings"></ul>
       <p id="description"></p>
       <ul id="scopes"></ul>
+      <label id="write-option" class="option" hidden>
+        <input id="write" type="checkbox">
+        <span id="write-label"></span>
+      </label>
+      <p id="redirect" hidden>계속하면 이 주소로 이동합니다 <span id="redirect-host" class="detail"></span></p>
       <div class="actions">
         <button id="accept" type="button">계속하기</button>
         <button id="deny" type="button" class="secondary">취소</button>

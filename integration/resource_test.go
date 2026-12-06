@@ -14,10 +14,16 @@ const mcpResource = "https://mcp.example.com/mcp"
 // audienceOf는 keys로 검증한 액세스 토큰 token의 aud다.
 func audienceOf(t *testing.T, token string, keys []map[string]any) []any {
 	t.Helper()
+	return claimList(t, token, keys, "aud")
+}
+
+// claimList는 keys로 검증한 JWT token의 목록 클레임 name이다.
+func claimList(t *testing.T, token string, keys []map[string]any, name string) []any {
+	t.Helper()
 	var claims map[string]any
 	require.NoError(t, verifyRS256(token, keys, &claims))
-	aud, _ := claims["aud"].([]any)
-	return aud
+	list, _ := claims[name].([]any)
+	return list
 }
 
 func TestEnvoyWithHydraResource(t *testing.T) {

@@ -89,8 +89,8 @@ const response = await fetch(flow.ui.action, {
 | 응답 | 의미 |
 | --- | --- |
 | 422 `browser_location_change_required` | 로그인 성공. 회원과 같습니다 |
-| 403 `guest_verification_failed` | Turnstile 토큰이 없거나 검증에 실패했습니다. 한 번 사용한 토큰은 다시 사용할 수 없으므로 새 토큰을 받아 제출합니다 |
-| 503 `guest_verification_unavailable` | Turnstile에 연결할 수 없습니다 |
+| 403 `verification_failed` | Turnstile 토큰이 없거나 검증에 실패했습니다. 한 번 사용한 토큰은 다시 사용할 수 없으므로 새 토큰을 받아 제출합니다 |
+| 503 `verification_unavailable` | Turnstile에 연결할 수 없습니다 |
 
 게스트의 이름 변경(설정 플로우의 `method=profile`)에도 `X-Turnstile-Token`이 필요합니다.
 

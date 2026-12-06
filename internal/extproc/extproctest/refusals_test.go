@@ -67,14 +67,14 @@ var sessionRefusals = []refusal{
 			`{"method":"profile","traits":{"handle":"other@guest.invalid","name":"철수"}}`, "x-turnstile-token", "t")
 	}, policy.Response{Status: http.StatusForbidden, Body: `{"error":{"id":"guest_handle_immutable","code":403,"status":"Forbidden",` +
 		`"reason":"게스트 계정의 handle은 변경할 수 없습니다."}}`}},
-	{"GuestVerificationFailed", "X-Turnstile-Token이 없는 게스트 handle 로그인", func(t *testing.T) *extprocv3.ProcessingResponse {
+	{"VerificationFailed", "X-Turnstile-Token이 없는 게스트 handle 로그인", func(t *testing.T) *extprocv3.ProcessingResponse {
 		return submitWith(t, newGuestStreams(t, &siteverify{})(), "POST", loginPath, jsonType, guestPassword(guestHandle))
-	}, policy.Response{Status: http.StatusForbidden, Body: `{"error":{"id":"guest_verification_failed","code":403,"status":"Forbidden",` +
+	}, policy.Response{Status: http.StatusForbidden, Body: `{"error":{"id":"verification_failed","code":403,"status":"Forbidden",` +
 		`"reason":"확인을 통과하지 못했습니다. 다시 시도하세요."}}`}},
-	{"GuestVerificationUnavailable", "siteverify가 500으로 답할 때의 게스트 handle 로그인", func(t *testing.T) *extprocv3.ProcessingResponse {
+	{"VerificationUnavailable", "siteverify가 500으로 답할 때의 게스트 handle 로그인", func(t *testing.T) *extprocv3.ProcessingResponse {
 		return submitWith(t, newGuestStreams(t, &siteverify{status: 500})(), "POST", loginPath, jsonType, guestPassword(guestHandle),
 			"x-turnstile-token", "t")
-	}, policy.Response{Status: http.StatusServiceUnavailable, Body: `{"error":{"id":"guest_verification_unavailable","code":503,` +
+	}, policy.Response{Status: http.StatusServiceUnavailable, Body: `{"error":{"id":"verification_unavailable","code":503,` +
 		`"status":"Service Unavailable","reason":"확인 서비스에 연결할 수 없습니다."}}`}},
 }
 

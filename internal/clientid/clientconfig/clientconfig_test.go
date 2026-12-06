@@ -1,0 +1,91 @@
+package clientconfig_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
+)
+
+// setSettingsEnv는 세 설정 환경 변수를 trusted, read, write로 둔다.
+func setSettingsEnv(t *testing.T, trusted, read, write string) {
+	t.Helper()
+	t.Setenv("CLIENT_ID_METADATA_TRUSTED_CLIENTS", trusted)
+	t.Setenv("CLIENT_ID_METADATA_READ_SCOPE", read)
+	t.Setenv("CLIENT_ID_METADATA_WRITE_SCOPE", write)
+}
+
+func TestSettingsFromEnv(t *testing.T) {
+	t.Run("값이 없으면 믿는 클라이언트가 없고 scope는 mcp:read, mcp:write다", func(t *testing.T) {
+		setSettingsEnv(t, "", "", "")
+		s, err := clientconfig.FromEnv()
+		require.NoError(t, err)
+		assert.Equal(t, clientconfig.Default(), s)
+		assert.Equal(t, []string{"mcp:read", "mcp:write", "offline_access"}, s.Scope())
+	})
+	t.Run("쉼표로 나눈 client_id는 앞뒤 공백을 빼고 글자 그대로 같은 주소만 믿는다", func(t *testing.T) {
+		setSettingsEnv(t, "https://a.example.com/c.json, https://b.example.com/c.json", "files:read", "files:write")
+		s, err := clientconfig.FromEnv()
+		require.NoError(t, err)
+		assert.Equal(t, []string{"https://a.example.com/c.json", "https://b.example.com/c.json"}, s.Trusted)
+		assert.Equal(t, []string{"files:read", "files:write", "offline_access"}, s.Scope())
+		assert.True(t, s.IsTrusted("https://b.example.com/c.json"))
+		for _, id := range []string{"https://b.example.com/c.json/", "https://b.example.com/other.json", "https://B.example.com/c.json",
+			"https://x.b.example.com/c.json", "b.example.com"} {
+			assert.False(t, s.IsTrusted(id), id)
+		}
+	})
+	for name, env := range map[string][3]string{
+		"빈 항목이 있는 목록":                {"https://a.example.com/c.json,", "", ""},
+		"client_id로 받지 않는 주소":        {"https://a.example.com/c.json,http://b.example.com/c.json", "", ""},
+		"경로 없는 주소":                   {"https://a.example.com", "", ""},
+		"공백이 있는 scope":               {"", "mcp read", ""},
+		"따옴표가 있는 scope":              {"", "", `mcp"write`},
+		"ASCII가 아닌 scope":            {"", "읽기", ""},
+		"offline_access인 scope":      {"", "offline_access", ""},
+		"openid인 scope":              {"", "", "openid"},
+		"offline인 scope":             {"", "offline", ""},
+		"읽기와 쓰기가 같은 scope":           {"", "mcp", "mcp"},
+		"기본값의 쓰기 scope와 같은 읽기 scope": {"", "mcp:write", ""},
+	} {
+		t.Run(name+"이면 오류를 반환한다", func(t *testing.T) {
+			setSettingsEnv(t, env[0], env[1], env[2])
+			_, err := clientconfig.FromEnv()
+			require.Error(t, err)
+		})
+	}
+}
+
+func TestSettingsFromEnvResources(t *testing.T) {
+	t.Run("값이 없으면 지정할 수 있는 resource가 없다", func(t *testing.T) {
+		setSettingsEnv(t, "", "", "")
+		t.Setenv("CLIENT_ID_METADATA_RESOURCES", "")
+		s, err := clientconfig.FromEnv()
+		require.NoError(t, err)
+		assert.Empty(t, s.Resources)
+	})
+	t.Run("쉼표로 나눈 resource는 앞뒤 공백을 빼고 글자 그대로 둔다", func(t *testing.T) {
+		setSettingsEnv(t, "", "", "")
+		t.Setenv("CLIENT_ID_METADATA_RESOURCES", "https://mcp.example.com/mcp, https://MCP.example.net")
+		s, err := clientconfig.FromEnv()
+		require.NoError(t, err)
+		assert.Equal(t, []string{"https://mcp.example.com/mcp", "https://MCP.example.net"}, s.Resources)
+	})
+	for name, value := range map[string]string{
+		"빈 항목이 있는 목록":    "https://mcp.example.com,",
+		"http 주소":        "http://mcp.example.com",
+		"프래그먼트가 있는 주소":   "https://mcp.example.com/mcp#a",
+		"빈 프래그먼트가 있는 주소": "https://mcp.example.com/mcp#",
+		"상대 주소":          "/mcp",
+		"호스트가 없는 주소":     "https:///mcp",
+	} {
+		t.Run("resource가 "+name+"이면 오류를 반환한다", func(t *testing.T) {
+			setSettingsEnv(t, "", "", "")
+			t.Setenv("CLIENT_ID_METADATA_RESOURCES", value)
+			_, err := clientconfig.FromEnv()
+			require.Error(t, err)
+		})
+	}
+}

@@ -1,0 +1,73 @@
+//go:build integration
+
+package integration
+
+import (
+	"encoding/json"
+	"net/url"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
+)
+
+// metadataScreen은 URL client_id 클라이언트의 scope 테스트가 쓰는 인가 화면 주소다.
+const metadataScreen = "https://app.example.com/consent"
+
+// consentChallenge는 b로 a의 인가 요청을 보내 subject의 로그인을 Hydra 관리 API로 수락한 뒤, 인가 서비스가 이동시키는 주소다.
+func (a metadataAuthorization) consentChallenge(t *testing.T, b *browser, subject string) string {
+	t.Helper()
+	login := locationQuery(t, redirected(t, b, a.url())).Get("login_challenge")
+	require.NotEmpty(t, login)
+	accepted := hydraAccept(t, "login", login, `{"subject":"`+subject+`"}`)
+	consent := redirected(t, b, accepted)
+	require.True(t, strings.HasPrefix(consent, envoyURL+layout.ConsentPath+"?"), "Location %q", consent)
+	return redirected(t, b, consent)
+}
+
+// decide는 b의 세션으로 인가 화면 주소 screen의 인가 요청을 write로 수락하고, 클라이언트의 redirect URI로 가는 인가 응답의 code다.
+func (a metadataAuthorization) decide(t *testing.T, b *browser, screen string, write bool) string {
+	t.Helper()
+	body, _ := json.Marshal(map[string]any{"consent_challenge": challengeOf(t, screen), "accept": true, "write": write})
+	resp := consentAPI(t, b, "POST", layout.ConsentPath, string(body))
+	require.Equal(t, 200, resp.status, "결정 응답: %s", resp.body)
+	var out struct {
+		RedirectTo string `json:"redirect_to"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(resp.body), &out))
+	return codeOf(t, redirected(t, b, out.RedirectTo), a.redirectURI)
+}
+
+// tokenScopes는 a의 code를 토큰으로 바꾼 액세스 토큰의 scp와, 리프레시 토큰으로 갱신한 액세스 토큰의 scp다.
+func (a metadataAuthorization) tokenScopes(t *testing.T, code string, keys []map[string]any) (issued, refreshed []any) {
+	t.Helper()
+	return a.tokenClaim(t, code, keys, "scp")
+}
+
+// tokenClaim은 a의 code를 토큰으로 바꾼 액세스 토큰과 리프레시 토큰으로 갱신한 액세스 토큰의 목록 클레임 name이다.
+func (a metadataAuthorization) tokenClaim(t *testing.T, code string, keys []map[string]any, name string) (issued, refreshed []any) {
+	t.Helper()
+	resp := tokenRequest(t, url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {a.redirectURI},
+		"client_id": {a.clientID}, "code_verifier": {a.verifier}, "resource": a.resources})
+	require.Equal(t, 200, resp.status, "토큰 응답: %s", resp.body)
+	var got tokens
+	require.NoError(t, json.Unmarshal([]byte(resp.body), &got))
+	require.NotEmpty(t, got.RefreshToken, "토큰 응답: %s", resp.body)
+	again := tokenRequest(t, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {got.RefreshToken}, "client_id": {a.clientID},
+		"resource": a.resources})
+	require.Equal(t, 200, again.status, "갱신 응답: %s", again.body)
+	var renewed tokens
+	require.NoError(t, json.Unmarshal([]byte(again.body), &renewed))
+	return claimList(t, got.AccessToken, keys, name), claimList(t, renewed.AccessToken, keys, name)
+}
+
+// loggedIn은 email 회원으로 Kratos에 로그인한 브라우저다.
+func loggedIn(t *testing.T, email string) *browser {
+	t.Helper()
+	b := newBrowser(t)
+	resp := browserLogin(t, b, "", email, nil)
+	require.Equal(t, 200, resp.status, "로그인 응답: %s", resp.body)
+	return b
+}

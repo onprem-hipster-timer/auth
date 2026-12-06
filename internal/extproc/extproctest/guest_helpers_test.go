@@ -24,9 +24,9 @@ func newGuestStreams(t *testing.T, sv *siteverify) func() extprocv3.ExternalProc
 	return streams(t, server)
 }
 
-func assertGuestVerificationFailed(t *testing.T, resp *extprocv3.ProcessingResponse) {
+func assertVerificationFailed(t *testing.T, resp *extprocv3.ProcessingResponse) {
 	t.Helper()
-	assertResponse(t, resp, policy.Response{Status: http.StatusForbidden, Body: `{"error":{"id":"guest_verification_failed","code":403,` +
+	assertResponse(t, resp, policy.Response{Status: http.StatusForbidden, Body: `{"error":{"id":"verification_failed","code":403,` +
 		`"status":"Forbidden","reason":"확인을 통과하지 못했습니다. 다시 시도하세요."}}`})
 }
 

@@ -99,6 +99,24 @@ func restore(sent, host string) (string, bool) {
 	return original, back == sent
 }
 
+// ClientRedirectURI는 Hydra로 넘긴 인가 요청 주소 requestURL(Hydra 인가 요청의 request_url)의 redirect_uri를 클라이언트가
+// 보낸 표기로 되돌린 주소다. HostParam이 있으면 그 표기로 되돌린다. redirect_uri가 하나가 아니거나 되돌릴 수 없으면 ok가
+// false다.
+func ClientRedirectURI(requestURL string) (uri string, ok bool) {
+	u, err := url.Parse(requestURL)
+	if err != nil {
+		return "", false
+	}
+	query := u.Query()
+	if len(query["redirect_uri"]) != 1 || len(query[HostParam]) > 1 {
+		return "", false
+	}
+	if !query.Has(HostParam) {
+		return query.Get("redirect_uri"), true
+	}
+	return restore(query.Get("redirect_uri"), query.Get(HostParam))
+}
+
 // Location은 Hydra의 인가 응답 주소 location이 a.HydraRedirectURI로 시작하면(뒤가 없거나 ?, #로 이어짐) 그 부분을
 // a.RedirectURI로 바꾼 주소다. 그 밖에는 location 그대로다.
 func (a Authorization) Location(location string) string {

@@ -42,6 +42,14 @@
         "identity_provider": {
           "url": "http://127.0.0.1:4434"
         }
+      },
+      "webfinger": {
+        "oidc_discovery": {
+          "supported_scope": [
+            "mcp:read",
+            "mcp:write"
+          ]
+        }
       }
     }
     ```

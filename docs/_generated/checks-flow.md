@@ -16,7 +16,7 @@ flowchart TB
     subgraph row2 [" "]
         direction LR
         s5["<b>5. 설정 변경 세션</b><br/>거부 시 403 settings_require_email_recovery<br/>403 guest_handle_immutable<br/>502"]
-        s6["<b>6. Turnstile</b><br/>거부 시 403 guest_verification_failed<br/>503 guest_verification_unavailable<br/>GUEST_ENABLED"]
+        s6["<b>6. Turnstile</b><br/>거부 시 403 verification_failed<br/>503 verification_unavailable<br/>GUEST_ENABLED"]
         s5 --> s6
         s7["<b>7. 게스트 주소</b><br/>거부 시 400 address_not_accepted"]
         s6 --> s7

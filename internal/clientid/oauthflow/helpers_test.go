@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/onprem-hipster-timer/auth/internal/clientid"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientidtest"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
 )
@@ -118,13 +120,23 @@ type env struct {
 // newEnv는 redirectURIs를 담은 문서를 max-age 300으로 답하는 문서 서버와 빈 Hydra로 Service를 띄운다.
 func newEnv(t *testing.T, redirectURIs ...string) *env {
 	t.Helper()
+	return newEnvWith(t, nil, redirectURIs...)
+}
+
+// newEnvWith는 newEnv와 같되 Service의 문서 설정을 edit로 고친다. edit가 nil이면 고치지 않는다.
+func newEnvWith(t *testing.T, edit func(*clientid.Options), redirectURIs ...string) *env {
+	t.Helper()
 	e := &env{doc: &docServer{}, hydra: &hydraAdmin{clients: map[string]map[string]any{}}}
 	e.doc.set(200, document(redirectURIs...), "max-age=300")
 	e.doc.Server = httptest.NewTLSServer(e.doc)
 	t.Cleanup(e.doc.Close)
 	admin := httptest.NewServer(e.hydra)
 	t.Cleanup(admin.Close)
-	e.service = oauthflow.New(clientidtest.Options(t, e.doc.Server, docHost), admin.URL)
+	opts := clientidtest.Options(t, e.doc.Server, docHost)
+	if edit != nil {
+		edit(&opts)
+	}
+	e.service = oauthflow.New(opts, admin.URL, clientconfig.Default())
 	return e
 }
 

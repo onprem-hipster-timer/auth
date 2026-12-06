@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/consent"
 )
 
@@ -115,9 +116,17 @@ func boolString(b bool) string {
 // newTestService는 f를 Hydra, Kratos로 쓰는 Service를 띄우고 그 주소를 반환한다.
 func newTestService(t *testing.T, f http.Handler, uiURL string) string {
 	t.Helper()
+	return newTestServiceWith(t, f, uiURL, clientconfig.Default())
+}
+
+// newTestServiceWith는 newTestService와 같되 client_id가 https 주소인 클라이언트의 설정이 settings다.
+func newTestServiceWith(t *testing.T, f http.Handler, uiURL string, settings clientconfig.Settings) string {
+	t.Helper()
 	ory := httptest.NewServer(f)
 	t.Cleanup(ory.Close)
-	service := httptest.NewServer(consent.New(uiURL, consent.Upstreams{HydraAdmin: ory.URL, KratosAdmin: ory.URL, KratosPublic: ory.URL}).Handler())
+	s := consent.New(uiURL, consent.Upstreams{HydraAdmin: ory.URL, KratosAdmin: ory.URL, KratosPublic: ory.URL})
+	s.ClientIDs = settings
+	service := httptest.NewServer(s.Handler())
 	t.Cleanup(service.Close)
 	return service.URL
 }

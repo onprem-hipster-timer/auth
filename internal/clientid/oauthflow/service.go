@@ -17,9 +17,11 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/adapter/outbound"
 	"github.com/onprem-hipster-timer/auth/internal/clientid"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/cache"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/doh"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/hydraclient"
+	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
@@ -65,37 +67,51 @@ func refuse(err error) *Error { return &Error{err: err} }
 // 시간 동안 다시 쓰고(cacheAge), 가져오지 못했거나 받지 않는 문서는 기억하지 않는다. Hydra 클라이언트는 문서를 새로 읽었을 때만 맞추고, 마지막으로 맞춘
 // 값과 같으면 Hydra를 부르지 않는다.
 type Service struct {
-	fetcher *clientid.Fetcher
-	hydra   *hydraclient.Client
-	clients *cache.Cache[clientid.Client]
-	synced  *cache.Cache[string]
-	group   singleflight.Group
+	settings clientconfig.Settings
+	fetcher  *clientid.Fetcher
+	// newDomains는 client_id 주소의 등록 가능 도메인을 묻는 Client다(newDomain). nil이면 묻지 않는다
+	newDomains *doh.Client
+	hydra      *hydraclient.Client
+	clients    *cache.Cache[clientid.Client]
+	synced     *cache.Cache[string]
+	group      singleflight.Group
 }
 
 // New는 opts로 문서를 가져오고 hydraAdminURL(예: http://127.0.0.1:4445)의 Hydra 관리 API로 클라이언트를 맞추는 Service다.
-func New(opts clientid.Options, hydraAdminURL string) *Service {
+// settings의 믿는 클라이언트는 문서를 모두 합친 상한에 세지 않고(clientid.Fetcher.Trusted), Hydra 클라이언트의 scope는
+// settings.Scope다.
+func New(opts clientid.Options, hydraAdminURL string, settings clientconfig.Settings) *Service {
+	fetcher := clientid.New(opts)
+	fetcher.Trusted = settings.IsTrusted
 	return &Service{
-		fetcher: clientid.New(opts),
-		hydra:   hydraclient.New(hydraAdminURL, outbound.NewClient(HydraConnectTimeout, HydraResponseTimeout)),
-		clients: cache.New[clientid.Client](MaxCachedClients, time.Now),
-		synced:  cache.New[string](MaxCachedClients, time.Now),
+		settings:   settings,
+		fetcher:    fetcher,
+		newDomains: newDomainClient(opts),
+		hydra:      hydraclient.New(hydraAdminURL, outbound.NewClient(HydraConnectTimeout, HydraResponseTimeout)),
+		clients:    cache.New[clientid.Client](MaxCachedClients, time.Now),
+		synced:     cache.New[string](MaxCachedClients, time.Now),
 	}
 }
 
-// NewLocal은 운영 설정(빈 clientid.Options)으로 문서를 가져오고 같은 네트워크 네임스페이스의 Hydra 관리 API
+// FromEnv는 CLIENT_ID_METADATA_ENABLED를 켰으면 clientconfig.FromEnv의 설정으로 만든 NewLocal이고, 껐으면 nil이다. 값을 사용할
+// 수 없으면(끈 경우 포함) 이유를 한 줄로 적은 오류를 반환한다.
+func FromEnv() (*Service, error) {
+	enabled, err := envvar.ClientIDMetadataEnabled.Bool()
+	if err != nil {
+		return nil, fmt.Errorf("%s를 읽을 수 없음: %w", envvar.ClientIDMetadataEnabled.Name, err)
+	}
+	settings, err := clientconfig.FromEnv()
+	if err != nil || !enabled {
+		return nil, err
+	}
+	return NewLocal(settings), nil
+}
+
+// NewLocal은 운영 설정(빈 clientid.Options)과 settings로 문서를 가져오고 같은 네트워크 네임스페이스의 Hydra 관리 API
 // (layout.HydraAdminHost:layout.HydraAdminPort)로 클라이언트를 맞추는 Service다.
-func NewLocal() *Service {
+func NewLocal(settings clientconfig.Settings) *Service {
 	hydraAdmin := net.JoinHostPort(layout.HydraAdminHost, strconv.Itoa(layout.HydraAdminPort))
-	return New(clientid.Options{}, "http://"+hydraAdmin) // NOSONAR go:S5332 같은 네트워크 네임스페이스의 루프백 주소다.
-}
-
-// CheckResolverURL은 raw를 clientid.Options.ResolverURL(CLIENT_ID_METADATA_RESOLVER)로 쓸 수 있으면 nil이다. 빈 값이거나,
-// 사용자 정보와 프래그먼트가 없는 https 주소여야 한다.
-func CheckResolverURL(raw string) error {
-	if raw == "" {
-		return nil
-	}
-	return doh.CheckURL(raw)
+	return New(clientid.Options{}, "http://"+hydraAdmin, settings) // NOSONAR go:S5332 같은 네트워크 네임스페이스의 루프백 주소다.
 }
 
 // Status는 Authorize, AuthorizeForm이 돌려준 err에 답할 HTTP 상태다. 다시 시도하면 넘길 수도 있는 실패는 503, 그 밖에는 400이다.
@@ -109,7 +125,8 @@ func Status(err error) int {
 // isURL은 id가 문서 주소로 다룰 client_id인지다.
 func isURL(id string) bool { return strings.HasPrefix(id, "https://") }
 
-// client는 id의 문서를 읽은 클라이언트다. 기억한 문서가 없으면 가져와 읽고 Hydra 클라이언트를 맞춘 뒤 기억한다. 같은 id를
+// client는 id의 문서를 읽은 클라이언트다. 기억한 문서가 없으면 가져와 읽고, 등록 가능 도메인을 물은 결과(newDomain)와 함께
+// Hydra 클라이언트를 맞춘 뒤 기억한다. 같은 id를
 // 동시에 다루면 한 번만 한다.
 func (s *Service) client(ctx context.Context, id string) (clientid.Client, error) {
 	if c, ok := s.clients.Get(id); ok {
@@ -120,7 +137,7 @@ func (s *Service) client(ctx context.Context, id string) (clientid.Client, error
 		if err == nil {
 			var c clientid.Client
 			if c, err = clientid.Parse(id, doc.Body); err == nil {
-				if err = s.sync(ctx, c); err == nil {
+				if err = s.sync(ctx, c, s.newDomain(ctx, id)); err == nil {
 					s.clients.Put(id, c, cacheAge(doc.MaxAge))
 					return c, nil
 				}

@@ -83,18 +83,27 @@ func TestConsentRequests(t *testing.T) {
 	} {
 		assert.Contains(t, src, want, "consent.js에 %s가 없다", want)
 	}
-	var tags []string
-	description := reflect.TypeFor[consent.Description]()
-	for i := range description.NumField() {
-		tag, _, _ := strings.Cut(description.Field(i).Tag.Get("json"), ",")
-		tags = append(tags, tag)
-	}
+	tags := jsonTags(reflect.TypeFor[consent.Description]())
 	read := regexp.MustCompile(`res\.body\.([a-z_]+)`).FindAllStringSubmatch(src, -1)
 	for _, m := range read {
 		if m[1] != "redirect_to" {
 			assert.Contains(t, tags, m[1])
 		}
 	}
+	metadata := jsonTags(reflect.TypeFor[consent.MetadataClient]())
+	for _, m := range regexp.MustCompile(`\bmeta\.([a-z_]+)`).FindAllStringSubmatch(src, -1) {
+		assert.Contains(t, metadata, m[1], "consent.js가 읽는 client_id_metadata의 %s가 없다", m[1])
+	}
+}
+
+// jsonTags는 구조체 typ의 필드마다 JSON 이름이다.
+func jsonTags(typ reflect.Type) []string {
+	var tags []string
+	for i := range typ.NumField() {
+		tag, _, _ := strings.Cut(typ.Field(i).Tag.Get("json"), ",")
+		tags = append(tags, tag)
+	}
+	return tags
 }
 
 func TestRefusalsHaveText(t *testing.T) {

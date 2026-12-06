@@ -1,6 +1,6 @@
 <!-- go run ./cmd/docgen docs/_generated 가 만든다. 손으로 고치지 않는다 -->
 
-docs/contribute/structure.md의 structure-reviewed에 쓰는 값: 97235ee8d93d
+docs/contribute/structure.md의 structure-reviewed에 쓰는 값: 2c29cb961777
 
 ```text
 import cmd/docgen → internal/adapter
@@ -22,6 +22,7 @@ import internal/clientid → internal/ory
 import internal/config → internal/apierror
 import internal/consent → internal/adapter
 import internal/consent → internal/apierror
+import internal/consent → internal/clientid
 import internal/consent → internal/config
 import internal/consent → internal/ory
 import internal/extproc → internal/adapter
@@ -48,6 +49,7 @@ package internal/adapter/outbound
 package internal/adapter/turnstile
 package internal/apierror
 package internal/clientid
+package internal/clientid/clientconfig
 package internal/clientid/clientidtest
 package internal/clientid/internal/address
 package internal/clientid/internal/cache
@@ -71,6 +73,7 @@ package internal/config/operatorenv
 package internal/consent
 package internal/consent/internal/hydra
 package internal/consent/internal/kratosadmin
+package internal/consent/internal/urlclient
 package internal/extproc
 package internal/extproc/extproctest
 package internal/ory/hydraapi

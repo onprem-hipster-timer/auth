@@ -42,7 +42,7 @@ func TestEnvoyWithPolicyGuestLogin(t *testing.T) {
 		name  string
 		token []string
 	}{{"토큰 없이 보낸", nil}, {"통과하지 못하는 토큰을 붙인", []string{"reject-1"}}} {
-		t.Run(c.name+" 게스트 handle 로그인은 Kratos에 닿지 않고 403 guest_verification_failed로 답한다", func(t *testing.T) {
+		t.Run(c.name+" 게스트 handle 로그인은 Kratos에 닿지 않고 403 verification_failed로 답한다", func(t *testing.T) {
 			header := http.Header{"Content-Type": {"application/json"}, "X-Forwarded-For": {"203.0.113.82"}}
 			if c.token != nil {
 				header["X-Turnstile-Token"] = c.token
@@ -50,7 +50,7 @@ func TestEnvoyWithPolicyGuestLogin(t *testing.T) {
 			resp := send(t, "POST", "/identity/self-service/login?flow=a", header, guestLogin)
 			got := env.kratos.take()
 			env.turnstile.take()
-			want := `{"error":{"id":"guest_verification_failed","code":403,"status":"Forbidden","reason":"확인을 통과하지 못했습니다. 다시 시도하세요."}}`
+			want := `{"error":{"id":"verification_failed","code":403,"status":"Forbidden","reason":"확인을 통과하지 못했습니다. 다시 시도하세요."}}`
 			require.Equal(t, 403, resp.status, "응답 %+v, Kratos가 받은 요청: %+v", resp, got)
 			require.Equal(t, want, resp.body)
 			require.Equal(t, "application/json", resp.contentType)

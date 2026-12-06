@@ -14,6 +14,8 @@
 
 켜면 discovery 문서(`/.well-known/openid-configuration`, `/.well-known/oauth-authorization-server`)의 `client_id_metadata_document_supported`가 `true`입니다.
 
+켜면 discovery 문서의 `scopes_supported`에 읽기 scope와 쓰기 scope가 더해집니다([요청할 수 있는 scope](#요청할-수-있는-scope)).
+
 ## 문서 주소의 이름 풀이
 
 문서 주소의 호스트 이름은 기본으로 policy 서비스가 실행되는 환경의 이름 풀이로 풉니다.
@@ -135,6 +137,92 @@ redirect는 따라가지 않습니다. 문서 주소가 3xx로 답하면 400으�
 
 로그인 한 번에 인가 엔드포인트 요청은 세 번입니다. 처음 요청, 로그인 뒤 요청, 인가 화면 뒤 요청을 모두 셉니다.
 
+## 요청할 수 있는 scope
+
+URL `client_id` 클라이언트가 요청할 수 있는 scope는 셋입니다.
+
+| scope | 이름 | 주는 조건 |
+| --- | --- | --- |
+| 읽기 | `CLIENT_ID_METADATA_READ_SCOPE`(기본값 `mcp:read`) | 사용자가 인가 화면에서 허용하면 줍니다 |
+| 쓰기 | `CLIENT_ID_METADATA_WRITE_SCOPE`(기본값 `mcp:write`) | 사용자가 인가 화면에서 쓰기를 켜고 허용했을 때만 줍니다 |
+| 리프레시 토큰 | `offline_access` | 사용자가 허용하면 줍니다 |
+
+준 scope만 액세스 토큰의 `scp`에 들어갑니다. 리프레시 토큰으로 갱신한 액세스 토큰의 `scp`도 처음과 같습니다.
+
+리프레시 토큰은 `offline_access`를 요청한 인가에만 발급됩니다.
+
+이 밖의 scope(`openid`, `offline` 포함)를 요청하면 Hydra가 `redirect_uri`로 `error=invalid_scope`를 보냅니다.
+
+쓰기를 켜지 않고 허용한 클라이언트가 쓰기 scope를 받으려면 쓰기 scope를 담아 인가 요청을 다시 보냅니다. 사용자는 인가 화면에서 다시 결정합니다.
+
+discovery 문서의 `scopes_supported`에는 Hydra가 언제나 넣는 `offline_access`, `offline`, `openid` 뒤에 읽기 scope와 쓰기 scope가 있습니다.
+
+## resource
+
+URL `client_id` 클라이언트의 인가 요청에는 토큰을 쓸 리소스 서버를 `resource` 매개변수([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707))로 하나 이상 담습니다.
+
+이 클라이언트가 지정할 수 있는 값은 `.env`(Kubernetes에서는 `auth-env` Secret)의 `CLIENT_ID_METADATA_RESOURCES`에 쉼표로 구분해 적습니다.
+
+```
+CLIENT_ID_METADATA_RESOURCES=https://mcp.example.com/mcp
+```
+
+값은 리소스 서버가 보호된 리소스 메타데이터([RFC 9728](https://www.rfc-editor.org/rfc/rfc9728))의 `resource`로 공개하는 값과 글자 하나까지 같아야 합니다. 대소문자나 끝의 `/`가 다르면 다른 값입니다.
+
+| 인가 요청 | 결과 |
+| --- | --- |
+| 목록에 있는 `resource`만 지정 | 지정한 값이 액세스 토큰의 `aud`가 됩니다. 리프레시 토큰으로 갱신한 액세스 토큰의 `aud`도 같습니다 |
+| `resource` 없음 | 인가 화면 없이 `redirect_uri`로 `error=invalid_target`을 보냅니다 |
+| 목록에 없는 `resource`가 하나라도 있음 | 인가 화면 없이 `redirect_uri`로 `error=invalid_target`을 보냅니다 |
+
+`CLIENT_ID_METADATA_RESOURCES`를 비워 두면 URL `client_id` 클라이언트의 인가 요청은 모두 `invalid_target`으로 거부됩니다.
+
+값은 프래그먼트가 없는 `https://` 절대 주소여야 합니다. 다른 값이면 policy 서비스와 `config`가 실행되지 않습니다.
+
+## 인가 화면
+
+URL `client_id` 클라이언트의 인가 요청은 이전에 허용했어도 언제나 인가 화면을 거칩니다. `CONSENT_UI_URL`이 비어 있으면 `access_denied`로 거부됩니다.
+
+인가 서비스는 인가 화면에 클라이언트의 정보와 요청한 권한을 알립니다. 응답 형식은 [인가](consent.md#url-client_id-클라이언트의-값)에 있습니다.
+
+### 이름을 보여 주는 클라이언트
+
+`.env`(Kubernetes에서는 `auth-env` Secret)의 `CLIENT_ID_METADATA_TRUSTED_CLIENTS`에 적은 클라이언트의 인가 화면에는 문서의 `client_name`이 클라이언트 이름으로 보입니다. 여러 클라이언트는 쉼표로 구분합니다.
+
+```
+CLIENT_ID_METADATA_TRUSTED_CLIENTS=https://app.example.com/oauth/client.json,https://tool.example.net/client.json
+```
+
+`client_id`와 글자 하나까지 같은 항목만 맞습니다. 같은 호스트의 다른 문서는 목록에 없는 클라이언트입니다.
+
+목록에 없는 클라이언트의 인가 화면에는 이름 대신 `client_id`의 호스트와 확인되지 않은 앱이라는 안내가 보입니다. 문서의 `client_name`은 앱이 밝힌 이름으로 따로 보입니다.
+
+루프백 `redirect_uri`로 온 인가 요청에는 목록에 있는 클라이언트도 이름 대신 `client_id`의 호스트가 보입니다.
+
+목록에 있는 클라이언트의 문서는 모든 클라이언트를 합친 1분 상한에 세지 않고, 그 상한에 닿았어도 받습니다. 등록 가능 도메인마다의 상한은 같습니다.
+
+### 이동할 주소
+
+인가 화면에는 언제나 `redirect_uri`의 호스트가 보입니다. 루프백 `redirect_uri`이면 이 기기에서 실행 중인 앱이 로그인 결과를 받는다는 안내도 보입니다.
+
+### 최근 등록된 도메인
+
+`CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER`에 최근 등록된 도메인에는 주소로 답하지 않는 DNS over HTTPS([RFC 8484](https://www.rfc-editor.org/rfc/rfc8484)) resolver의 주소를 넣으면, auth는 문서를 새로 받을 때마다 `client_id`의 호스트를 그 resolver에 A, AAAA로 묻습니다.
+
+```
+CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER=https://dns.example.net/dns-query
+```
+
+이 resolver가 사용할 수 있는 주소로 답하지 않으면(이름이 없다는 답, 주소가 없는 답, `0.0.0.0`, `::`) 인가 화면에 최근 등록된 도메인이라는 안내가 보입니다.
+
+묻는 이름은 문서를 받을 때 주소를 얻은 호스트 이름 그대로입니다. `client_id`가 `https://app.example.com/...`이면 `app.example.com`을 묻고, `example.com`에 주소가 없어도 안내하지 않습니다.
+
+이 resolver에 묻지 못하면(시간 초과, 오류 응답) 안내 없이 인가 화면을 보입니다. 이 확인은 인가 요청을 막지 않습니다.
+
+결과는 기억한 문서를 다시 쓰는 동안 그대로 씁니다. 묻는 수는 [새로 받는 문서 수의 상한](#새로-받는-문서-수의-상한)에 세지 않습니다.
+
+resolver 주소의 호스트 이름은 시스템의 이름 풀이로 풀고, 요청은 Smokescreen을 거치지 않습니다. 값은 `CLIENT_ID_METADATA_RESOLVER`와 같이 사용자 정보와 프래그먼트가 없는 `https://` 주소여야 합니다.
+
 ## 확인하지 못한 인가 요청
 
 문서를 받지 못했거나, 받지 않는 문서이거나, `redirect_uri`가 문서에 없으면 auth가 클라이언트의 `redirect_uri`로 보내지 않고 바로 응답합니다. 본문은 까닭과 상관없이 같습니다.
@@ -149,6 +237,10 @@ redirect는 따라가지 않습니다. 문서 주소가 3xx로 답하면 400으�
 ## Hydra의 클라이언트
 
 auth는 확인한 문서와 같은 공개 클라이언트를 Hydra에 만들고, 문서가 바뀌면 고칩니다. Hydra 클라이언트의 `owner`는 `client-id-metadata-document`입니다.
+
+Hydra 클라이언트의 `scope`는 읽기 scope, 쓰기 scope, `offline_access`입니다. `audience`는 `CLIENT_ID_METADATA_RESOURCES`의 값입니다. 이 값들을 바꾸면 다음에 문서를 새로 받을 때 고칩니다.
+
+Hydra 클라이언트의 `metadata.new_domain`에는 [최근 등록된 도메인](#최근-등록된-도메인)을 물은 결과(`yes`, `no`, 묻지 않았거나 묻지 못했으면 `unknown`)가 있습니다.
 
 `owner`가 다른 클라이언트는 고치지 않습니다. 기능을 켜기 전에 `https://`로 시작하는 id로 직접 등록한 클라이언트가 있으면 그 `client_id`의 인가 요청은 400으로 응답합니다.
 

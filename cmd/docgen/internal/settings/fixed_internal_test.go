@@ -17,7 +17,7 @@ func TestFixedSettings(t *testing.T) {
 	require.NoError(t, err)
 	kratos, err := kratosconfig.Render(kratosconfig.Hooks{SchemaID: "guest"})
 	require.NoError(t, err)
-	hydra, err := hydraconfig.Render(consent.ClaimNames)
+	hydra, err := hydraconfig.Render(consent.ClaimNames, []string{"mcp:read", "mcp:write"})
 	require.NoError(t, err)
 	for marker, s := range map[string]struct {
 		config  []byte
