@@ -95,6 +95,20 @@ func TestEnvoyWithPolicyHydraHeaders(t *testing.T) {
 	})
 }
 
+func TestEnvoyWithPolicyConsentHeaders(t *testing.T) {
+	env := startPolicy(t)
+
+	t.Run("인가 서비스로 가는 요청의 X-Envoy-External-Address는 받은 값 대신 Envoy가 정한 클라이언트 주소다", func(t *testing.T) {
+		send(t, "DELETE", "/consent/approvals", http.Header{
+			"X-Forwarded-For": {"198.51.100.6, 203.0.113.7"}, "X-Envoy-External-Address": {"203.0.113.13"},
+		}, "")
+		got := env.consent.take()
+		t.Logf("인가 서비스가 받은 요청: %+v", got)
+		require.Len(t, got, 1, "인가 서비스가 받은 요청")
+		require.Equal(t, []string{"203.0.113.7"}, got[0].header.Values("X-Envoy-External-Address"), "인가 서비스가 받은 요청: %+v", got)
+	})
+}
+
 func TestEnvoyWithPolicySettingsAuthorization(t *testing.T) {
 	env := startPolicy(t)
 

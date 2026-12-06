@@ -3,10 +3,12 @@ package consent
 import (
 	"context"
 	"errors"
+	"io"
 	"time"
 
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
+	"github.com/onprem-hipster-timer/auth/internal/consent/internal/accessrecord"
 	"github.com/onprem-hipster-timer/auth/internal/consent/internal/approvals"
 	"github.com/onprem-hipster-timer/auth/internal/consent/internal/urlclient"
 	"github.com/onprem-hipster-timer/auth/internal/ory/hydraapi"
@@ -53,6 +55,8 @@ type Service struct {
 	Approved approvals.Store
 	// ClientIDs는 client_id가 https 주소인 클라이언트의 믿는 클라이언트와 읽기, 쓰기 scope다
 	ClientIDs clientconfig.Settings
+	// Records는 클라이언트 승인과 철회마다 계정 접근 기록 줄을 쓰는 출력이다(internal/consent/internal/accessrecord). nil이면 쓰지 않는다
+	Records io.Writer
 }
 
 // rejection은 인가 화면이 필요한 인가 요청을 거부할 때 Hydra에 보내는 OAuth 2.0 오류다(RFC 6749 4.1.2.1).
@@ -98,7 +102,7 @@ func (s *Service) Start(ctx context.Context, session Session, challenge string) 
 	case !done:
 		return s.reject(ctx, challenge, rejection)
 	case !urlclient.Is(req) && (value(req.Skip) || value(value(req.Client).SkipConsent)):
-		return s.accept(ctx, req, urlclient.GrantScope(req, s.ClientIDs, false))
+		return s.accept(ctx, session, req, urlclient.GrantScope(req, s.ClientIDs, false))
 	case s.UIURL != "":
 		return withChallenge(s.UIURL, challenge)
 	default:
@@ -118,7 +122,7 @@ func (s *Service) Decide(ctx context.Context, session Session, challenge string,
 	scope := urlclient.GrantScope(req, s.ClientIDs, write)
 	allowed := !urlclient.Is(req) || urlclient.GrantsResource(scope) && urlclient.SecondFactorFresh(found, time.Now())
 	if accept && allowed {
-		return s.accept(ctx, req, scope)
+		return s.accept(ctx, session, req, scope)
 	}
 	return s.reject(ctx, challenge, rejection)
 }
@@ -185,10 +189,12 @@ func (s *Service) Refresh(ctx context.Context, subject string) (map[string]any, 
 	return Claims(identity), nil
 }
 
-// accept는 req를 scope, audience(urlclient.Audience), subject identity의 클레임으로 수락하고 redirect_to를 반환한다. 클라이언트에
-// 등록되지 않은 resource가 있으면 invalid_target으로, subject identity가 없거나(Kratos 404) state가 active가 아니면
-// access_denied로 거부한다(reject).
-func (s *Service) accept(ctx context.Context, req *hydraapi.OAuth2ConsentRequest, scope []string) (string, error) {
+// accept는 req를 scope, audience(urlclient.Audience), subject identity의 클레임으로 수락하고 redirect_to를 반환한다. Hydra가
+// 수락하면 session의 클라이언트 주소로 계정 접근 기록(accessrecord.Approved)을 쓴다. 클라이언트에 등록되지 않은 resource가 있으면
+// invalid_target으로, subject identity가 없거나(Kratos 404) state가 active가 아니면 access_denied로 거부한다(reject).
+func (s *Service) accept(
+	ctx context.Context, session Session, req *hydraapi.OAuth2ConsentRequest, scope []string,
+) (string, error) {
 	granted, registered, err := urlclient.Audience(req)
 	switch {
 	case err != nil:
@@ -205,11 +211,16 @@ func (s *Service) accept(ctx context.Context, req *hydraapi.OAuth2ConsentRequest
 		return "", err
 	}
 	claims := urlclient.TokenClaims(req, Claims(identity))
-	return redirect(s.Requests.AcceptConsentRequest(ctx, req.Challenge, map[string]any{
+	to, err := redirect(s.Requests.AcceptConsentRequest(ctx, req.Challenge, map[string]any{
 		"grant_scope":                 scope,
 		"grant_access_token_audience": granted,
 		"session":                     map[string]any{"access_token": claims, "id_token": claims},
 	}))
+	if err != nil {
+		return "", err
+	}
+	accessrecord.Approved(s.Records, value(req.Subject), session.Address, value(value(req.Client).ClientId), scope)
+	return to, nil
 }
 
 // reject는 challenge의 인가 요청을 OAuth 2.0 오류 body(rejection, invalidTarget)로 거부하고 redirect_to를 반환한다.

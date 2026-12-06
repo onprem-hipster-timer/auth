@@ -10,6 +10,7 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
+	"github.com/onprem-hipster-timer/auth/internal/consent/internal/accessrecord"
 	"github.com/onprem-hipster-timer/auth/internal/consent/internal/reply"
 	"github.com/onprem-hipster-timer/auth/internal/ory/hydraapi"
 	"github.com/onprem-hipster-timer/auth/internal/ory/kratosapi"
@@ -37,6 +38,8 @@ type Service struct {
 	Settings clientconfig.Settings
 	// Timeout은 요청 하나를 처리하며 Hydra, Kratos를 호출하는 시간 전부의 상한이다
 	Timeout time.Duration
+	// Records는 철회마다 계정 접근 기록 줄을 쓰는 출력이다(accessrecord.Revoked). nil이면 쓰지 않는다
+	Records io.Writer
 }
 
 // List는 GET 요청이다. 200 {"approvals": [...]}로 답한다(List). 쓸 수 있는 세션이 없으면 403 consent_forbidden이다.
@@ -67,7 +70,7 @@ func (s Service) List(w http.ResponseWriter, r *http.Request) {
 }
 
 // Withdraw는 DELETE 요청이다. 본문(JSON {"client_id"})의 클라이언트에 준 승인을 모두 철회하고 204로 답한다. Hydra는 그 승인으로
-// 발급한 액세스 토큰과 리프레시 토큰도 철회한다. 승인이 없어도 204다. 본문이 JSON이 아니거나 client_id가 없으면 400
+// 발급한 액세스 토큰과 리프레시 토큰도 철회한다. 승인이 없어도 204다. Hydra가 철회하면 Records에 계정 접근 기록을 쓴다. 본문이 JSON이 아니거나 client_id가 없으면 400
 // invalid_request_body, 쓸 수 있는 세션이 없으면 403 consent_forbidden이다.
 func (s Service) Withdraw(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), s.Timeout)
@@ -87,6 +90,7 @@ func (s Service) Withdraw(w http.ResponseWriter, r *http.Request) {
 		reply.Error(w, err)
 		return
 	}
+	accessrecord.Revoked(s.Records, subject, r.Header.Get(accessrecord.AddressHeader), body.ClientID)
 	w.WriteHeader(http.StatusNoContent)
 }
 
