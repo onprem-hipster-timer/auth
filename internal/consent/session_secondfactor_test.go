@@ -26,43 +26,77 @@ func freshSession(identity, method string) string {
 	return sessionWith(identity, "aal2", "password", time.Minute, method, time.Second)
 }
 
-// metadataStart는 session(whoami 본문)의 브라우저로 https client_id 클라이언트의 인가 요청을 처음 받은 응답과 수락·거부다.
+// metadataCall은 session(whoami 본문)의 브라우저로 https client_id 클라이언트의 인가 요청 c1에 method path(body)를 보낸 응답과
+// 수락·거부다. 인가 화면 주소는 https://app.example.com/consent다.
+func metadataCall(t *testing.T, session, method, path, body string) (result, []put) {
+	t.Helper()
+	m := metadataRequest{scope: []string{"mcp:read"}, query: redirectTo("https://app.example.com/cb")}
+	f := &fakeOry{requests: map[string]string{"c1": m.json()}, sessions: map[string]string{"ory_kratos_session=me": session}}
+	header := http.Header{"Cookie": {"ory_kratos_session=me"}}
+	if body != "" {
+		header.Set("Content-Type", "application/json")
+	}
+	resp := request(t, method, newTestService(t, f, "https://app.example.com/consent")+path, header, body)
+	return resp, f.taken()
+}
+
+// metadataStart는 metadataCall로 인가 요청을 처음 받은 응답과 수락·거부다.
 func metadataStart(t *testing.T, session string) (result, []put) {
 	t.Helper()
-	m := metadataRequest{scope: []string{"mcp:read"}, query: redirectTo("https://app.example.com/cb")}
-	f := &fakeOry{requests: map[string]string{"c1": m.json()}, sessions: map[string]string{"ory_kratos_session=me": session}}
-	resp := request(t, "GET", newTestService(t, f, "https://app.example.com/consent")+"/consent?consent_challenge=c1",
-		http.Header{"Cookie": {"ory_kratos_session=me"}}, "")
-	return resp, f.taken()
+	return metadataCall(t, session, "GET", "/consent?consent_challenge=c1", "")
 }
 
-// metadataDecide는 session(whoami 본문)의 브라우저로 https client_id 클라이언트의 인가 요청을 수락한 응답과 수락·거부다.
+// metadataDecide는 metadataCall로 인가 요청을 수락한 응답과 수락·거부다.
 func metadataDecide(t *testing.T, session string) (result, []put) {
 	t.Helper()
-	m := metadataRequest{scope: []string{"mcp:read"}, query: redirectTo("https://app.example.com/cb")}
-	f := &fakeOry{requests: map[string]string{"c1": m.json()}, sessions: map[string]string{"ory_kratos_session=me": session}}
-	resp := requestPost(t, newTestService(t, f, ""), `{"consent_challenge":"c1","accept":true,"write":true}`)
-	return resp, f.taken()
+	return metadataCall(t, session, "POST", "/consent", `{"consent_challenge":"c1","accept":true,"write":true}`)
 }
 
-// refusedSessions는 https client_id 클라이언트의 인가를 받지 못하는 세션이다.
-var refusedSessions = map[string]string{
-	"2단계 인증 없는 AAL1 세션":       sessionWith("identity-1", "aal1", "password", time.Second),
-	"11분 전에 2단계 인증을 마친 세션":    sessionWith("identity-1", "aal2", "password", time.Hour, "totp", 11*time.Minute),
-	"11분 전에 복구 코드를 쓴 세션":      sessionWith("identity-1", "aal2", "password", time.Hour, "lookup_secret", 11*time.Minute),
-	"AAL1인데 방금 TOTP를 적은 세션":   sessionWith("identity-1", "aal1", "totp", time.Second),
-	"AAL2인데 2단계 인증 방법이 없는 세션": sessionWith("identity-1", "aal2", "password", time.Second, "code", time.Second),
-	"마친 시각이 없는 TOTP의 AAL2 세션": `{"identity":{"id":"identity-1"},"authenticator_assurance_level":"aal2","authentication_methods":[{"method":"totp"}]}`,
+// metadataDescribe는 metadataCall로 인가 요청 값을 읽은 응답과 수락·거부다.
+func metadataDescribe(t *testing.T, session string) (result, []put) {
+	t.Helper()
+	return metadataCall(t, session, "GET", "/consent/request?consent_challenge=c1", "")
 }
+
+// metadataDeny는 metadataCall로 인가 요청을 거부한 응답과 수락·거부다.
+func metadataDeny(t *testing.T, session string) (result, []put) {
+	t.Helper()
+	return metadataCall(t, session, "POST", "/consent", `{"consent_challenge":"c1","accept":false}`)
+}
+
+// staleSessions는 subject의 세션이지만 https client_id 클라이언트의 인가 전에 2단계 인증을 새로 마쳐야 하는 세션이다.
+var staleSessions = map[string]string{
+	"2단계 인증 없는 AAL1 세션":                   sessionWith("identity-1", "aal1", "password", time.Second),
+	"11분 전에 2단계 인증을 마친 세션":                sessionWith("identity-1", "aal2", "password", time.Hour, "totp", 11*time.Minute),
+	"10분 1초 전에 2단계 인증을 마친 세션":             sessionWith("identity-1", "aal2", "password", time.Hour, "totp", 10*time.Minute+time.Second),
+	"11분 전에 복구 코드를 쓴 세션":                  sessionWith("identity-1", "aal2", "password", time.Hour, "lookup_secret", 11*time.Minute),
+	"AAL1인데 방금 TOTP를 적은 세션":               sessionWith("identity-1", "aal1", "totp", time.Second),
+	"AAL2인데 2단계 인증 방법이 없는 세션":             sessionWith("identity-1", "aal2", "password", time.Second, "code", time.Second),
+	"AAL2인데 방금 마친 방법이 TOTP나 복구 코드가 아닌 세션": sessionWith("identity-1", "aal2", "password", time.Second, "webauthn", time.Second),
+	"마친 시각이 없는 TOTP의 AAL2 세션":             `{"identity":{"id":"identity-1"},"authenticator_assurance_level":"aal2","authentication_methods":[{"method":"totp"}]}`,
+}
+
+// secondFactorRequiredJSON은 2단계 인증을 새로 마쳐야 하는 세션에 인가 서비스가 답하는 본문이다.
+const secondFactorRequiredJSON = `{"error":{"id":"second_factor_required","code":403,"status":"Forbidden",` +
+	`"reason":"2단계 인증을 마친 뒤 다시 시도하세요."}}`
 
 func TestStartMetadataClientSecondFactor(t *testing.T) {
-	for name, session := range refusedSessions {
-		t.Run(name+"의 브라우저로 온 https client_id 클라이언트의 인가 요청은 인가 화면 없이 access_denied로 거부한다", func(t *testing.T) {
+	for name, session := range staleSessions {
+		t.Run(name+"의 브라우저로 온 https client_id 클라이언트의 인가 요청은 거부하지 않고 인가 화면으로 보낸다", func(t *testing.T) {
 			resp, puts := metadataStart(t, session)
 			require.Equal(t, 303, resp.status, "응답 %+v", resp)
-			assertRejected(t, puts)
+			require.Equal(t, "https://app.example.com/consent?consent_challenge=c1", resp.location)
+			require.Empty(t, puts)
 		})
 	}
+	t.Run("인가 화면 주소가 없으면 2단계 인증 없는 세션의 인가 요청은 access_denied로 거부한다", func(t *testing.T) {
+		m := metadataRequest{scope: []string{"mcp:read"}, query: redirectTo("https://app.example.com/cb")}
+		f := &fakeOry{requests: map[string]string{"c1": m.json()},
+			sessions: map[string]string{"ory_kratos_session=me": sessionWith("identity-1", "aal1", "password", time.Second)}}
+		resp := request(t, "GET", newTestService(t, f, "")+"/consent?consent_challenge=c1", http.Header{"Cookie": {"ory_kratos_session=me"}}, "")
+		require.Equal(t, 303, resp.status, "응답 %+v", resp)
+		assertRejected(t, f.taken())
+	})
 	t.Run("다른 사용자가 방금 2단계 인증을 마친 세션의 브라우저로 온 요청은 access_denied로 거부한다", func(t *testing.T) {
 		resp, puts := metadataStart(t, freshSession("identity-2", "totp"))
 		require.Equal(t, 303, resp.status, "응답 %+v", resp)
@@ -83,17 +117,39 @@ func TestStartMetadataClientSecondFactor(t *testing.T) {
 			require.Empty(t, puts)
 		})
 	}
-	t.Run("9분 전에 2단계 인증을 마친 세션이면 인가 화면으로 보낸다", func(t *testing.T) {
-		resp, puts := metadataStart(t, sessionWith("identity-1", "aal2", "password", time.Hour, "totp", 9*time.Minute))
-		require.Equal(t, "https://app.example.com/consent?consent_challenge=c1", resp.location)
-		require.Empty(t, puts)
+}
+
+func TestSecondFactorRequired(t *testing.T) {
+	for name, session := range staleSessions {
+		for action, call := range map[string]func(*testing.T, string) (result, []put){
+			"인가 요청 값을 읽으면": metadataDescribe, "인가를 수락하면": metadataDecide,
+		} {
+			t.Run(name+"으로 https client_id 클라이언트의 "+action+" 403 second_factor_required로 답하고 수락·거부하지 않는다", func(t *testing.T) {
+				resp, puts := call(t, session)
+				require.Equal(t, 403, resp.status, "응답 %+v", resp)
+				require.Equal(t, secondFactorRequiredJSON, resp.body)
+				require.Empty(t, puts)
+			})
+		}
+	}
+}
+
+func TestDescribeMetadataClientSecondFactor(t *testing.T) {
+	t.Run("다른 사용자가 방금 2단계 인증을 마친 세션으로 읽으면 403 consent_forbidden으로 답한다", func(t *testing.T) {
+		resp, _ := metadataDescribe(t, freshSession("identity-2", "totp"))
+		require.Equal(t, 403, resp.status, "응답 %+v", resp)
+		require.Equal(t, forbiddenJSON, resp.body)
+	})
+	t.Run("방금 2단계 인증을 마친 subject의 세션으로 읽으면 200으로 답한다", func(t *testing.T) {
+		resp, _ := metadataDescribe(t, freshSession("identity-1", "totp"))
+		require.Equal(t, 200, resp.status, "응답 %+v", resp)
 	})
 }
 
 func TestDecideMetadataClientSecondFactor(t *testing.T) {
-	for name, session := range refusedSessions {
-		t.Run(name+"으로 https client_id 클라이언트의 인가를 수락하면 access_denied로 거부한다", func(t *testing.T) {
-			resp, puts := metadataDecide(t, session)
+	for name, session := range staleSessions {
+		t.Run(name+"으로 https client_id 클라이언트의 인가를 거부하면 access_denied로 거부한다", func(t *testing.T) {
+			resp, puts := metadataDeny(t, session)
 			require.Equal(t, 200, resp.status, "응답 %+v", resp)
 			assertRejected(t, puts)
 		})
@@ -112,20 +168,34 @@ func TestDecideMetadataClientSecondFactor(t *testing.T) {
 			require.Equal(t, "accept", puts[0].action)
 		})
 	}
+	t.Run("인가 요청 값을 읽고 second_factor_required를 받은 세션으로 그대로 수락해도 403 second_factor_required로 답한다", func(t *testing.T) {
+		m := metadataRequest{scope: []string{"mcp:read"}, query: redirectTo("https://app.example.com/cb")}
+		f := &fakeOry{requests: map[string]string{"c1": m.json()},
+			sessions: map[string]string{"ory_kratos_session=me": sessionWith("identity-1", "aal1", "password", time.Second)}}
+		address := newTestService(t, f, "")
+		read := request(t, "GET", address+"/consent/request?consent_challenge=c1", http.Header{"Cookie": {"ory_kratos_session=me"}}, "")
+		decided := requestPost(t, address, `{"consent_challenge":"c1","accept":true,"write":true}`)
+		for _, resp := range []result{read, decided} {
+			require.Equal(t, 403, resp.status, "응답 %+v", resp)
+			require.Equal(t, secondFactorRequiredJSON, resp.body)
+		}
+		require.Empty(t, f.taken())
+	})
 }
 
-func TestOtherClientSecondFactor(t *testing.T) {
-	t.Run("https client_id 클라이언트가 아니면 2단계 인증 없는 AAL1 세션으로 수락해도 수락한다", func(t *testing.T) {
-		f := &fakeOry{requests: map[string]string{"c1": consentRequestJSON(false, false)},
-			sessions: map[string]string{"ory_kratos_session=me": sessionWith("identity-1", "aal1", "password", time.Hour)}}
-		resp := requestPost(t, newTestService(t, f, ""), `{"consent_challenge":"c1","accept":true}`)
-		require.Equal(t, 200, resp.status, "응답 %+v", resp)
-		assertAccepted(t, f.taken())
-	})
-	t.Run("https client_id 클라이언트가 아니면 세션 없이 온 skip 요청도 수락한다", func(t *testing.T) {
-		f := &fakeOry{requests: map[string]string{"c1": consentRequestJSON(true, false)}}
-		resp := request(t, "GET", newTestService(t, f, "")+"/consent?consent_challenge=c1", nil, "")
+func TestAAL2RequiredSession(t *testing.T) {
+	t.Run("Kratos가 2단계 인증을 요구하는 세션은 계정을 알 수 없어 https client_id 클라이언트의 인가 요청을 access_denied로 거부한다", func(t *testing.T) {
+		resp, puts := metadataStart(t, aal2Required)
 		require.Equal(t, 303, resp.status, "응답 %+v", resp)
-		assertAccepted(t, f.taken())
+		assertRejected(t, puts)
+	})
+	t.Run("Kratos가 2단계 인증을 요구하는 세션으로 인가 요청 값을 읽거나 수락하면 403 consent_forbidden으로 답한다", func(t *testing.T) {
+		read, _ := metadataDescribe(t, aal2Required)
+		decided, puts := metadataDecide(t, aal2Required)
+		for _, resp := range []result{read, decided} {
+			require.Equal(t, 403, resp.status, "응답 %+v", resp)
+			require.Equal(t, forbiddenJSON, resp.body)
+		}
+		require.Empty(t, puts)
 	})
 }

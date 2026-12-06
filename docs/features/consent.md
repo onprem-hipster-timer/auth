@@ -259,6 +259,7 @@ flowchart TD
 | `DELETE /consent/approvals`의 본문이 JSON이 아니거나 `client_id`가 없거나 빈 문자열임 | 400 `invalid_request_body` |
 | 세션이 없거나 세션의 계정이 인가 요청의 사용자와 다름 | 403 `consent_forbidden` |
 | `/consent/approvals`에 세션이 없음 | 403 `consent_forbidden` |
+| URL `client_id` 클라이언트의 인가 요청을 10분 안에 마친 2단계 인증이 없는 세션으로 읽거나 수락함 | 403 `second_factor_required`([2단계 인증](second-factor.md#url-client_id-클라이언트의-인가)) |
 | Hydra나 Kratos에 연결할 수 없거나 제한 시간 초과 | 502 |
 
 인가 서비스가 중단되면 `/healthz`가 503으로 응답합니다([상태 확인](../flow/request.md#상태-확인)).

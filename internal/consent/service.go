@@ -77,8 +77,10 @@ func value[T any](p *T) T {
 // Start는 session(브라우저의 Cookie)의 사용자가 challenge의 인가 요청을 처음 받았을 때 브라우저를 보낼 주소다. 클라이언트에 등록되지 않은 resource가 있으면
 // invalid_target으로 거부한(reject) redirect_to다. Hydra가 skip으로 답하거나 클라이언트의 skip_consent가 true이면
 // 수락하고(accept), 그 밖에는 UIURL이 있으면 consent_challenge를 붙인 UIURL, 없으면 거부한(reject) redirect_to다.
-// client_id가 https 주소인 클라이언트(urlclient.Is)는 skip, skip_consent와 상관없이 언제나 인가 화면을 거치고, session이
-// 최근 2단계 인증을 마친(urlclient.SecondFactorFresh) subject의 세션이 아니면 access_denied로 거부한다.
+// client_id가 https 주소인 클라이언트(urlclient.Is)는 skip, skip_consent와 상관없이 언제나 인가 화면을 거친다. session이 subject의
+// 세션이 아니면(세션이 없거나 Kratos가 쓸 수 없다고 답한 경우 포함) access_denied로 거부한다. urlclient.SecondFactorFresh가 아닌
+// subject의 세션이면 거부하지 않고 인가 화면으로 보내고, 인가 화면이 그 세션으로 읽고 수락하는 요청에는
+// apierror.SecondFactorRequired로 답한다. UIURL이 없으면 거부한다.
 func (s *Service) Start(ctx context.Context, session Session, challenge string) (string, error) {
 	req, err := s.Requests.ConsentRequest(ctx, challenge)
 	if err != nil {
@@ -88,18 +90,19 @@ func (s *Service) Start(ctx context.Context, session Session, challenge string) 
 	if err != nil {
 		return "", err
 	}
-	done := true
+	done, pending := true, false
 	if urlclient.Is(req) && registered {
 		found, err := s.subjectSession(ctx, session, value(req.Subject))
 		if err != nil {
 			return "", err
 		}
 		done = urlclient.SecondFactorFresh(found, time.Now())
+		pending = !done && found != nil
 	}
 	switch {
 	case !registered:
 		return s.reject(ctx, challenge, invalidTarget)
-	case !done:
+	case !done && (!pending || s.UIURL == ""):
 		return s.reject(ctx, challenge, rejection)
 	case !urlclient.Is(req) && (value(req.Skip) || value(value(req.Client).SkipConsent)):
 		return s.accept(ctx, session, req, urlclient.GrantScope(req, s.ClientIDs, false))
@@ -111,29 +114,40 @@ func (s *Service) Start(ctx context.Context, session Session, challenge string) 
 }
 
 // Decide는 session의 사용자가 challenge의 인가 요청을 accept이면 urlclient.GrantScope의 scope로 수락하고(accept) 아니면 거부한
-// redirect_to다. client_id가 https 주소인 클라이언트는 줄 scope에 offline_access 밖의 scope가 없거나 session이 최근 2단계
-// 인증을 마친 세션이 아니면(urlclient.SecondFactorFresh) accept여도 거부한다. session이 인가 요청의 subject가 아니면
-// apierror.ConsentForbidden이다(authorized).
+// redirect_to다. client_id가 https 주소인 클라이언트는 session이 최근 2단계 인증을 마친 세션이 아니면(urlclient.SecondFactorFresh)
+// accept일 때 수락도 거부도 하지 않고 apierror.SecondFactorRequired이고, 줄 scope에 offline_access 밖의 scope가 없으면 accept여도
+// 거부한다. session이 인가 요청의 subject가 아니면 apierror.ConsentForbidden이다(authorized).
 func (s *Service) Decide(ctx context.Context, session Session, challenge string, accept, write bool) (string, error) {
 	req, found, err := s.authorized(ctx, session, challenge)
 	if err != nil {
 		return "", err
 	}
-	scope := urlclient.GrantScope(req, s.ClientIDs, write)
-	allowed := !urlclient.Is(req) || urlclient.GrantsResource(scope) && urlclient.SecondFactorFresh(found, time.Now())
-	if accept && allowed {
-		return s.accept(ctx, session, req, scope)
+	if !accept {
+		return s.reject(ctx, challenge, rejection)
 	}
-	return s.reject(ctx, challenge, rejection)
+	scope := urlclient.GrantScope(req, s.ClientIDs, write)
+	switch {
+	case !urlclient.Is(req):
+		return s.accept(ctx, session, req, scope)
+	case !urlclient.SecondFactorFresh(found, time.Now()):
+		return "", apierror.SecondFactorRequired
+	case !urlclient.GrantsResource(scope):
+		return s.reject(ctx, challenge, rejection)
+	}
+	return s.accept(ctx, session, req, scope)
 }
 
 // Describe는 인가 화면이 보여 줄 challenge의 인가 요청 값이다. audience는 수락할 때 줄 값(urlclient.Audience)이다. client_id가 https
 // 주소인 클라이언트는 MetadataClient를 더하고, 이름을 보여 주지 않는 클라이언트의 ClientName은 비운다. session이 인가 요청의
-// subject가 아니면 apierror.ConsentForbidden이다(authorized).
+// subject가 아니면 apierror.ConsentForbidden이다(authorized). client_id가 https 주소인 클라이언트는 session이 최근 2단계 인증을
+// 마친 세션이 아니면(urlclient.SecondFactorFresh) apierror.SecondFactorRequired다.
 func (s *Service) Describe(ctx context.Context, session Session, challenge string) (Description, error) {
-	req, _, err := s.authorized(ctx, session, challenge)
+	req, found, err := s.authorized(ctx, session, challenge)
 	if err != nil {
 		return Description{}, err
+	}
+	if urlclient.Is(req) && !urlclient.SecondFactorFresh(found, time.Now()) {
+		return Description{}, apierror.SecondFactorRequired
 	}
 	granted, _, err := urlclient.Audience(req)
 	if err != nil {
@@ -154,23 +168,6 @@ func (s *Service) Describe(ctx context.Context, session Session, challenge strin
 		}
 	}
 	return out, nil
-}
-
-// Logout은 challenge의 로그아웃 요청을 처음 받았을 때 브라우저를 보낼 주소다. 클라이언트가 id_token_hint로 시작한
-// 요청(rp_initiated)은 수락하고(accept) Hydra가 반환한 redirect_to를 반환한다. 그 밖의 요청은 OpenID Connect RP-Initiated
-// Logout 1.0 2절에 따라 사용자의 확인이 필요하므로, 거부하고(reject) apierror.IDTokenHintRequired를 반환한다.
-func (s *Service) Logout(ctx context.Context, challenge string) (string, error) {
-	req, err := s.Logouts.LogoutRequest(ctx, challenge)
-	if err != nil {
-		return "", err
-	}
-	if !value(req.RpInitiated) {
-		if err := s.Logouts.RejectLogoutRequest(ctx, challenge); err != nil {
-			return "", err
-		}
-		return "", apierror.IDTokenHintRequired
-	}
-	return redirect(s.Logouts.AcceptLogoutRequest(ctx, challenge))
 }
 
 // Refresh는 subject의 리프레시 토큰 갱신에 담을 현재 클레임(Claims)이다. subject identity가 없으면(Kratos 404)

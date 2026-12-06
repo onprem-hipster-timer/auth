@@ -5,10 +5,8 @@ package integration
 import (
 	"encoding/json"
 	"net/http"
-	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -58,19 +56,6 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataSecondFactor(t *testing.T) {
 	require.Equal(t, 200, browserLogin(t, enrolled, "", email, nil).status)
 	secret := enrolTOTP(t, enrolled)
 
-	t.Run("2단계 인증을 등록하지 않은 회원의 인가 요청은 인가 화면 없이 redirect URI로 access_denied를 받는다", func(t *testing.T) {
-		a := newMetadataAuthorization(t, c.id, metadataCallback)
-		final := a.metadataLogin(t, newBrowser(t), plainEmail, nil, "")
-		require.True(t, strings.HasPrefix(final, metadataCallback+"?"), "Location %q", final)
-		require.Equal(t, "access_denied", locationQuery(t, final).Get("error"), "Location %q", final)
-	})
-	t.Run("게스트의 인가 요청은 인가 화면 없이 redirect URI로 access_denied를 받는다", func(t *testing.T) {
-		handle := strconv.FormatInt(time.Now().UnixNano(), 36) + "@guest.invalid"
-		newGuestIdentity(t, handle, "민수")
-		a := newMetadataAuthorization(t, c.id, metadataCallback)
-		final := a.metadataLogin(t, newBrowser(t), handle, turnstileHeader("guest"), "")
-		require.Equal(t, "access_denied", locationQuery(t, final).Get("error"), "Location %q", final)
-	})
 	var screen string
 	b := newBrowser(t)
 	t.Run("로그인 안에서 TOTP로 2단계 인증을 마친 회원은 인가 화면으로 가고 수락하면 토큰을 받는다", func(t *testing.T) {

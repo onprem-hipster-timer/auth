@@ -77,6 +77,8 @@ resolver 주소의 호스트 이름은 시스템의 이름 풀이로 풉니다. 
 
 `request`나 `request_uri` 매개변수가 있는 인가 요청은 받지 않습니다. 매개변수는 모두 쿼리 문자열에 직접 담습니다.
 
+`login_verifier`, `consent_verifier`는 Hydra가 로그인과 인가 뒤에 붙이는 값입니다. 빈 값이나 공백뿐인 값, 두 번 이상 담은 값이 있는 인가 요청은 받지 않습니다.
+
 auth는 Hydra로 넘기는 인가 요청의 `prompt`에 `login`을 더합니다([OpenID Connect Core 1.0 3.1.2.1](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)). 브라우저에 이전 로그인이 남아 있어도 Hydra는 로그인을 건너뛰지 않고 로그인 화면으로 보냅니다.
 
 `prompt`에 `none`을 담은 인가 요청은 로그인 화면 없이 `redirect_uri`로 `error=login_required`를 받습니다.
