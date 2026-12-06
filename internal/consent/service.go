@@ -3,6 +3,7 @@ package consent
 import (
 	"context"
 	"errors"
+	"net/http"
 	"time"
 
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
@@ -71,8 +72,8 @@ func value[T any](p *T) T {
 // invalid_target으로 거부한(reject) redirect_to다. Hydra가 skip으로 답하거나 클라이언트의 skip_consent가 true이면
 // 수락하고(accept), 그 밖에는 UIURL이 있으면 consent_challenge를 붙인 UIURL, 없으면 거부한(reject) redirect_to다.
 // client_id가 https 주소인 클라이언트(urlclient.Is)는 skip, skip_consent와 상관없이 언제나 인가 화면을 거친다. session이 subject의
-// 세션이 아니면(세션이 없거나 Kratos가 쓸 수 없다고 답한 경우 포함) access_denied로 거부한다. urlclient.SecondFactorFresh가 아닌
-// subject의 세션이면 거부하지 않고 인가 화면으로 보내고, 인가 화면이 그 세션으로 읽고 수락하는 요청에는
+// 세션이 아니면(세션이 없거나 Kratos가 쓸 수 없다고 답한 경우 포함)이나 회원이 아닌(urlclient.Member) subject의 세션이면 access_denied로
+// 거부한다. urlclient.SecondFactorFresh가 아닌 회원 subject의 세션이면 거부하지 않고 인가 화면으로 보내고, 인가 화면이 그 세션으로 읽고 수락하는 요청에는
 // apierror.SecondFactorRequired로 답한다. UIURL이 없으면 거부한다.
 func (s *Service) Start(ctx context.Context, session Session, challenge string) (string, error) {
 	req, err := s.Requests.ConsentRequest(ctx, challenge)
@@ -89,8 +90,9 @@ func (s *Service) Start(ctx context.Context, session Session, challenge string) 
 		if err != nil {
 			return "", err
 		}
-		done = urlclient.SecondFactorFresh(found, time.Now())
-		pending = !done && found != nil
+		member := urlclient.Member(found)
+		done = member && urlclient.SecondFactorFresh(found, time.Now())
+		pending = !done && member
 	}
 	switch {
 	case !registered:
@@ -107,7 +109,8 @@ func (s *Service) Start(ctx context.Context, session Session, challenge string) 
 }
 
 // Decide는 session의 사용자가 challenge의 인가 요청을 accept이면 urlclient.GrantScope의 scope로 수락하고(accept) 아니면 거부한
-// redirect_to다. client_id가 https 주소인 클라이언트는 session이 최근 2단계 인증을 마친 세션이 아니면(urlclient.SecondFactorFresh)
+// redirect_to다. client_id가 https 주소인 클라이언트는 회원이 아닌(urlclient.Member) 세션이면 거부하고, 최근 2단계 인증을 마친 세션이
+// 아니면(urlclient.SecondFactorFresh)
 // accept일 때 수락도 거부도 하지 않고 apierror.SecondFactorRequired이고, 줄 scope에 offline_access 밖의 scope가 없으면 accept여도
 // 거부한다. session이 인가 요청의 subject가 아니면 apierror.ConsentForbidden이다(authorized).
 func (s *Service) Decide(ctx context.Context, session Session, challenge string, accept, write bool) (string, error) {
@@ -122,6 +125,8 @@ func (s *Service) Decide(ctx context.Context, session Session, challenge string,
 	switch {
 	case !urlclient.Is(req):
 		return s.accept(ctx, req, scope)
+	case !urlclient.Member(found):
+		return s.reject(ctx, challenge, rejection)
 	case !urlclient.SecondFactorFresh(found, time.Now()):
 		return "", apierror.SecondFactorRequired
 	case !urlclient.GrantsResource(scope):
@@ -133,13 +138,21 @@ func (s *Service) Decide(ctx context.Context, session Session, challenge string,
 // Describe는 인가 화면이 보여 줄 challenge의 인가 요청 값이다. audience는 수락할 때 줄 값(urlclient.Audience)이다. client_id가 https
 // 주소인 클라이언트는 MetadataClient를 더하고, 이름을 보여 주지 않는 클라이언트의 ClientName은 비운다. session이 인가 요청의
 // subject가 아니면 apierror.ConsentForbidden이다(authorized). client_id가 https 주소인 클라이언트는 session이 최근 2단계 인증을
-// 마친 세션이 아니면(urlclient.SecondFactorFresh) apierror.SecondFactorRequired다.
+// 마친 세션이 아니면(urlclient.SecondFactorFresh) apierror.SecondFactorRequired다. 회원이 아닌(urlclient.Member) 세션이면 인가 요청을
+// access_denied로 거부하고 410 apierror.InvalidConsentChallenge다.
 func (s *Service) Describe(ctx context.Context, session Session, challenge string) (Description, error) {
 	req, found, err := s.authorized(ctx, session, challenge)
 	if err != nil {
 		return Description{}, err
 	}
-	if urlclient.Is(req) && !urlclient.SecondFactorFresh(found, time.Now()) {
+	switch {
+	case urlclient.Is(req) && !urlclient.Member(found):
+		// 거부한 인가 요청을 다시 읽을 때 Hydra가 답하는 것과 같다
+		if _, err := s.reject(ctx, challenge, rejection); err != nil {
+			return Description{}, err
+		}
+		return Description{}, apierror.InvalidConsentChallenge(http.StatusGone)
+	case urlclient.Is(req) && !urlclient.SecondFactorFresh(found, time.Now()):
 		return Description{}, apierror.SecondFactorRequired
 	}
 	granted, _, err := urlclient.Audience(req)

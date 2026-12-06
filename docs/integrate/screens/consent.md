@@ -78,6 +78,8 @@
 
 사용자가 2단계 인증 대신 거부를 고르면 `accept: false`로 제출합니다. 거부는 2단계 인증 없이도 받습니다.
 
+게스트는 `second_factor_required`를 받지 않습니다. 인가 서비스가 인가 요청을 거부하므로, 결정 제출은 다른 거부와 같이 200 `redirect_to`로, 인가 요청 읽기는 `invalid_consent_challenge`로 답합니다.
+
 `return_to`로 쓸 인가 화면 주소는 Kratos의 `selfservice.allowed_return_urls`에 있어야 합니다([운영자가 정할 설정](../../features/second-factor.md#운영자가-정할-설정)).
 
 ## 화면 전환
