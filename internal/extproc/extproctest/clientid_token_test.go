@@ -1,0 +1,54 @@
+package extproctest
+
+import (
+	"testing"
+
+	extprocconfigv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestProcessClientIDToken(t *testing.T) {
+	t.Run("토큰 요청은 본문을 받고 응답 헤더는 받지 않는다", func(t *testing.T) {
+		resp := exchange(t, clientIDStream(t, &fakeClientIDs{}), requestHeaders("POST", "/oauth2/token", formType, false))
+		require.NotNil(t, resp.GetRequestHeaders(), "응답 %v", resp)
+		assert.Equal(t, extprocconfigv3.ProcessingMode_BUFFERED, resp.GetModeOverride().GetRequestBodyMode())
+		assert.NotEqual(t, extprocconfigv3.ProcessingMode_SEND, resp.GetModeOverride().GetResponseHeaderMode())
+	})
+	t.Run("ClientIDs가 바꾼 토큰 요청 본문과 그 길이로 넘긴다", func(t *testing.T) {
+		stream := clientIDStream(t, &fakeClientIDs{tokenBody: "changed=1"})
+		exchange(t, stream, requestHeaders("POST", "/oauth2/token", formType, false))
+		resp := exchange(t, stream, requestBody("grant_type=authorization_code"))
+		common := resp.GetRequestBody().GetResponse()
+		assert.Equal(t, "changed=1", string(common.GetBodyMutation().GetBody()))
+		require.Len(t, common.GetHeaderMutation().GetSetHeaders(), 1)
+		assert.Equal(t, "9", string(common.GetHeaderMutation().GetSetHeaders()[0].GetHeader().GetRawValue()))
+	})
+	t.Run("ClientIDs가 바꾸지 않은 토큰 요청 본문은 그대로 넘긴다", func(t *testing.T) {
+		stream := clientIDStream(t, &fakeClientIDs{})
+		exchange(t, stream, requestHeaders("POST", "/oauth2/token", formType, false))
+		resp := exchange(t, stream, requestBody("grant_type=refresh_token"))
+		require.NotNil(t, resp.GetRequestBody(), "응답 %v", resp)
+		assert.Nil(t, resp.GetRequestBody().GetResponse().GetBodyMutation())
+	})
+	t.Run("본문 없는 토큰 요청과 GET 토큰 요청은 다음 단계를 켜지 않는다", func(t *testing.T) {
+		for _, req := range [][2]string{{"POST", "true"}, {"GET", "true"}, {"GET", "false"}} {
+			resp := exchange(t, clientIDStream(t, &fakeClientIDs{}), requestHeaders(req[0], "/oauth2/token", formType, req[1] == "true"))
+			require.NotNil(t, resp.GetRequestHeaders(), "응답 %v", resp)
+			assert.Equal(t, extprocconfigv3.ProcessingMode_NONE, resp.GetModeOverride().GetRequestBodyMode(), req)
+			assert.Equal(t, extprocconfigv3.ProcessingMode_DEFAULT, resp.GetModeOverride().GetResponseHeaderMode(), req)
+		}
+	})
+}
+
+func TestProcessClientIDDiscovery(t *testing.T) {
+	t.Run("ClientIDs가 있으면 discovery 문서 끝에 client_id_metadata_document_supported를 더한다", func(t *testing.T) {
+		stream := clientIDStream(t, &fakeClientIDs{})
+		exchange(t, stream, requestHeaders("GET", "/.well-known/oauth-authorization-server", "", true))
+		exchange(t, stream, hydraResponseHeaders(":status", "200", "content-type", "application/json"))
+		resp := exchange(t, stream, hydraResponseBody(`{"issuer":"https://auth.example.com/"}`))
+		want := `{"issuer":"https://auth.example.com/","authorization_response_iss_parameter_supported":true,` +
+			`"client_id_metadata_document_supported":true}`
+		assert.Equal(t, want, string(resp.GetResponseBody().GetResponse().GetBodyMutation().GetBody()))
+	})
+}

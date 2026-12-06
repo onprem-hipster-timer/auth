@@ -19,6 +19,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/cmd/docgen/internal/routing"
 	"github.com/onprem-hipster-timer/auth/cmd/docgen/internal/settings"
 	"github.com/onprem-hipster-timer/auth/cmd/docgen/internal/structure"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/hydraconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/kratosconfig"
 	"github.com/onprem-hipster-timer/auth/internal/consent"
@@ -47,22 +48,24 @@ func render(root fs.FS) (map[string][]byte, error) {
 		return nil, err
 	}
 	files := map[string][][]string{
-		"dotenv.md":       dotenvRows,
-		"ports.md":        routing.Ports(),
-		"headers.md":      routing.Headers(),
-		"paths.md":        routing.Paths(),
-		"submit-paths.md": checks.SubmitPaths(),
-		"env.md":          settings.Env(),
-		"envoy.md":        routing.Envoy(),
-		"health.md":       routing.Health(),
-		"outbound.md":     routing.Outbound(),
-		"rate-limits.md":  checks.RateLimits(),
-		"turnstile.md":    checks.TurnstileValues(),
-		"checks.md":       checks.Checks(),
-		"admin.md":        routing.Admin(),
-		"responses.md":    checks.Responses(),
-		"access-log.md":   routing.AccessLog(),
-		"hook-token.md":   routing.HookToken(),
+		"dotenv.md":                   dotenvRows,
+		"ports.md":                    routing.Ports(),
+		"headers.md":                  routing.Headers(),
+		"paths.md":                    routing.Paths(),
+		"submit-paths.md":             checks.SubmitPaths(),
+		"env.md":                      settings.Env(),
+		"envoy.md":                    routing.Envoy(),
+		"health.md":                   routing.Health(),
+		"outbound.md":                 routing.Outbound(),
+		"rate-limits.md":              checks.RateLimits(),
+		"turnstile.md":                checks.TurnstileValues(),
+		"client-id-metadata.md":       checks.ClientIDMetadataValues(),
+		"client-id-refused-ranges.md": checks.ClientIDRefusedRanges(),
+		"checks.md":                   checks.Checks(),
+		"admin.md":                    routing.Admin(),
+		"responses.md":                checks.Responses(),
+		"access-log.md":               routing.AccessLog(),
+		"hook-token.md":               routing.HookToken(),
 	}
 	out := map[string][]byte{}
 	for name, rows := range files {
@@ -73,7 +76,7 @@ func render(root fs.FS) (map[string][]byte, error) {
 		return nil, err
 	}
 	out["kratos-extra.md"] = []byte(docformat.Header + extra)
-	hydra, err := hydraconfig.Render(consent.ClaimNames)
+	hydra, err := hydraconfig.Render(consent.ClaimNames, clientconfig.Default().ResourceScopes())
 	if err != nil {
 		return nil, err
 	}

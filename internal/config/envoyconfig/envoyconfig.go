@@ -97,7 +97,7 @@ func bootstrap(s Settings) *bootstrapv3.Bootstrap {
 		listeners = append(listeners, httpListener(adminlistener.Name, address, adminlistener.Manager()))
 	}
 	if s.AdminListener || s.AdminJWT != nil {
-		clusters = append(clusters, cluster.KratosAdmin())
+		clusters = append(clusters, cluster.KratosAdmin(), cluster.HydraAdmin())
 	}
 	if s.AdminJWT != nil {
 		clusters = append(clusters, adminlistener.JWKSCluster(s.AdminJWT.JWKSURI))
@@ -161,7 +161,10 @@ func listener(s Settings) *listenerv3.Listener {
 
 // routes는 공개 리스너의 경로 설정이다.
 func routes(s Settings) *routev3.RouteConfiguration {
-	o := route.Options{OriginHeader: s.OriginHeader, CORSOrigins: s.CORSOrigins, LimitAddresses: s.RateLimit != nil}
+	o := route.Options{
+		OriginHeader: s.OriginHeader, CORSOrigins: s.CORSOrigins, LimitAddresses: s.RateLimit != nil,
+		ClientIDMetadata: s.ClientIDMetadata,
+	}
 	var admin []*routev3.Route
 	if s.AdminJWT != nil {
 		admin = adminlistener.TokenRoutes(s.AdminJWT.Subjects)

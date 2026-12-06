@@ -25,6 +25,11 @@ const (
 	methodWebAuthn        = "webauthn"
 )
 
+// SecondFactorMethod는 method가 2단계 인증(totp, lookup_secret)의 method인지 답한다.
+func SecondFactorMethod(method string) bool {
+	return method == methodTOTP || method == methodLookupSecret
+}
+
 // submitBodyTypes는 제출 경로마다 method 값과 그 method의 제출 본문 타입(internal/ory/kratosapi)이다. Kratos 명세의
 // update<플로우>FlowBody가 method로 고르는 스키마와 같다(methods_internal_test.go가 api.json과 비교한다).
 var submitBodyTypes = map[string]map[string]reflect.Type{

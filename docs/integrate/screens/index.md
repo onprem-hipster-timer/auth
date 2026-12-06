@@ -2,6 +2,8 @@
 
 로그인, 회원 가입, 이메일 인증, 계정 복구, 설정 변경, 오류, 인가 화면은 운영자가 만들어 제공하는 웹 페이지입니다. Kratos와 Hydra가 브라우저를 화면의 주소로 보내고, 화면은 auth에 요청해 사용자의 입력을 처리합니다.
 
+[연결된 앱](approvals.md) 화면은 사용자가 승인한 클라이언트를 보여 주고 승인을 철회하는 페이지입니다. Kratos와 Hydra가 브라우저를 보내지 않으므로 로그인 사이트의 메뉴나 링크로 엽니다.
+
 ## 화면 목록
 
 | [로그인](login.md) | [회원 가입](registration.md) | [이메일 인증](verification.md) | [계정 복구](recovery.md) |
@@ -23,6 +25,7 @@
 | [이메일 인증](verification.md) | `KRATOS_VERIFICATION_UI_URL` | 회원 가입 직후, 이메일 인증 전 로그인 | `flow` |
 | [계정 복구](recovery.md) | `KRATOS_RECOVERY_UI_URL` | 로그인 화면의 계정 복구 링크 | 화면이 정함 |
 | [설정 변경](settings.md) | `KRATOS_SETTINGS_UI_URL` | 계정 복구 코드를 제출한 뒤 | `flow` |
+| [2단계 인증](second-factor.md) | 로그인 화면, 설정 변경 화면과 같은 주소 | 2단계 인증을 등록한 회원의 1단계 인증 뒤(`SECOND_FACTOR_ENABLED`) | `flow` |
 | [오류](error.md) | `KRATOS_ERROR_UI_URL` | Kratos가 플로우를 진행할 수 없을 때 | `id` |
 | [인가](consent.md) | `CONSENT_UI_URL` | 인가 화면이 필요한 클라이언트의 인가 요청 | `consent_challenge` |
 

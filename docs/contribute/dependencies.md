@@ -9,13 +9,14 @@ Go 모듈, Compose 파일의 이미지, GitHub Actions는 Dependabot이 갱신�
 | 대상 | 범위 |
 | --- | --- |
 | Go 모듈 | `go.mod`의 모듈. `go` 지시문(Go 버전)은 갱신하지 않습니다 |
-| Docker Compose | `deploy/compose.yaml`의 Envoy, Kratos, Hydra 이미지, `integration/`의 golang, mailpit 이미지, `examples/screens/serve/compose.yaml`의 nginx 이미지. 태그와 digest를 함께 갱신합니다. policy 이미지는 변수(`POLICY_IMAGE`)로 지정하므로 대상이 아닙니다 |
+| Docker Compose | `deploy/compose.yaml`의 Envoy, Kratos, Hydra 이미지, `integration/`의 golang, mailpit 이미지, `examples/screens/serve/compose.yaml`의 nginx 이미지. 태그와 digest를 함께 갱신합니다. policy 이미지와 Smokescreen 이미지는 변수(`POLICY_IMAGE`, `SMOKESCREEN_IMAGE`)로 지정하므로 대상이 아닙니다 |
 | GitHub Actions | 워크플로에서 사용하는 action |
 
 ## PR 확인 항목
 
 - `github.com/envoyproxy/go-control-plane/envoy` 모듈이 갱신되면 생성되는 Envoy 설정이 달라질 수 있습니다. 생성 결과 비교 단계가 실패하면 `go run ./cmd/envoyconfig deploy/envoy.json`으로 다시 생성해 커밋하세요.
 - Envoy 이미지가 갱신되면 `envoy-config` 작업이 새 이미지로 `envoy --mode validate`를, `integration` 작업이 `test`를 실행합니다.
+- `github.com/stripe/smokescreen` 모듈(Smokescreen 이미지의 버전)이 갱신되면 [Smokescreen 이미지](../reference/containers.md#smokescreen-이미지)의 명령으로 빌드하고, `config`가 쓴 설정 파일로 실행되는지 확인하세요. Smokescreen은 설정 파일에 모르는 키가 있으면 실행되지 않습니다.
 - Kratos나 Hydra 이미지가 갱신되면 `integration-ory` 작업의 `test-ory`가 새 이미지로 `deploy/`를 실행해 검증합니다. Kratos를 갱신할 때는 `deploy/kratos/kratos.yml`의 `version`도 이미지 버전에 맞춰 변경하세요. [Kratos, Hydra API 타입](#kratos-hydra-api-타입)도 새 버전의 명세로 다시 생성하세요.
 
 policy 서비스와 Envoy 설정은 Kratos의 다음 동작에 의존합니다. 릴리스 노트에 이와 관련된 변경이 있다면 policy 서비스 코드도 함께 수정해야 합니다.
@@ -28,6 +29,13 @@ policy 서비스와 Envoy 설정은 Kratos의 다음 동작에 의존합니다. 
 - 식별자를 저장하고 조회할 때의 정규화(앞뒤 공백 제거, 소문자 변환). 식별자별 요청 제한의 키가 같은 방식으로 정규화합니다
 - 로그인, 회원 가입 성공을 알리는 info 수준 로그 줄과 그 줄의 `identity_id`, `session_id`, `http_request.headers.x-request-id`([로그](../reference/logs.md#로그인과-회원-가입))
 - `oauth2_provider.url` 설정(Kratos가 Hydra의 로그인 요청을 수락하는 주소)
+
+policy 서비스가 Hydra의 응답에 값을 추가하는 부분([Hydra 요청](../flow/request.md#hydra-요청))은 Hydra의 다음 동작에 의존합니다.
+
+- 인가 엔드포인트가 클라이언트의 `redirect_uri`로 보내는 응답은 303이고, 로그인 화면, 인가 서비스, 오류 화면으로 보내는 응답은 302인 것
+- `response_mode=form_post`의 인가 응답이 200 `text/html`이고 값이 `<form>` 안의 hidden 입력인 것
+- discovery 문서(`/.well-known/openid-configuration`, `/.well-known/oauth-authorization-server`)가 압축하지 않은 JSON 객체인 것
+- 인가 응답에 `iss`가 없고 discovery 문서에 `authorization_response_iss_parameter_supported`가 없는 것. Hydra가 이 값을 직접 넣으면 policy 서비스는 추가하지 않습니다
 
 인가 서비스는 Hydra와 Kratos의 다음 동작에 의존합니다.
 

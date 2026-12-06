@@ -9,7 +9,8 @@
 // envvar.Consent다. 값을 사용할 수 없으면 종료 코드 1로 종료한다.
 //
 // policy config는 서버를 실행하지 않고 환경 변수로 읽은 Envoy 설정과 Kratos, Hydra 추가 설정을 configDir/envoy.json,
-// configDir/kratos.json, configDir/hydra.json에 쓰고 종료한다. --kratos-environment, --hydra-environment에 경로를 주면 그 경로에
+// configDir/kratos.json, configDir/hydra.json에, Smokescreen 설정(clientid.ProxyConfig)을 configDir/smokescreen.json에
+// 쓰고 종료한다. --kratos-environment, --hydra-environment에 경로를 주면 그 경로에
 // Kratos, Hydra 환경 파일(environment.go)과 훅 클라이언트 파일(envoyconfig.HookClientFiles, KRATOS_HOOK_URL을 설정하지 않았으면 빈
 // 파일)도 쓴다. 쓰기 전에 envvar.Policy를 서버 시작과 같은 함수(extproc.ServerFromEnv)로 검사하고,
 // Kratos, Hydra가 읽는 값 중 실행되지 않는 값(checkServiceEnv)과 인가 서비스의 envvar.Consent, 운영자의 Kratos, Hydra 설정
@@ -25,7 +26,10 @@ import (
 	"path/filepath"
 	"strconv"
 
+	"github.com/onprem-hipster-timer/auth/internal/clientid"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig"
+	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/config/hydraconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/kratosconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
@@ -67,7 +71,8 @@ func main() {
 // configDir는 policy config가 설정 파일을 쓰는 디렉터리다. deploy/compose.yaml이 Envoy와 공유하는 볼륨을 이 경로에 연결한다.
 const configDir = "/config"
 
-// writeConfig는 Envoy 설정을 dir/envoy.json에, Kratos, Hydra 추가 설정을 dir/kratos.json, dir/hydra.json에 쓰고, out에 경로가
+// writeConfig는 Envoy 설정을 dir/envoy.json에, Kratos, Hydra 추가 설정을 dir/kratos.json, dir/hydra.json에, Smokescreen 설정을
+// dir/smokescreen.json에 쓰고, out에 경로가
 // 있으면 Kratos, Hydra 환경 파일을 그 경로에 쓴다. 모든 값을 검사한 뒤에 쓰고,
 // 같은 디렉터리의 임시 파일에 쓴 뒤 이름을 바꿔 읽는 쪽이 쓰는 중인 파일을 읽지 않게 한다.
 func writeConfig(dir string, out environmentPaths) error {
@@ -96,7 +101,7 @@ func writeConfig(dir string, out environmentPaths) error {
 	if err != nil {
 		return err
 	}
-	hydra, err := hydraconfig.Render(consent.ClaimNames)
+	hydra, err := hydraconfig.Render(consent.ClaimNames, supportedScopes())
 	if err != nil {
 		return err
 	}
@@ -117,7 +122,7 @@ func writeConfig(dir string, out environmentPaths) error {
 		perm os.FileMode
 	}{
 		{filepath.Join(dir, "envoy.json"), envoy, 0o644}, {filepath.Join(dir, "kratos.json"), kratos, 0o644},
-		{filepath.Join(dir, "hydra.json"), hydra, 0o644},
+		{filepath.Join(dir, "hydra.json"), hydra, 0o644}, {dir + "/smokescreen.json", clientid.ProxyConfig(), 0o644},
 		{out.kratos, kratosEnvironment, environmentPerm}, {out.hydra, hydraEnvironment, environmentPerm},
 		{out.hookClientFile(layout.HookClientSecretFile), hookClient[layout.HookClientSecretFile], 0o644},
 		{out.hookClientFile(layout.HookClientFile), hookClient[layout.HookClientFile], 0o644},
@@ -131,6 +136,17 @@ func writeConfig(dir string, out environmentPaths) error {
 		}
 	}
 	return nil
+}
+
+// supportedScopes는 discovery 문서의 scopes_supported에 더할 scope다. CLIENT_ID_METADATA_ENABLED를 켜면 client_id가 https
+// 주소인 클라이언트의 읽기, 쓰기 scope이고, 끄면 없다. 값은 extproc.ServerFromEnv가 먼저 검사한다.
+func supportedScopes() []string {
+	enabled, errEnabled := envvar.ClientIDMetadataEnabled.Bool()
+	settings, errSettings := clientconfig.FromEnv()
+	if !enabled || errEnabled != nil || errSettings != nil {
+		return nil
+	}
+	return settings.ResourceScopes()
 }
 
 // writeFile은 data를 path에 perm 권한으로 쓴다. 임시 파일에 쓴 뒤 이름을 바꾼다.

@@ -55,7 +55,19 @@ auth가 정하는 변수(`kratos.env`에 쓸 수 없음): `DSN`, `SERVE_PUBLIC_B
 | `serve.tls.enabled` | `false` |
 | `strategies.access_token` | `jwt` |
 | `urls.identity_provider.url` | `http://127.0.0.1:4434` |
+| `webfinger.oidc_discovery.supported_scope` | config가 만드는 목록 |
 
 auth가 정하는 변수(`hydra.env`에 쓸 수 없음): `DSN`, `URLS_SELF_ISSUER`, `SECRETS_SYSTEM`, `URLS_LOGIN`, `URLS_CONSENT`, `URLS_LOGOUT`, `URLS_POST_LOGOUT_REDIRECT`, `TTL_ACCESS_TOKEN`, `TTL_ID_TOKEN`, `TTL_REFRESH_TOKEN`
 
 <!-- fixed-settings:hydra:end -->
+
+<!-- fixed-settings:kratos-second-factor:start -->
+
+| 설정 키 | 값 |
+| --- | --- |
+| `selfservice.flows.settings.required_aal` | `highest_available` |
+| `selfservice.methods.lookup_secret.enabled` | `true` |
+| `selfservice.methods.totp.enabled` | `true` |
+| `session.whoami.required_aal` | `highest_available` |
+
+<!-- fixed-settings:kratos-second-factor:end -->

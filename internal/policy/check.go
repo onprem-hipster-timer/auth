@@ -23,17 +23,17 @@ func errorResponse(resp Response) *Refusal {
 
 // 제출 검사가 답하는 응답. 필드 오류는 필드 이름과 형식 자리에 <필드 이름>, <형식>을 둔 본문이고, 답할 때는 submissionRefusal이 값을 채운다.
 var (
-	invalidRequestBody     = apierror.InvalidRequestBody.Response()
-	invalidMethod          = apierror.InvalidMethod.Response()
-	undefinedField         = apierror.UndefinedFieldTemplate()
-	invalidFieldType       = apierror.InvalidFieldTypeTemplate()
-	invalidIdentifier      = apierror.InvalidIdentifier.Response()
-	addressNotAccepted     = apierror.AddressNotAccepted.Response()
-	settingsForbidden      = apierror.SettingsRequireEmailRecovery.Response()
-	guestHandleImmutable   = apierror.GuestHandleImmutable.Response()
-	sessionUnavailable     = apierror.Unavailable.Response()
-	guestVerifyFailed      = apierror.GuestVerificationFailed.Response()
-	guestVerifyUnavailable = apierror.GuestVerificationUnavailable.Response()
+	invalidRequestBody   = apierror.InvalidRequestBody.Response()
+	invalidMethod        = apierror.InvalidMethod.Response()
+	undefinedField       = apierror.UndefinedFieldTemplate()
+	invalidFieldType     = apierror.InvalidFieldTypeTemplate()
+	invalidIdentifier    = apierror.InvalidIdentifier.Response()
+	addressNotAccepted   = apierror.AddressNotAccepted.Response()
+	settingsForbidden    = apierror.SettingsRequireEmailRecovery.Response()
+	guestHandleImmutable = apierror.GuestHandleImmutable.Response()
+	sessionUnavailable   = apierror.Unavailable.Response()
+	verifyFailed         = apierror.VerificationFailed.Response()
+	verifyUnavailable    = apierror.VerificationUnavailable.Response()
 )
 
 // refuseFunc는 단계가 요청 r을 거절하면 거절 응답을, 넘기면 nil을 돌려준다.

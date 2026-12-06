@@ -61,6 +61,16 @@ func TestAdminPathRegex(t *testing.T) {
 		{"DELETE /admin/identities/{id}", "/identity/admin/identities//a", false},
 		{"DELETE /admin/identities/{id}/sessions", "/identity/admin/identities/7f1c/sessions", true},
 		{"DELETE /admin/identities/{id}/sessions", "/identity/admin/identities/7f1c/sessions/", false},
+		{"DELETE /admin/oauth2/auth/sessions/consent", "/identity/admin/oauth2/auth/sessions/consent?subject=7f1c&all=true", true},
+		{"DELETE /admin/oauth2/auth/sessions/consent", "/identity/admin/oauth2/auth/sessions/consent?subject=7f1c&client=c", true},
+		{"DELETE /admin/oauth2/auth/sessions/consent", "/identity/admin/oauth2/auth/sessions/consent", true},
+		{"DELETE /admin/oauth2/auth/sessions/consent", "/admin/oauth2/auth/sessions/consent?subject=7f1c", false},
+		{"DELETE /admin/oauth2/auth/sessions/consent", "/identity/admin/oauth2/auth/sessions/consent/?subject=7f1c", false},
+		{"DELETE /admin/oauth2/auth/sessions/consent", "/identity/admin/oauth2/auth/sessions/Consent?subject=7f1c", false},
+		{"DELETE /admin/oauth2/auth/sessions/consent", "/identity/admin/oauth2/auth/sessions/consent/x", false},
+		{"DELETE /admin/oauth2/auth/sessions/login", "/identity/admin/oauth2/auth/sessions/login?subject=7f1c", true},
+		{"DELETE /admin/oauth2/auth/sessions/login", "/identity/admin/oauth2/auth/sessions/login/?subject=7f1c", false},
+		{"DELETE /admin/oauth2/auth/sessions/login", "/identity/admin/oauth2/auth/sessions/logins?subject=7f1c", false},
 	}
 	for _, c := range cases {
 		name := map[bool]string{true: "에 맞는다", false: "에 맞지 않는다"}[c.match]
@@ -70,6 +80,18 @@ func TestAdminPathRegex(t *testing.T) {
 			require.Equal(t, c.match, regexp.MustCompile(layout.AdminPathRegex(op)).MatchString(c.path), layout.AdminPathRegex(op))
 		})
 	}
+}
+
+func TestAdminOperationsHydra(t *testing.T) {
+	t.Run("Hydra 관리 API로 전달하는 요청은 인가 세션과 로그인 세션의 철회 둘뿐이다", func(t *testing.T) {
+		var got []string
+		for _, op := range layout.AdminOperations {
+			if op.Hydra {
+				got = append(got, op.Method+" "+op.Path)
+			}
+		}
+		require.Equal(t, []string{"DELETE /admin/oauth2/auth/sessions/consent", "DELETE /admin/oauth2/auth/sessions/login"}, got)
+	})
 }
 
 func TestToConsent(t *testing.T) {

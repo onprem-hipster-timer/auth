@@ -5,6 +5,7 @@
 | `AUTH_LISTEN` | 예 | 없음 | Envoy가 요청을 받을 호스트 주소와 포트(예: 0.0.0.0:80). 외부에 여는 포트는 이것 하나뿐이다 |
 | `AUTH_PUBLIC_URL` | 예 | 없음 | 클라이언트가 접속하는 외부 주소. https로 시작해야 하며 끝에 슬래시를 붙이지 않는다(예: https://auth.example.com) |
 | `POLICY_IMAGE` | 예 | 없음 | policy 서비스 이미지(ko로 빌드한 이미지 이름) |
+| `SMOKESCREEN_IMAGE` | 예 | 없음 | Smokescreen 이미지(ko로 빌드한 이미지 이름) |
 | `DATABASE_URL` | 예 | 없음 | 데이터베이스 서버의 주소와 계정. 데이터베이스 이름과 ? 뒤의 옵션은 넣지 않는다(예: postgres://user:password@host:5432). 서비스별 계정을 지정하면 계정 없이 적는다(예: postgres://host:5432) |
 | `DATABASE_OPTIONS` | 아니요 | 없음 | 연결 옵션. ? 없이 쿼리 문자열로 적는다(예: sslmode=require). 비워 두면 붙이지 않는다 |
 | `KRATOS_DATABASE` | 아니요 | `kratos` | Kratos가 쓰는 데이터베이스 이름. HYDRA_DATABASE와 달라야 한다 |
@@ -32,9 +33,18 @@
 | `RATE_LIMIT_PER_IP` | 아니요 | `60` | Envoy가 세는 클라이언트 IP별 요청 제한의 허용 횟수 |
 | `RATE_LIMIT_PER_IDENTIFIER` | 아니요 | `5` | Envoy가 세는 제출 경로, 식별자별 요청 제한의 허용 횟수(클라이언트 IP와 상관없이 센다) |
 | `RATE_LIMIT_WINDOW_SECONDS` | 아니요 | `60` | 요청 제한의 집계 기간(초). 두 요청 제한에 함께 적용한다 |
+| `CLIENT_ID_METADATA_ENABLED` | 아니요 | `false` | client_id가 https 주소인 클라이언트를 그 주소의 Client ID Metadata Document로 받을지 여부 |
+| `CLIENT_ID_METADATA_PROXY` | 아니요 | `127.0.0.1:4750` | Client ID Metadata Document를 가져올 때 거치는 HTTP CONNECT 프록시의 호스트:포트. 기본값은 smokescreen 서비스가 받는 주소다 |
+| `CLIENT_ID_METADATA_RESOLVER` | 아니요 | 없음 | Client ID Metadata Document 주소의 호스트 이름을 푸는 DNS over HTTPS 주소(https). 비워 두면 시스템의 이름 풀이를 사용한다 |
+| `CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER` | 아니요 | 없음 | 최근 등록한 도메인에는 주소로 답하지 않는 DNS over HTTPS resolver의 주소(https). 설정하면 인가 화면에 client_id의 도메인이 최근 등록한 도메인인지 알린다. 비워 두면 묻지 않는다 |
+| `CLIENT_ID_METADATA_TRUSTED_CLIENTS` | 아니요 | 없음 | 인가 화면이 클라이언트 이름을 보여 주는 client_id 주소(쉼표로 구분). 비워 두면 모든 클라이언트를 확인되지 않은 앱으로 보여 준다 |
+| `CLIENT_ID_METADATA_READ_SCOPE` | 아니요 | `mcp:read` | client_id가 https 주소인 클라이언트가 요청할 수 있는 읽기 scope |
+| `CLIENT_ID_METADATA_WRITE_SCOPE` | 아니요 | `mcp:write` | client_id가 https 주소인 클라이언트가 요청할 수 있는 쓰기 scope. 사용자가 인가 화면에서 켰을 때만 준다 |
+| `CLIENT_ID_METADATA_RESOURCES` | 아니요 | 없음 | client_id가 https 주소인 클라이언트가 인가 요청의 resource로 지정할 수 있는 값(쉼표로 구분). 리소스 서버가 공개하는 resource 값과 글자 그대로 같아야 한다. 비워 두면 이 클라이언트의 인가 요청은 모두 거부된다 |
 | `MAIL_SUBMIT_HOOK_URL` | 아니요 | 없음 | 메일 발송이 필요한 요청이 성공했을 때 호출할 URL |
 | `MAIL_SUBMIT_HOOK_HEADER` | 아니요 | 없음 | 메일 제출 훅 요청에 추가할 헤더("이름: 값" 형식) |
 | `GUEST_ENABLED` | 아니요 | `false` | 게스트 기능 사용 여부. true로 설정하면 TURNSTILE_SECRET_KEY가 필요하다 |
+| `SECOND_FACTOR_ENABLED` | 아니요 | `false` | 2단계 인증(TOTP, 복구 코드) 사용 여부. true로 설정하면 TURNSTILE_SECRET_KEY가 필요하다. CLIENT_ID_METADATA_ENABLED=true에는 true가 필요하다 |
 | `KRATOS_GUEST_SCHEMA_ID` | 아니요 | `guest` | 게스트 계정의 Kratos identity schema id |
 | `TURNSTILE_SECRET_KEY` | 아니요 | 없음 | Turnstile 비밀 키 |
 | `TURNSTILE_VERIFY_URL` | 아니요 | 없음 | Turnstile 토큰 검증 주소. 비워 두면 기본 주소를 사용한다 |

@@ -27,6 +27,7 @@ func Ports() [][]string {
 		{"Hydra 공개 API", address(layout.HydraHost, layout.HydraPort), "나머지 요청(경로 유지), 훅 리스너의 토큰 요청"},
 		{docformat.EnvoyName + " 훅 리스너", address(layout.KratosHookListenHost, layout.KratosHookListenPort),
 			"Kratos의 애플리케이션 훅 요청(" + code(envvar.KratosHookURL.Name) + " 설정 시)"},
+		{"Smokescreen", address(layout.ProxyHost, layout.ProxyPort), "Client ID Metadata Document를 가져오는 연결의 HTTP CONNECT 요청"},
 	}
 }
 
@@ -76,11 +77,12 @@ func Headers() [][]string {
 
 // Admin은 관리 경로가 전달하는 요청 표다.
 func Admin() [][]string {
-	rows := [][]string{{"메서드", "요청 경로", "Kratos 관리 API 경로", "쿼리 문자열", "요청"}}
+	rows := [][]string{{"메서드", "요청 경로", "전달 대상", "전달 경로", "쿼리 문자열", "요청"}}
 	for _, op := range layout.AdminOperations {
 		query := map[bool]string{true: "허용", false: "거부"}[op.Query]
+		target := map[bool]string{true: "Hydra 관리 API", false: "Kratos 관리 API"}[op.Hydra]
 		external := strings.TrimSuffix(layout.IdentityPrefix, "/") + op.Path
-		rows = append(rows, []string{op.Method, code(external), code(op.Path), query, op.Description})
+		rows = append(rows, []string{op.Method, code(external), target, code(op.Path), query, op.Description})
 	}
 	return rows
 }

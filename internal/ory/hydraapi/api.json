@@ -12,6 +12,13 @@
         },
         "type": "array"
       },
+      "acceptOAuth2ConsentRequestSession": {
+        "properties": {
+          "access_token": {},
+          "id_token": {}
+        },
+        "type": "object"
+      },
       "jsonWebKey": {
         "properties": {
           "alg": {
@@ -344,6 +351,39 @@
               "type": "string"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "oAuth2ConsentSession": {
+        "properties": {
+          "consent_request": {
+            "$ref": "#/components/schemas/oAuth2ConsentRequest"
+          },
+          "consent_request_id": {
+            "type": "string"
+          },
+          "context": {
+            "$ref": "#/components/schemas/JSONRawMessage"
+          },
+          "grant_access_token_audience": {
+            "$ref": "#/components/schemas/StringSliceJSONFormat"
+          },
+          "grant_scope": {
+            "$ref": "#/components/schemas/StringSliceJSONFormat"
+          },
+          "handled_at": {
+            "$ref": "#/components/schemas/nullTime"
+          },
+          "remember": {
+            "type": "boolean"
+          },
+          "remember_for": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "session": {
+            "$ref": "#/components/schemas/acceptOAuth2ConsentRequestSession"
           }
         },
         "type": "object"

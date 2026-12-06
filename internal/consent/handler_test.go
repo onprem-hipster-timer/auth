@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/consent"
 )
 
@@ -19,7 +20,7 @@ type fakeOry struct {
 	mu       sync.Mutex
 	requests map[string]string // consent_challenge → 인가 요청 본문(없으면 404)
 	status   int               // 0이 아니면 인가 요청 조회에 이 상태로 답한다
-	sessions map[string]string // X-Session-Token이나 Cookie 값 → identity id
+	sessions map[string]string // X-Session-Token이나 Cookie 값 → identity id(또는 {로 시작하는 whoami 본문 전체)
 	identity string            // identity-1의 본문(비어 있으면 identityJSON)
 	idStatus int               // 0이 아니면 identity-1 조회에 이 상태로 답한다
 	puts     []put             // 받은 수락·거부
@@ -48,16 +49,7 @@ func (f *fakeOry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	switch {
 	case r.URL.Path == "/sessions/whoami":
-		key := r.Header.Get("X-Session-Token")
-		if key == "" {
-			key = r.Header.Get("Cookie")
-		}
-		id, ok := f.sessions[key]
-		if !ok {
-			w.WriteHeader(http.StatusUnauthorized)
-			return
-		}
-		_, _ = io.WriteString(w, `{"identity":{"id":"`+id+`"}}`)
+		f.whoami(w, r)
 	case r.URL.Path == "/admin/identities/identity-1":
 		switch {
 		case f.idStatus != 0:
@@ -90,6 +82,29 @@ func (f *fakeOry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// aal2Required는 fakeOry의 sessions 값으로 쓰면 whoami가 Kratos와 같이 403 session_aal2_required로 답하는 세션이다.
+const aal2Required = "aal2_required"
+
+// whoami는 요청의 X-Session-Token이나 Cookie로 sessions의 세션을 답한다. 없으면 401이다.
+func (f *fakeOry) whoami(w http.ResponseWriter, r *http.Request) {
+	key := r.Header.Get("X-Session-Token")
+	if key == "" {
+		key = r.Header.Get("Cookie")
+	}
+	id, ok := f.sessions[key]
+	switch {
+	case !ok:
+		w.WriteHeader(http.StatusUnauthorized)
+	case id == aal2Required:
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = io.WriteString(w, `{"error":{"id":"session_aal2_required","code":403}}`)
+	case strings.HasPrefix(id, "{"):
+		_, _ = io.WriteString(w, id)
+	default:
+		_, _ = io.WriteString(w, `{"identity":{"id":"`+id+`","schema_id":"default"}}`)
+	}
+}
+
 func (f *fakeOry) taken() []put {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -115,9 +130,17 @@ func boolString(b bool) string {
 // newTestService는 f를 Hydra, Kratos로 쓰는 Service를 띄우고 그 주소를 반환한다.
 func newTestService(t *testing.T, f http.Handler, uiURL string) string {
 	t.Helper()
+	return newTestServiceWith(t, f, uiURL, clientconfig.Default())
+}
+
+// newTestServiceWith는 newTestService와 같되 client_id가 https 주소인 클라이언트의 설정이 settings다.
+func newTestServiceWith(t *testing.T, f http.Handler, uiURL string, settings clientconfig.Settings) string {
+	t.Helper()
 	ory := httptest.NewServer(f)
 	t.Cleanup(ory.Close)
-	service := httptest.NewServer(consent.New(uiURL, consent.Upstreams{HydraAdmin: ory.URL, KratosAdmin: ory.URL, KratosPublic: ory.URL}).Handler())
+	s := consent.New(uiURL, consent.Upstreams{HydraAdmin: ory.URL, KratosAdmin: ory.URL, KratosPublic: ory.URL})
+	s.ClientIDs = settings
+	service := httptest.NewServer(s.Handler())
 	t.Cleanup(service.Close)
 	return service.URL
 }

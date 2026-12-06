@@ -188,6 +188,16 @@
                           },
                           {
                             "match": {
+                              "safeRegex": {
+                                "regex": "(/oauth2/auth|/\\.well-known/openid-configuration|/\\.well-known/oauth-authorization-server)/?"
+                              }
+                            },
+                            "route": {
+                              "cluster": "hydra"
+                            }
+                          },
+                          {
+                            "match": {
                               "prefix": "/"
                             },
                             "route": {

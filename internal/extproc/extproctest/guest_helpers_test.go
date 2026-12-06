@@ -20,13 +20,14 @@ import (
 func newGuestStreams(t *testing.T, sv *siteverify) func() extprocv3.ExternalProcessor_ProcessClient {
 	t.Helper()
 	server := &extproc.Server{Courier: &fakeCourier{}}
-	server.Rules.Guest = &policy.Guest{SchemaID: "guest", Turnstile: newTurnstile(t, sv, testSecret)}
+	server.Rules.Guest = &policy.Guest{SchemaID: "guest"}
+	server.Rules.Turnstile = newTurnstile(t, sv)
 	return streams(t, server)
 }
 
-func assertGuestVerificationFailed(t *testing.T, resp *extprocv3.ProcessingResponse) {
+func assertVerificationFailed(t *testing.T, resp *extprocv3.ProcessingResponse) {
 	t.Helper()
-	assertResponse(t, resp, policy.Response{Status: http.StatusForbidden, Body: `{"error":{"id":"guest_verification_failed","code":403,` +
+	assertResponse(t, resp, policy.Response{Status: http.StatusForbidden, Body: `{"error":{"id":"verification_failed","code":403,` +
 		`"status":"Forbidden","reason":"확인을 통과하지 못했습니다. 다시 시도하세요."}}`})
 }
 
@@ -72,12 +73,12 @@ type siteverifyRequest struct {
 
 const testSecret = "test-secret"
 
-// newTurnstile은 sv를 siteverify로 쓰는 Client다.
-func newTurnstile(t *testing.T, sv *siteverify, secret string) *turnstile.Client {
+// newTurnstile은 sv를 siteverify로 쓰고 비밀 키가 testSecret인 Client다.
+func newTurnstile(t *testing.T, sv *siteverify) *turnstile.Client {
 	t.Helper()
 	server := httptest.NewServer(sv)
 	t.Cleanup(server.Close)
-	return turnstile.New(server.URL+"/turnstile/v0/siteverify", secret)
+	return turnstile.New(server.URL+"/turnstile/v0/siteverify", testSecret)
 }
 
 // assertNoSiteverify는 siteverify를 한 번도 부르지 않았는지 본다.

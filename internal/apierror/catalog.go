@@ -27,12 +27,18 @@ var (
 		"비밀번호는 메일로 받은 코드로 본인 확인을 마친 뒤에만 바꿀 수 있습니다."}
 	// GuestHandleImmutable은 게스트 세션의 handle 변경이다.
 	GuestHandleImmutable = Error{"guest_handle_immutable", http.StatusForbidden, "게스트 계정의 handle은 변경할 수 없습니다."}
-	// GuestVerificationFailed는 통과하지 못한 Turnstile 확인이다.
-	GuestVerificationFailed = Error{"guest_verification_failed", http.StatusForbidden, "확인을 통과하지 못했습니다. 다시 시도하세요."}
-	// GuestVerificationUnavailable은 Turnstile에 연결할 수 없거나 응답을 해석할 수 없을 때다.
-	GuestVerificationUnavailable = Error{"guest_verification_unavailable", http.StatusServiceUnavailable,
+	// VerificationFailed는 통과하지 못한 Turnstile 확인이다.
+	VerificationFailed = Error{"verification_failed", http.StatusForbidden, "확인을 통과하지 못했습니다. 다시 시도하세요."}
+	// VerificationUnavailable은 Turnstile에 연결할 수 없거나 응답을 해석할 수 없을 때다.
+	VerificationUnavailable = Error{"verification_unavailable", http.StatusServiceUnavailable,
 		"확인 서비스에 연결할 수 없습니다."}
 )
+
+// ClientMetadataRefused는 status로 답하는, client_id 주소의 문서로 확인하지 못한 인가 요청이다. 까닭과 상관없이 같은 문구로
+// 답하고, 다시 시도하면 확인할 수도 있는 실패는 503, 그 밖에는 400이다.
+func ClientMetadataRefused(status int) Error {
+	return Error{"invalid_client", status, "클라이언트를 확인할 수 없습니다."}
+}
 
 // UndefinedField는 method가 받지 않는 필드 name이 있는 제출이다. name은 FieldName으로 적는다.
 func UndefinedField(name string) Error {
@@ -63,6 +69,8 @@ var (
 	IdentityNotFound = Error{"identity_not_found", http.StatusForbidden, "토큰의 subject인 identity가 없습니다."}
 	// IdentityInactive는 토큰을 갱신할 subject identity가 비활성일 때다.
 	IdentityInactive = Error{"identity_inactive", http.StatusForbidden, "토큰의 subject인 identity가 비활성 상태입니다."}
+	// SecondFactorRequired는 client_id가 https 주소인 클라이언트의 인가에 2단계 인증을 거치지 않은 회원의 세션이다.
+	SecondFactorRequired = Error{"second_factor_required", http.StatusForbidden, "2단계 인증을 마친 뒤 다시 시도하세요."}
 	// IDTokenHintRequired는 id_token_hint 없이 시작한 로그아웃 요청이다.
 	IDTokenHintRequired = Error{"id_token_hint_required", http.StatusBadRequest, "로그아웃 요청에 id_token_hint가 필요합니다."}
 )
@@ -84,11 +92,11 @@ var (
 	Policy = []string{
 		"InvalidRequestBody", "Unavailable", "InvalidIdentifier", "InvalidMethod", "UndefinedField",
 		"InvalidFieldType", "AddressNotAccepted", "SettingsRequireEmailRecovery", "GuestHandleImmutable",
-		"GuestVerificationFailed", "GuestVerificationUnavailable",
+		"VerificationFailed", "VerificationUnavailable", "ClientMetadataRefused",
 	}
 	Envoy   = []string{"RateLimited"}
 	Consent = []string{
 		"InvalidRequestBody", "Unavailable", "ConsentForbidden", "IdentityNotFound", "IdentityInactive",
-		"InvalidConsentChallenge", "InvalidLogoutChallenge", "IDTokenHintRequired",
+		"InvalidConsentChallenge", "InvalidLogoutChallenge", "IDTokenHintRequired", "SecondFactorRequired",
 	}
 )

@@ -12,7 +12,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/onprem-hipster-timer/auth/internal/adapter/outbound"
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
 	"github.com/onprem-hipster-timer/auth/internal/ory/hydraapi"
 )
@@ -64,6 +63,58 @@ func (c *Client) RejectLogoutRequest(ctx context.Context, challenge string) erro
 	return err
 }
 
+// sessionPageSize는 인가 세션 목록을 한 번에 읽는 수다.
+const sessionPageSize = "500"
+
+// ConsentSessions는 subject가 수락한 인가 세션 전부다. Hydra가 Link 헤더의 rel="next"로 알리는 다음 쪽을 모두 읽는다. 모르는
+// 필드는 무시한다. Hydra가 2xx로 답하지 않거나 본문을 읽을 수 없으면 err다.
+func (c *Client) ConsentSessions(ctx context.Context, subject string) ([]hydraapi.OAuth2ConsentSession, error) {
+	query := url.Values{"subject": {subject}, "page_size": {sessionPageSize}}
+	var all []hydraapi.OAuth2ConsentSession
+	for {
+		header, data, err := c.send(ctx, http.MethodGet, c.adminURL+sessionsPath+"?"+query.Encode(), nil, nil)
+		if err != nil {
+			return nil, err
+		}
+		var page []hydraapi.OAuth2ConsentSession
+		if err := json.Unmarshal(data, &page); err != nil {
+			return nil, err
+		}
+		all = append(all, page...)
+		token := nextPageToken(header)
+		if token == "" || len(page) == 0 {
+			return all, nil
+		}
+		query.Set("page_token", token)
+	}
+}
+
+// RevokeConsentSessions는 subject가 client에 준 인가 세션을 모두 철회한다. Hydra는 그 인가로 발급한 액세스 토큰과 리프레시
+// 토큰도 철회한다. Hydra가 2xx로 답하지 않으면 err다.
+func (c *Client) RevokeConsentSessions(ctx context.Context, subject, client string) error {
+	query := url.Values{"subject": {subject}, "client": {client}}
+	_, _, err := c.send(ctx, http.MethodDelete, c.adminURL+sessionsPath+"?"+query.Encode(), nil, nil)
+	return err
+}
+
+// sessionsPath는 Hydra 관리 API의 인가 세션 경로다.
+const sessionsPath = "/admin/oauth2/auth/sessions/consent"
+
+// nextPageToken은 Link 헤더 중 rel="next"인 주소의 page_token이다. 없으면 빈 값이다.
+func nextPageToken(header http.Header) string {
+	for _, link := range strings.Split(strings.Join(header.Values("Link"), ","), ",") {
+		target, params, ok := strings.Cut(strings.TrimSpace(link), ";")
+		if !ok || strings.TrimSpace(params) != `rel="next"` {
+			continue
+		}
+		u, err := url.Parse(strings.TrimSuffix(strings.TrimPrefix(target, "<"), ">"))
+		if err == nil {
+			return u.Query().Get("page_token")
+		}
+	}
+	return ""
+}
+
 // refusal은 Hydra가 5xx가 아닌 2xx 밖의 상태로 답한 요청의 오류다(apierror.InvalidConsentChallenge,
 // apierror.InvalidLogoutChallenge).
 type refusal = func(status int) apierror.Error
@@ -109,31 +160,43 @@ func (c *Client) logoutURL(action, challenge string) string {
 // call은 address에 body(nil이 아니면 JSON)를 method로 보내고 2xx 응답 본문을 반환한다. 5xx가 아닌 그 밖의 상태는 그 상태의
 // refuse, 5xx는 err다.
 func (c *Client) call(ctx context.Context, method, address string, body any, refuse refusal) ([]byte, error) {
+	_, data, err := c.send(ctx, method, address, body, refuse)
+	return data, err
+}
+
+// send는 call과 같이 보내고 2xx 응답의 헤더와 본문을 반환한다. refuse가 nil이면 2xx 밖의 상태는 모두 err다.
+func (c *Client) send(
+	ctx context.Context, method, address string, body any, refuse refusal,
+) (http.Header, []byte, error) {
 	var reader io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		reader = strings.NewReader(string(data))
 	}
 	req, err := http.NewRequestWithContext(ctx, method, address, reader)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	req.Header.Set("Accept", "application/json")
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	status, data, err := outbound.Fetch(c.client, req)
+	resp, err := c.client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
+	defer func() { _ = resp.Body.Close() }()
+	data, err := io.ReadAll(resp.Body)
 	switch {
-	case status/100 == 2:
-		return data, nil
-	case status < http.StatusInternalServerError:
-		return nil, refuse(status)
+	case err != nil:
+		return nil, nil, err
+	case resp.StatusCode/100 == 2:
+		return resp.Header, data, nil
+	case resp.StatusCode < http.StatusInternalServerError && refuse != nil:
+		return nil, nil, refuse(resp.StatusCode)
 	}
-	return nil, errors.New("Hydra 응답 " + strconv.Itoa(status))
+	return nil, nil, errors.New("Hydra 응답 " + strconv.Itoa(resp.StatusCode))
 }

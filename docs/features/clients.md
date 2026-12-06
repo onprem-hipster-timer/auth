@@ -6,6 +6,8 @@
 
 등록하는 방법과 등록 옵션은 [클라이언트 등록](../integrate/registration.md)에 있습니다.
 
+`CLIENT_ID_METADATA_ENABLED`를 켜면 `client_id`가 `https://` 주소인 클라이언트는 등록하지 않고 로그인할 수 있습니다([URL client_id](client-id-metadata.md)).
+
 ## 인가 요청과 토큰 요청
 
 클라이언트는 다음 값으로 인가 요청 주소를 만듭니다. 전체 순서는 [로그인](../flow/login.md#인가-코드-flow)을 참고하세요.
@@ -29,6 +31,24 @@ Hydra는 로그인한 브라우저를 기억합니다. `prompt` 없이 인가 �
 !!! warning "audience 지정"
     인가 요청에 `audience`와 `resource`를 모두 지정하지 않으면 액세스 토큰의 `aud`가 빈 배열입니다. `aud`를 검증하는 애플리케이션 서버는 이 토큰을 거부합니다.
 
+## 인가 응답
+
+Hydra가 클라이언트의 `redirect_uri`로 보내는 인가 응답에는 `iss`가 있습니다([RFC 9207](https://www.rfc-editor.org/rfc/rfc9207)). 성공 응답과 오류 응답에 모두 있습니다.
+
+`iss`의 값은 issuer(`AUTH_PUBLIC_URL` 뒤에 `/`를 붙인 값)이며, discovery 문서의 `issuer`와 글자 하나까지 같습니다.
+
+`iss`의 위치는 인가 요청의 `response_mode`에 따라 다릅니다. `code`, `state` 같은 다른 값과 같은 곳에 있습니다.
+
+| `response_mode` | `iss`의 위치 |
+| --- | --- |
+| `query`(인가 코드의 기본값) | `redirect_uri`의 쿼리 문자열 끝 |
+| `fragment` | 프래그먼트 끝 |
+| `form_post` | 폼의 hidden 입력 |
+
+discovery 문서는 `authorization_response_iss_parameter_supported`가 `true`입니다.
+
+클라이언트는 받은 `iss`가 discovery 문서의 `issuer`와 같은지 확인한 뒤 `code`를 토큰 엔드포인트에 제출합니다. `issuer`는 `/`로 끝납니다.
+
 ## 토큰 클레임
 
 액세스 토큰은 JWT(RS256)이며, ID 토큰에도 같은 계정 클레임이 들어갑니다.
@@ -41,9 +61,11 @@ Hydra는 로그인한 브라우저를 기억합니다. `prompt` 없이 인가 �
 | `client_id` | 토큰을 받은 클라이언트의 id |
 | `scp` | 허용된 scope의 배열 |
 | `schema_id` | 계정의 identity schema id(게스트는 `KRATOS_GUEST_SCHEMA_ID`) |
-| `email`, `email_verified`, `name` | 계정 정보. `email`과 `name`은 계정에 값이 있을 때만 포함됩니다. 게스트 토큰에는 `email`이 없고 `email_verified`는 `false`입니다 |
+| `email`, `email_verified`, `name` | 계정 정보. `email`과 `name`은 계정에 값이 있을 때만 포함됩니다. 게스트 토큰에는 `email`이 없고 `email_verified`는 `false`입니다. [URL client_id](client-id-metadata.md) 클라이언트의 토큰에는 들어가지 않습니다 |
 | `exp`, `iat`, `nbf`, `jti` | 만료 시각, 발급 시각, 토큰 id |
 | `sid` | ID 토큰에만 들어가는 Hydra의 로그인 세션 id. 갱신한 ID 토큰에도 같은 값이 들어갑니다 |
+
+URL client_id 클라이언트의 액세스 토큰에는 계정 클레임 중 `schema_id`만 들어갑니다. 리프레시 토큰으로 갱신한 액세스 토큰도 같습니다. 이 클라이언트는 `openid`를 요청할 수 없으므로 ID 토큰을 받지 않습니다.
 
 계정 클레임은 [인가 서비스](consent.md)가 인가 요청을 수락할 때와 토큰을 갱신할 때 Kratos의 계정 정보로 정합니다. 발급된 토큰의 값은 계정 정보가 바뀌어도 만료될 때까지 그대로이고, 다음 갱신에서 반영됩니다.
 

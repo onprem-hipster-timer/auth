@@ -51,7 +51,7 @@ var (
 	}
 	GuestEnabled = Var{
 		Name:    "GUEST_ENABLED",
-		Default: "false",
+		Default: off,
 		Effect:  "게스트 기능 사용 여부. `true`, `false`, `1`, `0` 등을 지정한다. 해석할 수 없는 값이면 실행되지 않는다",
 	}
 	GuestSchemaID = Var{
@@ -60,14 +60,20 @@ var (
 		Effect:  "게스트 계정의 Kratos identity schema id",
 	}
 	TurnstileSecretKey = Var{
-		Name:   "TURNSTILE_SECRET_KEY",
-		Effect: "Turnstile siteverify에 전송하는 비밀 키. 게스트 기능을 활성화한 상태에서 설정하지 않으면 실행되지 않는다",
+		Name: "TURNSTILE_SECRET_KEY",
+		Effect: "Turnstile siteverify에 전송하는 비밀 키. 설정하면 게스트 요청과 2단계 인증 제출의 `X-Turnstile-Token`을 " +
+			"확인한다. 게스트 기능이나 2단계 인증을 켠 상태에서 설정하지 않으면 실행되지 않는다",
+	}
+	AuthPublicURL = Var{
+		Name: "AUTH_PUBLIC_URL",
+		Effect: "클라이언트가 접속하는 외부 주소. Hydra의 issuer는 이 값 뒤에 `/`를 붙인 값이다. policy 서비스는 Hydra가 클라이언트에 " +
+			"보내는 인가 응답에 이 issuer를 `iss`로 추가한다. 설정하지 않으면 실행되지 않는다",
 	}
 	TurnstileVerifyURL = Var{
 		Name:    "TURNSTILE_VERIFY_URL",
 		Default: "https://challenges.cloudflare.com/turnstile/v0/siteverify",
-		Effect: "Turnstile 토큰을 검증하는 siteverify 주소. 게스트 기능을 활성화했을 때만 사용한다. 시작 시 검증하지 않는다. " +
-			"연결할 수 없는 주소이면 게스트 요청마다 `guest_verification_unavailable`로 응답하고 " +
+		Effect: "Turnstile 토큰을 검증하는 siteverify 주소. `TURNSTILE_SECRET_KEY`를 설정했을 때만 사용한다. 시작 시 검증하지 " +
+			"않는다. 연결할 수 없는 주소이면 확인할 요청마다 `verification_unavailable`로 응답하고 " +
 			"`Turnstile 확인 실패` 로그를 남긴다",
 	}
 )
@@ -146,26 +152,19 @@ var (
 	}
 )
 
-// ConsentUIURL은 인가 서비스(cmd/policy consent)가 읽는 환경 변수다.
-var ConsentUIURL = Var{
-	Name: "CONSENT_UI_URL",
-	Effect: "인가 화면이 필요한 클라이언트의 인가 요청에서 브라우저를 보낼 인가 화면 주소(http 또는 https). 인가 서비스가 " +
-		"쿼리 문자열에 `consent_challenge`를 추가해 이 주소로 303 응답한다. 설정하지 않으면 그런 인가 요청을 `access_denied`로 거부한다. " +
-		"`skip_consent` 클라이언트의 인가 요청에는 사용하지 않는다. http, https 주소가 아니면 실행되지 않는다",
-}
-
-// Consent는 인가 서비스가 읽는 환경 변수 전부다.
-var Consent = []Var{ConsentUIURL}
-
 // Policy는 policy 서비스가 읽는 환경 변수 전부다.
 var Policy = []Var{
 	MailSubmitHookURL,
 	MailSubmitHookHeader,
 	RateLimitEnabled,
 	GuestEnabled,
+	SecondFactorEnabled,
 	GuestSchemaID,
 	TurnstileSecretKey,
 	TurnstileVerifyURL,
+	AuthPublicURL,
+	ClientIDMetadataEnabled, ClientIDMetadataProxy, ClientIDMetadataResolver, ClientIDMetadataNewDomainResolver,
+	ClientIDMetadataTrustedClients, ClientIDMetadataReadScope, ClientIDMetadataWriteScope, ClientIDMetadataResources,
 }
 
 // Config는 policy 이미지가 Envoy 설정과 Kratos 추가 설정을 생성할 때(cmd/policy config) 읽는 환경 변수 전부다.
@@ -187,6 +186,8 @@ var Config = []Var{
 	KratosHookAudience,
 	KratosHookClientID,
 	GuestSchemaID,
+	SecondFactorEnabled,
+	ClientIDMetadataEnabled, ClientIDMetadataReadScope, ClientIDMetadataWriteScope,
 }
 
 // Value는 환경 변수의 값이다. 없거나 비었으면 Default다. deploy/compose.yaml의 ${이름:-기본값}과 같고, 빈 값을 그대로 넘기는

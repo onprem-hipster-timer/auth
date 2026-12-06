@@ -3,6 +3,7 @@
 package layout
 
 import (
+	"net/http"
 	"regexp"
 	"strings"
 	"time"
@@ -45,7 +46,19 @@ const (
 	// 주소다. 루프백 주소라 같은 네트워크 네임스페이스의 프로세스만 연결할 수 있다.
 	KratosHookListenHost = "127.0.0.1"
 	KratosHookListenPort = 8082
+
+	// ProxyHost와 ProxyPort는 Client ID Metadata Document를 가져오는 연결이 거치는 Smokescreen(HTTP CONNECT 프록시)이 받는 주소다.
+	ProxyHost = "127.0.0.1"
+	ProxyPort = 4750
 )
+
+// HydraAuthPath는 Hydra 공개 API의 인가 엔드포인트 경로다. Envoy는 이 경로(끝 슬래시 하나까지 같은 경로로 본다)의 요청을
+// policy 서비스를 거쳐 Hydra로 전달하고, policy 서비스는 Hydra가 클라이언트에 보내는 인가 응답에 iss를 더한다(RFC 9207).
+const HydraAuthPath = "/oauth2/auth"
+
+// DiscoveryPaths는 Hydra가 같은 authorization server metadata 문서로 응답하는 경로다. Envoy는 이 경로(끝 슬래시 하나까지 같은
+// 경로로 본다)의 요청을 policy 서비스를 거쳐 Hydra로 전달하고, policy 서비스는 문서에 필드를 더한다.
+var DiscoveryPaths = []string{"/.well-known/openid-configuration", "/.well-known/oauth-authorization-server"}
 
 // HydraTokenPath는 Hydra 공개 API의 토큰 엔드포인트 경로다. Envoy 훅 리스너가 훅 클라이언트의 액세스 토큰을 이곳에서 받는다.
 const HydraTokenPath = "/oauth2/token" //nolint:gosec // 경로이고 비밀 값이 아니다
@@ -61,19 +74,27 @@ const (
 )
 
 // AdminPrefix로 시작하는 경로 중 AdminOperations에 있는 요청만 관리 리스너와 토큰을 확인하는 공개 리스너의 관리 경로가
-// Kratos 관리 API로 전달한다(IdentityPrefix를 뗀 경로). 그 밖의 AdminPrefix 하위 요청에는 Envoy가 404로 응답하고, 관리 경로를
+// Kratos 관리 API나 Hydra 관리 API로 전달한다(IdentityPrefix를 뗀 경로). 그 밖의 AdminPrefix 하위 요청에는 Envoy가 404로 응답하고, 관리 경로를
 // 설정하지 않은 공개 리스너는 AdminPrefix 하위 요청 모두에 404로 응답한다.
 const AdminPrefix = IdentityPrefix + "admin/"
 
 // AdminOperations는 관리 경로가 전달하는 요청 전부다. 메서드와 경로(Envoy가 정규화한 경로, 대소문자 구분)가 모두 같아야 한다.
 var AdminOperations = []AdminOperation{
-	{Method: "POST", Path: "/admin/identities", Description: "identity 생성"},
+	{Method: http.MethodPost, Path: "/admin/identities", Description: "identity 생성"},
 	{
-		Method: "GET", Path: "/admin/identities", Query: true,
+		Method: http.MethodGet, Path: "/admin/identities", Query: true,
 		Description: "identity 목록 조회(쿼리 문자열의 page_size, page_token으로 페이지 이동)",
 	},
-	{Method: "DELETE", Path: "/admin/identities/{id}", Description: "identity 삭제"},
-	{Method: "DELETE", Path: "/admin/identities/{id}/sessions", Description: "identity의 세션 모두 만료"},
+	{Method: http.MethodDelete, Path: "/admin/identities/{id}", Description: "identity 삭제"},
+	{Method: http.MethodDelete, Path: "/admin/identities/{id}/sessions", Description: "identity의 세션 모두 만료"},
+	{
+		Method: http.MethodDelete, Path: "/admin/oauth2/auth/sessions/consent", Query: true, Hydra: true,
+		Description: "subject의 클라이언트 승인과 그 승인으로 발급한 토큰 철회(쿼리 문자열의 subject, all, client)",
+	},
+	{
+		Method: http.MethodDelete, Path: "/admin/oauth2/auth/sessions/login", Query: true, Hydra: true,
+		Description: "subject의 Hydra 로그인 세션 철회(쿼리 문자열의 subject)",
+	},
 }
 
 // AdminPathRegex는 op의 요청 :path(경로?쿼리 문자열)에 맞는 RE2 정규 표현식이다.
@@ -89,6 +110,10 @@ func AdminPathRegex(op AdminOperation) string {
 // ConsentPath와 그 하위 경로(ConsentPath 뒤에 /)는 경로 그대로 인가 서비스로 간다(대소문자 구분). Hydra의 인가 화면 주소는
 // AUTH_PUBLIC_URL 뒤에 ConsentPath를 붙인 값이다.
 const ConsentPath = "/consent"
+
+// ApprovalsPath는 사용자가 승인한 클라이언트의 목록과 철회를 받는 인가 서비스의 경로다. ConsentPath의 하위 경로라 Envoy가 인가
+// 서비스로 전달한다.
+const ApprovalsPath = ConsentPath + "/approvals"
 
 // LogoutPath는 Hydra가 로그아웃 요청에서 브라우저를 보내는 인가 서비스의 경로다. Hydra의 로그아웃 화면 주소(urls.logout)는
 // AUTH_PUBLIC_URL 뒤에 LogoutPath를 붙인 값이다. ConsentPath의 하위 경로라 Envoy가 인가 서비스로 전달한다.
