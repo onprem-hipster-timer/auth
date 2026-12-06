@@ -2,9 +2,10 @@ package consent
 
 import "github.com/onprem-hipster-timer/auth/internal/consent/internal/urlclient"
 
-// Session은 인가 요청을 처리할 세션을 찾는 요청의 X-Session-Token과 Cookie 헤더 값이다.
+// Session은 인가 요청을 처리할 세션을 찾는 요청의 X-Session-Token과 Cookie 헤더 값과, 계정 접근 기록에 쓰는 클라이언트
+// 주소(accessrecord.AddressHeader, 없으면 빈 값)다.
 type Session struct {
-	Token, Cookie string
+	Token, Cookie, Address string
 }
 
 // Description은 인가 화면이 보여 줄 인가 요청 값이고 GET ConsentPath/request의 응답 본문이다.

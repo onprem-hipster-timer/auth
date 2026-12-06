@@ -16,6 +16,7 @@
 //     requested_scope, requested_access_token_audience)을 반환한다
 //   - GET layout.ApprovalsPath, DELETE layout.ApprovalsPath: 요청의 X-Session-Token이나 Cookie로 찾은 Kratos 세션의 사용자가 승인한
 //     클라이언트의 목록을 반환하고, 본문(JSON {"client_id"})의 클라이언트에 준 승인을 철회한다(internal/consent/internal/approvals)
+//   - 인가 요청을 수락하거나(화면 없는 수락 포함) 승인을 철회하면 Records에 계정 접근 기록 한 줄을 쓴다(internal/consent/internal/accessrecord)
 //   - GET layout.LogoutPath?logout_challenge=: Hydra 관리 API에서 로그아웃 요청을 읽는다. 클라이언트가 id_token_hint로 시작한
 //     요청(rp_initiated)은 수락하고 Hydra가 반환한 redirect_to로 303 응답한다. 그 밖의 요청은 거부하고 400
 //     id_token_hint_required로 응답한다
@@ -41,6 +42,7 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
+	"github.com/onprem-hipster-timer/auth/internal/consent/internal/accessrecord"
 	"github.com/onprem-hipster-timer/auth/internal/consent/internal/approvals"
 	"github.com/onprem-hipster-timer/auth/internal/consent/internal/reply"
 )
@@ -61,7 +63,9 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("GET "+layout.ConsentPath, redirectTo("consent_challenge", apierror.InvalidConsentChallenge, s.Start))
 	mux.HandleFunc("POST "+layout.ConsentPath, h.decide)
 	mux.HandleFunc("GET "+layout.ConsentPath+"/request", h.describe)
-	approved := approvals.Service{Sessions: s.Sessions, Store: s.Approved, Settings: s.ClientIDs, Timeout: RequestTimeout}
+	approved := approvals.Service{
+		Sessions: s.Sessions, Store: s.Approved, Settings: s.ClientIDs, Timeout: RequestTimeout, Records: s.Records,
+	}
 	mux.HandleFunc("GET "+layout.ApprovalsPath, approved.List)
 	mux.HandleFunc("DELETE "+layout.ApprovalsPath, approved.Withdraw)
 	mux.HandleFunc("GET "+layout.LogoutPath, redirectTo("logout_challenge", apierror.InvalidLogoutChallenge,
@@ -145,7 +149,10 @@ func (h *handler) describe(w http.ResponseWriter, r *http.Request) {
 	reply.JSON(w, http.StatusOK, string(out))
 }
 
-// session은 r의 X-Session-Token과 Cookie 헤더 값이다.
+// session은 r의 X-Session-Token, Cookie, accessrecord.AddressHeader 헤더 값이다.
 func session(r *http.Request) Session {
-	return Session{Token: r.Header.Get("X-Session-Token"), Cookie: r.Header.Get("Cookie")}
+	return Session{
+		Token: r.Header.Get("X-Session-Token"), Cookie: r.Header.Get("Cookie"),
+		Address: r.Header.Get(accessrecord.AddressHeader),
+	}
 }

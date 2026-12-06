@@ -97,7 +97,7 @@ func bootstrap(s Settings) *bootstrapv3.Bootstrap {
 		listeners = append(listeners, httpListener(adminlistener.Name, address, adminlistener.Manager()))
 	}
 	if s.AdminListener || s.AdminJWT != nil {
-		clusters = append(clusters, cluster.KratosAdmin())
+		clusters = append(clusters, cluster.KratosAdmin(), cluster.HydraAdmin())
 	}
 	if s.AdminJWT != nil {
 		clusters = append(clusters, adminlistener.JWKSCluster(s.AdminJWT.JWKSURI))
