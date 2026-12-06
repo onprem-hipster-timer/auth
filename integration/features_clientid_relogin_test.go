@@ -3,7 +3,6 @@
 package integration
 
 import (
-	"encoding/json"
 	"net/url"
 	"strings"
 	"testing"
@@ -26,42 +25,29 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataRelogin(t *testing.T) {
 	require.True(t, strings.HasPrefix(screen, metadataScreen+"?consent_challenge="), "Location %q", screen)
 	a.tokenScopes(t, a.decide(t, b, screen, false))
 
-	t.Run("Hydra가 로그인을 기억한 브라우저에서 다른 클라이언트의 로그인 요청은 skip이다", func(t *testing.T) {
-		_, challenge := newAuthorization(t, true).loginChallenge(t, b)
-		require.Equal(t, true, hydraRequest(t, "login", challenge)["skip"])
-	})
-	t.Run("같은 브라우저의 URL client_id 클라이언트 로그인 요청은 skip이 아니고 prompt에 login이 있다", func(t *testing.T) {
+	t.Run("같은 브라우저의 다음 인가 요청은 Hydra가 기억한 로그인으로 다시 로그인하지 않고 인가 화면에 닿고 수락하면 토큰을 받는다", func(t *testing.T) {
 		next := newMetadataAuthorization(t, c.id, metadataCallback)
 		challenge := locationQuery(t, redirected(t, b, next.url())).Get("login_challenge")
+		require.NotEmpty(t, challenge)
+		require.Equal(t, true, hydraRequest(t, "login", challenge)["skip"])
+		again := followEnvoy(t, b, envoyURL+"/identity/self-service/login/browser?"+url.Values{"login_challenge": {challenge}}.Encode())
+		require.True(t, strings.HasPrefix(again, metadataScreen+"?consent_challenge="), "Location %q", again)
+		issued, _ := next.tokenScopes(t, next.decide(t, b, again, false))
+		require.Contains(t, issued, "mcp:read")
+	})
+	t.Run("클라이언트가 prompt=login을 보낸 인가 요청의 로그인 요청은 skip이 아니다", func(t *testing.T) {
+		next := newMetadataAuthorization(t, c.id, metadataCallback)
+		challenge := locationQuery(t, redirected(t, b, next.url()+"&prompt=login")).Get("login_challenge")
 		require.NotEmpty(t, challenge)
 		request := hydraRequest(t, "login", challenge)
 		require.Equal(t, false, request["skip"])
 		requestURL, _ := request["request_url"].(string)
 		require.Equal(t, "login", locationQuery(t, requestURL).Get("prompt"), "request_url %q", requestURL)
 	})
-	t.Run("prompt에 consent를 담은 요청도 login을 더해 로그인 요청이 skip이 아니다", func(t *testing.T) {
-		next := newMetadataAuthorization(t, c.id, metadataCallback)
-		challenge := locationQuery(t, redirected(t, b, next.url()+"&prompt=consent")).Get("login_challenge")
-		require.NotEmpty(t, challenge)
-		request := hydraRequest(t, "login", challenge)
-		require.Equal(t, false, request["skip"])
-		requestURL, _ := request["request_url"].(string)
-		require.Equal(t, "consent login", locationQuery(t, requestURL).Get("prompt"), "request_url %q", requestURL)
-	})
-	t.Run("prompt가 none인 요청은 로그인 화면 없이 redirect URI로 login_required를 받는다", func(t *testing.T) {
-		next := newMetadataAuthorization(t, c.id, metadataCallback)
-		final := redirected(t, b, next.url()+"&"+url.Values{"prompt": {"none"}}.Encode())
-		require.True(t, strings.HasPrefix(final, metadataCallback+"?"), "Location %q", final)
-		require.Equal(t, "login_required", locationQuery(t, final).Get("error"), "Location %q", final)
-	})
-	t.Run("Kratos 세션이 있는 브라우저도 이 로그인 요청으로 만든 로그인 플로우는 다시 인증을 받는 플로우다", func(t *testing.T) {
+	t.Run("prompt를 보내지 않은 인가 요청은 prompt 없이 Hydra로 간다", func(t *testing.T) {
 		next := newMetadataAuthorization(t, c.id, metadataCallback)
 		challenge := locationQuery(t, redirected(t, b, next.url())).Get("login_challenge")
-		flow := newBrowserFlow(t, b, "login", url.Values{"login_challenge": {challenge}}.Encode())
-		var body struct {
-			Refresh bool `json:"refresh"`
-		}
-		require.NoError(t, json.Unmarshal([]byte(flow.raw.body), &body), "응답: %s", flow.raw.body)
-		require.True(t, body.Refresh, "응답: %s", flow.raw.body)
+		requestURL, _ := hydraRequest(t, "login", challenge)["request_url"].(string)
+		require.False(t, locationQuery(t, requestURL).Has("prompt"), "request_url %q", requestURL)
 	})
 }

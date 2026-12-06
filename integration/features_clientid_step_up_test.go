@@ -90,7 +90,7 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataStepUp(t *testing.T) {
 		require.Contains(t, next, "aal=aal2", "Location %q", next)
 	})
 
-	t.Run("인가 화면 주소를 return_to로 붙인 2단계 로그인을 마치면 그 주소로 돌아오고 인가 서비스는 방금 마친 2단계 인증으로 본다", func(t *testing.T) {
+	t.Run("인가 화면 주소를 return_to로 붙인 2단계 로그인을 마치면 그 주소로 돌아오고 인가 서비스는 2단계 인증을 거친 세션으로 본다", func(t *testing.T) {
 		email, _ := newNamedMember(t, "2단계 회원")
 		setup := newBrowser(t)
 		require.Equal(t, 200, browserLogin(t, setup, "", email, nil).status)
