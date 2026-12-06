@@ -102,7 +102,7 @@ func TestRecordApproved(t *testing.T) {
 		t.Run("https client_id 클라이언트를 "+name+" 수락하면 실제로 준 scope를 쓴다", func(t *testing.T) {
 			records := &recordBuffer{}
 			m := metadataRequest{scope: all, query: redirectTo("https://app.example.com/cb")}
-			f := &fakeOry{requests: map[string]string{"c1": m.json()}, sessions: map[string]string{"ory_kratos_session=me": freshSession("identity-1", "totp")}}
+			f := &fakeOry{requests: map[string]string{"c1": m.json()}, sessions: map[string]string{"ory_kratos_session=me": secondFactorSession("identity-1", "totp")}}
 			resp := request(t, "POST", newRecordedService(t, f, "", clientconfig.Default(), records)+"/consent",
 				withAddress(jsonHeader("Cookie", "ory_kratos_session=me"), "203.0.113.7"), c.body)
 			require.Equal(t, 200, resp.status, "응답 %+v", resp)
