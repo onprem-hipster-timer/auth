@@ -24,4 +24,15 @@ func TestRecordSecondFactorRequired(t *testing.T) {
 		require.Empty(t, f.taken())
 		require.Empty(t, records.lines())
 	})
+	t.Run("게스트 세션으로 https client_id 클라이언트의 인가를 수락해 access_denied로 거부되면 쓰지 않는다", func(t *testing.T) {
+		records := &recordBuffer{}
+		m := metadataRequest{scope: []string{"mcp:read"}, query: redirectTo("https://app.example.com/cb")}
+		f := &fakeOry{requests: map[string]string{"c1": m.json()},
+			sessions: map[string]string{"ory_kratos_session=me": schemaSessionWith("guest", "identity-1", "aal1", "password", time.Second)}}
+		address := newRecordedService(t, f, "https://app.example.com/consent", clientconfig.Default(), records)
+		resp := request(t, "POST", address+"/consent", jsonHeader("Cookie", "ory_kratos_session=me"), `{"consent_challenge":"c1","accept":true}`)
+		require.Equal(t, 200, resp.status, "응답 %+v", resp)
+		assertRejected(t, f.taken())
+		require.Empty(t, records.lines())
+	})
 }
