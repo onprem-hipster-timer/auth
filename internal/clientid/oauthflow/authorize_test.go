@@ -142,7 +142,7 @@ func TestAuthorizeRefused(t *testing.T) {
 		"https redirect_uri와 표기 매개변수":         authPath("https://app.example.com/cb", oauthflow.HostParam, "localhost"),
 		"request가 있는 요청":                      authPath("https://app.example.com/cb", "request", "e30.e30."),
 		"request_uri가 있는 요청":                  authPath("https://app.example.com/cb", "request_uri", "https://app.example.com/r.jwt"),
-		"표기를 바꾸는 form_post 요청":                authPath("http://localhost:5000/callback", "response_mode", "form_post"),
+		"표기를 바꾸는 form_post 요청":                authPath(clientid.LoopbackScheme+"localhost:5000/callback", "response_mode", "form_post"),
 	} {
 		t.Run(name+"은 넘기지 않는다", func(t *testing.T) {
 			_, err := e.service.Authorize(t.Context(), path)
