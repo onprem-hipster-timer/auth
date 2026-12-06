@@ -93,13 +93,7 @@ TOTP 기기를 잃은 회원은 복구 코드로 로그인한 뒤 설정 화면�
 
 메일로 받은 코드로 계정을 복구한 세션은 2단계 인증을 마치기 전의 세션입니다. 등록한 회원은 복구 뒤 TOTP나 복구 코드로 2단계 인증을 마쳐야 비밀번호를 바꿀 수 있습니다.
 
-TOTP 기기와 복구 코드를 모두 잃은 회원은 스스로 로그인할 수 없습니다. 운영자는 본인임을 확인한 뒤 [관리 API](admin-api.md)로 그 회원의 2단계 인증을 지웁니다.
-
-1. TOTP를 지웁니다(`DELETE /identity/admin/identities/{id}/credentials/totp`).
-2. 복구 코드를 지웁니다(`DELETE /identity/admin/identities/{id}/credentials/lookup_secret`).
-3. 그 회원의 세션을 모두 만료합니다(`DELETE /identity/admin/identities/{id}/sessions`).
-
-지운 뒤 회원은 비밀번호만으로 로그인하고, 설정 화면에서 2단계 인증을 다시 등록합니다. 관리 API로 지울 수 있는 자격 증명은 TOTP와 복구 코드뿐입니다.
+TOTP 기기와 복구 코드를 모두 잃은 회원은 스스로 로그인할 수 없습니다. auth의 [관리 API](admin-api.md)로는 2단계 인증만 지울 수 없고, identity 삭제와 세션 만료만 할 수 있습니다.
 
 ## Turnstile
 

@@ -15,7 +15,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
-// testAdminOperations는 a로 허용한 요청이 Kratos 관리 API에서 처리되는지 검사한다.
+// testAdminOperations는 a로 허용한 네 요청이 Kratos 관리 API에서 처리되는지 검사한다.
 func testAdminOperations(t *testing.T, a adminAccess) {
 	var ids []string
 	t.Run(a.name+"로 참조 애플리케이션의 본문으로 게스트 identity를 생성한다", func(t *testing.T) {
@@ -58,20 +58,6 @@ func testAdminOperations(t *testing.T, a adminAccess) {
 		require.Equal(t, 404, identityStatus(t, id), "삭제 뒤 identity 조회 응답")
 	})
 
-	t.Run(a.name+"로 회원의 TOTP와 복구 코드를 지우면 비밀번호는 남는다", func(t *testing.T) {
-		email, id := newNamedMember(t, "관리")
-		b := newBrowser(t)
-		require.Equal(t, 200, browserLogin(t, b, "", email, nil).status)
-		enrolTOTP(t, b)
-		enrolRecoveryCodes(t, b)
-		require.ElementsMatch(t, []string{"password", "totp", "lookup_secret"}, credentialTypes(t, id))
-		for _, kind := range []string{"totp", "lookup_secret"} {
-			resp := a.do(t, "DELETE", "/identity/admin/identities/"+id+"/credentials/"+kind, "")
-			require.Equal(t, 204, resp.status, "%s 삭제 응답: %+v", kind, resp)
-		}
-		require.Equal(t, []string{"password"}, credentialTypes(t, id))
-	})
-
 	t.Run(a.name+"로 보낸 경로에 ..이 있어도 Envoy가 정규화한 경로가 허용한 경로이면 처리한다", func(t *testing.T) {
 		resp := a.do(t, "DELETE", "/identity/admin/x/../identities/"+ids[0]+"/sessions", "")
 		require.True(t, revoked(resp), "응답: %+v", resp)
@@ -88,12 +74,8 @@ var refusedAdminRequests = []struct{ method, path string }{
 	{"DELETE", "/identity/admin/identities"},
 	{"PUT", "/identity/admin/identities"},
 	{"DELETE", "/identity/admin/identities/{id}/credentials/password"},
-	{"DELETE", "/identity/admin/identities/{id}/credentials/oidc"},
-	{"DELETE", "/identity/admin/identities/{id}/credentials/webauthn"},
-	{"DELETE", "/identity/admin/identities/{id}/credentials/TOTP"},
-	{"DELETE", "/identity/admin/identities/{id}/credentials/totp/"},
-	{"DELETE", "/identity/admin/identities/{id}/credentials/lookup_secret?identifier=x"},
-	{"GET", "/identity/admin/identities/{id}/credentials/totp"},
+	{"DELETE", "/identity/admin/identities/{id}/credentials/totp"},
+	{"DELETE", "/identity/admin/identities/{id}/credentials/lookup_secret"},
 	{"POST", "/identity/admin/recovery/code"},
 	{"GET", "/identity/admin/sessions"},
 	{"GET", "/identity/admin/courier/messages"},
