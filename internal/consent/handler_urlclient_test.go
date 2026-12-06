@@ -133,7 +133,7 @@ func TestDescribeOtherRequests(t *testing.T) {
 	all := []string{"mcp:read", "mcp:write", "offline_access"}
 	t.Run("인가 요청 주소에 redirect_uri가 없으면 502로 응답한다", func(t *testing.T) {
 		f := &fakeOry{requests: map[string]string{"c1": metadataRequest{scope: all}.json()},
-			sessions: map[string]string{"ory_kratos_session=me": "identity-1"}}
+			sessions: map[string]string{"ory_kratos_session=me": freshSession("identity-1", "totp")}}
 		resp := request(t, "GET", newTestService(t, f, "")+"/consent/request?consent_challenge=c1",
 			http.Header{"Cookie": {"ory_kratos_session=me"}}, "")
 		require.Equal(t, 502, resp.status, "응답 %+v", resp)

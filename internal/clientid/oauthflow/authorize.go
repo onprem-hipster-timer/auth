@@ -20,10 +20,30 @@ const HostParam = "loopback_redirect_host"
 // verifierParams는 Hydra가 로그인·인가 뒤 브라우저를 다시 보내는 인가 요청에 붙이는 매개변수다.
 var verifierParams = []string{"login_verifier", "consent_verifier"}
 
+// continued는 query가 Hydra가 verifier로 이어 가는 인가 요청인지다. Hydra는 각 verifier의 첫 값을 앞뒤 공백을 떼고 읽어 빈
+// 값이 아니면 이어 간다. 값이 빈 값이거나 공백뿐인 verifier, 둘 이상인 verifier는 Hydra와 같게 읽는다고 할 수 없어 err다.
+func continued(query url.Values) (bool, error) {
+	again := false
+	for _, name := range verifierParams {
+		values, ok := query[name]
+		switch {
+		case !ok:
+		case len(values) != 1:
+			return false, errors.New(name + "가 여럿임")
+		case strings.TrimSpace(values[0]) == "":
+			return false, errors.New(name + "가 빈 값임")
+		default:
+			again = true
+		}
+	}
+	return again, nil
+}
+
 // Authorize는 Hydra의 인가 엔드포인트로 가는 요청의 :path를 보고 Hydra로 넘길 때 바꿀 것을 돌려준다. 받지 않는 요청이면 *Error다.
 //
 // client_id 값 중 https://로 시작하는 것이 없으면 빈 Authorization이다. 있으면 client_id와 redirect_uri가 하나씩이어야 하고,
 // request, request_uri가 없어야 하며, 문서를 읽은 클라이언트가 그 redirect_uri를 받아야 한다(clientid.Client.AllowsRedirectURI).
+// verifierParams는 각각 없거나, 공백뿐이 아닌 값 하나여야 한다(continued).
 //
 // 처음 인가 요청(verifierParams가 없음)은 prompt 값에 login을 더해 Hydra가 기억한 로그인을 건너뛰지 않게 한다(OpenID Connect
 // Core 1.0 3.1.2.1). none이 함께 있으면 Hydra가 login_required로 답한다. 처음 인가 요청의 redirect_uri가 localhost나 [::1]
@@ -46,7 +66,10 @@ func (s *Service) Authorize(ctx context.Context, path string) (Authorization, er
 		return Authorization{}, refuse(errors.New("client_id가 https 주소인 인가 요청의 request, request_uri"))
 	}
 	sent := query.Get("redirect_uri")
-	again := slices.ContainsFunc(verifierParams, query.Has)
+	again, err := continued(query)
+	if err != nil {
+		return Authorization{}, refuse(err)
+	}
 	original := sent
 	if again && query.Has(HostParam) {
 		var ok bool
@@ -81,12 +104,16 @@ func (s *Service) Authorize(ctx context.Context, path string) (Authorization, er
 	return a, nil
 }
 
-// withLogin은 공백으로 구분한 prompt 값 prompt에 login을 더한 값이다. 이미 있으면 prompt 그대로다.
+// withLogin은 prompt 값 prompt에 login을 더한 값이다. Hydra와 같이 공백 문자(U+0020) 하나로 나눈 값 중에 login이 있으면 prompt
+// 그대로다.
 func withLogin(prompt string) string {
-	if slices.Contains(strings.Fields(prompt), "login") {
+	if slices.Contains(strings.Split(prompt, " "), "login") {
 		return prompt
 	}
-	return strings.TrimSpace(prompt + " login")
+	if prompt == "" {
+		return "login"
+	}
+	return prompt + " login"
 }
 
 // toHydra는 redirect URI uri를 Hydra로 보내는 표기와, 바꿨으면 원래 호스트 표기다. localhost나 [::1] 표기의 루프백 http 주소만

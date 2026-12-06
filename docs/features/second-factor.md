@@ -37,6 +37,8 @@ SELFSERVICE_METHODS_TOTP_CONFIG_ISSUER=Example
 SELFSERVICE_ALLOWED_RETURN_URLS=https://login.example.com/,https://app.example.com/
 ```
 
+[URL client_id](client-id-metadata.md)를 켰다면 인가 화면 주소(`CONSENT_UI_URL`)도 이 목록에 넣습니다. 인가 화면은 2단계 인증을 마친 뒤 인가 화면으로 돌아오는 로그인 플로우를 만듭니다([URL client_id 클라이언트의 인가](#url-client_id-클라이언트의-인가)).
+
 ## 로그인 동작
 
 2단계 인증을 등록하지 않은 회원의 로그인은 이 기능을 켜기 전과 같습니다.
@@ -59,15 +61,25 @@ TOTP나 복구 코드를 등록한 세션은 그 자리에서 2단계 인증을 
 - 2단계 인증을 마친 세션(AAL2)
 - TOTP나 복구 코드로 마친 2단계 인증이 10분 안에 있음
 
-하나라도 아니면 인가 요청을 `access_denied`로 거부합니다. 클라이언트는 `redirect_uri`에서 `error=access_denied`를 받습니다. 인가 서비스는 로그인 화면으로 되돌려 보내지 않습니다.
+세션이 인가 요청의 subject와 다른 identity의 세션이거나 세션이 없으면 인가 요청을 `access_denied`로 거부합니다. 클라이언트는 `redirect_uri`에서 `error=access_denied`를 받습니다.
+
+subject의 세션이지만 10분 안에 마친 2단계 인증이 없으면 인가 요청을 거부하지 않고 인가 화면으로 보냅니다. 인가 화면이 그 세션으로 인가 요청을 읽거나 수락하면 403 `second_factor_required`로 답하고, 인가 요청은 그대로 남습니다. 거부는 2단계 인증 없이도 받습니다.
+
+인가 화면은 2단계 인증을 받은 뒤 같은 주소로 돌아옵니다. 돌아온 세션에 10분 안에 마친 2단계 인증이 있으면 인가 서비스는 평소와 같이 답합니다([인가 화면](../integrate/screens/consent.md#2단계-인증-요구)).
+
+TOTP나 복구 코드를 등록한 세션은 그 시각에 2단계 인증을 마친 세션입니다. 2단계 인증을 등록하지 않은 회원도 등록한 뒤 같은 세션으로 수락할 수 있습니다.
+
+인가 화면 주소(`CONSENT_UI_URL`)가 없으면 2단계 인증이 없는 세션의 인가 요청은 `access_denied`로 거부합니다.
+
+Kratos가 403 `session_aal2_required`로 답하는 세션은 계정을 알 수 없으므로 subject의 세션이 아닌 세션과 같습니다.
 
 10분은 Kratos 로그인 플로우의 기본 유효 시간입니다. 인가 직전의 로그인에서 마친 2단계 인증만 인정합니다.
 
 이 클라이언트의 인가 요청은 브라우저에 이전 로그인이 남아 있어도 로그인 화면을 거칩니다([인가 요청](client-id-metadata.md#인가-요청)). Kratos 세션이 있는 브라우저에서 `login_challenge`로 만든 로그인 플로우는 다시 인증을 받는 플로우(`refresh`가 `true`)입니다.
 
-이 플로우에서 비밀번호만 받으면 2단계 인증 시각은 새로 하지 않으므로, 2단계 인증이 10분보다 오래되었으면 인가가 거부됩니다. 로그인 화면이 이 클라이언트의 로그인을 다시 2단계 인증으로 받는 방법은 [2단계 인증 화면](../integrate/screens/second-factor.md#url-client_id-클라이언트의-로그인)에 있습니다.
+이 플로우에서 비밀번호만 받으면 2단계 인증 시각은 새로 하지 않으므로, 2단계 인증이 10분보다 오래되었으면 인가 화면이 `second_factor_required`를 받습니다. 로그인 화면이 이 클라이언트의 로그인을 다시 2단계 인증으로 받는 방법은 [2단계 인증 화면](../integrate/screens/second-factor.md#url-client_id-클라이언트의-로그인)에 있습니다.
 
-소셜 로그인처럼 로그인 화면을 거치지 않는 1단계 인증도 같습니다. 2단계 인증을 등록한 회원은 Kratos가 2단계 인증 로그인으로 보내고, 등록하지 않은 회원의 인가는 거부됩니다.
+소셜 로그인처럼 로그인 화면을 거치지 않는 1단계 인증도 같습니다. 2단계 인증을 등록한 회원은 Kratos가 2단계 인증 로그인으로 보내고, 등록하지 않은 회원은 인가 화면에서 `second_factor_required`를 받습니다.
 
 다른 클라이언트의 인가는 2단계 인증과 상관없이 이전과 같습니다.
 
