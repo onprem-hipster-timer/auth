@@ -46,7 +46,7 @@ func TestWithDiscoveryFieldsNames(t *testing.T) {
 		{"끝 값이 중괄호로 끝나는 문자열인 문서", `{"x":"}"}`, `{"x":"}",` + added + `}`},
 	} {
 		t.Run(c.name+"에는 맨 바깥 객체 끝에 필드를 더한다", func(t *testing.T) {
-			got := string(withDiscoveryFields([]byte(c.body)))
+			got := string(withDiscoveryFields([]byte(c.body), discoveryFields))
 			require.JSONEq(t, c.want, got)
 			require.Contains(t, got, added)
 		})

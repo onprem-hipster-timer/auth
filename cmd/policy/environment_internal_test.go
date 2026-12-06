@@ -100,9 +100,9 @@ func TestWriteConfigEnvironmentFiles(t *testing.T) {
 		return config
 	}
 	kratos, hydra := read(out.kratos), read(out.hydra)
-	t.Run("환경 파일은 받은 경로에만 쓰고 설정 디렉터리에는 세 파일만 있다", func(t *testing.T) {
+	t.Run("환경 파일은 받은 경로에만 쓰고 설정 디렉터리에는 네 파일만 있다", func(t *testing.T) {
 		entries, _ := os.ReadDir(dir)
-		require.Len(t, entries, 3)
+		require.Len(t, entries, 4)
 	})
 	t.Run("환경 파일은 소유자와 그룹만 읽는다", func(t *testing.T) {
 		for _, path := range []string{out.kratos, out.hydra} {

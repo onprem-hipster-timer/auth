@@ -172,6 +172,7 @@ var Policy = []Var{
 	TurnstileSecretKey,
 	TurnstileVerifyURL,
 	AuthPublicURL,
+	ClientIDMetadataEnabled, ClientIDMetadataProxy, ClientIDMetadataResolver,
 }
 
 // Config는 policy 이미지가 Envoy 설정과 Kratos 추가 설정을 생성할 때(cmd/policy config) 읽는 환경 변수 전부다.
@@ -193,6 +194,7 @@ var Config = []Var{
 	KratosHookAudience,
 	KratosHookClientID,
 	GuestSchemaID,
+	ClientIDMetadataEnabled,
 }
 
 // Value는 환경 변수의 값이다. 없거나 비었으면 Default다. deploy/compose.yaml의 ${이름:-기본값}과 같고, 빈 값을 그대로 넘기는

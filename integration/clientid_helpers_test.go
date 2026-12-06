@@ -1,0 +1,130 @@
+//go:build integration
+
+package integration
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/onprem-hipster-timer/auth/internal/adapter/mailhook"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/clientidtest"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
+	"github.com/onprem-hipster-timer/auth/internal/extproc"
+	"github.com/onprem-hipster-timer/auth/internal/policy"
+)
+
+// metadataClient는 테스트 안의 TLS 서버가 client_id 주소의 문서로 답하는 클라이언트다. 문서 서버는 이름 풀이가 host를
+// 127.0.0.1로 푸는 루프백 주소에서 받는다.
+type metadataClient struct {
+	id       string
+	server   *httptest.Server
+	host     string
+	requests atomic.Int64
+}
+
+// newMetadataClient는 host의 /oauth/client.json을 client_id로 하고 redirectURIs를 담은 문서(max-age 300)로 답하는 문서 서버를
+// 띄운다. 테스트가 끝나면 닫는다.
+func newMetadataClient(t *testing.T, host string, redirectURIs ...string) *metadataClient {
+	t.Helper()
+	c := &metadataClient{id: "https://" + host + "/oauth/client.json", host: host}
+	uris, err := json.Marshal(redirectURIs)
+	require.NoError(t, err)
+	doc := `{"client_id":"` + c.id + `","client_name":"통합 테스트 앱","grant_types":["authorization_code","refresh_token"],` +
+		`"redirect_uris":` + string(uris) + `}`
+	c.server = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c.requests.Add(1)
+		if r.URL.Path != "/oauth/client.json" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "max-age=300")
+		_, _ = io.WriteString(w, doc)
+	}))
+	t.Cleanup(c.server.Close)
+	return c
+}
+
+// startClientIDPolicy는 문서를 c의 서버에서 가져오는 ClientIDs를 둔 policy 서비스와 인가 서비스(startConsent)를 띄우고 Envoy가
+// policy 서비스를 거쳐 답할 때까지 기다린다. 테스트가 끝나면 멈춘다.
+func startClientIDPolicy(t *testing.T, c *metadataClient) {
+	t.Helper()
+	startConsent(t)
+	hydraAdmin := "http://127.0.0.1:" + strconv.Itoa(layout.HydraAdminPort)
+	server := extproc.NewGRPCServer(&extproc.Server{
+		Courier: &mailhook.Hook{}, Rules: policy.Rules{LimitIdentifiers: true}, Issuer: testIssuer,
+		ClientIDs: oauthflow.New(clientidtest.Options(t, c.server, c.host), hydraAdmin),
+	})
+	lis := listen(t, layout.PolicyPort)
+	go func() { _ = server.Serve(lis) }()
+	t.Cleanup(server.Stop)
+	waitForEnvoy(t, "/health/ready")
+}
+
+// metadataAuthorization은 c의 인가 코드 + PKCE 요청 하나다.
+type metadataAuthorization struct {
+	clientID, redirectURI, verifier, challenge string
+}
+
+// newMetadataAuthorization은 clientID가 redirectURI로 받는 인가 요청을 새 PKCE 값으로 준비한다.
+func newMetadataAuthorization(t *testing.T, clientID, redirectURI string) metadataAuthorization {
+	t.Helper()
+	verifier, challenge := pkce(t)
+	return metadataAuthorization{clientID: clientID, redirectURI: redirectURI, verifier: verifier, challenge: challenge}
+}
+
+func (a metadataAuthorization) url() string {
+	return envoyURL + "/oauth2/auth?" + url.Values{
+		"client_id": {a.clientID}, "response_type": {"code"}, "redirect_uri": {a.redirectURI}, "state": {"state-12345678"},
+		"scope": {"openid offline_access"}, "code_challenge": {a.challenge}, "code_challenge_method": {"S256"},
+	}.Encode()
+}
+
+// location은 b로 a의 인가 요청을 보내 subject의 로그인과 인가를 Hydra 관리 API로 수락하고, 마지막 인가 응답의 Location이다.
+func (a metadataAuthorization) location(t *testing.T, b *browser, subject string) string {
+	t.Helper()
+	login := locationQuery(t, redirected(t, b, a.url())).Get("login_challenge")
+	require.NotEmpty(t, login)
+	accepted := hydraAccept(t, "login", login, `{"subject":"`+subject+`"}`)
+	consent := locationQuery(t, redirected(t, b, accepted)).Get("consent_challenge")
+	require.NotEmpty(t, consent)
+	final := hydraAccept(t, "consent", consent, `{"grant_scope":["openid","offline_access"]}`)
+	resp := b.do(t, "GET", final, nil, "")
+	require.Equal(t, 303, resp.status, "인가 응답 %d %s", resp.status, resp.body)
+	return resp.header.Get("Location")
+}
+
+// locationQuery는 주소 location의 쿼리다.
+func locationQuery(t *testing.T, location string) url.Values {
+	t.Helper()
+	u, err := url.Parse(location)
+	require.NoError(t, err, "Location %q", location)
+	return u.Query()
+}
+
+// tokenRequest는 토큰 엔드포인트에 form을 보낸 응답이다.
+func tokenRequest(t *testing.T, form url.Values) reply {
+	t.Helper()
+	return send(t, "POST", "/oauth2/token", http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}, form.Encode())
+}
+
+// codeOf는 인가 응답 주소 location이 prefix 뒤에 ?로 이어질 때 그 쿼리의 code다.
+func codeOf(t *testing.T, location, prefix string) string {
+	t.Helper()
+	require.True(t, strings.HasPrefix(location, prefix+"?"), "Location %q", location)
+	u, err := url.Parse(location)
+	require.NoError(t, err)
+	require.Equal(t, testIssuer, u.Query().Get("iss"), "Location %q", location)
+	require.NotEmpty(t, u.Query().Get("code"), "Location %q", location)
+	return u.Query().Get("code")
+}

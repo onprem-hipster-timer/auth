@@ -6,6 +6,8 @@
 
 등록하는 방법과 등록 옵션은 [클라이언트 등록](../integrate/registration.md)에 있습니다.
 
+`CLIENT_ID_METADATA_ENABLED`를 켜면 `client_id`가 `https://` 주소인 클라이언트는 등록하지 않고 로그인할 수 있습니다([URL client_id](client-id-metadata.md)).
+
 ## 인가 요청과 토큰 요청
 
 클라이언트는 다음 값으로 인가 요청 주소를 만듭니다. 전체 순서는 [로그인](../flow/login.md#인가-코드-flow)을 참고하세요.

@@ -33,8 +33,9 @@ func TestKubernetesPod(t *testing.T) {
 	t.Run("init 컨테이너는 config, kratos-migrate, hydra-migrate 순서다", func(t *testing.T) {
 		require.Equal(t, []string{"config", "kratos-migrate", "hydra-migrate"}, containerNames(pod.InitContainers))
 	})
-	t.Run("Pod는 envoy, policy, consent, kratos, hydra, hook-client를 함께 실행한다", func(t *testing.T) {
-		require.Equal(t, []string{"envoy", "policy", "consent", "kratos", "hydra", "hook-client"}, containerNames(pod.Containers))
+	t.Run("Pod는 envoy, policy, consent, smokescreen, kratos, hydra, hook-client를 함께 실행한다", func(t *testing.T) {
+		want := []string{"envoy", "policy", "consent", "smokescreen", "kratos", "hydra", "hook-client"}
+		require.Equal(t, want, containerNames(pod.Containers))
 	})
 }
 
@@ -57,6 +58,9 @@ func TestKubernetesImages(t *testing.T) {
 				}
 				if strings.HasPrefix(want, "${POLICY_IMAGE") {
 					want = "policy"
+				}
+				if strings.HasPrefix(want, "${SMOKESCREEN_IMAGE") {
+					want = "smokescreen"
 				}
 				require.NotEmpty(t, want, "deploy/compose.yaml에 %s 서비스가 없음", c.Name)
 				require.Equal(t, want, c.Image)

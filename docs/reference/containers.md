@@ -18,7 +18,7 @@ go run github.com/google/ko@v0.19.1 build --local --base-import-paths ./cmd/poli
 | --- | --- |
 | (기본) | policy 서비스. Envoy의 ext_proc 호출을 받습니다 |
 | `consent` | 인가 서비스. Hydra의 인가 요청을 처리합니다 |
-| `config` | 환경 변수와 `kratos.env`, `hydra.env`를 검사하고, Envoy 설정과 Kratos, Hydra 추가 설정, 훅 클라이언트 파일(`/hook-client`)을 생성한 뒤 종료합니다. `--kratos-environment <경로>`, `--hydra-environment <경로>`를 지정하면 `.env`의 값으로 만든 Kratos, Hydra 설정(데이터베이스 주소, 비밀 값, 주소, 토큰 유효 시간)을 그 경로에 파일로 씁니다 |
+| `config` | 환경 변수와 `kratos.env`, `hydra.env`를 검사하고, Envoy 설정과 Kratos, Hydra 추가 설정, Smokescreen 설정, 훅 클라이언트 파일(`/hook-client`)을 생성한 뒤 종료합니다. `--kratos-environment <경로>`, `--hydra-environment <경로>`를 지정하면 `.env`의 값으로 만든 Kratos, Hydra 설정(데이터베이스 주소, 비밀 값, 주소, 토큰 유효 시간)을 그 경로에 파일로 씁니다 |
 
 !!! tip "설정 값 검증"
     네트워크 없이 컨테이너를 실행하면 환경 변수 값이 올바른지 확인할 수 있습니다. 값이 잘못되어 있으면 원인을 한 줄 출력하고 즉시 종료합니다.
@@ -26,6 +26,38 @@ go run github.com/google/ko@v0.19.1 build --local --base-import-paths ./cmd/poli
     ```bash
     docker run --rm --network none -e GUEST_ENABLED=true ko.local/policy:latest
     ```
+
+## Smokescreen 이미지
+
+Smokescreen은 Client ID Metadata Document를 가져오는 연결이 거치는 HTTP CONNECT 프록시입니다. 이미지는 `ghcr.io/onprem-hipster-timer/auth/smokescreen`에 게시되어 있습니다. `.github/workflows/image.yml`이 policy 이미지와 같은 태그로 게시합니다.
+
+Smokescreen의 버전은 `go.mod`의 `tool` 지시문에 있습니다.
+
+직접 빌드하려면 저장소 루트에서 다음 명령을 실행합니다.
+
+```bash
+go run github.com/google/ko@v0.19.1 build --local --base-import-paths github.com/stripe/smokescreen
+```
+
+`--local` 옵션을 사용하면 이미지가 로컬 Docker에 `ko.local/smokescreen:<digest>`와 `ko.local/smokescreen:latest`로 등록됩니다.
+
+Smokescreen은 `config`가 쓴 설정 파일(`/config/smokescreen.json`)을 읽고 `127.0.0.1`에서만 연결을 받습니다.
+
+연결 시간 제한과 동시에 여는 CONNECT 터널의 수는 policy 서비스가 문서를 가져올 때의 상한과 같습니다.
+
+policy 서비스가 연결하지 않는 대역은 Smokescreen도 연결하지 않습니다. policy 서비스는 이름 풀이로 확인한 IP 주소로 CONNECT를 요청하고, Smokescreen은 그 주소를 다시 확인합니다.
+
+Smokescreen은 `smokescreen.json`의 `deny_ranges`와 상관없이 아래 주소에도 연결하지 않습니다.
+
+- 전역 유니캐스트가 아닌 주소(지정되지 않은 주소, 루프백, 멀티캐스트, 링크 로컬, IPv4 브로드캐스트)
+- 사설 대역(`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `fc00::/7`)
+- CGNAT 대역(`100.64.0.0/10`)
+- IPv4를 담은 IPv6 대역(`64:ff9b::/96`, `64:ff9b:1::/48`, `2002::/16`, `2001::/32`)
+- Smokescreen 자신의 네트워크 인터페이스 주소(시작할 때 읽은 주소)
+
+`config`가 쓰는 `smokescreen.json`에는 `allow_ranges`와 `most_specific_ip_rules`가 없어, 이 주소로 가는 연결을 허용하는 예외가 없습니다.
+
+Smokescreen은 연결하는 포트를 제한하지 않습니다. 배포 환경의 네트워크 설정(Kubernetes NetworkPolicy, 호스트 방화벽)에서 인터넷으로 나가는 연결을 TCP 443으로 제한하세요. 데이터베이스, SMTP 서버처럼 정해진 곳으로 가는 연결은 그 주소와 포트만 따로 허용합니다.
 
 ## Compose 서비스
 
@@ -51,6 +83,11 @@ go run github.com/google/ko@v0.19.1 build --local --base-import-paths ./cmd/poli
     {% include "../../deploy/compose.yaml" start="# docs:consent:start" end="# docs:consent:end" %}
     ```
 
+??? note "smokescreen"
+    ```yaml
+    {% include "../../deploy/compose.yaml" start="# docs:smokescreen:start" end="# docs:smokescreen:end" %}
+    ```
+
 ??? note "kratos-migrate, kratos, kratos-cleanup"
     ```yaml
     {% include "../../deploy/compose.yaml" start="# docs:kratos:start" end="# docs:kratos:end" %}
@@ -72,7 +109,7 @@ go run github.com/google/ko@v0.19.1 build --local --base-import-paths ./cmd/poli
 
 | 객체 | 내용 |
 | --- | --- |
-| Deployment `auth` | Pod 하나. init 컨테이너 `config`, `kratos-migrate`, `hydra-migrate`가 차례로 실행된 뒤 `envoy`, `policy`, `consent`, `kratos`, `hydra`, `hook-client` 컨테이너가 실행됩니다 |
+| Deployment `auth` | Pod 하나. init 컨테이너 `config`, `kratos-migrate`, `hydra-migrate`가 차례로 실행된 뒤 `envoy`, `policy`, `consent`, `smokescreen`, `kratos`, `hydra`, `hook-client` 컨테이너가 실행됩니다 |
 | Service `auth` | Envoy의 8080 포트 |
 | Secret `auth-env` | `.env`. `config`, `policy`, `consent` 컨테이너가 각자 읽는 변수만 받습니다 |
 | Secret `kratos-env`, `hydra-env` | `kratos.env`, `hydra.env`. `kratos`, `hydra` 컨테이너의 환경 변수 |
@@ -104,7 +141,7 @@ Secret과 ConfigMap의 이름 끝에는 내용의 해시가 붙습니다. 설정
 
 | 항목 | Kubernetes |
 | --- | --- |
-| `AUTH_LISTEN`, `POLICY_IMAGE`, `AUTH_ADMIN_LISTEN` | 사용하지 않습니다. 요청은 Service가 받고, policy 이미지는 `kustomization.yaml`의 `images`에 지정합니다 |
+| `AUTH_LISTEN`, `POLICY_IMAGE`, `SMOKESCREEN_IMAGE`, `AUTH_ADMIN_LISTEN` | 사용하지 않습니다. 요청은 Service가 받고, policy 이미지와 Smokescreen 이미지는 `kustomization.yaml`의 `images`에 지정합니다 |
 | `kratos.env`, `hydra.env` | 바꿀 설정이 없어도 파일이 있어야 합니다 |
 | 설정 파일의 값 | 따옴표와 `${...}`를 쓰지 않습니다. 따옴표도 값의 일부로 전달됩니다 |
 | 값의 사전 확인 | `run --rm config`에 해당하는 명령이 없습니다. 새 Pod의 `config`가 검사합니다 |
@@ -127,7 +164,7 @@ kubectl apply -k "$DEPLOY" --prune -l app.kubernetes.io/part-of=auth \
 
 ## 네트워크 구성
 
-Envoy를 제외한 컨테이너는 Envoy의 네트워크 네임스페이스를 공유하고(Compose는 `network_mode: service:envoy`, Kubernetes는 같은 Pod) `127.0.0.1`로 통신합니다. policy 서비스, 인가 서비스, Kratos, Hydra는 `127.0.0.1`에서만 연결을 받으며 이 주소는 바꿀 수 없습니다. 네임스페이스 안의 통신은 평문 HTTP와 gRPC입니다.
+Envoy를 제외한 컨테이너는 Envoy의 네트워크 네임스페이스를 공유하고(Compose는 `network_mode: service:envoy`, Kubernetes는 같은 Pod) `127.0.0.1`로 통신합니다. policy 서비스, 인가 서비스, Smokescreen, Kratos, Hydra는 `127.0.0.1`에서만 연결을 받으며 이 주소는 바꿀 수 없습니다. 네임스페이스 안의 통신은 평문 HTTP와 gRPC입니다.
 
 ### 전제 조건
 
@@ -138,7 +175,7 @@ Envoy를 제외한 컨테이너는 Envoy의 네트워크 네임스페이스를 �
     | 조건 | 내용 |
     | --- | --- |
     | 네임스페이스를 공유하는 컨테이너 | `deploy/compose.yaml`의 컨테이너만 둡니다. 다른 컨테이너에 `network_mode: service:envoy`를 지정하지 않습니다 |
-    | 호스트에 여는 포트 | Envoy의 포트(`AUTH_LISTEN`, 설정했다면 `AUTH_ADMIN_LISTEN`)만 엽니다. Kratos, Hydra, policy 서비스, 인가 서비스의 포트는 열지 않습니다 |
+    | 호스트에 여는 포트 | Envoy의 포트(`AUTH_LISTEN`, 설정했다면 `AUTH_ADMIN_LISTEN`)만 엽니다. Kratos, Hydra, policy 서비스, 인가 서비스, Smokescreen의 포트는 열지 않습니다 |
     | Envoy가 연결된 네트워크 | 이 배포의 기본 네트워크에 다른 컨테이너를 연결하지 않습니다 |
     | 호스트 네트워크 | 컨테이너에 `network_mode: host`를 지정하지 않습니다 |
 
@@ -147,7 +184,7 @@ Envoy를 제외한 컨테이너는 Envoy의 네트워크 네임스페이스를 �
     | 조건 | 내용 |
     | --- | --- |
     | Pod의 컨테이너 | `deploy/kubernetes/deployment.yaml`의 컨테이너만 둡니다. Pod에 다른 컨테이너를 추가하지 않습니다 |
-    | Service로 여는 포트 | Envoy의 포트(8080, `kubernetes/admin`을 넣었다면 8081)만 엽니다. Kratos, Hydra, policy 서비스, 인가 서비스의 포트는 열지 않습니다 |
+    | Service로 여는 포트 | Envoy의 포트(8080, `kubernetes/admin`을 넣었다면 8081)만 엽니다. Kratos, Hydra, policy 서비스, 인가 서비스, Smokescreen의 포트는 열지 않습니다 |
     | 호스트 네트워크 | Pod에 `hostNetwork`를 지정하지 않습니다 |
 
 컨테이너는 `NET_RAW` capability 없이 실행됩니다.
@@ -164,5 +201,6 @@ Envoy를 제외한 컨테이너는 Envoy의 네트워크 네임스페이스를 �
 | Envoy → 애플리케이션 훅 | `KRATOS_HOOK_URL` | `https://` 주소 |
 | policy 서비스 → 메일 제출 훅 | `MAIL_SUBMIT_HOOK_URL` | `https://` 주소 |
 | Envoy → 관리 토큰의 JWKS | `ADMIN_JWT_JWKS_URI` | `https://` 주소 |
+| Smokescreen → Client ID Metadata Document 주소 | 없음 | 설정할 것이 없습니다. 문서 주소는 언제나 `https://`이고, policy 서비스가 Smokescreen의 터널 위에서 TLS로 연결합니다 |
 
 구간별 키 교환은 [양자내성](post-quantum.md)에 정리되어 있습니다.

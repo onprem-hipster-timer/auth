@@ -5,6 +5,7 @@
 | `AUTH_LISTEN` | 예 | 없음 | Envoy가 요청을 받을 호스트 주소와 포트(예: 0.0.0.0:80). 외부에 여는 포트는 이것 하나뿐이다 |
 | `AUTH_PUBLIC_URL` | 예 | 없음 | 클라이언트가 접속하는 외부 주소. https로 시작해야 하며 끝에 슬래시를 붙이지 않는다(예: https://auth.example.com) |
 | `POLICY_IMAGE` | 예 | 없음 | policy 서비스 이미지(ko로 빌드한 이미지 이름) |
+| `SMOKESCREEN_IMAGE` | 예 | 없음 | Smokescreen 이미지(ko로 빌드한 이미지 이름) |
 | `DATABASE_URL` | 예 | 없음 | 데이터베이스 서버의 주소와 계정. 데이터베이스 이름과 ? 뒤의 옵션은 넣지 않는다(예: postgres://user:password@host:5432). 서비스별 계정을 지정하면 계정 없이 적는다(예: postgres://host:5432) |
 | `DATABASE_OPTIONS` | 아니요 | 없음 | 연결 옵션. ? 없이 쿼리 문자열로 적는다(예: sslmode=require). 비워 두면 붙이지 않는다 |
 | `KRATOS_DATABASE` | 아니요 | `kratos` | Kratos가 쓰는 데이터베이스 이름. HYDRA_DATABASE와 달라야 한다 |
@@ -32,6 +33,9 @@
 | `RATE_LIMIT_PER_IP` | 아니요 | `60` | Envoy가 세는 클라이언트 IP별 요청 제한의 허용 횟수 |
 | `RATE_LIMIT_PER_IDENTIFIER` | 아니요 | `5` | Envoy가 세는 제출 경로, 식별자별 요청 제한의 허용 횟수(클라이언트 IP와 상관없이 센다) |
 | `RATE_LIMIT_WINDOW_SECONDS` | 아니요 | `60` | 요청 제한의 집계 기간(초). 두 요청 제한에 함께 적용한다 |
+| `CLIENT_ID_METADATA_ENABLED` | 아니요 | `false` | client_id가 https 주소인 클라이언트를 그 주소의 Client ID Metadata Document로 받을지 여부 |
+| `CLIENT_ID_METADATA_PROXY` | 아니요 | `127.0.0.1:4750` | Client ID Metadata Document를 가져올 때 거치는 HTTP CONNECT 프록시의 호스트:포트. 기본값은 smokescreen 서비스가 받는 주소다 |
+| `CLIENT_ID_METADATA_RESOLVER` | 아니요 | 없음 | Client ID Metadata Document 주소의 호스트 이름을 푸는 DNS over HTTPS 주소(https). 비워 두면 시스템의 이름 풀이를 사용한다 |
 | `MAIL_SUBMIT_HOOK_URL` | 아니요 | 없음 | 메일 발송이 필요한 요청이 성공했을 때 호출할 URL |
 | `MAIL_SUBMIT_HOOK_HEADER` | 아니요 | 없음 | 메일 제출 훅 요청에 추가할 헤더("이름: 값" 형식) |
 | `GUEST_ENABLED` | 아니요 | `false` | 게스트 기능 사용 여부. true로 설정하면 TURNSTILE_SECRET_KEY가 필요하다 |

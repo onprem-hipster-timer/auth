@@ -32,7 +32,7 @@ func PublicHost(o Options, admin []*routev3.Route) *routev3.VirtualHost {
 	}
 	list := append(
 		[]*routev3.Route{settings, kratosUncheckedRoute(), kratos},
-		append(consentRoutes(), rootNotFound(), hydraRewrittenRoute(), hydra)...,
+		append(append(append(consentRoutes(), rootNotFound()), hydraRewrittenRoutes(o)...), hydra)...,
 	)
 	// layout.AdminPrefix 하위 요청은 Kratos 공개 API로 전달하지 않는다
 	if len(admin) > 0 {
@@ -136,13 +136,34 @@ func settingsSubmitRoute() *routev3.Route {
 }
 
 // hydraRewrittenRoute는 policy 서비스가 응답을 고치는 Hydra 경로(layout.HydraAuthPath, layout.DiscoveryPaths)를 policy 서비스를
-// 거쳐 Hydra로 전달하는 경로다(대소문자 구분). Hydra는 끝에 슬래시 하나를 붙인 경로에도 같게 응답하므로 그 경로도 받는다.
-func hydraRewrittenRoute() *routev3.Route {
-	var paths []string
-	for _, p := range append([]string{layout.HydraAuthPath}, layout.DiscoveryPaths...) {
-		paths = append(paths, regexp.QuoteMeta(p))
+// 거쳐 Hydra로 전달하는 경로다. token이 true이면 policy 서비스가 요청 본문을 고치는 토큰 엔드포인트(layout.HydraTokenPath)도 받는다.
+func hydraRewrittenRoute(token bool) *routev3.Route {
+	all := append([]string{layout.HydraAuthPath}, layout.DiscoveryPaths...)
+	if token {
+		all = append(all, layout.HydraTokenPath)
 	}
-	regex := &matcherv3.RegexMatcher{Regex: "(" + strings.Join(paths, "|") + ")/?"}
+	return hydraPathsRoute(all...)
+}
+
+// hydraRewrittenRoutes는 hydraRewrittenRoute(o.ClientIDMetadata)다. ClientIDMetadata와 LimitAddresses를 함께 켜면 인가
+// 엔드포인트를 따로 떼어 주소별 요청 제한 표시를 붙인 경로를 앞에 둔다.
+func hydraRewrittenRoutes(o Options) []*routev3.Route {
+	if !o.ClientIDMetadata || !o.LimitAddresses {
+		return []*routev3.Route{hydraRewrittenRoute(o.ClientIDMetadata)}
+	}
+	auth := hydraPathsRoute(layout.HydraAuthPath)
+	auth.Metadata = httpfilter.AddressLimitRoute()
+	return []*routev3.Route{auth, hydraPathsRoute(append(slices.Clone(layout.DiscoveryPaths), layout.HydraTokenPath)...)}
+}
+
+// hydraPathsRoute는 paths를 policy 서비스를 거쳐 Hydra로 전달하는 경로다(대소문자 구분). Hydra는 끝에 슬래시 하나를 붙인
+// 경로에도 같게 응답하므로 그 경로도 받는다.
+func hydraPathsRoute(paths ...string) *routev3.Route {
+	var quoted []string
+	for _, p := range paths {
+		quoted = append(quoted, regexp.QuoteMeta(p))
+	}
+	regex := &matcherv3.RegexMatcher{Regex: "(" + strings.Join(quoted, "|") + ")/?"}
 	return route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_SafeRegex{SafeRegex: regex}}, cluster.HydraName)
 }
 
