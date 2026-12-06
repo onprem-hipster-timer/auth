@@ -10,8 +10,8 @@
 //     303 응답한다
 //   - POST ConsentPath(JSON {"consent_challenge", "accept"}): 요청의 X-Session-Token이나 Cookie로 찾은 Kratos 세션의 identity가
 //     인가 요청의 subject와 같을 때만 수락하거나 거부하고 200 {"redirect_to"}로 응답한다
-//   - client_id가 https 주소인 클라이언트의 인가 요청은 GET과 POST 모두 요청의 세션이 subject의 세션이고 urlclient.SecondFactorMaxAge
-//     안에 마친 2단계 인증(totp, lookup_secret)이 있는 AAL2 세션일 때만 수락하며, 아니면 access_denied로 거부한다
+//   - client_id가 https 주소인 클라이언트의 인가 요청은 GET과 POST 모두 요청의 세션이 회원인 subject의 세션이고 2단계
+//     인증(totp, lookup_secret)을 거친 AAL2 세션(urlclient.SecondFactorDone)일 때만 수락한다
 //   - GET ConsentPath/request?consent_challenge=: POST와 같은 세션 확인 뒤 인가 화면이 보여 줄 값(client_id, client_name,
 //     requested_scope, requested_access_token_audience)을 반환한다
 //   - GET layout.LogoutPath?logout_challenge=: Hydra 관리 API에서 로그아웃 요청을 읽는다. 클라이언트가 id_token_hint로 시작한
