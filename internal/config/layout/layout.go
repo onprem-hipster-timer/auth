@@ -74,7 +74,7 @@ const (
 )
 
 // AdminPrefix로 시작하는 경로 중 AdminOperations에 있는 요청만 관리 리스너와 토큰을 확인하는 공개 리스너의 관리 경로가
-// Kratos 관리 API로 전달한다(IdentityPrefix를 뗀 경로). 그 밖의 AdminPrefix 하위 요청에는 Envoy가 404로 응답하고, 관리 경로를
+// Kratos 관리 API나 Hydra 관리 API로 전달한다(IdentityPrefix를 뗀 경로). 그 밖의 AdminPrefix 하위 요청에는 Envoy가 404로 응답하고, 관리 경로를
 // 설정하지 않은 공개 리스너는 AdminPrefix 하위 요청 모두에 404로 응답한다.
 const AdminPrefix = IdentityPrefix + "admin/"
 
@@ -91,6 +91,14 @@ var AdminOperations = []AdminOperation{
 	{
 		Method: http.MethodDelete, Path: "/admin/identities/{id}/credentials/lookup_secret",
 		Description: "identity의 복구 코드 삭제",
+	},
+	{
+		Method: http.MethodDelete, Path: "/admin/oauth2/auth/sessions/consent", Query: true, Hydra: true,
+		Description: "subject의 클라이언트 승인과 그 승인으로 발급한 토큰 철회(쿼리 문자열의 subject, all, client)",
+	},
+	{
+		Method: http.MethodDelete, Path: "/admin/oauth2/auth/sessions/login", Query: true, Hydra: true,
+		Description: "subject의 Hydra 로그인 세션 철회(쿼리 문자열의 subject)",
 	},
 }
 

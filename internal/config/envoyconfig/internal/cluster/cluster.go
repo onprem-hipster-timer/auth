@@ -20,6 +20,7 @@ const (
 	PolicyName      = "policy"
 	ConsentName     = "consent"
 	KratosAdminName = "kratos_admin"
+	HydraAdminName  = "hydra_admin"
 )
 
 // Consent는 인가 서비스다.
@@ -49,6 +50,11 @@ func KratosAdmin() *clusterv3.Cluster {
 	c := Static(KratosAdminName, layout.KratosAdminHost, layout.KratosAdminPort)
 	c.ConnectTimeout = durationpb.New(layout.KratosConnectTimeout)
 	return c
+}
+
+// HydraAdmin은 Hydra 관리 API다.
+func HydraAdmin() *clusterv3.Cluster {
+	return Static(HydraAdminName, layout.HydraAdminHost, layout.HydraAdminPort)
 }
 
 // Static은 host:port 하나로 가는 name 클러스터다.
