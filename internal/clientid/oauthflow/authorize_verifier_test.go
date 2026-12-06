@@ -9,11 +9,12 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/onprem-hipster-timer/auth/internal/clientid"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
 )
 
 func TestAuthorizeVerifierRefused(t *testing.T) {
-	e := newEnv(t, "https://app.example.com/cb", "http://localhost/callback")
+	e := newEnv(t, "https://app.example.com/cb", clientid.LoopbackScheme+"localhost/callback")
 	for _, verifier := range []string{"login_verifier", "consent_verifier"} {
 		for name, path := range map[string]string{
 			"빈 " + verifier:             authPath("https://app.example.com/cb", verifier, ""),
@@ -34,7 +35,7 @@ func TestAuthorizeVerifierRefused(t *testing.T) {
 }
 
 func TestAuthorizeVerifierFirstRequest(t *testing.T) {
-	e := newEnv(t, "https://app.example.com/cb", "http://localhost/callback")
+	e := newEnv(t, "https://app.example.com/cb", clientid.LoopbackScheme+"localhost/callback")
 	for name, path := range map[string]string{
 		"대소문자가 다른 이름의 verifier가 있는 요청":      authPath("https://app.example.com/cb", "Login_Verifier", "v", "CONSENT_VERIFIER", "v"),
 		"; 때문에 읽을 수 없는 항목에 verifier가 있는 요청": authPath("https://app.example.com/cb") + "&login_verifier=v;x=1",
@@ -64,7 +65,7 @@ func TestAuthorizeVerifierFirstRequest(t *testing.T) {
 		}
 	})
 	t.Run("빈 verifier와 함께 보낸 표기 매개변수는 처음 요청과 같이 다루지 않고 요청을 넘기지 않는다", func(t *testing.T) {
-		_, err := e.service.Authorize(t.Context(), authPath("http://127.0.0.1:5000/callback", "login_verifier", "", oauthflow.HostParam, "localhost"))
+		_, err := e.service.Authorize(t.Context(), authPath(clientid.LoopbackScheme+"127.0.0.1:5000/callback", "login_verifier", "", oauthflow.HostParam, "localhost"))
 		requireRefused(t, err, false)
 	})
 }
