@@ -82,6 +82,9 @@ func (f *fakeOry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// aal2Required는 fakeOry의 sessions 값으로 쓰면 whoami가 Kratos와 같이 403 session_aal2_required로 답하는 세션이다.
+const aal2Required = "aal2_required"
+
 // whoami는 요청의 X-Session-Token이나 Cookie로 sessions의 세션을 답한다. 없으면 401이다.
 func (f *fakeOry) whoami(w http.ResponseWriter, r *http.Request) {
 	key := r.Header.Get("X-Session-Token")
@@ -92,6 +95,9 @@ func (f *fakeOry) whoami(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case !ok:
 		w.WriteHeader(http.StatusUnauthorized)
+	case id == aal2Required:
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = io.WriteString(w, `{"error":{"id":"session_aal2_required","code":403}}`)
 	case strings.HasPrefix(id, "{"):
 		_, _ = io.WriteString(w, id)
 	default:

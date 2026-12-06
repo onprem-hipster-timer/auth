@@ -65,7 +65,20 @@
 | `GET /consent/request` 200 | 인가 요청의 내용(`client_id`, `client_name`, `requested_scope`, `requested_access_token_audience`, URL `client_id` 클라이언트이면 `client_id_metadata`) | 표시합니다 |
 | `POST /consent` 200 | 결정이 전달됨 | `redirect_to`로 이동합니다 |
 | 403 `consent_forbidden` | 세션이 없거나 인가 요청의 사용자와 다른 계정 | 클라이언트에서 로그인을 다시 시작하게 합니다 |
+| 403 `second_factor_required` | URL `client_id` 클라이언트인데 10분 안에 마친 2단계 인증이 없는 세션 | 2단계 인증을 받고 돌아오게 합니다([2단계 인증 요구](#2단계-인증-요구)) |
 | `invalid_consent_challenge` | 인가 요청이 없거나 만료됨 | 클라이언트에서 로그인을 다시 시작하게 합니다 |
+
+### 2단계 인증 요구
+
+`second_factor_required`를 받아도 인가 요청은 남아 있습니다. 화면은 다음 순서로 2단계 인증을 받은 뒤 같은 주소로 돌아와 처리 순서를 처음부터 다시 합니다.
+
+1. `GET /identity/self-service/login/browser?refresh=true&aal=aal2&return_to=<지금 화면 주소>`로 로그인 플로우를 만듭니다. 지금 화면 주소는 `consent_challenge`를 담은 그대로입니다.
+2. 플로우에 `totp`나 `lookup_secret` 그룹이 있으면 2단계 인증을 받습니다. 마치면 Kratos가 `return_to`로 보냅니다.
+3. 두 그룹이 모두 없으면 2단계 인증을 등록하지 않은 회원입니다. 설정 화면에서 TOTP나 복구 코드를 등록하게 하고, 등록을 마치면 지금 화면 주소로 돌아옵니다. 등록한 세션은 그 자리에서 2단계 인증을 마친 세션입니다.
+
+사용자가 2단계 인증 대신 거부를 고르면 `accept: false`로 제출합니다. 거부는 2단계 인증 없이도 받습니다.
+
+`return_to`로 쓸 인가 화면 주소는 Kratos의 `selfservice.allowed_return_urls`에 있어야 합니다([운영자가 정할 설정](../../features/second-factor.md#운영자가-정할-설정)).
 
 ## 화면 전환
 
