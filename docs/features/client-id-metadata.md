@@ -169,7 +169,7 @@ URL `client_id` 클라이언트의 인가 요청에는 토큰을 쓸 리소스 �
 CLIENT_ID_METADATA_RESOURCES=https://mcp.example.com/mcp
 ```
 
-값은 리소스 서버가 보호된 리소스 메타데이터([RFC 9728](https://www.rfc-editor.org/rfc/rfc9728))의 `resource`로 공개하는 값과 글자 하나까지 같아야 합니다. 대소문자나 끝의 `/`가 다르면 다른 값입니다.
+값은 리소스 서버가 보호된 리소스 메타데이터([RFC 9728](https://www.rfc-editor.org/rfc/rfc9728))의 `resource`로 공개하는 값과 글자 하나까지 같아야 합니다. 대소문자나 끝의 `/`가 다르면 다른 값입니다. 경로가 없는 값(`https://mcp.example.com`)은 클라이언트가 끝에 `/`를 붙여 보내도 같은 값으로 봅니다([RFC 3986 6.2.3](https://www.rfc-editor.org/rfc/rfc3986#section-6.2.3)). 액세스 토큰의 `aud`에는 이 목록에 적은 값이 들어갑니다.
 
 | 인가 요청 | 결과 |
 | --- | --- |
