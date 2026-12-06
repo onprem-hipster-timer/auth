@@ -2,6 +2,7 @@ package clientid_test
 
 import (
 	"encoding/json"
+	"maps"
 	"net"
 	"net/netip"
 	"slices"
@@ -81,6 +82,12 @@ func TestProxyConfig(t *testing.T) {
 		for _, ip := range []string{"1.1.1.1", "8.8.8.8", "93.184.215.14", "223.255.255.255", "2606:4700::1111", "2a00:1450::1"} {
 			assert.False(t, denies(t, config.DenyRanges, ip), ip)
 		}
+	})
+	t.Run("설정 파일에는 ProxyConfig가 정하는 값만 있고 allow_ranges, most_specific_ip_rules는 없다", func(t *testing.T) {
+		var keys map[string]any
+		require.NoError(t, json.Unmarshal(clientid.ProxyConfig(), &keys))
+		assert.ElementsMatch(t, []string{"ip", "port", "connect_timeout", "max_concurrent_connect_tunnels", "deny_ranges"},
+			slices.Collect(maps.Keys(keys)))
 	})
 	t.Run("deny_ranges에는 같은 대역이 두 번 있지 않다", func(t *testing.T) {
 		assert.Len(t, slices.Compact(slices.Sorted(slices.Values(config.DenyRanges))), len(config.DenyRanges))
