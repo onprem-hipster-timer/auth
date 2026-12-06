@@ -77,11 +77,7 @@ resolver 주소의 호스트 이름은 시스템의 이름 풀이로 풉니다. 
 
 `request`나 `request_uri` 매개변수가 있는 인가 요청은 받지 않습니다. 매개변수는 모두 쿼리 문자열에 직접 담습니다.
 
-`login_verifier`, `consent_verifier`는 Hydra가 로그인과 인가 뒤에 붙이는 값입니다. 빈 값이나 공백뿐인 값, 두 번 이상 담은 값이 있는 인가 요청은 받지 않습니다.
-
-auth는 Hydra로 넘기는 인가 요청의 `prompt`에 `login`을 더합니다([OpenID Connect Core 1.0 3.1.2.1](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)). 브라우저에 이전 로그인이 남아 있어도 Hydra는 로그인을 건너뛰지 않고 로그인 화면으로 보냅니다.
-
-`prompt`에 `none`을 담은 인가 요청은 로그인 화면 없이 `redirect_uri`로 `error=login_required`를 받습니다.
+`prompt`는 바꾸지 않고 Hydra로 넘깁니다. Hydra는 브라우저에 기억한 로그인이 있으면 로그인 화면 없이 그 로그인을 씁니다. 새로 로그인받으려는 클라이언트는 `prompt=login`이나 `max_age`를 보냅니다([OpenID Connect Core 1.0 3.1.2.1](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)).
 
 요청 제한을 켜 두었으면(`RATE_LIMIT_ENABLED`) Envoy가 인가 엔드포인트(`/oauth2/auth`)의 요청을 클라이언트 주소마다 셉니다. 허용 횟수는 [요청 제한](rate-limits.md)의 클라이언트 IP 제한과 같고, Kratos로 가는 요청과 함께 셉니다.
 
@@ -131,7 +127,7 @@ CLIENT_ID_METADATA_RESOURCES=https://mcp.example.com/mcp
 
 ## 인가 화면
 
-URL `client_id` 클라이언트의 인가는 사용자가 10분 안에 2단계 인증을 마친 세션에서만 수락됩니다. 아니면 인가 화면 없이 `access_denied`로 거부됩니다([2단계 인증](second-factor.md#url-client_id-클라이언트의-인가)).
+URL `client_id` 클라이언트의 인가는 2단계 인증을 거친 회원의 세션에서만 수락됩니다([2단계 인증](second-factor.md#url-client_id-클라이언트의-인가)).
 
 URL `client_id` 클라이언트의 인가 요청은 이전에 허용했어도 언제나 인가 화면을 거칩니다. `CONSENT_UI_URL`이 비어 있으면 `access_denied`로 거부됩니다.
 
@@ -199,6 +195,8 @@ Hydra 클라이언트의 `metadata.new_domain`에는 [최근 등록된 도메인
 루프백 redirect URI는 Hydra 클라이언트에 포트 없이 `127.0.0.1` 표기로 등록됩니다. auth는 `localhost`, `[::1]` 표기의 인가 요청과 토큰 요청을 Hydra에 `127.0.0.1` 표기로 넘기고, 인가 응답을 원래 표기로 되돌립니다.
 
 이 표기를 기억하려고 auth는 Hydra로 넘기는 인가 요청에 `loopback_redirect_host` 매개변수를 더합니다. Hydra 로그인 요청의 `request_url`에도 이 매개변수가 있습니다.
+
+`loopback_redirect_host`가 있는 인가 요청은 `127.0.0.1` 표기의 `redirect_uri`를 이 매개변수의 표기로 되돌린 주소를 문서의 `redirect_uris`와 비교합니다. 되돌릴 수 없거나 문서에 없는 주소이면 받지 않습니다.
 
 auth는 문서를 받은 뒤 마지막으로 맞춘 값과 같으면 Hydra를 부르지 않습니다.
 
