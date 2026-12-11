@@ -10,6 +10,7 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
 	"github.com/onprem-hipster-timer/auth/internal/consent"
+	"github.com/onprem-hipster-timer/auth/internal/consent/internal/urlclient"
 	"github.com/onprem-hipster-timer/auth/internal/ory/hydraapi"
 	"github.com/onprem-hipster-timer/auth/internal/ory/kratosapi"
 )
@@ -87,7 +88,7 @@ func TestServiceDecide(t *testing.T) {
 	t.Run("세션의 identity가 인가 요청의 subject와 다르면 ConsentForbidden이고 수락·거부하지 않는다", func(t *testing.T) {
 		requests := &fakeRequests{request: consentRequestJSON(false, false)}
 		s := &consent.Service{Requests: requests, Identities: fakeIdentities{identityJSON}, Sessions: fakeSessions{"st-other": "identity-2"}}
-		_, err := s.Decide(t.Context(), consent.Session{Token: "st-other"}, "c1", true, false)
+		_, err := s.Decide(t.Context(), consent.Session{Token: "st-other"}, "c1", true, urlclient.Choice{})
 		require.ErrorIs(t, err, apierror.ConsentForbidden)
 		require.Empty(t, requests.actions)
 	})
@@ -95,7 +96,7 @@ func TestServiceDecide(t *testing.T) {
 		t.Run("수락을 골라도 subject identity가 "+name+" 거부한다", func(t *testing.T) {
 			requests := &fakeRequests{request: consentRequestJSON(false, false)}
 			s := &consent.Service{Requests: requests, Identities: fakeIdentities{identity}, Sessions: fakeSessions{"st-me": "identity-1"}}
-			redirect, err := s.Decide(t.Context(), consent.Session{Token: "st-me"}, "c1", true, false)
+			redirect, err := s.Decide(t.Context(), consent.Session{Token: "st-me"}, "c1", true, urlclient.Choice{})
 			require.NoError(t, err)
 			require.Equal(t, "https://auth.example.com/oauth2/auth?reject=1", redirect)
 			require.Equal(t, []string{"reject"}, requests.actions)

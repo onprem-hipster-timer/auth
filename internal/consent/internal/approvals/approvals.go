@@ -66,6 +66,7 @@ func approval(c hydraapi.OAuth2ConsentSession, granted []string, settings client
 		Trusted: d.Trusted, ClientIDHost: d.ClientIDHost, DeclaredName: d.DeclaredName,
 		ReadGranted:  slices.Contains(granted, settings.ReadScope),
 		WriteGranted: slices.Contains(granted, settings.WriteScope),
+		OptInGranted: urlclient.Among(settings.OptInScopes, granted),
 	}
 	if !d.Trusted {
 		out.ClientName = ""

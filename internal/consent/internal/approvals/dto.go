@@ -22,6 +22,8 @@ type Metadata struct {
 	// ReadGranted, WriteGranted는 읽기, 쓰기 scope를 주었는지다
 	ReadGranted  bool `json:"read_granted"`
 	WriteGranted bool `json:"write_granted"`
+	// OptInGranted는 준 선택 scope(CLIENT_ID_METADATA_OPT_IN_SCOPES)다. 없으면 필드가 없다
+	OptInGranted []string `json:"opt_in_granted,omitempty"`
 }
 
 // listResponse는 목록 응답의 본문이다.
