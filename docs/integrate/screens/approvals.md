@@ -31,7 +31,7 @@ Kratos와 Hydra가 브라우저를 보내는 화면이 아니므로 설정 항�
 | --- | --- |
 | 클라이언트 이름 | `trusted`가 `true`이면 `client_name`, 아니면 `client_id_host` |
 | 확인되지 않은 앱 안내 | `trusted`가 `false`일 때. `declared_name`이 있으면 앱이 밝힌 이름으로 함께 표시 |
-| 받은 권한 | `read_granted`가 `true`이면 읽기 권한, `write_granted`가 `true`이면 쓰기 권한, `granted_scope`에 `offline_access`가 있으면 로그인 상태 유지 |
+| 받은 권한 | `read_granted`가 `true`이면 읽기 권한, `write_granted`가 `true`이면 쓰기 권한, `opt_in_granted`의 scope마다 그 선택 권한, `granted_scope`에 `offline_access`가 있으면 로그인 상태 유지 |
 
 ## 처리 순서
 

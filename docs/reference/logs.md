@@ -64,7 +64,7 @@ Kratos 관리 API의 세션 조회(`devices`)에도 세션마다의 접속 주�
 
 `client_approved`는 사용자가 인가 화면에서 승인했을 때와 [화면 없는 수락](../features/consent.md#화면-없는-수락) 모두에 남습니다. 거부, 토큰 갱신, 승인 목록 조회에는 남지 않습니다.
 
-URL client_id 클라이언트의 `scope`에는 사용자가 쓰기 권한을 켜고 승인했을 때만 쓰기 scope가 들어갑니다.
+URL client_id 클라이언트의 `scope`에는 사용자가 쓰기 권한을 켜고 승인했을 때만 쓰기 scope가 들어갑니다. 선택 scope도 사용자가 켠 것만 들어갑니다.
 
 `client_revoked`는 `DELETE /consent/approvals`의 철회를 Hydra가 마친 뒤에 남습니다([철회](../features/consent.md#철회)).
 
