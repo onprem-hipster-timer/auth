@@ -89,3 +89,30 @@ func TestSettingsFromEnvResources(t *testing.T) {
 		})
 	}
 }
+
+func TestSettingsIsOwnIdentifier(t *testing.T) {
+	s := clientconfig.Settings{
+		Issuer:    "https://auth.example.com/tenant/",
+		Resources: []string{"https://mcp.example.com/mcp", "https://api.example.net"},
+	}
+	for name, id := range map[string]string{
+		"issuer와 같은 client_id":   "https://auth.example.com/tenant/",
+		"resource와 같은 client_id": "https://mcp.example.com/mcp",
+	} {
+		t.Run(name+"는 이 서버의 주소다", func(t *testing.T) {
+			assert.True(t, s.IsOwnIdentifier(id))
+		})
+	}
+	for name, id := range map[string]string{
+		"issuer와 호스트만 같고 경로가 다른 client_id":   "https://auth.example.com/tenant/client.json",
+		"resource와 호스트만 같고 경로가 다른 client_id": "https://mcp.example.com/oauth/client.json",
+		"resource에 끝의 /만 더한 client_id":       "https://mcp.example.com/mcp/",
+		"경로 없는 resource에 끝의 /만 더한 client_id": "https://api.example.net/",
+		"issuer에서 끝의 /만 뺀 client_id":         "https://auth.example.com/tenant",
+		"resource와 대소문자만 다른 client_id":       "https://MCP.example.com/mcp",
+	} {
+		t.Run(name+"는 이 서버의 주소가 아니다", func(t *testing.T) {
+			assert.False(t, s.IsOwnIdentifier(id))
+		})
+	}
+}
