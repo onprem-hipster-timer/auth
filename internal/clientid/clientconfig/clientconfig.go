@@ -18,7 +18,7 @@ import (
 // offline_access나 offline이 있을 때만 리프레시 토큰을 발급한다.
 const OfflineScope = "offline_access"
 
-// reservedScopes는 ReadScope, WriteScope로 쓸 수 없는 scope다. Hydra가 따로 다루는 scope다.
+// reservedScopes는 ReadScope, WriteScope, OptInScopes로 쓸 수 없는 scope다. Hydra가 따로 다루는 scope다.
 var reservedScopes = []string{OfflineScope, "offline", "openid"}
 
 // Settings는 client_id가 https 주소인 클라이언트에 적용하는 운영자 설정이다. policy 서비스와 인가 서비스가 함께 읽는다.
@@ -27,12 +27,14 @@ type Settings struct {
 	Trusted []string
 	// ReadScope, WriteScope는 클라이언트가 요청할 수 있는 읽기, 쓰기 scope다
 	ReadScope, WriteScope string
+	// OptInScopes는 클라이언트가 요청할 수 있고 사용자가 인가 화면에서 하나씩 켰을 때만 주는 scope다
+	OptInScopes []string
 	// Resources는 클라이언트가 인가 요청의 resource로 지정할 수 있는 값이다. Hydra 클라이언트의 audience가 된다
 	Resources []string
 }
 
 // FromEnv는 envvar.ClientIDMetadataTrustedClients, ClientIDMetadataReadScope, ClientIDMetadataWriteScope,
-// ClientIDMetadataResources를 읽는다.
+// ClientIDMetadataOptInScopes, ClientIDMetadataResources를 읽는다.
 // ClientIDMetadataResolver, ClientIDMetadataNewDomainResolver는 비어 있거나 사용자 정보와 프래그먼트가 없는 https 주소인지만
 // 검사한다. 값을 사용할 수 없으면 이유를 한 줄로 적은 오류를 반환한다.
 func FromEnv() (Settings, error) {
@@ -76,7 +78,34 @@ func FromEnv() (Settings, error) {
 		return Settings{}, fmt.Errorf("%s와 %s가 같음",
 			envvar.ClientIDMetadataReadScope.Name, envvar.ClientIDMetadataWriteScope.Name)
 	}
+	optIn, err := optInScopes(s)
+	if err != nil {
+		return Settings{}, err
+	}
+	s.OptInScopes = optIn
 	return s, nil
+}
+
+// optInScopes는 envvar.ClientIDMetadataOptInScopes의 scope다. 값이 없으면 nil이다. s의 읽기, 쓰기 scope와 같거나 두 번 적은
+// 항목이 있으면 err다.
+func optInScopes(s Settings) ([]string, error) {
+	raw := envvar.ClientIDMetadataOptInScopes.Value()
+	if raw == "" {
+		return nil, nil
+	}
+	var out []string
+	for item := range strings.SplitSeq(raw, ",") {
+		item = strings.TrimSpace(item)
+		if err := checkScope(item); err != nil {
+			return nil, fmt.Errorf("%s의 항목 %q를 scope로 쓸 수 없음: %w", envvar.ClientIDMetadataOptInScopes.Name, item, err)
+		}
+		if item == s.ReadScope || item == s.WriteScope || slices.Contains(out, item) {
+			return nil, fmt.Errorf("%s의 항목 %q가 읽기, 쓰기 scope나 앞의 항목과 같음",
+				envvar.ClientIDMetadataOptInScopes.Name, item)
+		}
+		out = append(out, item)
+	}
+	return out, nil
 }
 
 // Default는 환경 변수의 기본값으로 만든 Settings다. 믿는 클라이언트가 없다.
@@ -119,8 +148,10 @@ func checkResource(resource string) error {
 // IsTrusted는 clientID가 Trusted에 있는지다.
 func (s Settings) IsTrusted(clientID string) bool { return slices.Contains(s.Trusted, clientID) }
 
-// ResourceScopes는 ReadScope, WriteScope다.
-func (s Settings) ResourceScopes() []string { return []string{s.ReadScope, s.WriteScope} }
+// ResourceScopes는 ReadScope, WriteScope, OptInScopes다.
+func (s Settings) ResourceScopes() []string {
+	return append([]string{s.ReadScope, s.WriteScope}, s.OptInScopes...)
+}
 
 // Scope는 client_id가 https 주소인 클라이언트가 요청할 수 있는 scope다. ResourceScopes 뒤에 OfflineScope다.
 func (s Settings) Scope() []string { return append(s.ResourceScopes(), OfflineScope) }

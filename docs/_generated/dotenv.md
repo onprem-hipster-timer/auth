@@ -40,6 +40,7 @@
 | `CLIENT_ID_METADATA_TRUSTED_CLIENTS` | 아니요 | 없음 | 인가 화면이 클라이언트 이름을 보여 주는 client_id 주소(쉼표로 구분). 비워 두면 모든 클라이언트를 확인되지 않은 앱으로 보여 준다 |
 | `CLIENT_ID_METADATA_READ_SCOPE` | 아니요 | `mcp:read` | client_id가 https 주소인 클라이언트가 요청할 수 있는 읽기 scope |
 | `CLIENT_ID_METADATA_WRITE_SCOPE` | 아니요 | `mcp:write` | client_id가 https 주소인 클라이언트가 요청할 수 있는 쓰기 scope. 사용자가 인가 화면에서 켰을 때만 준다 |
+| `CLIENT_ID_METADATA_OPT_IN_SCOPES` | 아니요 | 없음 | client_id가 https 주소인 클라이언트가 요청할 수 있는 선택 scope(쉼표로 구분). 사용자가 인가 화면에서 하나씩 켰을 때만 준다 |
 | `CLIENT_ID_METADATA_RESOURCES` | 아니요 | 없음 | client_id가 https 주소인 클라이언트가 인가 요청의 resource로 지정할 수 있는 값(쉼표로 구분). 리소스 서버가 공개하는 resource 값과 글자 그대로 같아야 한다. 비워 두면 이 클라이언트의 인가 요청은 모두 거부된다 |
 | `MAIL_SUBMIT_HOOK_URL` | 아니요 | 없음 | 메일 발송이 필요한 요청이 성공했을 때 호출할 URL |
 | `MAIL_SUBMIT_HOOK_HEADER` | 아니요 | 없음 | 메일 제출 훅 요청에 추가할 헤더("이름: 값" 형식) |
