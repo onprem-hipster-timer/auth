@@ -160,7 +160,7 @@ sequenceDiagram
 | --- | --- | --- |
 | Hydra의 클라이언트 | 운영자가 등록 | auth가 `client_id` 주소의 문서를 확인해 생성 |
 | 인가 요청의 `resource` | 선택 | 필수 |
-| 요청할 수 있는 scope | 등록한 scope | 읽기, 쓰기, `offline_access` |
+| 요청할 수 있는 scope | 등록한 scope | 읽기, 쓰기, 선택 scope, `offline_access` |
 | 사용자 | 회원과 게스트 | 2단계 인증을 거친 회원 |
 | 인가 화면 | 등록 옵션과 이전 허용에 따라 생략 | 언제나 표시 |
 | 토큰의 계정 클레임 | `email`, `email_verified`, `name`, `schema_id` | `schema_id` |
@@ -203,7 +203,7 @@ sequenceDiagram
         A->>S: GET /consent/request
     end
     S-->>A: 클라이언트 정보와 요청한 권한
-    A->>S: POST /consent<br/>(accept, write)
+    A->>S: POST /consent<br/>(accept, write, opt_in)
     S->>H: 인가 요청 수락<br/>(scope, audience)
     S-->>A: redirect_to
     B->>H: GET /oauth2/auth<br/>(consent_verifier)
@@ -217,7 +217,7 @@ sequenceDiagram
 - 문서를 확인하지 못한 인가 요청은 Hydra로 전달되지 않습니다. auth가 `redirect_uri`로 보내지 않고 400이나 503으로 응답합니다([확인하지 못한 인가 요청](../features/client-id-metadata.md#확인하지-못한-인가-요청)).
 - `resource`가 없거나 목록에 없는 인가 요청은 인가 화면 없이 `invalid_target`으로 거부됩니다([resource](../features/client-id-metadata.md#resource)).
 - 게스트의 세션이면 인가 요청이 `access_denied`로 거부됩니다. 2단계 인증을 등록하지 않은 회원은 인가 화면이 등록 화면으로 보냅니다([2단계 인증](../features/second-factor.md#url-client_id-클라이언트의-인가)).
-- 쓰기 scope는 사용자가 인가 화면에서 쓰기를 켰을 때만 토큰에 들어갑니다([요청할 수 있는 scope](../features/client-id-metadata.md#요청할-수-있는-scope)).
+- 쓰기 scope와 선택 scope는 사용자가 인가 화면에서 그 권한을 켰을 때만 토큰에 들어갑니다([요청할 수 있는 scope](../features/client-id-metadata.md#요청할-수-있는-scope)).
 - 토큰 요청도 policy 서비스를 거쳐 Hydra로 전달됩니다.
 
 ## API 플로우

@@ -14,7 +14,7 @@
 
 켜면 discovery 문서(`/.well-known/openid-configuration`, `/.well-known/oauth-authorization-server`)의 `client_id_metadata_document_supported`가 `true`입니다.
 
-켜면 discovery 문서의 `scopes_supported`에 읽기 scope와 쓰기 scope가 더해집니다([요청할 수 있는 scope](#요청할-수-있는-scope)).
+켜면 discovery 문서의 `scopes_supported`에 읽기 scope, 쓰기 scope, 선택 scope가 더해집니다([요청할 수 있는 scope](#요청할-수-있는-scope)).
 
 ## 문서 주소의 이름 풀이
 
@@ -141,12 +141,13 @@ redirect는 따라가지 않습니다. 문서 주소가 3xx로 답하면 400으�
 
 ## 요청할 수 있는 scope
 
-URL `client_id` 클라이언트가 요청할 수 있는 scope는 셋입니다.
+URL `client_id` 클라이언트가 요청할 수 있는 scope는 다음과 같습니다.
 
 | scope | 이름 | 주는 조건 |
 | --- | --- | --- |
 | 읽기 | `CLIENT_ID_METADATA_READ_SCOPE`(기본값 `mcp:read`) | 사용자가 인가 화면에서 허용하면 줍니다 |
 | 쓰기 | `CLIENT_ID_METADATA_WRITE_SCOPE`(기본값 `mcp:write`) | 사용자가 인가 화면에서 쓰기를 켜고 허용했을 때만 줍니다 |
+| 선택 | `CLIENT_ID_METADATA_OPT_IN_SCOPES`(쉼표로 구분, 기본값 없음) | 사용자가 인가 화면에서 그 scope를 켜고 허용했을 때만 줍니다 |
 | 리프레시 토큰 | `offline_access` | 사용자가 허용하면 줍니다 |
 
 준 scope만 액세스 토큰의 `scp`에 들어갑니다. 액세스 토큰에는 계정의 이메일 주소와 이름이 들어가지 않습니다([토큰 클레임](clients.md#토큰-클레임)). 리프레시 토큰으로 갱신한 액세스 토큰의 `scp`도 처음과 같습니다.
@@ -155,9 +156,13 @@ URL `client_id` 클라이언트가 요청할 수 있는 scope는 셋입니다.
 
 이 밖의 scope(`openid`, `offline` 포함)를 요청하면 Hydra가 `redirect_uri`로 `error=invalid_scope`를 보냅니다.
 
-쓰기를 켜지 않고 허용한 클라이언트가 쓰기 scope를 받으려면 쓰기 scope를 담아 인가 요청을 다시 보냅니다. 사용자는 인가 화면에서 다시 결정합니다.
+선택 scope는 scope마다 따로 켭니다. 쓰기를 켰는지와도 상관이 없습니다.
 
-discovery 문서의 `scopes_supported`에는 Hydra가 언제나 넣는 `offline_access`, `offline`, `openid` 뒤에 읽기 scope와 쓰기 scope가 있습니다.
+쓰기를 켜지 않고 허용한 클라이언트가 쓰기 scope를 받으려면 쓰기 scope를 담아 인가 요청을 다시 보냅니다. 사용자는 인가 화면에서 다시 결정합니다. 선택 scope도 같습니다.
+
+선택 scope를 더하거나 바꾸면 config, policy 서비스, 인가 서비스를 새 값으로 다시 시작합니다. 리소스 서버는 그 뒤에 새 scope를 요구합니다.
+
+discovery 문서의 `scopes_supported`에는 Hydra가 언제나 넣는 `offline_access`, `offline`, `openid` 뒤에 읽기 scope, 쓰기 scope, 선택 scope가 있습니다.
 
 ## resource
 
@@ -246,7 +251,7 @@ resolver 주소의 호스트 이름은 시스템의 이름 풀이로 풀고, 요
 
 auth는 확인한 문서와 같은 공개 클라이언트를 Hydra에 만들고, 문서가 바뀌면 고칩니다. Hydra 클라이언트의 `owner`는 `client-id-metadata-document`입니다.
 
-Hydra 클라이언트의 `scope`는 읽기 scope, 쓰기 scope, `offline_access`입니다. `audience`는 `CLIENT_ID_METADATA_RESOURCES`의 값입니다. 이 값들을 바꾸면 다음에 문서를 새로 받을 때 고칩니다.
+Hydra 클라이언트의 `scope`는 읽기 scope, 쓰기 scope, 선택 scope, `offline_access`입니다. `audience`는 `CLIENT_ID_METADATA_RESOURCES`의 값입니다. 이 값들을 바꾸면 다음에 문서를 새로 받을 때 고칩니다.
 
 Hydra 클라이언트의 `metadata.new_domain`에는 [최근 등록된 도메인](#최근-등록된-도메인)을 물은 결과(`yes`, `no`, 묻지 않았거나 묻지 못했으면 `unknown`)가 있습니다.
 

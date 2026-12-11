@@ -69,6 +69,7 @@ spec:
             - {name: CLIENT_ID_METADATA_TRUSTED_CLIENTS, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_TRUSTED_CLIENTS, optional: true}}}
             - {name: CLIENT_ID_METADATA_READ_SCOPE, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_READ_SCOPE, optional: true}}}
             - {name: CLIENT_ID_METADATA_WRITE_SCOPE, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_WRITE_SCOPE, optional: true}}}
+            - {name: CLIENT_ID_METADATA_OPT_IN_SCOPES, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_OPT_IN_SCOPES, optional: true}}}
             - {name: CLIENT_ID_METADATA_RESOURCES, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_RESOURCES, optional: true}}}
             - {name: CONSENT_UI_URL, valueFrom: {secretKeyRef: {name: auth-env, key: CONSENT_UI_URL, optional: true}}}
             - {name: KRATOS_SECRETS_DEFAULT, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_SECRETS_DEFAULT, optional: true}}}
@@ -170,6 +171,7 @@ spec:
             - {name: CLIENT_ID_METADATA_TRUSTED_CLIENTS, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_TRUSTED_CLIENTS, optional: true}}}
             - {name: CLIENT_ID_METADATA_READ_SCOPE, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_READ_SCOPE, optional: true}}}
             - {name: CLIENT_ID_METADATA_WRITE_SCOPE, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_WRITE_SCOPE, optional: true}}}
+            - {name: CLIENT_ID_METADATA_OPT_IN_SCOPES, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_OPT_IN_SCOPES, optional: true}}}
             - {name: CLIENT_ID_METADATA_RESOURCES, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_RESOURCES, optional: true}}}
 
         # Hydra가 로그인 뒤 브라우저를 보내는 /consent를 처리한다(127.0.0.1:9001)
@@ -185,6 +187,7 @@ spec:
             - {name: CLIENT_ID_METADATA_TRUSTED_CLIENTS, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_TRUSTED_CLIENTS, optional: true}}}
             - {name: CLIENT_ID_METADATA_READ_SCOPE, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_READ_SCOPE, optional: true}}}
             - {name: CLIENT_ID_METADATA_WRITE_SCOPE, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_WRITE_SCOPE, optional: true}}}
+            - {name: CLIENT_ID_METADATA_OPT_IN_SCOPES, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_OPT_IN_SCOPES, optional: true}}}
             - {name: CLIENT_ID_METADATA_RESOURCES, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_RESOURCES, optional: true}}}
 
         # Client ID Metadata Document를 가져오는 연결이 거치는 HTTP CONNECT 프록시(127.0.0.1:4750). config가 쓴 설정 파일을 읽는다

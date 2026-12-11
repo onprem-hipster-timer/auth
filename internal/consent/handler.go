@@ -114,7 +114,7 @@ func (h *handler) decide(w http.ResponseWriter, r *http.Request) {
 		reply.Refusal(w, apierror.InvalidRequestBody.Response())
 		return
 	}
-	redirect, err := h.service.Decide(ctx, session(r), body.Challenge, *body.Accept, body.Write)
+	redirect, err := h.service.Decide(ctx, session(r), body.Challenge, *body.Accept, body.Choice)
 	if err != nil {
 		reply.Error(w, err)
 		return

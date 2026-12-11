@@ -56,6 +56,8 @@ func TestServerFromEnvError(t *testing.T) {
 			`CLIENT_ID_METADATA_TRUSTED_CLIENTS의 항목 ""를 client_id로 쓸 수 없음: https://로 시작하지 않음`},
 		{"CLIENT_ID_METADATA_WRITE_SCOPE가 openid이면", map[string]string{"CLIENT_ID_METADATA_WRITE_SCOPE": "openid"},
 			`CLIENT_ID_METADATA_WRITE_SCOPE를 읽을 수 없음: openid는 쓸 수 없음`},
+		{"CLIENT_ID_METADATA_OPT_IN_SCOPES에 읽기 scope가 있으면", map[string]string{"CLIENT_ID_METADATA_OPT_IN_SCOPES": "files:share,mcp:read"},
+			`CLIENT_ID_METADATA_OPT_IN_SCOPES의 항목 "mcp:read"가 읽기, 쓰기 scope나 앞의 항목과 같음`},
 		{"AUTH_PUBLIC_URL이 비어 있으면", map[string]string{"AUTH_PUBLIC_URL": ""}, `AUTH_PUBLIC_URL 값이 필요함`},
 		{"MAIL_SUBMIT_HOOK_HEADER에 콜론이 없으면", map[string]string{"MAIL_SUBMIT_HOOK_HEADER": "X-Key"},
 			`MAIL_SUBMIT_HOOK_HEADER를 읽을 수 없음: 헤더는 "이름: 값" 꼴이어야 함`},
