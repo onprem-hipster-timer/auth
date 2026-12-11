@@ -71,6 +71,13 @@ func TestEnvoyWithFeaturesHydraClientIDMetadata(t *testing.T) {
 		require.Equal(t, clientIDRefused(503), resp.body)
 		require.Empty(t, resp.header.Get("Location"))
 	})
+	t.Run("resource와 같은 client_id의 인가 요청은 문서를 가져오지 않고 400 invalid_client로 답한다", func(t *testing.T) {
+		before := c.requests.Load()
+		resp := newBrowser(t).do(t, "GET", newMetadataAuthorization(t, mcpResource, metadataCallback).url(), nil, "")
+		require.Equal(t, 400, resp.status, "응답: %s", resp.body)
+		require.Equal(t, clientIDRefused(400), resp.body)
+		require.Equal(t, before, c.requests.Load())
+	})
 	t.Run("404로 답하는 문서 주소의 인가 요청은 400 invalid_client로 답한다", func(t *testing.T) {
 		id := "https://" + c.host + "/missing.json"
 		resp := newBrowser(t).do(t, "GET", newMetadataAuthorization(t, id, metadataCallback).url(), nil, "")
