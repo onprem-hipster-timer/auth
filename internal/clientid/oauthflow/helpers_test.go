@@ -120,11 +120,11 @@ type env struct {
 // newEnv는 redirectURIs를 담은 문서를 max-age 300으로 답하는 문서 서버와 빈 Hydra로 Service를 띄운다.
 func newEnv(t *testing.T, redirectURIs ...string) *env {
 	t.Helper()
-	return newEnvWith(t, nil, redirectURIs...)
+	return newEnvWith(t, nil, clientconfig.Default(), redirectURIs...)
 }
 
-// newEnvWith는 newEnv와 같되 Service의 문서 설정을 edit로 고친다. edit가 nil이면 고치지 않는다.
-func newEnvWith(t *testing.T, edit func(*clientid.Options), redirectURIs ...string) *env {
+// newEnvWith는 newEnv와 같되 Service의 문서 설정을 edit로 고치고 설정은 settings다. edit가 nil이면 고치지 않는다.
+func newEnvWith(t *testing.T, edit func(*clientid.Options), settings clientconfig.Settings, redirectURIs ...string) *env {
 	t.Helper()
 	e := &env{doc: &docServer{}, hydra: &hydraAdmin{clients: map[string]map[string]any{}}}
 	e.doc.set(200, document(redirectURIs...), "max-age=300")
@@ -136,7 +136,7 @@ func newEnvWith(t *testing.T, edit func(*clientid.Options), redirectURIs ...stri
 	if edit != nil {
 		edit(&opts)
 	}
-	e.service = oauthflow.New(opts, admin.URL, clientconfig.Default())
+	e.service = oauthflow.New(opts, admin.URL, settings)
 	return e
 }
 

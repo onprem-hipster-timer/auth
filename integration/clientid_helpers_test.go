@@ -66,6 +66,7 @@ func startClientIDPolicy(t *testing.T, c *metadataClient) *siteverify {
 	hydraAdmin := "http://127.0.0.1:" + strconv.Itoa(layout.HydraAdminPort)
 	settings := clientconfig.Default()
 	settings.Resources = []string{mcpResource}
+	settings.Issuer = testIssuer
 	server := extproc.NewGRPCServer(&extproc.Server{
 		Courier: &mailhook.Hook{}, Rules: policyRules(verifyURL), Issuer: testIssuer,
 		ClientIDs: oauthflow.New(clientidtest.Options(t, c.server, c.host), hydraAdmin, settings),

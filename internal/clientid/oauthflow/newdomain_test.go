@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/clientid"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientidtest"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
 )
@@ -17,7 +18,7 @@ import (
 func newDomainEnv(t *testing.T, names map[string]string, status int) (*env, func() []string) {
 	t.Helper()
 	endpoint, asked := clientidtest.DoH(t, names, status)
-	return newEnvWith(t, func(o *clientid.Options) { o.NewDomainResolverURL = endpoint }, callback), asked
+	return newEnvWith(t, func(o *clientid.Options) { o.NewDomainResolverURL = endpoint }, clientconfig.Default(), callback), asked
 }
 
 // storedNewDomain은 Hydra 클라이언트 metadata의 MetadataNewDomain 값이다.

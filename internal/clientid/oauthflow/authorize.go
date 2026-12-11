@@ -20,7 +20,8 @@ const HostParam = "loopback_redirect_host"
 // Authorize는 Hydra의 인가 엔드포인트로 가는 요청의 :path를 보고 Hydra로 넘길 때 바꿀 것을 돌려준다. 받지 않는 요청이면 *Error다.
 //
 // client_id 값 중 https://로 시작하는 것이 없으면 빈 Authorization이다. 있으면 client_id와 redirect_uri가 하나씩이어야 하고,
-// request, request_uri가 없어야 하며, 문서를 읽은 클라이언트가 클라이언트 표기의 redirect_uri를 받아야
+// request, request_uri가 없어야 하며, client_id가 이 서버의 issuer나 resource가 아니어야
+// 하고(clientconfig.Settings.IsOwnIdentifier), 문서를 읽은 클라이언트가 클라이언트 표기의 redirect_uri를 받아야
 // 한다(clientid.Client.AllowsRedirectURI).
 //
 // 클라이언트 표기의 redirect_uri는 HostParam이 없으면 redirect_uri 그대로이고, 있으면 127.0.0.1 표기의 redirect_uri를 HostParam의
@@ -48,6 +49,9 @@ func (s *Service) Authorize(ctx context.Context, path string) (Authorization, er
 		if original, ok = restore(sent, query.Get(HostParam)); !ok {
 			return Authorization{}, refuse(errors.New("되돌릴 수 없는 " + HostParam))
 		}
+	}
+	if s.settings.IsOwnIdentifier(ids[0]) {
+		return Authorization{}, refuse(errors.New("client_id " + ids[0] + "가 이 서버의 issuer나 resource와 같음"))
 	}
 	c, err := s.client(ctx, ids[0])
 	if err != nil {

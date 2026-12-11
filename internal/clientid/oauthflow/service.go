@@ -93,9 +93,9 @@ func New(opts clientid.Options, hydraAdminURL string, settings clientconfig.Sett
 	}
 }
 
-// FromEnv는 CLIENT_ID_METADATA_ENABLED를 켰으면 clientconfig.FromEnv의 설정으로 만든 NewLocal이고, 껐으면 nil이다. 값을 사용할
-// 수 없으면(끈 경우 포함) 이유를 한 줄로 적은 오류를 반환한다.
-func FromEnv() (*Service, error) {
+// FromEnv는 CLIENT_ID_METADATA_ENABLED를 켰으면 clientconfig.FromEnv의 설정에 issuer를 더해 만든 NewLocal이고, 껐으면 nil이다.
+// 값을 사용할 수 없으면(끈 경우 포함) 이유를 한 줄로 적은 오류를 반환한다.
+func FromEnv(issuer string) (*Service, error) {
 	enabled, err := envvar.ClientIDMetadataEnabled.Bool()
 	if err != nil {
 		return nil, fmt.Errorf("%s를 읽을 수 없음: %w", envvar.ClientIDMetadataEnabled.Name, err)
@@ -104,6 +104,7 @@ func FromEnv() (*Service, error) {
 	if err != nil || !enabled {
 		return nil, err
 	}
+	settings.Issuer = issuer
 	return NewLocal(settings), nil
 }
 

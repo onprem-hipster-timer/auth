@@ -29,6 +29,8 @@ type Settings struct {
 	ReadScope, WriteScope string
 	// Resources는 클라이언트가 인가 요청의 resource로 지정할 수 있는 값이다. Hydra 클라이언트의 audience가 된다
 	Resources []string
+	// Issuer는 이 서버의 issuer다. FromEnv는 채우지 않는다
+	Issuer string
 }
 
 // FromEnv는 envvar.ClientIDMetadataTrustedClients, ClientIDMetadataReadScope, ClientIDMetadataWriteScope,
@@ -118,6 +120,11 @@ func checkResource(resource string) error {
 
 // IsTrusted는 clientID가 Trusted에 있는지다.
 func (s Settings) IsTrusted(clientID string) bool { return slices.Contains(s.Trusted, clientID) }
+
+// IsOwnIdentifier는 clientID가 Issuer나 Resources의 값과 글자 그대로 같은지다.
+func (s Settings) IsOwnIdentifier(clientID string) bool {
+	return clientID == s.Issuer || slices.Contains(s.Resources, clientID)
+}
 
 // ResourceScopes는 ReadScope, WriteScope다.
 func (s Settings) ResourceScopes() []string { return []string{s.ReadScope, s.WriteScope} }

@@ -1,11 +1,14 @@
 package extproctest
 
 import (
+	"net/http"
+	"net/url"
 	"os"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
 )
@@ -158,4 +161,19 @@ func enableSecondFactor(t *testing.T) {
 	t.Helper()
 	t.Setenv(envvar.SecondFactorEnabled.Name, "true")
 	t.Setenv(envvar.TurnstileSecretKey.Name, "key")
+}
+
+func TestServerFromEnvOwnIssuer(t *testing.T) {
+	t.Run("AUTH_PUBLIC_URL 뒤에 /를 붙인 client_id의 인가 요청은 문서를 가져오지 않고 400으로 거절한다", func(t *testing.T) {
+		clearServerEnv(t)
+		t.Setenv(envvar.AuthPublicURL.Name, "https://auth.example.com/tenant")
+		t.Setenv(envvar.ClientIDMetadataEnabled.Name, "true")
+		enableSecondFactor(t)
+		s, err := extproc.ServerFromEnv()
+		require.NoError(t, err)
+		_, err = s.ClientIDs.Authorize(t.Context(), "/oauth2/auth?"+url.Values{
+			"client_id": {"https://auth.example.com/tenant/"}, "redirect_uri": {"https://app.example.com/cb"}}.Encode())
+		require.ErrorContains(t, err, "issuer나 resource와 같음")
+		require.Equal(t, http.StatusBadRequest, oauthflow.Status(err))
+	})
 }
