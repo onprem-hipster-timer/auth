@@ -12,6 +12,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 	"github.com/onprem-hipster-timer/auth/internal/consent"
 )
@@ -28,9 +29,14 @@ func (c *consentService) use(uiURL string) {
 	c.useUpstreams(uiURL, consent.LocalUpstreams())
 }
 
-// useUpstreams는 이후 요청을 CONSENT_UI_URL이 uiURL이고 upstreams를 호출하는 인가 서비스로 처리한다.
+// useUpstreams는 이후 요청을 CONSENT_UI_URL이 uiURL이고 upstreams를 호출하는 인가 서비스로 처리한다. URL client_id 설정은
+// 테스트 컨테이너의 환경 변수(clientconfig.FromEnv)이고, 읽을 수 없으면 기본값이다.
 func (c *consentService) useUpstreams(uiURL string, upstreams consent.Upstreams) {
-	h := consent.New(uiURL, upstreams).Handler()
+	service := consent.New(uiURL, upstreams)
+	if settings, err := clientconfig.FromEnv(); err == nil {
+		service.ClientIDs = settings
+	}
+	h := service.Handler()
 	c.handler.Store(&h)
 }
 

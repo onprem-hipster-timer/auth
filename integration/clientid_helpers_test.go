@@ -64,7 +64,8 @@ func startClientIDPolicy(t *testing.T, c *metadataClient) *siteverify {
 	startConsent(t)
 	turnstile, verifyURL := newSiteverify(t)
 	hydraAdmin := "http://127.0.0.1:" + strconv.Itoa(layout.HydraAdminPort)
-	settings := clientconfig.Default()
+	settings, err := clientconfig.FromEnv()
+	require.NoError(t, err)
 	settings.Resources = []string{mcpResource}
 	server := extproc.NewGRPCServer(&extproc.Server{
 		Courier: &mailhook.Hook{}, Rules: policyRules(verifyURL), Issuer: testIssuer,
