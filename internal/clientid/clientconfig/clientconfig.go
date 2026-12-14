@@ -5,6 +5,7 @@ package clientconfig
 import (
 	"errors"
 	"fmt"
+	"iter"
 	"net/url"
 	"slices"
 	"strings"
@@ -49,25 +50,19 @@ func FromEnv() (Settings, error) {
 		ReadScope:  envvar.ClientIDMetadataReadScope.Value(),
 		WriteScope: envvar.ClientIDMetadataWriteScope.Value(),
 	}
-	if raw := envvar.ClientIDMetadataTrustedClients.Value(); raw != "" {
-		for item := range strings.SplitSeq(raw, ",") {
-			item = strings.TrimSpace(item)
-			if err := urlshape.Check(item); err != nil {
-				return Settings{}, fmt.Errorf("%s의 항목 %q를 client_id로 쓸 수 없음: %w",
-					envvar.ClientIDMetadataTrustedClients.Name, item, err)
-			}
-			s.Trusted = append(s.Trusted, item)
+	for item := range items(envvar.ClientIDMetadataTrustedClients) {
+		if err := urlshape.Check(item); err != nil {
+			return Settings{}, fmt.Errorf("%s의 항목 %q를 client_id로 쓸 수 없음: %w",
+				envvar.ClientIDMetadataTrustedClients.Name, item, err)
 		}
+		s.Trusted = append(s.Trusted, item)
 	}
-	if raw := envvar.ClientIDMetadataResources.Value(); raw != "" {
-		for item := range strings.SplitSeq(raw, ",") {
-			item = strings.TrimSpace(item)
-			if err := checkResource(item); err != nil {
-				return Settings{}, fmt.Errorf("%s의 항목 %q를 resource로 쓸 수 없음: %w",
-					envvar.ClientIDMetadataResources.Name, item, err)
-			}
-			s.Resources = append(s.Resources, item)
+	for item := range items(envvar.ClientIDMetadataResources) {
+		if err := checkResource(item); err != nil {
+			return Settings{}, fmt.Errorf("%s의 항목 %q를 resource로 쓸 수 없음: %w",
+				envvar.ClientIDMetadataResources.Name, item, err)
 		}
+		s.Resources = append(s.Resources, item)
 	}
 	for _, v := range []envvar.Var{envvar.ClientIDMetadataReadScope, envvar.ClientIDMetadataWriteScope} {
 		if err := checkScope(v.Value()); err != nil {
@@ -89,13 +84,8 @@ func FromEnv() (Settings, error) {
 // optInScopes는 envvar.ClientIDMetadataOptInScopes의 scope다. 값이 없으면 nil이다. s의 읽기, 쓰기 scope와 같거나 두 번 적은
 // 항목이 있으면 err다.
 func optInScopes(s Settings) ([]string, error) {
-	raw := envvar.ClientIDMetadataOptInScopes.Value()
-	if raw == "" {
-		return nil, nil
-	}
 	var out []string
-	for item := range strings.SplitSeq(raw, ",") {
-		item = strings.TrimSpace(item)
+	for item := range items(envvar.ClientIDMetadataOptInScopes) {
 		if err := checkScope(item); err != nil {
 			return nil, fmt.Errorf("%s의 항목 %q를 scope로 쓸 수 없음: %w", envvar.ClientIDMetadataOptInScopes.Name, item, err)
 		}
@@ -106,6 +96,21 @@ func optInScopes(s Settings) ([]string, error) {
 		out = append(out, item)
 	}
 	return out, nil
+}
+
+// items는 v의 값을 쉼표로 나누고 앞뒤 공백을 뺀 항목이다. 값이 없으면 항목이 없다.
+func items(v envvar.Var) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		raw := v.Value()
+		if raw == "" {
+			return
+		}
+		for item := range strings.SplitSeq(raw, ",") {
+			if !yield(strings.TrimSpace(item)) {
+				return
+			}
+		}
+	}
 }
 
 // Default는 환경 변수의 기본값으로 만든 Settings다. 믿는 클라이언트가 없다.
