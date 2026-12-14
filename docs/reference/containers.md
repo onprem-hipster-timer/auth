@@ -1,5 +1,7 @@
 # 컨테이너와 이미지
 
+policy 이미지와 Smokescreen 이미지는 ko로 빌드합니다. 두 이미지의 기본 이미지는 `.ko.yaml`에 digest로 고정되어 있습니다.
+
 ## policy 이미지
 
 policy 서비스 이미지는 `ghcr.io/onprem-hipster-timer/auth/policy`에 게시되어 있습니다. `.github/workflows/image.yml`이 main 브랜치의 커밋마다 ko로 빌드해 커밋 해시와 `latest` 태그로 게시합니다.
@@ -11,8 +13,6 @@ go run github.com/google/ko@v0.19.1 build --local --base-import-paths ./cmd/poli
 ```
 
 `--local` 옵션을 사용하면 이미지가 로컬 Docker에 `ko.local/policy:<digest>`와 `ko.local/policy:latest`로 등록됩니다.
-
-기본 이미지는 `.ko.yaml`에 digest로 고정되어 있습니다.
 
 policy 이미지의 컨테이너는 사용자 `65532`로 실행됩니다. `config`는 파일을 쓴 뒤 권한을 지정하므로, `config`가 쓰는 볼륨은 이 사용자가 소유해야 합니다. 그렇지 않으면 `config`를 root로 실행합니다. `deploy/compose.yaml`은 `config`를 root로 실행하고, `deploy/kubernetes`는 `fsGroup`을 `65532`로 지정합니다.
 
