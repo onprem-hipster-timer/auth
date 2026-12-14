@@ -11,6 +11,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/consent/internal/accessrecord"
 	"github.com/onprem-hipster-timer/auth/internal/consent/internal/approvals"
+	"github.com/onprem-hipster-timer/auth/internal/consent/internal/identityclaims"
 	"github.com/onprem-hipster-timer/auth/internal/consent/internal/urlclient"
 	"github.com/onprem-hipster-timer/auth/internal/ory/hydraapi"
 	"github.com/onprem-hipster-timer/auth/internal/ory/kratosapi"
@@ -194,7 +195,7 @@ func (s *Service) Refresh(ctx context.Context, subject string) (map[string]any, 
 		// Kratos는 active가 아닌 identity의 로그인을 거부하고 그 세션을 인정하지 않는다
 		return nil, apierror.IdentityInactive
 	}
-	return Claims(identity), nil
+	return identityclaims.Of(identity), nil
 }
 
 // accept는 req를 scope, audience(urlclient.Audience), subject identity의 클레임으로 수락하고 redirect_to를 반환한다. Hydra가
@@ -218,7 +219,7 @@ func (s *Service) accept(
 	case err != nil:
 		return "", err
 	}
-	claims := urlclient.TokenClaims(req, Claims(identity))
+	claims := urlclient.TokenClaims(req, identityclaims.Of(identity))
 	to, err := redirect(s.Requests.AcceptConsentRequest(ctx, req.Challenge, map[string]any{
 		"grant_scope":                 scope,
 		"grant_access_token_audience": granted,
