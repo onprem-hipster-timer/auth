@@ -72,6 +72,23 @@ func TestKubernetesImages(t *testing.T) {
 	}
 }
 
+// podFSGroup은 auth Pod와 정리 Job Pod의 fsGroup이다. 볼륨과 config가 쓴 파일이 이 그룹에 속해,
+// config가 볼륨에 쓰고 다른 컨테이너가 그 파일을 그룹 권한으로 읽는다.
+const podFSGroup = 65532
+
+func TestKubernetesFSGroup(t *testing.T) {
+	pods := map[string]k8sPod{"auth": deploymentPod(t)}
+	for job := range cleanupServices {
+		pods[job] = cronJobPod(t, job)
+	}
+	for name, pod := range pods {
+		t.Run(name+" Pod는 fsGroup을 65532로 지정한다", func(t *testing.T) {
+			require.NotNil(t, pod.SecurityContext.FSGroup)
+			require.EqualValues(t, podFSGroup, *pod.SecurityContext.FSGroup)
+		})
+	}
+}
+
 func TestKubernetesCleanupJobs(t *testing.T) {
 	serve := byName(deploymentPod(t))
 	for job, service := range cleanupServices {
