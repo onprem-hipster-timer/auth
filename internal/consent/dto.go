@@ -22,11 +22,14 @@ type Description struct {
 // MetadataClient는 client_id가 https 주소인 클라이언트의 인가 요청에서 인가 화면이 보여 줄 값이다(urlclient.Description).
 type MetadataClient = urlclient.Description
 
+// Choice는 client_id가 https 주소인 클라이언트의 인가 요청에서 사용자가 인가 화면에서 고른 권한이다(urlclient.Choice).
+type Choice = urlclient.Choice
+
 // decideRequest는 POST ConsentPath의 본문이다. Choice는 client_id가 https 주소인 클라이언트에만 쓴다.
 type decideRequest struct {
 	Challenge string `json:"consent_challenge"`
 	Accept    *bool  `json:"accept"`
-	urlclient.Choice
+	Choice
 }
 
 // redirectResponse는 POST ConsentPath의 응답 본문이다.

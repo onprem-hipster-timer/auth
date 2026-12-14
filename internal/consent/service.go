@@ -121,7 +121,7 @@ func (s *Service) Start(ctx context.Context, session Session, challenge string) 
 // 아니면(urlclient.SecondFactorDone) accept일 때 수락도 거부도 하지 않고 apierror.SecondFactorRequired이고, 줄 scope에
 // offline_access 밖의 scope가 없으면 accept여도 거부한다. session이 인가 요청의 subject가 아니면 apierror.ConsentForbidden이다(authorized).
 func (s *Service) Decide(ctx context.Context, session Session, challenge string, accept bool,
-	choice urlclient.Choice) (string, error) {
+	choice Choice) (string, error) {
 	req, found, err := s.authorized(ctx, session, challenge)
 	if err != nil {
 		return "", err
