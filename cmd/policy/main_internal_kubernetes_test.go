@@ -47,10 +47,13 @@ type k8sContainer struct {
 
 // k8sPod는 Pod 템플릿의 spec이다.
 type k8sPod struct {
-	InitContainers []k8sContainer `json:"initContainers"`
-	Containers     []k8sContainer `json:"containers"`
-	RestartPolicy  string         `json:"restartPolicy"`
-	Volumes        []struct {
+	InitContainers  []k8sContainer `json:"initContainers"`
+	Containers      []k8sContainer `json:"containers"`
+	RestartPolicy   string         `json:"restartPolicy"`
+	SecurityContext struct {
+		FSGroup *int64 `json:"fsGroup"`
+	} `json:"securityContext"`
+	Volumes []struct {
 		Name     string `json:"name"`
 		EmptyDir *struct {
 			Medium string `json:"medium"`
