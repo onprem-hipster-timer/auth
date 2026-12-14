@@ -58,7 +58,7 @@ golangci-lint의 버전은 [golangci-lint 설정](checks.md#golangci-lint-설정
 
 ### policy, Smokescreen 이미지의 기본 이미지
 
-두 이미지가 함께 쓰는 기본 이미지의 digest는 `.ko.yaml`에 있고 Dependabot이 갱신하지 않습니다. ko 버전을 갱신할 때 함께 갱신합니다. 갱신한 뒤 두 이미지를 빌드하고, 각 이미지의 사용자가 `cmd/policy`의 `TestKubernetesFSGroup`이 확인하는 값(`65532`)과 같은지 확인합니다.
+두 이미지가 함께 쓰는 기본 이미지의 digest는 `.ko.yaml`에 있고 Dependabot이 갱신하지 않습니다. ko 버전을 갱신할 때 함께 갱신합니다. 갱신한 뒤 두 이미지를 빌드하고, 각 이미지의 사용자가 [컨테이너와 이미지](../reference/containers.md)에 적은 값(`65532`)과 같은지 확인합니다.
 
 ```bash
 docker image inspect ko.local/policy:latest --format '{{.Config.User}}'
