@@ -26,8 +26,7 @@ func clientIDRefused(status int) string {
 // exchangeAndRefresh는 a의 인가 응답 code를 a.redirectURI로 토큰으로 바꾸고, 받은 리프레시 토큰으로 다시 토큰을 받는다.
 func (a metadataAuthorization) exchangeAndRefresh(t *testing.T, code string) {
 	t.Helper()
-	resp := tokenRequest(t, url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {a.redirectURI},
-		"client_id": {a.clientID}, "code_verifier": {a.verifier}})
+	resp := tokenRequest(t, a.tokenForm(code))
 	require.Equal(t, 200, resp.status, "토큰 응답: %s", resp.body)
 	var got tokens
 	require.NoError(t, json.Unmarshal([]byte(resp.body), &got))

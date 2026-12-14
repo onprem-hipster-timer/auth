@@ -43,8 +43,7 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataClientAuthentication(t *testing.T
 		t.Run(name+" 인가 코드 토큰 요청은 invalid_client로 거절된다", func(t *testing.T) {
 			a := newMetadataAuthorization(t, c.id, metadataCallback)
 			code := codeOf(t, a.location(t, newBrowser(t), subject), metadataCallback)
-			resp := redeem(url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {a.redirectURI},
-				"client_id": {a.clientID}, "code_verifier": {a.verifier}})
+			resp := redeem(a.tokenForm(code))
 			var body struct {
 				Error string `json:"error"`
 			}

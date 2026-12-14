@@ -104,6 +104,12 @@ func (a metadataAuthorization) url() string {
 	}.Encode()
 }
 
+// tokenForm은 a의 인가 응답 code를 토큰으로 바꾸는 토큰 요청 본문이다.
+func (a metadataAuthorization) tokenForm(code string) url.Values {
+	return url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {a.redirectURI},
+		"client_id": {a.clientID}, "code_verifier": {a.verifier}}
+}
+
 // location은 b로 a의 인가 요청을 보내 subject의 로그인과 인가를 Hydra 관리 API로 수락하고, 마지막 인가 응답의 Location이다.
 func (a metadataAuthorization) location(t *testing.T, b *browser, subject string) string {
 	t.Helper()
