@@ -25,6 +25,9 @@ const WRITE = "내 일정과 할 일 만들기, 바꾸기, 지우기";
 // 선택 scope(CLIENT_ID_METADATA_OPT_IN_SCOPES)별 설명. 목록에 없는 scope는 이름을 그대로 보인다
 const OPT_IN = {};
 
+// table에 적힌 scope의 설명, 없으면 scope 이름. 객체가 상속한 프로퍼티(constructor 등)는 적힌 것으로 보지 않는다
+const describe = (table, scope) => (Object.hasOwn(table, scope) ? table[scope] : scope);
+
 // client_id가 https 주소인 클라이언트의 안내
 const UNVERIFIED = "확인되지 않은 앱입니다.";
 const DECLARED_NAME = (name) => ` 앱이 밝힌 이름은 ‘${name}’입니다.`;
@@ -61,7 +64,7 @@ function showMetadataClient(body, meta) {
   const optIn = (meta.opt_in_requested ?? []).map((scope) => {
     const input = Object.assign(document.createElement("input"), { type: "checkbox", value: scope });
     const label = Object.assign(document.createElement("label"), { className: "option" });
-    label.append(input, Object.assign(document.createElement("span"), { textContent: OPT_IN[scope] ?? scope }));
+    label.append(input, Object.assign(document.createElement("span"), { textContent: describe(OPT_IN, scope) }));
     return label;
   });
   optInOptions.replaceChildren(...optIn);
@@ -84,7 +87,7 @@ async function start() {
   if (meta) {
     name = showMetadataClient(res.body, meta);
   } else {
-    const scopes = res.body.requested_scope.map((scope) => SCOPES[scope] ?? scope).filter((text) => text);
+    const scopes = res.body.requested_scope.map((scope) => describe(SCOPES, scope)).filter((text) => text);
     document.getElementById("scopes").replaceChildren(item(ACCOUNT), ...scopes.map((text) => item(text)));
   }
   document.getElementById("title").textContent = `${name}에 로그인`;
