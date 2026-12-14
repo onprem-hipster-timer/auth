@@ -89,3 +89,41 @@ func TestSettingsFromEnvResources(t *testing.T) {
 		})
 	}
 }
+
+func TestSettingsFromEnvOptInScopes(t *testing.T) {
+	t.Run("값이 없으면 선택 scope가 없고 scope는 기본값과 같다", func(t *testing.T) {
+		setSettingsEnv(t, "", "", "")
+		t.Setenv("CLIENT_ID_METADATA_OPT_IN_SCOPES", "")
+		s, err := clientconfig.FromEnv()
+		require.NoError(t, err)
+		assert.Nil(t, s.OptInScopes)
+		assert.Equal(t, clientconfig.Default(), s)
+	})
+	t.Run("쉼표로 나눈 선택 scope는 앞뒤 공백을 빼고 읽기, 쓰기 scope 뒤, offline_access 앞에 둔다", func(t *testing.T) {
+		setSettingsEnv(t, "", "", "")
+		t.Setenv("CLIENT_ID_METADATA_OPT_IN_SCOPES", "files:share, files:delete")
+		s, err := clientconfig.FromEnv()
+		require.NoError(t, err)
+		assert.Equal(t, []string{"files:share", "files:delete"}, s.OptInScopes)
+		assert.Equal(t, []string{"mcp:read", "mcp:write", "files:share", "files:delete"}, s.ResourceScopes())
+		assert.Equal(t, []string{"mcp:read", "mcp:write", "files:share", "files:delete", "offline_access"}, s.Scope())
+	})
+	for name, c := range map[string]struct{ read, write, optIn string }{
+		"빈 항목이 있는 목록":          {"", "", "files:share,"},
+		"공백이 있는 항목":            {"", "", "files share"},
+		"offline_access인 항목":   {"", "", "files:share,offline_access"},
+		"openid인 항목":           {"", "", "openid"},
+		"offline인 항목":          {"", "", "offline"},
+		"기본값의 읽기 scope와 같은 항목": {"", "", "mcp:read"},
+		"기본값의 쓰기 scope와 같은 항목": {"", "", "mcp:write"},
+		"정한 쓰기 scope와 같은 항목":   {"files:read", "files:write", "files:write"},
+		"두 번 적은 항목":            {"", "", "files:share,files:share"},
+	} {
+		t.Run("선택 scope가 "+name+"이면 오류를 반환한다", func(t *testing.T) {
+			setSettingsEnv(t, "", c.read, c.write)
+			t.Setenv("CLIENT_ID_METADATA_OPT_IN_SCOPES", c.optIn)
+			_, err := clientconfig.FromEnv()
+			require.Error(t, err)
+		})
+	}
+}

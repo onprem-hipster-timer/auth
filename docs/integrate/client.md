@@ -147,7 +147,7 @@ curl -s "$AUTH/oauth2/token" \
 | --- | --- |
 | `client_id` | 클라이언트 정보 문서를 응답하는 `https://` 주소([클라이언트가 준비할 문서](../features/client-id-metadata.md#클라이언트가-준비할-문서)) |
 | `redirect_uri` | 문서의 `redirect_uris`에 적은 주소. 루프백 `http` 주소는 포트만 달라도 됩니다 |
-| `scope` | 읽기 scope, 쓰기 scope, `offline_access` 중 필요한 것. discovery 문서의 `scopes_supported`에 있습니다 |
+| `scope` | 읽기 scope, 쓰기 scope, 선택 scope, `offline_access` 중 필요한 것. discovery 문서의 `scopes_supported`에 있습니다 |
 | `resource` | 토큰을 쓸 리소스 서버가 보호된 리소스 메타데이터로 공개하는 값 |
 
 인가 요청은 `audience` 대신 `resource`를 보냅니다.
@@ -177,10 +177,10 @@ flowchart LR
 | --- | --- | --- |
 | 400 또는 503 `invalid_client`(브라우저에 직접 표시) | auth가 문서를 확인하지 못했습니다 | 문서의 주소와 내용, `redirect_uri`를 확인합니다. 503은 잠시 뒤 다시 시도합니다 |
 | `redirect_uri`의 `error=invalid_target` | `resource`가 없거나 받지 않는 값입니다 | 리소스 서버가 공개하는 값을 그대로 보냅니다 |
-| `redirect_uri`의 `error=invalid_scope` | 요청할 수 없는 scope가 있습니다 | `scopes_supported`의 읽기, 쓰기 scope와 `offline_access`만 보냅니다 |
+| `redirect_uri`의 `error=invalid_scope` | 요청할 수 없는 scope가 있습니다 | `scopes_supported`의 읽기, 쓰기, 선택 scope와 `offline_access`만 보냅니다 |
 | `redirect_uri`의 `error=access_denied` | 사용자가 취소했거나 연결할 수 없는 계정입니다 | 사용자에게 알리고 다시 시작하게 합니다 |
 
-- 사용자는 연결할 때마다 인가 화면을 봅니다. 쓰기 scope는 사용자가 인가 화면에서 쓰기를 켰을 때만 토큰의 `scp`에 들어가므로, 받은 토큰의 `scp`로 확인합니다.
+- 사용자는 연결할 때마다 인가 화면을 봅니다. 쓰기 scope와 선택 scope는 사용자가 인가 화면에서 그 권한을 켰을 때만 토큰의 `scp`에 들어가므로, 받은 토큰의 `scp`로 확인합니다.
 - 리프레시 토큰은 `offline_access`를 요청했을 때만 받습니다.
 - ID 토큰은 받지 않습니다. `openid`는 요청할 수 없는 scope입니다.
 - 토큰 요청과 갱신은 3번, 5번과 같고 `client_secret` 없이 보냅니다.
