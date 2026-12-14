@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/hydraconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/kratosconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/operatorenv"
@@ -49,7 +50,7 @@ func envName(key string) string {
 func TestWriteConfigRefusesSettings(t *testing.T) {
 	kratos, err := kratosconfig.Render(kratosconfig.Hooks{SchemaID: "guest"})
 	require.NoError(t, err)
-	hydra, err := hydraconfig.Render(consent.ClaimNames)
+	hydra, err := hydraconfig.Render(consent.ClaimNames, clientconfig.Default().ResourceScopes())
 	require.NoError(t, err)
 	var cases []struct{ file, name, want string }
 	for file, config := range map[string][]byte{"kratos.env": kratos, "hydra.env": hydra} {
@@ -93,7 +94,7 @@ func TestWriteConfigOperatorExamples(t *testing.T) {
 	t.Run("deploy의 kratos.env.example, hydra.env.example의 주석을 지운 설정은 통과한다", func(t *testing.T) {
 		clearConfigEnv(t)
 		kratos := uncomment(t, "../../deploy/kratos/kratos.env.example")
-		require.Equal(t, 11, strings.Count(kratos, "\n"), "kratos.env.example의 설정 수")
+		require.Equal(t, 13, strings.Count(kratos, "\n"), "kratos.env.example의 설정 수")
 		setOperatorFiles(t, kratos, uncomment(t, "../../deploy/hydra/hydra.env.example"))
 		require.NoError(t, writeConfig(t.TempDir(), environmentPaths{}))
 	})

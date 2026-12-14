@@ -126,6 +126,22 @@ func TestEnvoyWithPolicyConsentRoutes(t *testing.T) {
 	}
 }
 
+func TestEnvoyWithPolicyRoot(t *testing.T) {
+	env := startPolicy(t)
+
+	for _, path := range []string{"/", "/?x=1"} {
+		t.Run("GET "+path+" 요청은 Envoy가 404로 응답하고 policy 서비스를 호출하지 않으며 Kratos와 Hydra로 전달하지 않는다", func(t *testing.T) {
+			before := env.processStreams.Load()
+			resp := do(t, "GET", path, "", "")
+			kratos, hydra := env.kratos.take(), env.hydra.take()
+			require.Equal(t, 404, resp.status, "응답 %+v, Kratos가 받은 요청: %+v, Hydra가 받은 요청: %+v", resp, kratos, hydra)
+			require.Equal(t, before, env.processStreams.Load(), "policy 서비스가 받은 스트림 수")
+			require.Empty(t, kratos, "Kratos가 받은 요청")
+			require.Empty(t, hydra, "Hydra가 받은 요청")
+		})
+	}
+}
+
 func TestEnvoyWithPolicyAdminPrefix(t *testing.T) {
 	env := startPolicy(t)
 

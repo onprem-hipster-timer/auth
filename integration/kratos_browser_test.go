@@ -90,13 +90,13 @@ func TestEnvoyWithHydraBrowserGuestLogin(t *testing.T) {
 	guestID := newGuestIdentity(t, handle, "민수")
 	a := newAuthorization(t, true)
 
-	t.Run("통과하지 못하는 X-Turnstile-Token을 붙인 게스트 브라우저 로그인은 403 guest_verification_failed로 답하고 세션 쿠키와 Kratos 세션이 생기지 않는다", func(t *testing.T) {
+	t.Run("통과하지 못하는 X-Turnstile-Token을 붙인 게스트 브라우저 로그인은 403 verification_failed로 답하고 세션 쿠키와 Kratos 세션이 생기지 않는다", func(t *testing.T) {
 		b := newBrowser(t)
 		_, challenge := a.loginChallenge(t, b)
 		resp := browserLogin(t, b, challenge, handle, http.Header{"X-Turnstile-Token": {"reject-browser"}})
 		tokens := turnstile.take()
 		require.Equal(t, 403, resp.status, "응답 %s, siteverify %q", resp.body, tokens)
-		require.Contains(t, resp.body, `"guest_verification_failed"`)
+		require.Contains(t, resp.body, `"verification_failed"`)
 		require.Len(t, tokens, 1, "siteverify")
 		require.Equal(t, "reject-browser", tokens[0], "siteverify")
 		require.Empty(t, b.cookie("ory_kratos_session"), "세션 쿠키")
@@ -164,14 +164,14 @@ func TestEnvoyWithKratosBrowserGuestSettings(t *testing.T) {
 	require.Equal(t, 200, login.status, "게스트 로그인 응답: %s", login.body)
 	turnstile.take()
 
-	t.Run("게스트 쿠키 세션의 이름 변경은 X-Turnstile-Token이 없으면 403 guest_verification_failed, 통과하면 Kratos가 받아 이름이 바뀐다", func(t *testing.T) {
+	t.Run("게스트 쿠키 세션의 이름 변경은 X-Turnstile-Token이 없으면 403 verification_failed, 통과하면 Kratos가 받아 이름이 바뀐다", func(t *testing.T) {
 		rename := map[string]any{"method": "profile", "traits": map[string]any{"handle": handle, "name": "철수"}}
 		refused := browserSettings(t, guest, nil, rename)
 		changed := browserSettings(t, guest, http.Header{"X-Turnstile-Token": {"accept-settings-rename"}}, rename)
 		whoami := guest.do(t, "GET", envoyURL+"/identity/sessions/whoami", nil, "")
 		tokens := turnstile.take()
 		require.Equal(t, 403, refused.status, "토큰 없는 응답 %s, 토큰 붙인 응답 %d %s, siteverify %q", refused.body, changed.status, changed.body, tokens)
-		require.Contains(t, refused.body, `"guest_verification_failed"`, "토큰 없는 응답")
+		require.Contains(t, refused.body, `"verification_failed"`, "토큰 없는 응답")
 		require.Equal(t, 200, changed.status, "토큰 붙인 응답: %s", changed.body)
 		require.Contains(t, whoami.body, `"name":"철수"`, "whoami")
 		require.Len(t, tokens, 1, "siteverify")

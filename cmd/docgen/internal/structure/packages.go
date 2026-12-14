@@ -19,7 +19,7 @@ import (
 
 // 사용 표의 행(서비스 쪽)과 열(공용 패키지). internal/ 아래 묶음은 둘 중 하나에 있어야 한다.
 var (
-	usageRows    = []string{"cmd/policy", "internal/extproc", "internal/policy", "internal/consent"}
+	usageRows    = []string{"cmd/policy", "internal/extproc", "internal/policy", "internal/consent", "internal/clientid"}
 	usageColumns = []string{"internal/apierror", "internal/ory", "internal/adapter", "internal/config"}
 )
 

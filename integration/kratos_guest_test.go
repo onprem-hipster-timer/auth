@@ -22,12 +22,12 @@ func TestEnvoyWithKratosGuest(t *testing.T) {
 	guestID := newGuestIdentity(t, handle, "민수")
 	guestLogin := `{"method":"password","identifier":"` + handle + `","password":"` + password + `"}`
 
-	t.Run("통과하지 못하는 X-Turnstile-Token을 붙인 게스트 handle 로그인은 403 guest_verification_failed로 답하고 Kratos에 세션이 생기지 않는다", func(t *testing.T) {
+	t.Run("통과하지 못하는 X-Turnstile-Token을 붙인 게스트 handle 로그인은 403 verification_failed로 답하고 Kratos에 세션이 생기지 않는다", func(t *testing.T) {
 		before := sessionCount(t, guestID)
 		resp := submit(t, "/identity/self-service/login?flow="+newFlow(t, "login"), http.Header{"X-Turnstile-Token": {"reject-1"}}, guestLogin)
 		tokens := turnstile.take()
 		require.Equal(t, 403, resp.status, "응답 %s, siteverify %q", resp.body, tokens)
-		require.Contains(t, resp.body, `"guest_verification_failed"`)
+		require.Contains(t, resp.body, `"verification_failed"`)
 		require.Len(t, tokens, 1, "siteverify")
 		require.Equal(t, "reject-1", tokens[0], "siteverify")
 		require.Equal(t, before, sessionCount(t, guestID), "세션 수")
@@ -50,7 +50,7 @@ func TestEnvoyWithKratosGuest(t *testing.T) {
 		body := `{"method":"profile","traits":{"handle":"` + handle + `","name":"철수"}}`
 		refused := submit(t, "/identity/self-service/settings?flow="+flow, http.Header{"X-Session-Token": {guestToken}}, body)
 		require.Equal(t, 403, refused.status, "토큰 없는 설정 응답: %s", refused.body)
-		require.Contains(t, refused.body, `"guest_verification_failed"`, "토큰 없는 설정 응답")
+		require.Contains(t, refused.body, `"verification_failed"`, "토큰 없는 설정 응답")
 		changed := submit(t, "/identity/self-service/settings?flow="+flow, http.Header{"X-Session-Token": {guestToken}, "X-Turnstile-Token": {"accept-2"}}, body)
 		whoami := send(t, "GET", "/identity/sessions/whoami", http.Header{"X-Session-Token": {guestToken}}, "")
 		require.Equal(t, 200, changed.status, "설정 응답: %s, whoami: %s", changed.body, whoami.body)

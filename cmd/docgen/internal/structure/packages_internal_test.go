@@ -68,7 +68,8 @@ func TestPackagesDoc(t *testing.T) {
 			"| `cmd/policy` |  |  |  | ● |\n" +
 			"| `internal/extproc` |  |  |  |  |\n" +
 			"| `internal/policy` | ● |  |  |  |\n" +
-			"| `internal/consent` |  | ● |  |  |\n"
+			"| `internal/consent` |  | ● |  |  |\n" +
+			"| `internal/clientid` |  |  |  |  |\n"
 		require.Equal(t, want, section(t, doc, "usage"))
 	})
 	t.Run("공용 묶음끼리의 import만 적고 같은 묶음 안의 import는 적지 않는다", func(t *testing.T) {

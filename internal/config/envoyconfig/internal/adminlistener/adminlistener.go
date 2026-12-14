@@ -95,7 +95,7 @@ func TokenFilters(issuer, jwksURI, audience string) []*hcmv3.HttpFilter {
 				FailedRefetchDuration: durationpb.New(jwksRetryInterval),
 			},
 		}},
-		// 확인한 토큰은 Kratos로 전달하지 않는다
+		// 확인한 토큰은 Kratos, Hydra로 전달하지 않는다
 		Forward:           false,
 		PayloadInMetadata: jwtPayload,
 	}
@@ -120,7 +120,8 @@ func JWKSCluster(uri string) *clusterv3.Cluster {
 	return c
 }
 
-// Manager는 layout.AdminOperations의 요청만 Kratos 관리 API로 전달하고 그 밖의 요청에는 404로 응답하는 관리 리스너의 HTTP 처리다.
+// Manager는 layout.AdminOperations의 요청만 Kratos 관리 API나 Hydra 관리 API로 전달하고 그 밖의 요청에는 404로 응답하는 관리
+// 리스너의 HTTP 처리다.
 // 요청 본문은 공개 리스너와 같은 상한(httpfilter.RequestBodyLimit)을 넘으면 413으로 응답한다. policy 서비스, 요청 제한, 헤더 값 확인을
 // 거치지 않는다.
 func Manager() *hcmv3.HttpConnectionManager {

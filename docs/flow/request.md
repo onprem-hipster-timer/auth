@@ -6,11 +6,12 @@ auth는 프로세스 다섯 개와 훅 클라이언트를 등록하는 컨테이
 
 | 컨테이너 | 이미지 | 역할 |
 | --- | --- | --- |
-| Envoy | 공식 이미지 `envoyproxy/envoy` | 모든 요청을 받아 Kratos, Hydra, 인가 서비스로 전달합니다. Kratos로 가는 요청 중 검사가 필요한 요청은 policy 서비스의 검사를 거칩니다 |
-| policy 서비스 | 이 저장소의 `cmd/policy`를 ko로 빌드한 이미지 | Envoy의 ext_proc 호출을 받아 Kratos로 가는 요청을 검사합니다 |
+| Envoy | 공식 이미지 `envoyproxy/envoy` | 모든 요청을 받아 Kratos, Hydra, 인가 서비스로 전달합니다. Kratos로 가는 요청 중 검사가 필요한 요청은 policy 서비스의 검사를 거칩니다. Hydra의 인가 응답과 discovery 문서는 policy 서비스가 값을 추가한 뒤 반환합니다 |
+| policy 서비스 | 이 저장소의 `cmd/policy`를 ko로 빌드한 이미지 | Envoy의 ext_proc 호출을 받아 Kratos로 가는 요청을 검사하고, Hydra의 인가 응답과 discovery 문서에 값을 추가합니다 |
 | 인가 서비스 | policy 서비스와 같은 이미지(`consent` 명령) | Hydra의 인가 요청을 처리합니다([인가](../features/consent.md)) |
 | Kratos | `oryd/kratos` | 회원 가입, 로그인, 이메일 인증, 계정 복구, 설정 변경, 세션을 처리합니다 |
 | Hydra | `oryd/hydra` | OAuth 2.0과 OpenID Connect를 처리합니다 |
+| Smokescreen | 이 저장소가 빌드한 `github.com/stripe/smokescreen` 이미지 | `CLIENT_ID_METADATA_ENABLED`를 켰을 때 policy 서비스가 클라이언트 정보 문서를 받는 연결을 중계합니다([URL client_id](../features/client-id-metadata.md)) |
 | hook-client | `oryd/hydra` | `KRATOS_HOOK_URL`을 설정했을 때 Envoy가 훅 요청 토큰을 받는 OAuth 2.0 클라이언트를 Hydra에 등록합니다([훅 요청 토큰](../features/guest.md#훅-요청-토큰)) |
 
 이미지 버전은 [Compose 서비스](../reference/containers.md#compose-서비스)에서 확인할 수 있습니다.
@@ -22,10 +23,12 @@ flowchart TB
         envoy["<b>Envoy</b><br/>요청 수신과 전달<br/>요청 제한 · 접근 로그"]
         kratos["<b>Kratos</b><br/>계정 · 로그인 · 세션"]
         consent["<b>인가 서비스</b><br/>인가 요청 처리 · 토큰 클레임"]
-        policy["<b>policy 서비스</b><br/>Kratos 요청 검사"]
+        policy["<b>policy 서비스</b><br/>Kratos 요청 검사<br/>Hydra 응답에 값 추가"]
         hydra["<b>Hydra</b><br/>OAuth 2.0 · 토큰"]
+        smokescreen["<b>Smokescreen</b><br/>선택"]
     end
     subgraph external["외부 서비스"]
+        document{{"<b>client_id 주소</b><br/>선택"}}
         turnstile{{"<b>Turnstile</b><br/>선택"}}
         hook{{"<b>메일 제출 훅</b><br/>선택"}}
         db[("<b>데이터베이스</b>")]
@@ -38,6 +41,8 @@ flowchart TB
     policy -.-> hook
     hydra --> db
     policy -.-> turnstile
+    policy -.-> smokescreen
+    smokescreen -.-> document
     kratos --> db
     envoy -->|"/identity/"| kratos
     envoy -->|"나머지 경로"| hydra
@@ -52,12 +57,12 @@ flowchart TB
     class policy,consent go
     class kratos,hydra ory
     class db,smtp infra
-    class turnstile,hook opt
+    class turnstile,hook,smokescreen,document opt
     style ns fill:transparent,stroke:#2496ED,stroke-width:2px,stroke-dasharray:6 4
     style external fill:transparent,stroke:#B0BEC5,stroke-width:1px,stroke-dasharray:3 3
 ```
 
-점선은 게스트 기능을 활성화했거나 `MAIL_SUBMIT_HOOK_URL`을 설정했을 때만 발생하는 호출입니다([외부 호출](../reference/outbound.md)).
+점선은 게스트 기능이나 URL `client_id`를 켰거나 `MAIL_SUBMIT_HOOK_URL`을 설정했을 때만 발생하는 호출입니다([외부 호출](../reference/outbound.md)).
 
 ## 서비스 사이의 호출
 
@@ -73,6 +78,7 @@ flowchart TB
     kratos -->|"로그인 요청 조회, 수락<br/>관리 API"| hydra
     hydra -->|"토큰 갱신 훅"| consent
     consent -->|"세션 조회 · 공개 API<br/>계정 조회 · 관리 API"| kratos
+    policy -.->|"URL client_id 클라이언트<br/>조회, 생성, 수정 · 관리 API"| hydra
 
     classDef proxy fill:transparent,stroke:#AC6199,stroke-width:2px
     classDef go fill:transparent,stroke:#00ADD8,stroke-width:2px
@@ -83,7 +89,7 @@ flowchart TB
     class kratos,hydra ory
 ```
 
-각 호출의 시점과 주고받는 값은 [Kratos와 Hydra](kratos-hydra.md)에 있습니다.
+점선은 `CLIENT_ID_METADATA_ENABLED`를 켰을 때만 발생하는 호출입니다. 각 호출의 시점과 주고받는 값은 [Kratos와 Hydra](kratos-hydra.md)에 있습니다.
 
 ## 구간별 인증 수단
 
@@ -105,7 +111,7 @@ flowchart TB
 
 ## 경로 구분
 
-Envoy는 경로를 정규화한 다음 `/identity/`로 시작하는지 확인합니다. 대소문자를 구분합니다. `/identity/`로 시작하면 접두사를 제거한 경로를 Kratos로 전달합니다. `/consent`와 `/consent/`로 시작하는 경로는 인가 서비스로, 그 밖의 경로는 Hydra로 경로를 그대로 전달합니다.
+Envoy는 경로를 정규화한 다음 `/identity/`로 시작하는지 확인합니다. 대소문자를 구분합니다. `/identity/`로 시작하면 접두사를 제거한 경로를 Kratos로 전달합니다. `/consent`와 `/consent/`로 시작하는 경로는 인가 서비스로, 그 밖의 경로는 Hydra로 경로를 그대로 전달합니다. 경로가 정확히 `/`인 요청은 전달하지 않고 본문 없이 404로 응답합니다.
 
 {% include-markdown "../_generated/paths.md" %}
 
@@ -116,7 +122,7 @@ Envoy는 경로를 정규화한 다음 `/identity/`로 시작하는지 확인합
 
 ## 요청 처리 흐름
 
-Envoy는 Kratos로 가는 요청 중 메서드가 POST, PUT, PATCH, DELETE이거나 경로가 [셀프서비스 제출 경로](checks.md)인 요청만 전달하기 전에 policy 서비스를 호출합니다. 세션 조회(`/sessions/whoami`)나 플로우 생성·조회 같은 나머지 Kratos 요청과 Hydra, 인가 서비스로 가는 요청은 policy 서비스를 거치지 않습니다. Kratos 셀프서비스 플로우의 제출 요청은 다음과 같이 처리됩니다.
+Envoy는 Kratos로 가는 요청 중 메서드가 POST, PUT, PATCH, DELETE이거나 경로가 [셀프서비스 제출 경로](checks.md)인 요청만 전달하기 전에 policy 서비스를 호출합니다. 세션 조회(`/sessions/whoami`)나 플로우 생성·조회 같은 나머지 Kratos 요청과 인가 서비스로 가는 요청은 policy 서비스를 거치지 않습니다. Hydra로 가는 요청은 [응답을 고치는 경로](#hydra-요청)만 policy 서비스를 거칩니다. Kratos 셀프서비스 플로우의 제출 요청은 다음과 같이 처리됩니다.
 
 ```mermaid
 sequenceDiagram
@@ -171,12 +177,23 @@ Envoy는 Kratos 응답을 `Set-Cookie`를 포함해 그대로 반환합니다. �
 
 ### Hydra 요청
 
-Hydra로 가는 요청은 policy 서비스를 거치지 않습니다. 본문 크기가 제한을 넘는 요청에는 413으로 응답합니다([본문 크기 제한](../reference/limits.md#envoy의-시간과-본문-크기-제한)). 헤더는 위의 첫 번째 표와 같이 처리합니다.
+Hydra로 가는 요청 중 다음 경로는 policy 서비스가 응답에 값을 추가합니다. 끝에 `/`가 하나 붙은 경로도 같습니다.
+
+| 경로 | 대상 응답 | 추가하는 값 |
+| --- | --- | --- |
+| `/oauth2/auth` | 클라이언트의 `redirect_uri`로 보내는 인가 응답(성공과 오류) | `iss`([인가 응답](../features/clients.md#인가-응답)) |
+| `/.well-known/openid-configuration`, `/.well-known/oauth-authorization-server` | discovery 문서 | `authorization_response_iss_parameter_supported` |
+
+같은 경로에서 로그인 화면, 인가 서비스, Hydra의 오류 화면으로 보내는 응답은 바꾸지 않습니다. 응답에 이 값이 이미 있으면 추가하지 않습니다.
+
+discovery 문서와 `response_mode=form_post`의 인가 응답은 `Content-Length` 없이 반환됩니다. HTTP/1.1에서는 chunked로 전송됩니다.
+
+나머지 Hydra 요청은 policy 서비스를 거치지 않습니다. 본문 크기가 제한을 넘는 요청에는 413으로 응답합니다([본문 크기 제한](../reference/limits.md#envoy의-시간과-본문-크기-제한)). 헤더는 위의 첫 번째 표와 같이 처리합니다.
 
 ### policy 서비스 장애
 
 !!! danger "policy 서비스 중단 시 검사 대상 요청 실패"
-    Envoy는 policy 서비스에 연결할 수 없으면 policy 서비스가 검사하는 Kratos 요청을 전달하지 않고 500으로 응답합니다. 로그인, 회원 가입, 이메일 인증, 계정 복구, 설정 변경을 할 수 없습니다. 나머지 Kratos 요청과 Hydra, 인가 서비스로 가는 요청은 그대로 전달합니다. `/healthz`는 503으로 응답합니다.
+    Envoy는 policy 서비스에 연결할 수 없으면 policy 서비스가 검사하는 Kratos 요청과 Hydra의 `/oauth2/auth`, discovery 문서 요청을 전달하지 않고 500으로 응답합니다. 로그인, 회원 가입, 이메일 인증, 계정 복구, 설정 변경을 할 수 없고, 클라이언트가 로그인을 시작할 수 없습니다. discovery 문서를 읽는 클라이언트와 애플리케이션 서버의 요청도 실패합니다. `/oauth2/token`, `/.well-known/jwks.json`을 포함한 나머지 Hydra 요청과 나머지 Kratos 요청, 인가 서비스로 가는 요청은 그대로 전달합니다. `/healthz`는 503으로 응답합니다.
 
 ## 상태 확인
 

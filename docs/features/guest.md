@@ -110,7 +110,7 @@ Envoy는 토큰을 받는 확장(`envoy.http.injected_credentials.oauth2`)을 al
 
 ## Turnstile
 
-Turnstile 검증은 게스트 기능(`GUEST_ENABLED`, 기본값 비활성화)을 활성화했을 때만 동작하는 선택 기능입니다. 게스트 요청의 `X-Turnstile-Token` 헤더 값을 Turnstile siteverify로 검증합니다. 한 번 사용된 토큰은 다시 사용할 수 없습니다. 사용된 토큰의 SHA-256 해시를 policy 서비스 프로세스의 메모리에 저장하며, 검증에 실패한 토큰도 사용된 것으로 처리합니다.
+Turnstile 검증은 게스트 요청과 [2단계 인증](second-factor.md) 제출의 `X-Turnstile-Token` 헤더 값을 Turnstile siteverify로 검증합니다. `TURNSTILE_SECRET_KEY`를 설정했을 때 동작하며, 게스트 기능이나 2단계 인증을 켜려면 설정해야 합니다. 위젯의 `action`은 확인하지 않습니다. 한 번 사용된 토큰은 다시 사용할 수 없습니다. 사용된 토큰의 SHA-256 해시를 policy 서비스 프로세스의 메모리에 저장하며, 검증에 실패한 토큰도 사용된 것으로 처리합니다.
 
 {% include-markdown "../_generated/turnstile.md" %}
 
@@ -118,4 +118,4 @@ Turnstile 검증은 게스트 기능(`GUEST_ENABLED`, 기본값 비활성화)을
 
 ### Turnstile siteverify 호출
 
-게스트 기능을 활성화했을 때만 호출합니다. `TURNSTILE_VERIFY_URL`로 `secret`(`TURNSTILE_SECRET_KEY`)과 `response`(토큰)를 폼 형식으로 POST합니다. policy 서비스에서 이 주소로 나가는 연결이 허용되어 있어야 합니다.
+확인할 요청이 있을 때만 호출합니다. `TURNSTILE_VERIFY_URL`로 `secret`(`TURNSTILE_SECRET_KEY`)과 `response`(토큰)를 폼 형식으로 POST합니다. policy 서비스에서 이 주소로 나가는 연결이 허용되어 있어야 합니다.

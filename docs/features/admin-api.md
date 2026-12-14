@@ -1,6 +1,6 @@
 # 관리 API
 
-게스트 계정을 생성하거나 계정을 삭제하는 애플리케이션 서버는 Kratos 관리 API를 호출해야 합니다. Envoy는 다음 요청만 Kratos 관리 API로 전달하고, `/identity/admin/` 아래의 다른 요청에는 본문 없이 404로 응답합니다. 아래 접근 방법을 설정하지 않았다면 `/identity/admin/` 아래의 모든 요청이 404입니다. Hydra 관리 API로 가는 경로는 없습니다.
+게스트 계정을 생성하거나 계정을 삭제하는 애플리케이션 서버는 `/identity/admin/` 아래의 관리 API를 호출합니다. Envoy는 다음 요청만 `/identity`를 뗀 경로로 표의 전달 대상(Kratos 관리 API 또는 Hydra 관리 API)에 전달하고, `/identity/admin/` 아래의 다른 요청에는 본문 없이 404로 응답합니다. 아래 접근 방법을 설정하지 않았다면 `/identity/admin/` 아래의 모든 요청이 404입니다.
 
 {% include-markdown "../_generated/admin.md" %}
 
@@ -21,3 +21,17 @@
 계정 목록 조회의 다음 페이지 주소는 Kratos가 `/admin/identities?...` 형식의 경로로 반환합니다. 애플리케이션은 이 경로 앞에 `/identity`를 붙여 요청해야 합니다.
 
 세션 만료 요청은 해당 계정에 세션이 없으면 Kratos가 404로 응답합니다.
+
+## 계정 삭제 전 승인과 세션 정리
+
+계정을 삭제하기 전에 그 계정의 identity id를 `subject`로 다음 순서로 요청합니다.
+
+| 순서 | 요청 | 결과 |
+| --- | --- | --- |
+| 1 | `DELETE /identity/admin/oauth2/auth/sessions/consent?subject=<id>&all=true` | 모든 클라이언트에 준 승인과 그 승인으로 발급한 리프레시 토큰, 액세스 토큰을 철회합니다 |
+| 2 | `DELETE /identity/admin/oauth2/auth/sessions/login?subject=<id>` | Hydra가 기억한 로그인을 지웁니다. 다음 인가 요청은 로그인 화면을 거칩니다 |
+| 3 | `DELETE /identity/admin/identities/<id>` | 계정을 삭제합니다 |
+
+`all=true` 대신 `client=<client_id>`를 보내면 그 클라이언트에 준 승인만 철회합니다. 1, 2번은 지울 것이 없어도 204로 응답합니다.
+
+액세스 토큰은 JWT이므로, 리소스 서버가 서명으로만 확인하면 철회한 뒤에도 만료될 때까지 통과합니다([철회](consent.md#철회)).

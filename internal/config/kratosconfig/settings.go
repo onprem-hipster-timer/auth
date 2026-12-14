@@ -85,6 +85,11 @@ func settings(h Hooks) (map[string]any, error) {
 		// 계정 복구 플로우는 email을 받는 상태로 시작한다. 복구할 주소를 고르는 단계의 필드는 policy 서비스가 받지 않는다
 		"feature_flags.choose_recovery_address": false,
 	}
+	if h.SecondFactor {
+		for key, value := range secondFactorSettings {
+			flat[key] = value
+		}
+	}
 	// 훅 목록은 HookPoints가 정한다
 	for key, list := range hooks {
 		flat[key] = list
@@ -102,6 +107,16 @@ func settings(h Hooks) (map[string]any, error) {
 		setPath(config, key, value)
 	}
 	return config, nil
+}
+
+// secondFactorSettings는 2단계 인증을 켜면(Hooks.SecondFactor) 더하는 설정이다. 2단계 인증은 TOTP와 복구 코드(lookup_secret)이고,
+// 등록한 identity의 세션은 2단계 인증을 마친 뒤에만 whoami와 설정 변경에 쓸 수 있다(Kratos의 기본값이지만 policy 서비스와 인가
+// 서비스가 이 동작에 기댄다).
+var secondFactorSettings = map[string]any{
+	"selfservice.methods.totp.enabled":          true,
+	"selfservice.methods.lookup_secret.enabled": true,
+	"session.whoami.required_aal":               "highest_available",
+	"selfservice.flows.settings.required_aal":   "highest_available",
 }
 
 // setPath는 config의 key(점으로 구분한 키) 자리에 value를 둔다. 중간 객체가 없으면 만든다.

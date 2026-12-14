@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | 요청의 시각, 경로, 상태, 클라이언트 주소 | Envoy | JSON |
 | 로그인, 회원 가입의 계정과 세션 | Kratos | JSON |
+| 클라이언트 승인과 철회의 계정과 클라이언트 주소 | 인가 서비스 | JSON |
 | policy 서비스가 거부한 까닭과 외부 호출 실패 | policy 서비스 | Go `log` 형식 |
 
 ## 접근 로그
@@ -41,6 +42,35 @@ Kratos 관리 API의 세션 조회(`devices`)에도 세션마다의 접속 주�
     요청의 쿼리 문자열, `Authorization`, `Cookie`, `X-Session-Token`은 Kratos가 가려서 남깁니다.
 
 `kratos.yml`이나 `kratos.env`에서 로그 수준을 `warn` 이상으로 바꾸면 위 표의 줄이 남지 않습니다.
+
+## 계정 접근 기록
+
+인가 서비스는 클라이언트 승인을 수락하거나 사용자가 승인을 철회하면 표준 출력에 JSON 한 줄을 남깁니다. 줄 앞에 날짜나 접두사가 없어 로그 수집기가 그대로 JSON으로 읽습니다.
+
+```json
+{"audit":"account_access","event":"client_approved","identity_id":"8f0c3a52-4b1e-4d8a-9c55-2f6b1d0e7a31","ip":"203.0.113.70","at":"2026-12-01T02:11:35Z","client_id":"partner-app","scope":["openid","offline_access"]}
+{"audit":"account_access","event":"client_revoked","identity_id":"8f0c3a52-4b1e-4d8a-9c55-2f6b1d0e7a31","ip":"203.0.113.70","at":"2026-12-02T08:40:12Z","client_id":"partner-app"}
+```
+
+| 필드 | 값 |
+| --- | --- |
+| `audit` | 항상 `account_access` |
+| `event` | `client_approved`(승인 수락) 또는 `client_revoked`(승인 철회) |
+| `identity_id` | 계정의 identity id |
+| `ip` | [클라이언트 주소](../features/proxy.md#클라이언트-주소). 접근 로그의 `client`와 같은 값이며, 요청이 Envoy를 거치지 않았으면 `null`입니다 |
+| `at` | 기록한 시각(UTC, RFC 3339) |
+| `client_id` | 클라이언트의 `client_id` |
+| `scope` | 준 scope. `client_approved`에만 있습니다 |
+
+`client_approved`는 사용자가 인가 화면에서 승인했을 때와 [화면 없는 수락](../features/consent.md#화면-없는-수락) 모두에 남습니다. 거부, 토큰 갱신, 승인 목록 조회에는 남지 않습니다.
+
+URL client_id 클라이언트의 `scope`에는 사용자가 쓰기 권한을 켜고 승인했을 때만 쓰기 scope가 들어갑니다.
+
+`client_revoked`는 `DELETE /consent/approvals`의 철회를 Hydra가 마친 뒤에 남습니다([철회](../features/consent.md#철회)).
+
+이메일과 이름은 남기지 않습니다.
+
+이 줄의 보관과 삭제는 운영자가 정하고 수행합니다.
 
 ## policy 서비스의 로그
 

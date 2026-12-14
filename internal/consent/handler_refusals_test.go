@@ -4,6 +4,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -30,9 +31,19 @@ var refusals = []refusal{
 		f := &fakeOry{requests: map[string]string{"c1": consentRequestJSON(false, false)}}
 		return request(t, "POST", newTestService(t, f, "")+"/consent", jsonHeader(), `{"consent_challenge":"c1","accept":true}`)
 	}, 403, forbiddenJSON},
+	{"SecondFactorRequired", "2단계 인증 없는 세션의 https client_id 클라이언트 인가 수락", func(t *testing.T) result {
+		resp, _ := metadataDecide(t, sessionWith("identity-1", "aal1", "password", time.Second))
+		return resp
+	}, 403, secondFactorRequiredJSON},
 	{"InvalidConsentChallenge", "consent_challenge가 없는 인가 요청", func(t *testing.T) result {
 		return request(t, "GET", newTestService(t, &fakeOry{}, "")+"/consent", nil, "")
 	}, 400, `{"error":{"id":"invalid_consent_challenge","code":400,"status":"Bad Request","reason":"인가 요청을 찾을 수 없습니다."}}`},
+	{"InvalidLogoutChallenge", "logout_challenge가 없는 로그아웃 요청", func(t *testing.T) result {
+		return logout(t, &fakeLogouts{}, "")
+	}, 400, `{"error":{"id":"invalid_logout_challenge","code":400,"status":"Bad Request","reason":"로그아웃 요청을 찾을 수 없습니다."}}`},
+	{"IDTokenHintRequired", "id_token_hint 없이 시작한 로그아웃 요청", func(t *testing.T) result {
+		return logout(t, &fakeLogouts{requests: map[string]string{"l1": logoutRequestJSON(false)}}, "?logout_challenge=l1")
+	}, 400, idTokenHintRequiredJSON},
 	{"IdentityNotFound", "identity가 없는 subject의 리프레시 토큰 갱신", func(t *testing.T) result {
 		server := httptest.NewServer(&fakeKratos{})
 		t.Cleanup(server.Close)

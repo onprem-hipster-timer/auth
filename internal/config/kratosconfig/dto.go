@@ -6,6 +6,8 @@ type Hooks struct {
 	Enabled bool
 	// SchemaID는 게스트 identity schema id다. 이 schema의 identity에 대해서만 호출한다
 	SchemaID string
+	// SecondFactor가 true이면 2단계 인증(TOTP, 복구 코드)을 켠다(SECOND_FACTOR_ENABLED)
+	SecondFactor bool
 }
 
 // WebHook은 애플리케이션을 부르는 web hook 하나다.

@@ -18,6 +18,8 @@ var ComposeEnvironment = []string{
 	"SECRETS_SYSTEM",
 	"URLS_LOGIN",
 	"URLS_CONSENT",
+	"URLS_LOGOUT",
+	"URLS_POST_LOGOUT_REDIRECT",
 	"TTL_ACCESS_TOKEN",
 	"TTL_ID_TOKEN",
 	"TTL_REFRESH_TOKEN",
@@ -26,19 +28,24 @@ var ComposeEnvironment = []string{
 // EnvironmentKeys는 ComposeEnvironment의 변수마다 같은 설정을 가리키는 Hydra 설정 키다. config는 deploy/compose.yaml이 environment로
 // 넣는 값을 이 키에 둔 환경 파일(/config/hydra-environment.json)도 쓰고, deploy/kubernetes의 Hydra는 그 파일을 읽는다.
 var EnvironmentKeys = map[string]string{ //nolint:gosec // 변수 이름과 설정 키이고 비밀 값이 아니다
-	"DSN":               "dsn",
-	"URLS_SELF_ISSUER":  "urls.self.issuer",
-	"SECRETS_SYSTEM":    "secrets.system",
-	"URLS_LOGIN":        "urls.login",
-	"URLS_CONSENT":      "urls.consent",
-	"TTL_ACCESS_TOKEN":  "ttl.access_token",
-	"TTL_ID_TOKEN":      "ttl.id_token",
-	"TTL_REFRESH_TOKEN": "ttl.refresh_token",
+	"DSN":                       "dsn",
+	"URLS_SELF_ISSUER":          "urls.self.issuer",
+	"SECRETS_SYSTEM":            "secrets.system",
+	"URLS_LOGIN":                "urls.login",
+	"URLS_CONSENT":              "urls.consent",
+	"URLS_LOGOUT":               "urls.logout",
+	"URLS_POST_LOGOUT_REDIRECT": "urls.post_logout_redirect",
+	"TTL_ACCESS_TOKEN":          "ttl.access_token",
+	"TTL_ID_TOKEN":              "ttl.id_token",
+	"TTL_REFRESH_TOKEN":         "ttl.refresh_token",
 }
 
 // refreshHookURL은 Hydra가 리프레시 토큰으로 토큰을 갱신할 때마다 POST하는 인가 서비스의 주소다.
 var refreshHookURL = "http://" + net.JoinHostPort(layout.ConsentHost, strconv.Itoa(layout.ConsentPort)) +
 	layout.RefreshHookPath
+
+// kratosAdminURL은 Hydra가 로그아웃을 마칠 때 Kratos 세션을 끝내는 Kratos 관리 API의 주소다.
+var kratosAdminURL = "http://" + net.JoinHostPort(layout.KratosAdminHost, strconv.Itoa(layout.KratosAdminPort))
 
 // tlsKey와 tlsOff는 리스너의 TLS 설정 키와 TLS를 끈 값이다.
 const tlsKey = "tls"
@@ -46,7 +53,11 @@ const tlsKey = "tls"
 var tlsOff = map[string]any{"enabled": false}
 
 // Render는 Hydra 추가 설정(JSON)이다. claims는 액세스 토큰의 최상위에 넣도록 허용하는 클레임 이름이며 순서대로 적는다.
-func Render(claims []string) ([]byte, error) {
+// scopes는 discovery 문서의 scopes_supported에 더할 scope다. Hydra는 이 목록 뒤에 offline_access, offline, openid를 더한다.
+func Render(claims, scopes []string) ([]byte, error) {
+	if scopes == nil {
+		scopes = []string{}
+	}
 	config := map[string]any{
 		// Envoy, Kratos, 인가 서비스는 두 API를 평문 HTTP로 부르므로 TLS를 끈다(serve.tls는 두 API의 기본값)
 		"serve": map[string]any{
@@ -56,6 +67,10 @@ func Render(claims []string) ([]byte, error) {
 			"admin": map[string]any{"host": layout.HydraAdminHost, "port": layout.HydraAdminPort, tlsKey: tlsOff},
 			tlsKey:  tlsOff,
 		},
+		// 로그아웃을 마치면 Hydra가 로그인 때 Kratos가 넘긴 Kratos 세션을 관리 API로 끝낸다
+		"urls": map[string]any{"identity_provider": map[string]any{"url": kratosAdminURL}},
+		// client_id가 https 주소인 클라이언트가 요청할 수 있는 scope를 discovery 문서에 알린다
+		"webfinger": map[string]any{"oidc_discovery": map[string]any{"supported_scope": scopes}},
 		// 액세스 토큰을 JWT로 발급한다. 리소스 서버가 Hydra를 호출하지 않고 JWKS로 서명을 확인한다
 		"strategies": map[string]any{"access_token": "jwt"},
 		"oauth2": map[string]any{

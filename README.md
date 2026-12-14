@@ -16,7 +16,7 @@ flowchart TB
         envoy["<b>Envoy</b><br/>요청 수신과 전달<br/>요청 제한 · 접근 로그"]
         kratos["<b>Kratos</b><br/>계정 · 로그인 · 세션"]
         consent["<b>인가 서비스</b><br/>인가 요청 처리 · 토큰 클레임"]
-        policy["<b>policy 서비스</b><br/>Kratos 요청 검사"]
+        policy["<b>policy 서비스</b><br/>Kratos 요청 검사<br/>Hydra 응답에 값 추가"]
         hydra["<b>Hydra</b><br/>OAuth 2.0 · 토큰"]
     end
     subgraph external["외부 서비스"]
@@ -63,6 +63,7 @@ flowchart TB
 | `internal/policy/` | 요청 검사 규칙 |
 | `internal/consent/` | 인가 서비스 |
 | `internal/extproc/` | Envoy와 주고받는 ext_proc gRPC 서버 |
+| `internal/clientid/` | URL client_id의 Client ID Metadata Document 가져오기, 읽기, 인가·토큰 요청 처리 |
 | `internal/ory/` | Kratos, Hydra API 타입과 세션 조회 |
 | `internal/adapter/` | Turnstile, 메일 제출 훅, HTTP 클라이언트 |
 | `internal/config/` | 환경 변수, 주소와 제한 값, Envoy·Kratos·Hydra 설정 생성 |

@@ -25,10 +25,13 @@ configMapGenerator:
 - files:
   - hydra/hydra.yml
   name: hydra-config
-# policy 이미지. 빌드한 이미지 이름으로 바꾼다
+# policy 이미지와 Smokescreen 이미지. 빌드한 이미지 이름으로 바꾼다
 images:
 - name: policy
   newName: ko.local/policy
+  newTag: latest
+- name: smokescreen
+  newName: ko.local/smokescreen
   newTag: latest
 secretGenerator:
 # config, policy, consent 컨테이너가 각자 읽는 변수만 받는다

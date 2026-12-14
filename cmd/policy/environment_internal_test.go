@@ -100,9 +100,9 @@ func TestWriteConfigEnvironmentFiles(t *testing.T) {
 		return config
 	}
 	kratos, hydra := read(out.kratos), read(out.hydra)
-	t.Run("환경 파일은 받은 경로에만 쓰고 설정 디렉터리에는 세 파일만 있다", func(t *testing.T) {
+	t.Run("환경 파일은 받은 경로에만 쓰고 설정 디렉터리에는 네 파일만 있다", func(t *testing.T) {
 		entries, _ := os.ReadDir(dir)
-		require.Len(t, entries, 3)
+		require.Len(t, entries, 4)
 	})
 	t.Run("환경 파일은 소유자와 그룹만 읽는다", func(t *testing.T) {
 		for _, path := range []string{out.kratos, out.hydra} {
@@ -119,6 +119,11 @@ func TestWriteConfigEnvironmentFiles(t *testing.T) {
 		require.Equal(t, "https://auth.example.com/identity/", kratos["serve"].(map[string]any)["public"].(map[string]any)["base_url"])
 		require.Equal(t, "https://auth.example.com/", hydra["urls"].(map[string]any)["self"].(map[string]any)["issuer"])
 		require.Equal(t, "postgres://user:pw@db:5432/hydra?", hydra["dsn"])
+	})
+	t.Run("Hydra의 로그아웃 주소는 인가 서비스의 로그아웃 경로이고 기본 이동 주소는 AUTH_PUBLIC_URL/이다", func(t *testing.T) {
+		urls := hydra["urls"].(map[string]any)
+		require.Equal(t, "https://auth.example.com/consent/logout", urls["logout"])
+		require.Equal(t, "https://auth.example.com/", urls["post_logout_redirect"])
 	})
 	t.Run("두 파일은 다른 설정 키를 담지 않는다", func(t *testing.T) {
 		require.Equal(t, []string{"courier", "dsn", "secrets", "selfservice", "serve"}, slices.Sorted(maps.Keys(kratos)))

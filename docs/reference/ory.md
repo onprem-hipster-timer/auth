@@ -75,6 +75,10 @@ policy 서비스와 인가 서비스가 기대는 설정은 `config`가 코드�
 
 {% include-markdown "../_generated/fixed-settings.md" start="<!-- fixed-settings:kratos:start -->" end="<!-- fixed-settings:kratos:end -->" %}
 
+`SECOND_FACTOR_ENABLED`를 켜면 다음 설정이 더해집니다([2단계 인증](../features/second-factor.md)).
+
+{% include-markdown "../_generated/fixed-settings.md" start="<!-- fixed-settings:kratos-second-factor:start -->" end="<!-- fixed-settings:kratos-second-factor:end -->" %}
+
 ### Hydra
 
 {% include-markdown "../_generated/fixed-settings.md" start="<!-- fixed-settings:hydra:start -->" end="<!-- fixed-settings:hydra:end -->" %}
@@ -106,12 +110,25 @@ policy 서비스는 요청 본문의 정해진 필드에서 식별자를 읽습�
 
 새로 활성화한 방식에는 다음 제한이 있습니다.
 
-- 설정 변경 요청은 `password`와 게스트 세션의 `profile`만 Kratos로 전달됩니다. TOTP 등록, 패스키 추가처럼 설정 화면에서 다른 `method`로 제출하는 요청은 403(`settings_require_email_recovery`)으로 거부됩니다([검사 순서](../flow/checks.md)).
+- 설정 변경 요청은 `password`, 게스트 세션의 `profile`, `SECOND_FACTOR_ENABLED`를 켰을 때 회원 세션의 `totp`, `lookup_secret`만 Kratos로 전달됩니다. 패스키 추가처럼 설정 화면에서 다른 `method`로 제출하는 요청은 403(`settings_require_email_recovery`)으로 거부됩니다([검사 순서](../flow/checks.md)).
+- TOTP와 복구 코드(`lookup_secret`)는 `kratos.env`로 켜지 않고 `SECOND_FACTOR_ENABLED`로 켭니다([2단계 인증](../features/second-factor.md)).
 - 로그인, 회원 가입, 설정 변경 뒤에 실행되는 훅은 아래 표에서 "config가 정함"으로 표시된 `method`에만 설정됩니다. "config가 정하지 않음"인 `method`에는 훅이 없으므로, 이메일 인증을 마치지 않은 계정의 로그인을 거부하는 훅(`require_verified_address`)도 적용되지 않습니다.
 
 ### method별 훅
 
 {% include-markdown "../_generated/hook-points.md" start="<!-- hook-points:start -->" end="<!-- hook-points:end -->" %}
+
+### 돌아갈 주소
+
+화면이 Kratos 플로우를 만들 때 붙이는 `return_to`는 Kratos의 `selfservice.allowed_return_urls`에 있는 주소만 받습니다. `deploy/kratos/kratos.yml`은 이 값을 정하지 않으므로, 쓰려면 `kratos.env`에 화면과 애플리케이션의 주소를 쉼표로 구분해 넣습니다. 목록에 없는 주소는 Kratos가 400 `self_service_flow_return_to_forbidden`으로 거부합니다.
+
+```
+SELFSERVICE_ALLOWED_RETURN_URLS=https://login.example.com/,https://app.example.com/
+```
+
+### TOTP 발급자 이름
+
+인증 앱에 보이는 TOTP 발급자 이름은 `kratos.env`의 `SELFSERVICE_METHODS_TOTP_CONFIG_ISSUER`로 정합니다.
 
 ### 화면 주소
 

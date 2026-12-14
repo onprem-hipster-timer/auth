@@ -1,6 +1,7 @@
 # compose.yaml이 deploy/compose.yaml에 덧씌우는 것
 #
 # - config, policy, consent: policy 이미지 대신 저장소의 소스로 실행한다(go run ./cmd/policy)
+# - smokescreen: Smokescreen 이미지 대신 go.mod의 tool로 실행한다(go tool smokescreen)
 # - 메일 수신 서버(mail)와 화면을 내보내는 정적 파일 서버(screens)를 Envoy의 네트워크 네임스페이스에 띄우고 포트를 연다
 # - http issuer를 받도록 Hydra를 --dev로 띄우고, Kratos와 Hydra의 저장소를 메모리로 바꾼다
 #
@@ -27,6 +28,9 @@ services:
   consent:
     <<: *go
     command: ["go", "run", "./cmd/policy", "consent"]
+  smokescreen:
+    <<: *go
+    command: ["go", "tool", "smokescreen", "--config-file", "/config/smokescreen.json"]
   envoy:
     ports:
       # 화면, 받은 메일, hydra perform authorization-code의 예시 클라이언트

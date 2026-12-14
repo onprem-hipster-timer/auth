@@ -45,7 +45,7 @@ func (p environmentPaths) previousHookClient() []byte {
 // composeEnvironment는 deploy/compose.yaml의 kratos, hydra 서비스가 environment로 넣는 값(변수 이름 → 값)을 같은 기본값과
 // 같은 조합으로 만든다. 필수 값은 checkServiceEnv가 먼저 확인한다.
 func composeEnvironment() (kratos, hydra map[string]string) {
-	public := authPublicURL.Value()
+	public := envvar.AuthPublicURL.Value()
 	kratos = map[string]string{
 		"DSN":                                    dsn(kratosDatabase, kratosDatabaseUser, kratosDatabasePassword),
 		"SERVE_PUBLIC_BASE_URL":                  public + layout.IdentityPrefix,
@@ -60,14 +60,16 @@ func composeEnvironment() (kratos, hydra map[string]string) {
 		kratos["SELFSERVICE_FLOWS_"+flow+"_UI_URL"] = uiURL(v)
 	}
 	hydra = map[string]string{
-		"DSN":               dsn(hydraDatabase, hydraDatabaseUser, hydraDatabasePassword),
-		"URLS_SELF_ISSUER":  public + "/",
-		"SECRETS_SYSTEM":    hydraSecretsSystem.Value(),
-		"URLS_LOGIN":        uiURL(kratosUIURLs[0]),
-		"URLS_CONSENT":      public + layout.ConsentPath,
-		"TTL_ACCESS_TOKEN":  accessTokenTTL.Value(),
-		"TTL_ID_TOKEN":      accessTokenTTL.Value(),
-		"TTL_REFRESH_TOKEN": refreshTokenTTL.Value(),
+		"DSN":                       dsn(hydraDatabase, hydraDatabaseUser, hydraDatabasePassword),
+		"URLS_SELF_ISSUER":          public + "/",
+		"SECRETS_SYSTEM":            hydraSecretsSystem.Value(),
+		"URLS_LOGIN":                uiURL(kratosUIURLs[0]),
+		"URLS_CONSENT":              public + layout.ConsentPath,
+		"URLS_LOGOUT":               public + layout.LogoutPath,
+		"URLS_POST_LOGOUT_REDIRECT": public + "/",
+		"TTL_ACCESS_TOKEN":          accessTokenTTL.Value(),
+		"TTL_ID_TOKEN":              accessTokenTTL.Value(),
+		"TTL_REFRESH_TOKEN":         refreshTokenTTL.Value(),
 	}
 	return kratos, hydra
 }
@@ -77,7 +79,7 @@ func uiURL(v envvar.Var) string {
 	if value := v.Value(); value != "" {
 		return value
 	}
-	return authPublicURL.Value() + "/"
+	return envvar.AuthPublicURL.Value() + "/"
 }
 
 // dsn은 DATABASE_URL/데이터베이스 이름?DATABASE_OPTIONS다. 서비스별 계정이 있으면 user=사용자&password=비밀번호를 쿼리 문자열 끝에 붙인다.

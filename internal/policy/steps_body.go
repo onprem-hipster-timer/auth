@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/onprem-hipster-timer/auth/internal/policy/internal/inspect"
 	"github.com/onprem-hipster-timer/auth/internal/policy/internal/submission"
 )
 
@@ -37,7 +38,7 @@ var identifierCharsStep = CheckStep{
 	Requests:  "로그인, 회원 가입, 이메일 인증, 계정 복구의 GET 이외 요청. 식별자에 ASCII가 아닌 문자가 있으면 거부한다",
 	Responses: []Response{invalidIdentifier},
 	refuse: func(_ *Rules, _ context.Context, r *request) *Refusal {
-		if r.readsBody() && identifierRefused(r.submitPath, r.submission) {
+		if r.readsBody() && inspect.IdentifierRefused(r.submitPath, r.submission) {
 			return errorResponse(invalidIdentifier)
 		}
 		return nil
@@ -50,7 +51,7 @@ var queryStep = CheckStep{
 	Requests:  "셀프서비스 제출 경로의 모든 요청. 쿼리 문자열에 flow 이외의 키가 있으면 거부한다(이메일 인증의 GET 요청은 code도 허용)",
 	Responses: []Response{invalidRequestBody},
 	refuse: func(_ *Rules, _ context.Context, r *request) *Refusal {
-		if queryRefused(r.method, r.path) {
+		if inspect.QueryRefused(r.method, r.path) {
 			return errorResponse(invalidRequestBody)
 		}
 		return nil
@@ -65,7 +66,7 @@ var socialLoginStep = CheckStep{
 		if r.method == http.MethodGet {
 			return nil
 		}
-		if err := dropOIDCEmail(r); err != nil {
+		if err := inspect.DropOIDCEmail(r.submitPath, r.submission); err != nil {
 			return errorResponse(invalidRequestBody)
 		}
 		return nil

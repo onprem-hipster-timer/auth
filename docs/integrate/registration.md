@@ -7,6 +7,8 @@
 | [PKCE](#pkce-클라이언트) | 비밀 값을 보관할 수 없는 클라이언트(네이티브 앱, 브라우저에서 실행되는 웹 앱) | 인가 요청 때 만든 `code_verifier` |
 | [클라이언트 비밀 값](#비밀-값-클라이언트) | 서버에서 토큰을 요청하는 클라이언트 | 등록할 때 받은 `client_secret` |
 
+`client_id`가 `https://` 주소인 클라이언트는 등록하지 않고 그 주소의 문서로 확인합니다([URL client_id](../features/client-id-metadata.md)).
+
 등록 명령은 실행 중인 Hydra 컨테이너에서 실행합니다. 이 페이지의 `hydra` 명령은 아래 셸 함수이며, 명령을 실행할 셸에서 먼저 정의합니다. `DEPLOY`는 [설치](../start/install.md#1-배포-파일-복사)에서 정한 배포 디렉터리입니다.
 
 === "Compose"
@@ -33,6 +35,7 @@ hydra create client -e http://127.0.0.1:4445 \
   --grant-type authorization_code,refresh_token --response-type code \
   --scope openid,offline_access \
   --redirect-uri com.example.app:/oauth2/callback \
+  --post-logout-callback com.example.app:/oauth2/logout \
   --audience app-api \
   --token-endpoint-auth-method none \
   --skip-consent --format json
@@ -108,8 +111,9 @@ curl -s "$AUTH/oauth2/token" \
 | 옵션 | 값 |
 | --- | --- |
 | `--redirect-uri` | 인가 코드를 받을 주소. 네이티브 앱은 앱 전용 scheme의 주소를 지정합니다. 인가 요청의 `redirect_uri`와 글자 하나까지 같아야 합니다 |
+| `--post-logout-callback` | 로그아웃을 마친 브라우저가 돌아올 주소. [로그아웃](../features/clients.md#로그아웃)의 `post_logout_redirect_uri`와 글자 하나까지 같아야 합니다 |
 | `--scope` | 클라이언트가 요청할 수 있는 scope. 리프레시 토큰을 받으려면 `offline_access`가 필요합니다 |
-| `--audience` | 클라이언트가 요청할 수 있는 `audience`. 애플리케이션 서버가 검증하는 값을 지정합니다 |
+| `--audience` | 클라이언트가 인가 요청의 `audience`나 `resource`로 요청할 수 있는 값. 애플리케이션 서버가 검증하는 값을 지정합니다 |
 | `--token-endpoint-auth-method` | `none`(PKCE), `client_secret_basic`, `client_secret_post` |
 | `--skip-consent` | [인가 화면](../features/consent.md#인가-화면) 없이 수락할 클라이언트에 지정합니다 |
 

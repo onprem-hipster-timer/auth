@@ -4,6 +4,7 @@ package kratosadmin
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -29,7 +30,7 @@ type statusError int
 func (e statusError) Error() string { return "Kratos 응답 " + strconv.Itoa(int(e)) }
 
 // Identity는 id의 identity다. 모르는 필드는 무시한다. Kratos가 404로 답하면 found가 false이고 err는 nil이다. 그 밖의 2xx가
-// 아닌 상태로 답하거나, 본문을 identity로 읽을 수 없거나, Kratos에 닿지 않으면 err다.
+// 아닌 상태로 답하거나, 본문을 identity로 읽을 수 없거나(traits가 객체나 null이 아닌 경우 포함), Kratos에 닿지 않으면 err다.
 func (c *Client) Identity(ctx context.Context, id string) (identity *kratosapi.Identity, found bool, err error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.adminURL+"/admin/identities/"+url.PathEscape(id), nil)
 	if err != nil {
@@ -48,6 +49,9 @@ func (c *Client) Identity(ctx context.Context, id string) (identity *kratosapi.I
 	identity = new(kratosapi.Identity)
 	if err := json.Unmarshal(data, identity); err != nil {
 		return nil, false, err
+	}
+	if _, isObject := identity.Traits.(map[string]any); identity.Traits != nil && !isObject {
+		return nil, false, errors.New("identity의 traits가 객체가 아님")
 	}
 	return identity, true, nil
 }

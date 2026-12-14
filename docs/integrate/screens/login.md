@@ -45,6 +45,7 @@
 | 응답 | 의미 | 처리 |
 | --- | --- | --- |
 | 422 `browser_location_change_required` | 로그인 성공 | `redirect_browser_to`로 이동합니다. Hydra가 인가 요청을 이어 갑니다 |
+| 422 `browser_location_change_required`(`redirect_browser_to`에 `aal=aal2`) | 2단계 인증을 등록한 회원의 1단계 인증 성공 | [2단계 로그인](second-factor.md#2단계-로그인)을 받습니다 |
 | 400(플로우 본문) | 이메일 또는 비밀번호가 맞지 않음 | 메시지를 표시합니다 |
 | 403 `session_verified_address_required` | 이메일 인증 전 계정 | 응답의 `error.details.continue_with`에서 `action`이 `show_verification_ui`인 항목의 `flow.id`를 읽습니다. Kratos가 인증 코드를 다시 보냅니다 |
 | 200(본문에 `session`이 있음) | `login_challenge` 없이 연 화면의 로그인 성공 | 이어 갈 인가 요청이 없으므로 로그인했다는 안내만 표시합니다 |
@@ -89,8 +90,8 @@ const response = await fetch(flow.ui.action, {
 | 응답 | 의미 |
 | --- | --- |
 | 422 `browser_location_change_required` | 로그인 성공. 회원과 같습니다 |
-| 403 `guest_verification_failed` | Turnstile 토큰이 없거나 검증에 실패했습니다. 한 번 사용한 토큰은 다시 사용할 수 없으므로 새 토큰을 받아 제출합니다 |
-| 503 `guest_verification_unavailable` | Turnstile에 연결할 수 없습니다 |
+| 403 `verification_failed` | Turnstile 토큰이 없거나 검증에 실패했습니다. 한 번 사용한 토큰은 다시 사용할 수 없으므로 새 토큰을 받아 제출합니다 |
+| 503 `verification_unavailable` | Turnstile에 연결할 수 없습니다 |
 
 게스트의 이름 변경(설정 플로우의 `method=profile`)에도 `X-Turnstile-Token`이 필요합니다.
 

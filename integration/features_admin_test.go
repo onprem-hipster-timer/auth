@@ -74,6 +74,8 @@ var refusedAdminRequests = []struct{ method, path string }{
 	{"DELETE", "/identity/admin/identities"},
 	{"PUT", "/identity/admin/identities"},
 	{"DELETE", "/identity/admin/identities/{id}/credentials/password"},
+	{"DELETE", "/identity/admin/identities/{id}/credentials/totp"},
+	{"DELETE", "/identity/admin/identities/{id}/credentials/lookup_secret"},
 	{"POST", "/identity/admin/recovery/code"},
 	{"GET", "/identity/admin/sessions"},
 	{"GET", "/identity/admin/courier/messages"},

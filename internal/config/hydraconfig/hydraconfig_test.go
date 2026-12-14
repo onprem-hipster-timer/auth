@@ -19,7 +19,7 @@ import (
 
 func TestRender(t *testing.T) {
 	claims := []string{"b", "a"}
-	out, err := hydraconfig.Render(claims)
+	out, err := hydraconfig.Render(claims, []string{"mcp:read", "mcp:write"})
 	require.NoError(t, err)
 	var config struct {
 		Serve map[string]struct {
@@ -32,6 +32,9 @@ func TestRender(t *testing.T) {
 		Strategies struct {
 			AccessToken string `json:"access_token"`
 		} `json:"strategies"`
+		URLs struct {
+			IdentityProvider map[string]string `json:"identity_provider"`
+		} `json:"urls"`
 		OAuth2 struct {
 			AllowedTopLevelClaims []string        `json:"allowed_top_level_claims"`
 			RefreshTokenHook      string          `json:"refresh_token_hook"`
@@ -61,9 +64,34 @@ func TestRender(t *testing.T) {
 		want := "http://" + net.JoinHostPort(layout.ConsentHost, strconv.Itoa(layout.ConsentPort)) + layout.RefreshHookPath
 		require.Equal(t, want, config.OAuth2.RefreshTokenHook)
 	})
+	t.Run("로그아웃 때 Kratos 세션을 끝내는 주소는 Kratos 관리 API다", func(t *testing.T) {
+		want := "http://" + net.JoinHostPort(layout.KratosAdminHost, strconv.Itoa(layout.KratosAdminPort))
+		require.Equal(t, map[string]string{"url": want}, config.URLs.IdentityProvider)
+	})
 	t.Run("PKCE는 공개 클라이언트에만 요구한다", func(t *testing.T) {
 		require.Equal(t, map[string]bool{"enforced_for_public_clients": true}, config.OAuth2.PKCE)
 	})
+}
+
+func TestRenderScopes(t *testing.T) {
+	for name, c := range map[string]struct{ scopes, want []string }{
+		"discovery 문서에 더할 scope는 받은 scope를 같은 순서로 적는다": {[]string{"mcp:read", "mcp:write"}, []string{"mcp:read", "mcp:write"}},
+		"discovery 문서에 더할 scope가 없으면 빈 목록이다":           {nil, []string{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			out, err := hydraconfig.Render([]string{"a"}, c.scopes)
+			require.NoError(t, err)
+			var config struct {
+				Webfinger struct {
+					OIDCDiscovery struct {
+						SupportedScope []string `json:"supported_scope"`
+					} `json:"oidc_discovery"`
+				} `json:"webfinger"`
+			}
+			require.NoError(t, json.Unmarshal(out, &config))
+			require.Equal(t, c.want, config.Webfinger.OIDCDiscovery.SupportedScope)
+		})
+	}
 }
 
 func TestComposeEnvironment(t *testing.T) {
@@ -97,6 +125,13 @@ func TestComposeEnvironment(t *testing.T) {
 	})
 	t.Run("URLS_CONSENT는 AUTH_PUBLIC_URL 뒤에 layout.ConsentPath를 붙인 값이다", func(t *testing.T) {
 		require.Equal(t, "${AUTH_PUBLIC_URL:?AUTH_PUBLIC_URL이 필요함}"+layout.ConsentPath, env["URLS_CONSENT"])
+	})
+	t.Run("URLS_LOGOUT은 AUTH_PUBLIC_URL 뒤에 인가 서비스로 가는 layout.LogoutPath를 붙인 값이다", func(t *testing.T) {
+		require.Equal(t, "${AUTH_PUBLIC_URL:?AUTH_PUBLIC_URL이 필요함}"+layout.LogoutPath, env["URLS_LOGOUT"])
+		require.True(t, layout.ToConsent(layout.LogoutPath), "%s가 인가 서비스로 가지 않음", layout.LogoutPath)
+	})
+	t.Run("URLS_POST_LOGOUT_REDIRECT는 AUTH_PUBLIC_URL 뒤에 /를 붙인 값이다", func(t *testing.T) {
+		require.Equal(t, "${AUTH_PUBLIC_URL:?AUTH_PUBLIC_URL이 필요함}/", env["URLS_POST_LOGOUT_REDIRECT"])
 	})
 }
 

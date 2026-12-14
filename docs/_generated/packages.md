@@ -13,6 +13,7 @@
 | `cmd/docgen/internal/structure` |
 | `cmd/envoyconfig` |
 | `cmd/policy` |
+| `cmd/policy/internal/database` |
 
 <!-- packages:cmd:end -->
 
@@ -33,6 +34,23 @@
 | `internal/apierror` |
 
 <!-- packages:internal/apierror:end -->
+
+<!-- packages:internal/clientid:start -->
+
+| 패키지 |
+| --- |
+| `internal/clientid` |
+| `internal/clientid/clientconfig` |
+| `internal/clientid/clientidtest` |
+| `internal/clientid/internal/address` |
+| `internal/clientid/internal/cache` |
+| `internal/clientid/internal/doh` |
+| `internal/clientid/internal/hydraclient` |
+| `internal/clientid/internal/proxy` |
+| `internal/clientid/internal/urlshape` |
+| `internal/clientid/oauthflow` |
+
+<!-- packages:internal/clientid:end -->
 
 <!-- packages:internal/config:start -->
 
@@ -58,8 +76,12 @@
 | 패키지 |
 | --- |
 | `internal/consent` |
+| `internal/consent/internal/accessrecord` |
+| `internal/consent/internal/approvals` |
 | `internal/consent/internal/hydra` |
 | `internal/consent/internal/kratosadmin` |
+| `internal/consent/internal/reply` |
+| `internal/consent/internal/urlclient` |
 
 <!-- packages:internal/consent:end -->
 
@@ -87,6 +109,7 @@
 | 패키지 |
 | --- |
 | `internal/policy` |
+| `internal/policy/internal/inspect` |
 | `internal/policy/internal/submission` |
 
 <!-- packages:internal/policy:end -->
@@ -105,9 +128,10 @@
 | 사용하는 쪽 | `internal/apierror` | `internal/ory/` | `internal/adapter/` | `internal/config/` |
 | --- | :---: | :---: | :---: | :---: |
 | `cmd/policy` |  | ● |  | ● |
-| `internal/extproc` |  |  | ● | ● |
+| `internal/extproc` | ● |  | ● | ● |
 | `internal/policy` | ● | ● |  | ● |
 | `internal/consent` | ● | ● | ● | ● |
+| `internal/clientid` |  | ● | ● | ● |
 
 <!-- packages:usage:end -->
 

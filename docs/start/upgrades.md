@@ -26,4 +26,4 @@ diff -r deploy "$DEPLOY"
 `kratos-migrate`와 `hydra-migrate`가 실행될 때마다 데이터베이스 스키마를 해당 버전에 맞게 갱신합니다.
 
 !!! warning "policy 이미지 동시 갱신"
-    policy 서비스의 코드는 `deploy/`에 지정된 Kratos 버전을 기준으로 작성되어 있습니다. `deploy/`를 갱신할 때는 같은 커밋의 policy 이미지로 실행해야 합니다([3. policy 이미지](install.md#3-policy-이미지)).
+    policy 서비스의 코드는 `deploy/`에 지정된 Kratos, Hydra 버전을 기준으로 작성되어 있습니다. `deploy/`를 갱신할 때는 같은 커밋의 policy 이미지와 Smokescreen 이미지로 실행해야 합니다([3. 이미지](install.md#3-이미지)).

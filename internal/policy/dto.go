@@ -47,8 +47,7 @@ type CheckStep struct {
 // Guest는 게스트 규칙의 설정이다. Rules.Guest가 nil이면 게스트 규칙이 꺼져 있다(GUEST_ENABLED=false).
 type Guest struct {
 	// SchemaID는 Kratos의 게스트 identity schema id다(KRATOS_GUEST_SCHEMA_ID)
-	SchemaID  string
-	Turnstile TokenVerifier
+	SchemaID string
 }
 
 // SubmitMethod는 제출 경로가 받는 method 하나와 그 method가 정의한 최상위 필드다.

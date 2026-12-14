@@ -36,6 +36,26 @@ func TestListenerClientAddress(t *testing.T) {
 	}
 }
 
+func TestBootstrapAdminClusters(t *testing.T) {
+	jwt := &AdminJWT{Issuer: "https://i.example.com", JWKSURI: "https://i.example.com/jwks", Audience: "a", Subjects: []string{"s"}}
+	names := func(s Settings) []string {
+		var out []string
+		for _, c := range bootstrap(s).GetStaticResources().GetClusters() {
+			out = append(out, c.GetName())
+		}
+		return out
+	}
+	for name, s := range map[string]Settings{"관리 리스너를 켜면": {AdminListener: true}, "토큰으로 보호하는 관리 경로를 켜면": {AdminJWT: jwt}} {
+		t.Run(name+" Kratos 관리 API와 Hydra 관리 API 클러스터를 둔다", func(t *testing.T) {
+			require.Subset(t, names(s), []string{"kratos_admin", "hydra_admin"})
+		})
+	}
+	t.Run("관리 경로가 없으면 관리 API 클러스터를 두지 않는다", func(t *testing.T) {
+		require.NotContains(t, names(Settings{}), "kratos_admin")
+		require.NotContains(t, names(Settings{}), "hydra_admin")
+	})
+}
+
 func filterNames(manager *hcmv3.HttpConnectionManager) []string {
 	var names []string
 	for _, f := range manager.GetHttpFilters() {

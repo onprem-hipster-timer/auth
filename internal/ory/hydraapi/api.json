@@ -12,6 +12,13 @@
         },
         "type": "array"
       },
+      "acceptOAuth2ConsentRequestSession": {
+        "properties": {
+          "access_token": {},
+          "id_token": {}
+        },
+        "type": "object"
+      },
       "jsonWebKey": {
         "properties": {
           "alg": {
@@ -103,6 +110,10 @@
           }
         },
         "type": "object"
+      },
+      "nullTime": {
+        "format": "date-time",
+        "type": "string"
       },
       "oAuth2Client": {
         "properties": {
@@ -340,6 +351,68 @@
               "type": "string"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "oAuth2ConsentSession": {
+        "properties": {
+          "consent_request": {
+            "$ref": "#/components/schemas/oAuth2ConsentRequest"
+          },
+          "consent_request_id": {
+            "type": "string"
+          },
+          "context": {
+            "$ref": "#/components/schemas/JSONRawMessage"
+          },
+          "grant_access_token_audience": {
+            "$ref": "#/components/schemas/StringSliceJSONFormat"
+          },
+          "grant_scope": {
+            "$ref": "#/components/schemas/StringSliceJSONFormat"
+          },
+          "handled_at": {
+            "$ref": "#/components/schemas/nullTime"
+          },
+          "remember": {
+            "type": "boolean"
+          },
+          "remember_for": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "session": {
+            "$ref": "#/components/schemas/acceptOAuth2ConsentRequestSession"
+          }
+        },
+        "type": "object"
+      },
+      "oAuth2LogoutRequest": {
+        "properties": {
+          "challenge": {
+            "type": "string"
+          },
+          "client": {
+            "$ref": "#/components/schemas/oAuth2Client"
+          },
+          "expires_at": {
+            "$ref": "#/components/schemas/nullTime"
+          },
+          "request_url": {
+            "type": "string"
+          },
+          "requested_at": {
+            "$ref": "#/components/schemas/nullTime"
+          },
+          "rp_initiated": {
+            "type": "boolean"
+          },
+          "sid": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
           }
         },
         "type": "object"

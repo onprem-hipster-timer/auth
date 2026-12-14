@@ -9,9 +9,9 @@ package policy
 
 import (
 	"net/http"
-	"strings"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
+	"github.com/onprem-hipster-timer/auth/internal/policy/internal/inspect"
 	"github.com/onprem-hipster-timer/auth/internal/policy/internal/submission"
 )
 
@@ -23,16 +23,20 @@ type Rules struct {
 	Sessions SessionFinder
 	// Guest가 nil이면 게스트 규칙이 꺼져 있다
 	Guest *Guest
+	// SecondFactor가 true이면 2단계 인증(TOTP, 복구 코드) 규칙을 켠다(SECOND_FACTOR_ENABLED)
+	SecondFactor bool
+	// Turnstile은 확인할 제출(게스트 제출, 2단계 인증 제출)의 Turnstile 토큰을 확인한다. TURNSTILE_SECRET_KEY가 없으면 nil이다
+	Turnstile TokenVerifier
 }
 
-// request는 검사하는 요청이다. submission, guest는 앞 단계가 채우고 뒤 단계가 읽는다.
+// request는 검사하는 요청이다. submission, verify는 앞 단계가 채우고 뒤 단계가 읽는다.
 type request struct {
 	method, path, contentType string
 	submitPath                string // 쿼리 문자열을 뗀 경로의 검사 경로(submitPath)
 	sessionToken              string // X-Session-Token
 	cookie                    string // Cookie
 	turnstileToken            string // X-Turnstile-Token
-	guest                     bool   // 게스트 handle 로그인이나 게스트 세션의 설정 제출(Turnstile을 확인한다)
+	verify                    bool   // Turnstile을 확인할 제출(게스트 handle 로그인, 게스트 세션의 설정 제출, 2단계 인증 설정 제출)
 	body                      []byte // 받은 본문(본문 없이 검사하는 요청은 nil)
 	submission                *submission.Submission
 }
@@ -43,16 +47,11 @@ func newRequest(req *Request, body []byte) *request {
 		method:         req.Method,
 		path:           req.Path,
 		contentType:    req.ContentType,
-		submitPath:     submitPath(pathOnly(req.Path)),
+		submitPath:     inspect.SubmitPath(inspect.PathOnly(req.Path)),
 		sessionToken:   req.SessionToken,
 		cookie:         req.Cookie,
 		turnstileToken: req.TurnstileToken,
 	}
-}
-
-// pathOnly는 경로에서 쿼리 문자열을 뗀 것이다.
-func pathOnly(path string) string {
-	return strings.SplitN(path, "?", 2)[0]
 }
 
 // settingsSubmit은 GET 밖의 설정 제출인지 답한다.
@@ -62,5 +61,11 @@ func (r *request) settingsSubmit() bool {
 
 // readsBody는 본문을 다 받은 뒤에 검사할 요청인지 답한다.
 func (r *request) readsBody() bool {
-	return r.method != http.MethodGet && inspectedSubmitPaths[r.submitPath]
+	return r.method != http.MethodGet && inspect.Inspected(r.submitPath)
+}
+
+// secondFactorLogin은 SecondFactor가 켜져 있을 때 GET 밖의 로그인 제출의 method가 2단계 인증(totp, lookup_secret)인지 답한다.
+func (rules *Rules) secondFactorLogin(r *request) bool {
+	return rules.SecondFactor && r.method != http.MethodGet && r.submitPath == layout.LoginSubmitPath &&
+		r.submission != nil && submission.SecondFactorMethod(r.submission.Method())
 }

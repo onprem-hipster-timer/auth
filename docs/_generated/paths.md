@@ -16,3 +16,4 @@
 | `/.well-known/openid-configuration` | Hydra | `/.well-known/openid-configuration` |
 | `/health/ready` | Hydra | `/health/ready` |
 | `/healthz` | 없음(Envoy가 직접 응답) | 없음 |
+| `/` | 없음(Envoy가 404로 응답) | 없음 |

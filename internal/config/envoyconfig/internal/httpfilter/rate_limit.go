@@ -28,8 +28,9 @@ const (
 
 // AddressLimitRequests는 Envoy가 클라이언트 주소마다 세는 요청이다. 문서의 요청 제한 표가 쓴다.
 const AddressLimitRequests = "`" + layout.IdentityPrefix + "` 하위 요청 중 셀프서비스 제출 경로(대소문자 구분 없음, 끝 슬래시 허용)의 " +
-	"모든 요청, 다른 경로의 POST·PUT·PATCH·DELETE 요청, ASCII 밖의 문자가 있는 경로의 모든 요청. 관리 경로는 세지 않는다. " +
-	"메서드와 상관없이 같은 주소의 요청은 함께 센다. policy 서비스에 묻기 전에 센다"
+	"모든 요청, 다른 경로의 POST·PUT·PATCH·DELETE 요청, ASCII 밖의 문자가 있는 경로의 모든 요청. " +
+	"`CLIENT_ID_METADATA_ENABLED`를 켜면 인가 엔드포인트(`" + layout.HydraAuthPath + "`, 끝 슬래시 하나 허용)의 모든 요청도 센다. " +
+	"관리 경로는 세지 않는다. 메서드와 상관없이 같은 주소의 요청은 함께 센다. policy 서비스에 묻기 전에 센다"
 
 // AddressLimitRoute는 클라이언트 주소마다 세는 경로에 붙이는 표시(경로 메타데이터)다.
 func AddressLimitRoute() *corev3.Metadata {

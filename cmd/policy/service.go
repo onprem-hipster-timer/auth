@@ -10,13 +10,13 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/onprem-hipster-timer/auth/cmd/policy/internal/database"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 )
 
 // Kratos와 Hydra가 읽는 값. deploy/compose.yaml의 kratos, hydra 서비스 environment와 config가 쓰는 환경 파일(composeEnvironment)이
 // 이 값으로 만든다.
 var (
-	authPublicURL        = envvar.Var{Name: "AUTH_PUBLIC_URL"}
 	kratosSecretsDefault = envvar.Var{Name: "KRATOS_SECRETS_DEFAULT"}
 	kratosSecretsCookie  = envvar.Var{Name: "KRATOS_SECRETS_COOKIE"}
 	kratosSecretsCipher  = envvar.Var{Name: "KRATOS_SECRETS_CIPHER"}
@@ -27,7 +27,7 @@ var (
 
 // requiredEnvVars는 비어 있으면 Kratos나 Hydra가 실행되지 않는 값이다. deploy/compose.yaml도 ${이름:?}로 요구한다.
 var requiredEnvVars = []envvar.Var{
-	authPublicURL, databaseURL, kratosSecretsDefault, kratosSecretsCookie, kratosSecretsCipher, hydraSecretsSystem,
+	envvar.AuthPublicURL, databaseURL, kratosSecretsDefault, kratosSecretsCookie, kratosSecretsCipher, hydraSecretsSystem,
 	serviceSMTPURI,
 }
 
@@ -55,7 +55,7 @@ var kratosUIURLs = []envvar.Var{
 }
 
 // serviceURLs는 Kratos가 주소로 읽는 값이다(url.ParseRequestURI로 읽는다). 주소가 아니면 Kratos가 실행되지 않는다.
-var serviceURLs = slices.Concat([]envvar.Var{authPublicURL}, kratosUIURLs)
+var serviceURLs = slices.Concat([]envvar.Var{envvar.AuthPublicURL}, kratosUIURLs)
 
 // serviceSMTPURI는 Kratos가 메일을 발송할 SMTP 서버 주소다. smtp:// 또는 smtps://로 시작하지 않으면 Kratos가 실행되지 않는다.
 var serviceSMTPURI = envvar.Var{Name: "KRATOS_SMTP_URI"}
@@ -73,10 +73,10 @@ var serviceEnvVars = func() []envvar.Var {
 	for _, l := range serviceLengths {
 		vars = append(vars, l.v)
 	}
-	return slices.Concat(vars, serviceURLs, []envvar.Var{serviceSMTPURI}, serviceDurations, databaseEnvVars)
+	return slices.Concat(vars, serviceURLs, []envvar.Var{serviceSMTPURI}, serviceDurations, database.EnvVars)
 }()
 
-// checkServiceEnv는 Kratos, Hydra가 실행되지 않는 값과 데이터베이스 설정(checkDatabase)을 찾아 이유를 한 줄로 적은 오류를
+// checkServiceEnv는 Kratos, Hydra가 실행되지 않는 값과 데이터베이스 설정(database.Check)을 찾아 이유를 한 줄로 적은 오류를
 // 반환한다. 필수 값(requiredEnvVars) 밖의 비어 있는 값은 검사하지 않는다. 오류에는 값을 넣지 않는다.
 func checkServiceEnv() error {
 	for _, v := range requiredEnvVars {
@@ -113,7 +113,7 @@ func checkServiceEnv() error {
 	if err := checkDurations(); err != nil {
 		return err
 	}
-	return checkDatabase()
+	return database.Check()
 }
 
 // checkDurations는 serviceDurations 중 Hydra가 실행되지 않거나 0 이하인 값을 찾아 이유를 한 줄로 적은 오류를 반환한다.

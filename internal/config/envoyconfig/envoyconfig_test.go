@@ -50,6 +50,7 @@ var variants = map[string]envoyconfig.Settings{
 		CORSOrigins: []string{"https://app.example.com"},
 	},
 	"admin-listener":       {AdminListener: true},
+	"client-id-metadata":   {ClientIDMetadata: true},
 	"rate-limit":           {RateLimit: &envoyconfig.RateLimit{PerAddress: 3, PerIdentifier: 2, Window: 10 * time.Second}},
 	"trusted-proxy-hops-1": {TrustedProxyHops: 1},
 	"trusted-proxy-hops-2": {TrustedProxyHops: 2},
@@ -75,7 +76,8 @@ var variants = map[string]envoyconfig.Settings{
 		AdminJWT: &envoyconfig.AdminJWT{
 			Issuer: "https://issuer.example.com", JWKSURI: "https://issuer.example.com:8443/jwks", Audience: "auth-admin", Subjects: []string{"a"},
 		},
-		KratosHook: &envoyconfig.KratosHook{URL: "https://app.example.com/kratos-hooks", Audience: "kratos-hook", ClientID: "kratos-hook"},
+		KratosHook:       &envoyconfig.KratosHook{URL: "https://app.example.com/kratos-hooks", Audience: "kratos-hook", ClientID: "kratos-hook"},
+		ClientIDMetadata: true,
 	},
 }
 

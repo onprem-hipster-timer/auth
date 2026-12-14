@@ -29,6 +29,17 @@ func TestFromEnv(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, kratosconfig.Hooks{SchemaID: "guest"}, h)
 	})
+	t.Run("SECOND_FACTOR_ENABLED가 true이면 2단계 인증을 켠다", func(t *testing.T) {
+		setEnv(t, map[string]string{"SECOND_FACTOR_ENABLED": "true"})
+		h, err := kratosconfig.FromEnv()
+		require.NoError(t, err)
+		require.Equal(t, kratosconfig.Hooks{SchemaID: "guest", SecondFactor: true}, h)
+	})
+	t.Run("SECOND_FACTOR_ENABLED를 읽을 수 없으면 오류를 반환한다", func(t *testing.T) {
+		setEnv(t, map[string]string{"SECOND_FACTOR_ENABLED": "yes"})
+		_, err := kratosconfig.FromEnv()
+		require.Error(t, err)
+	})
 	t.Run("게스트 schema id를 비워 두면 기본값 guest를 쓴다", func(t *testing.T) {
 		setEnv(t, map[string]string{"KRATOS_GUEST_SCHEMA_ID": ""})
 		h, err := kratosconfig.FromEnv()

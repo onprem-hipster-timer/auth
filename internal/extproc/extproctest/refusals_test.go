@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
 	"github.com/onprem-hipster-timer/auth/internal/ory/whoami"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
@@ -66,19 +67,27 @@ var sessionRefusals = []refusal{
 			`{"method":"profile","traits":{"handle":"other@guest.invalid","name":"철수"}}`, "x-turnstile-token", "t")
 	}, policy.Response{Status: http.StatusForbidden, Body: `{"error":{"id":"guest_handle_immutable","code":403,"status":"Forbidden",` +
 		`"reason":"게스트 계정의 handle은 변경할 수 없습니다."}}`}},
-	{"GuestVerificationFailed", "X-Turnstile-Token이 없는 게스트 handle 로그인", func(t *testing.T) *extprocv3.ProcessingResponse {
+	{"VerificationFailed", "X-Turnstile-Token이 없는 게스트 handle 로그인", func(t *testing.T) *extprocv3.ProcessingResponse {
 		return submitWith(t, newGuestStreams(t, &siteverify{})(), "POST", loginPath, jsonType, guestPassword(guestHandle))
-	}, policy.Response{Status: http.StatusForbidden, Body: `{"error":{"id":"guest_verification_failed","code":403,"status":"Forbidden",` +
+	}, policy.Response{Status: http.StatusForbidden, Body: `{"error":{"id":"verification_failed","code":403,"status":"Forbidden",` +
 		`"reason":"확인을 통과하지 못했습니다. 다시 시도하세요."}}`}},
-	{"GuestVerificationUnavailable", "siteverify가 500으로 답할 때의 게스트 handle 로그인", func(t *testing.T) *extprocv3.ProcessingResponse {
+	{"VerificationUnavailable", "siteverify가 500으로 답할 때의 게스트 handle 로그인", func(t *testing.T) *extprocv3.ProcessingResponse {
 		return submitWith(t, newGuestStreams(t, &siteverify{status: 500})(), "POST", loginPath, jsonType, guestPassword(guestHandle),
 			"x-turnstile-token", "t")
-	}, policy.Response{Status: http.StatusServiceUnavailable, Body: `{"error":{"id":"guest_verification_unavailable","code":503,` +
+	}, policy.Response{Status: http.StatusServiceUnavailable, Body: `{"error":{"id":"verification_unavailable","code":503,` +
 		`"status":"Service Unavailable","reason":"확인 서비스에 연결할 수 없습니다."}}`}},
 }
 
+// clientIDRefusals는 client_id 주소의 문서를 보고 답하는 오류다.
+var clientIDRefusals = []refusal{
+	{"ClientMetadataRefused", "ClientIDs가 받지 않는 인가 요청", func(t *testing.T) *extprocv3.ProcessingResponse {
+		return exchange(t, clientIDStream(t, &fakeClientIDs{err: &oauthflow.Error{}}), requestHeaders("GET", urlClientAuth, "", true))
+	}, policy.Response{Status: http.StatusBadRequest, Body: `{"error":{"id":"invalid_client","code":400,"status":"Bad Request",` +
+		`"reason":"클라이언트를 확인할 수 없습니다."}}`}},
+}
+
 func TestProcessRefusals(t *testing.T) {
-	refusals := append(slices.Clone(bodyRefusals), sessionRefusals...)
+	refusals := slices.Concat(bodyRefusals, sessionRefusals, clientIDRefusals)
 	for _, r := range refusals {
 		t.Run(r.name+"은 "+r.entry+"의 상태와 본문으로 답한다", func(t *testing.T) {
 			immediate := r.send(t).GetImmediateResponse()

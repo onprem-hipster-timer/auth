@@ -1,6 +1,6 @@
 # 저장소 구조
 
-<!-- structure-reviewed: 69034a709eaa -->
+<!-- structure-reviewed: e9b5309e8dca -->
 
 ## 한눈에 보기
 
@@ -15,14 +15,35 @@ flowchart TD
         extproc["extproc<br/>Envoy와 주고받는 gRPC"]
         policy["policy<br/>검사 규칙"]
         submission["submission<br/>제출 본문 읽기"]
+        inspect["inspect<br/>경로, 식별자, 세션 값"]
         extproc --> policy --> submission
+        policy --> inspect
     end
+
+    extproc --> oauthflow
 
     subgraph approve["인가"]
         direction TB
         consent["consent<br/>인가 서비스"]
         admin["hydra, kratosadmin<br/>관리 API 호출"]
+        urlclient["urlclient<br/>URL client_id의 인가 화면 값, scope, 2단계 인증 확인"]
+        approvals["approvals, accessrecord, reply<br/>승인 목록과 철회, 계정 접근 기록, 응답 쓰기"]
         consent --> admin
+        consent --> urlclient
+        consent --> approvals
+    end
+
+    subgraph metadata["client_id 문서"]
+        direction TB
+        oauthflow["oauthflow<br/>URL client_id의 인가·토큰 요청"]
+        clientid["clientid<br/>URL client_id의 문서 가져오기, 읽기"]
+        urlshape["urlshape, address, proxy, doh<br/>주소 모양, 연결 주소, 프록시 연결과 설정, DNS over HTTPS"]
+        hydraclient["cache, hydraclient<br/>문서 캐시와 가져오기 상한, Hydra 클라이언트 등록"]
+        clientconfig["clientconfig<br/>믿는 클라이언트와 scope 설정"]
+        oauthflow --> clientid --> urlshape
+        oauthflow --> clientconfig
+        oauthflow --> hydraclient
+        clientid --> hydraclient
     end
 
     subgraph shared["공용 패키지"]
@@ -35,8 +56,11 @@ flowchart TD
 
     cmd --> check
     cmd --> approve
+    cmd --> metadata
+    approve --> metadata
     check --> shared
     approve --> shared
+    metadata --> shared
 
     classDef entry fill:#00695c,stroke:#004d40,color:#ffffff
     classDef service fill:#e0f2f1,stroke:#00897b,color:#004d40
@@ -44,10 +68,13 @@ flowchart TD
     classDef common fill:#eceff1,stroke:#78909c,color:#263238
     class cmd entry
     class extproc,policy,consent service
-    class submission,admin inner
+    class clientid service
+    class oauthflow,clientconfig service
+    class submission,inspect,admin,urlclient,approvals,urlshape,hydraclient inner
     class apierror,ory,adapter,config common
     style check fill:#f4fbfa,stroke:#b2dfdb,color:#004d40
     style approve fill:#f4fbfa,stroke:#b2dfdb,color:#004d40
+    style metadata fill:#f4fbfa,stroke:#b2dfdb,color:#004d40
     style shared fill:#fafafa,stroke:#cfd8dc,color:#37474f
 ```
 
@@ -83,23 +110,23 @@ flowchart TD
 
 ??? abstract "cmd/ | 실행 파일과 생성 명령"
 
-    `policy`는 서비스의 실행 파일이며 ext_proc gRPC 서버, 인가 서비스(`consent`), 설정 생성(`config`)을 하위 명령으로 실행합니다. 나머지는 저장소에 두는 파일을 생성하는 명령입니다. `envoyconfig`는 기본 Envoy 설정(`deploy/envoy.json`)을, `docgen`은 문서의 표(`docs/_generated/`)를, `apispec`은 타입 생성에 쓰는 Kratos, Hydra API 명세를 만듭니다. `docgen`의 표 생성 코드는 문서 영역별 안쪽 패키지에 있습니다.
+    `policy`는 서비스의 실행 파일이며 ext_proc gRPC 서버, 인가 서비스(`consent`), 설정 생성(`config`)을 하위 명령으로 실행합니다. 나머지는 저장소에 두는 파일을 생성하는 명령입니다. `envoyconfig`는 기본 Envoy 설정(`deploy/envoy.json`)을, `docgen`은 문서의 표(`docs/_generated/`)를, `apispec`은 타입 생성에 쓰는 Kratos, Hydra API 명세를 만듭니다. `docgen`의 표 생성 코드는 문서 영역별 안쪽 패키지에 있습니다. `policy`의 안쪽 `database`는 config가 Kratos, Hydra의 DSN을 만드는 환경 변수를 검사합니다.
 
     {% include-markdown "../_generated/packages.md" start="<!-- packages:cmd:start -->" end="<!-- packages:cmd:end -->" %}
 
 ???+ abstract "internal/ | 서비스의 코드"
 
-    서비스가 하는 일을 맡은 패키지 셋(`policy`, `consent`, `extproc`)과 공용 패키지 묶음으로 나뉩니다.
+    서비스가 하는 일을 맡은 패키지 넷(`policy`, `consent`, `extproc`, `clientid`)과 공용 패키지 묶음으로 나뉩니다.
 
     ??? note "policy | 요청 검사 규칙"
 
-        Kratos로 가는 요청을 넘길지, 거절할지, 본문을 바꿔 넘길지 정합니다. Envoy와 외부 호출을 알지 못하며, 필요한 것은 인터페이스로 받습니다. 검사 단계의 순서는 `check.go`의 `CheckSteps`에, 단계별 규칙은 `steps_*.go`에 있습니다. 안쪽의 `submission`은 제출 본문을 `method`의 정의대로 읽고 다시 만듭니다.
+        Kratos로 가는 요청을 넘길지, 거절할지, 본문을 바꿔 넘길지 정합니다. Envoy와 외부 호출을 알지 못하며, 필요한 것은 인터페이스로 받습니다. 검사 단계의 순서는 `check.go`의 `CheckSteps`에, 단계별 규칙은 `steps_*.go`에 있습니다. 안쪽의 `submission`은 제출 본문을 `method`의 정의대로 읽고 다시 만들고, `inspect`는 규칙이 보는 경로와 쿼리 문자열, 제출의 식별자, whoami 세션의 값을 읽습니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/policy:start -->" end="<!-- packages:internal/policy:end -->" %}
 
     ??? note "consent | 인가 서비스"
 
-        Hydra가 로그인 뒤 브라우저를 보내는 인가 요청을 처리하고, 토큰에 넣을 클레임을 만듭니다. 요청 읽기는 `handler.go`, 판정은 `service.go`, 주고받는 값은 `dto.go`에 있습니다. 안쪽의 두 패키지는 Hydra와 Kratos의 관리 API를 호출합니다.
+        Hydra가 로그인 뒤 브라우저를 보내는 인가 요청을 처리하고, 토큰에 넣을 클레임을 만듭니다. 요청 읽기는 `handler.go`, 판정은 `service.go`, 주고받는 값은 `dto.go`에 있습니다. 안쪽의 `hydra`, `kratosadmin`은 Hydra와 Kratos의 관리 API를 호출합니다. 안쪽의 `urlclient`는 `client_id`가 `https://` 주소인 클라이언트의 인가 요청에서 인가 화면이 보여 줄 값과 수락할 때 줄 scope, 세션이 최근 2단계 인증을 마쳤는지를 정하고, 모든 인가 요청의 `resource`를 audience로 바꾸며, `clientid`의 `oauthflow`, `clientconfig`를 씁니다. 안쪽의 `approvals`는 사용자가 승인한 클라이언트의 목록과 철회 요청(`/consent/approvals`)을 처리하고, `accessrecord`는 승인과 철회마다 계정 접근 기록 줄을 쓰고, `reply`는 인가 서비스의 JSON 응답과 오류 응답을 씁니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/consent:start -->" end="<!-- packages:internal/consent:end -->" %}
 
@@ -108,6 +135,18 @@ flowchart TD
         Envoy의 ext_proc 메시지를 요청으로 바꿔 `policy`에 묻고, 판정을 Envoy의 응답으로 바꿉니다. `extproctest`는 ext_proc 메시지로 검사 규칙을 확인하는 동작별 테스트입니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/extproc:start -->" end="<!-- packages:internal/extproc:end -->" %}
+
+    ??? note "clientid | URL client_id의 Client ID Metadata Document"
+
+        URL 모양의 `client_id`가 가리키는 Client ID Metadata Document를 가져오고(`fetcher.go`), 문서의 필드를 확인해 클라이언트로 읽고(`metadata.go`), 인가 요청의 `redirect_uri`를 문서의 redirect URI와 맞춰 봅니다(`redirect.go`). 안쪽의 `urlshape`는 `client_id`가 문서를 가져올 수 있는 주소 모양인지, `address`는 연결하는 IP 주소와 포트를 받는지 확인하고, `proxy`는 문서 주소로 가는 연결을 HTTP CONNECT 프록시(Smokescreen)를 거쳐 맺고 Smokescreen 설정 파일을 만듭니다. `CLIENT_ID_METADATA_RESOLVER`를 설정하면 `proxy`는 문서 주소의 호스트 이름을 안쪽 `doh`로 그 DNS over HTTPS 주소에만 묻습니다. policy 이미지의 `config`가 이 설정 파일(`ProxyConfig`)을 씁니다. 1분 동안 새로 가져오는 문서 수는 등록 가능 도메인마다, 그리고 모두 합쳐 안쪽 `cache`의 `Limit`으로 셉니다.
+
+        `oauthflow`는 `client_id`가 `https://` 주소인 인가 요청과 토큰 요청을 Hydra로 넘기기 전에 다룹니다. 문서를 읽은 클라이언트로 `redirect_uri`를 확인하고, 같은 공개 클라이언트를 Hydra 관리 API로 만들거나 바꾸며(안쪽의 `hydraclient`), 읽은 문서를 정한 시간 동안 기억합니다(안쪽의 `cache`). `extproc`가 `CLIENT_ID_METADATA_ENABLED`를 켰을 때 부릅니다.
+
+        `clientconfig`는 믿는 클라이언트 목록, 읽기·쓰기 scope, 지정할 수 있는 resource 설정(`CLIENT_ID_METADATA_TRUSTED_CLIENTS`, `CLIENT_ID_METADATA_READ_SCOPE`, `CLIENT_ID_METADATA_WRITE_SCOPE`, `CLIENT_ID_METADATA_RESOURCES`)을 읽습니다. `oauthflow`, `extproc`, policy 이미지의 `config`가 씁니다.
+
+        `clientidtest`는 테스트가 루프백 주소의 문서 서버에서 문서를 가져오게 하는 설정이며 테스트에서만 씁니다.
+
+        {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/clientid:start -->" end="<!-- packages:internal/clientid:end -->" %}
 
     ??? note "ory/ | Kratos, Hydra와 주고받는 값"
 

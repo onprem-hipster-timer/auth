@@ -57,6 +57,9 @@ func FromEnv() (Settings, error) {
 	if s.KratosHook, err = kratosHook(); err != nil {
 		return Settings{}, err
 	}
+	if s.ClientIDMetadata, err = envvar.ClientIDMetadataEnabled.Bool(); err != nil {
+		return Settings{}, fmt.Errorf("%s를 읽을 수 없음: %w", envvar.ClientIDMetadataEnabled.Name, err)
+	}
 	return s, nil
 }
 
