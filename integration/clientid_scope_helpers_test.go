@@ -67,8 +67,9 @@ func (a metadataAuthorization) tokenClaim(t *testing.T, code, name string) (issu
 // discovery 문서가 게시한 키로 확인한다.
 func (a metadataAuthorization) tokenClaims(t *testing.T, code string) (issued, refreshed map[string]any) {
 	t.Helper()
-	resp := tokenRequest(t, url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {a.redirectURI},
-		"client_id": {a.clientID}, "code_verifier": {a.verifier}, "resource": a.resources})
+	form := a.tokenForm(code)
+	form["resource"] = a.resources
+	resp := tokenRequest(t, form)
 	require.Equal(t, 200, resp.status, "토큰 응답: %s", resp.body)
 	var got tokens
 	require.NoError(t, json.Unmarshal([]byte(resp.body), &got))

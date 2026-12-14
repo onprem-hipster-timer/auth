@@ -67,6 +67,7 @@ func startClientIDPolicy(t *testing.T, c *metadataClient) *siteverify {
 	settings, err := clientconfig.FromEnv()
 	require.NoError(t, err)
 	settings.Resources = []string{mcpResource}
+	settings.Issuer = testIssuer
 	server := extproc.NewGRPCServer(&extproc.Server{
 		Courier: &mailhook.Hook{}, Rules: policyRules(verifyURL), Issuer: testIssuer,
 		ClientIDs: oauthflow.New(clientidtest.Options(t, c.server, c.host), hydraAdmin, settings),
@@ -104,6 +105,12 @@ func (a metadataAuthorization) url() string {
 	}.Encode()
 }
 
+// tokenForm은 a의 인가 응답 code를 토큰으로 바꾸는 토큰 요청 본문이다.
+func (a metadataAuthorization) tokenForm(code string) url.Values {
+	return url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {a.redirectURI},
+		"client_id": {a.clientID}, "code_verifier": {a.verifier}}
+}
+
 // location은 b로 a의 인가 요청을 보내 subject의 로그인과 인가를 Hydra 관리 API로 수락하고, 마지막 인가 응답의 Location이다.
 func (a metadataAuthorization) location(t *testing.T, b *browser, subject string) string {
 	t.Helper()
@@ -129,7 +136,13 @@ func locationQuery(t *testing.T, location string) url.Values {
 // tokenRequest는 토큰 엔드포인트에 form을 보낸 응답이다.
 func tokenRequest(t *testing.T, form url.Values) reply {
 	t.Helper()
-	return send(t, "POST", "/oauth2/token", http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}, form.Encode())
+	return sendForm(t, http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}, form)
+}
+
+// sendForm은 header를 붙여 토큰 엔드포인트에 form을 보낸 응답이다.
+func sendForm(t *testing.T, header http.Header, form url.Values) reply {
+	t.Helper()
+	return send(t, "POST", "/oauth2/token", header, form.Encode())
 }
 
 // codeOf는 인가 응답 주소 location이 prefix 뒤에 ?로 이어질 때 그 쿼리의 code다.

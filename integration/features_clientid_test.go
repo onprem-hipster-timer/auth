@@ -26,8 +26,7 @@ func clientIDRefused(status int) string {
 // exchangeAndRefresh는 a의 인가 응답 code를 a.redirectURI로 토큰으로 바꾸고, 받은 리프레시 토큰으로 다시 토큰을 받는다.
 func (a metadataAuthorization) exchangeAndRefresh(t *testing.T, code string) {
 	t.Helper()
-	resp := tokenRequest(t, url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {a.redirectURI},
-		"client_id": {a.clientID}, "code_verifier": {a.verifier}})
+	resp := tokenRequest(t, a.tokenForm(code))
 	require.Equal(t, 200, resp.status, "토큰 응답: %s", resp.body)
 	var got tokens
 	require.NoError(t, json.Unmarshal([]byte(resp.body), &got))
@@ -70,6 +69,13 @@ func TestEnvoyWithFeaturesHydraClientIDMetadata(t *testing.T) {
 		require.Equal(t, 503, resp.status, "응답: %s", resp.body)
 		require.Equal(t, clientIDRefused(503), resp.body)
 		require.Empty(t, resp.header.Get("Location"))
+	})
+	t.Run("resource와 같은 client_id의 인가 요청은 문서를 가져오지 않고 400 invalid_client로 답한다", func(t *testing.T) {
+		before := c.requests.Load()
+		resp := newBrowser(t).do(t, "GET", newMetadataAuthorization(t, mcpResource, metadataCallback).url(), nil, "")
+		require.Equal(t, 400, resp.status, "응답: %s", resp.body)
+		require.Equal(t, clientIDRefused(400), resp.body)
+		require.Equal(t, before, c.requests.Load())
 	})
 	t.Run("404로 답하는 문서 주소의 인가 요청은 400 invalid_client로 답한다", func(t *testing.T) {
 		id := "https://" + c.host + "/missing.json"

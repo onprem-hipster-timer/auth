@@ -27,7 +27,7 @@ func ServerFromEnv() (*Server, error) {
 	if err := verificationFromEnv(&s.Rules); err != nil {
 		return nil, err
 	}
-	clientIDs, err := oauthflow.FromEnv()
+	clientIDs, err := oauthflow.FromEnv(s.Issuer)
 	if err != nil {
 		return nil, err
 	} else if clientIDs != nil {

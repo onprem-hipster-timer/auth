@@ -44,8 +44,9 @@ func approvalsOf(t *testing.T, b *browser) approvalList {
 func (a metadataAuthorization) approvedRefreshToken(t *testing.T, b *browser, identifier, secret string) string {
 	t.Helper()
 	code := a.decide(t, b, a.metadataLogin(t, b, identifier, nil, secret), false)
-	resp := tokenRequest(t, url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {a.redirectURI},
-		"client_id": {a.clientID}, "code_verifier": {a.verifier}, "resource": a.resources})
+	form := a.tokenForm(code)
+	form["resource"] = a.resources
+	resp := tokenRequest(t, form)
 	require.Equal(t, 200, resp.status, "토큰 응답: %s", resp.body)
 	var got tokens
 	require.NoError(t, json.Unmarshal([]byte(resp.body), &got))

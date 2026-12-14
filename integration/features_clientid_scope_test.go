@@ -5,7 +5,6 @@ package integration
 import (
 	"encoding/json"
 	"net/http"
-	"net/url"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -85,8 +84,7 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataOffline(t *testing.T) {
 		a, b := newMetadataAuthorization(t, c.id, metadataCallback), loggedIn(t, email)
 		a.scope = "mcp:read"
 		code := a.decide(t, b, a.consentChallenge(t, b, subject), false)
-		resp := tokenRequest(t, url.Values{"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {a.redirectURI},
-			"client_id": {a.clientID}, "code_verifier": {a.verifier}})
+		resp := tokenRequest(t, a.tokenForm(code))
 		require.Equal(t, 200, resp.status, "토큰 응답: %s", resp.body)
 		var got tokens
 		require.NoError(t, json.Unmarshal([]byte(resp.body), &got))
