@@ -50,7 +50,7 @@ flowchart TB
 | 계정 조회 | Kratos 관리 API | 인가 요청을 수락하기 전, 토큰을 갱신할 때 |
 | 세션 조회 | Kratos 공개 API | 인가 화면과 연결된 앱 화면의 요청을 받을 때 |
 
-설정 항목은 `CONSENT_UI_URL`과, `client_id`가 `https://` 주소인 클라이언트에 쓰는 `CLIENT_ID_METADATA_TRUSTED_CLIENTS`, `CLIENT_ID_METADATA_READ_SCOPE`, `CLIENT_ID_METADATA_WRITE_SCOPE`입니다([환경 변수](../reference/env.md)). 인가 요청과 계정 정보는 요청마다 Hydra와 Kratos에서 읽습니다. 전체 순서에서 인가 서비스가 호출되는 위치는 [Kratos와 Hydra](../flow/kratos-hydra.md#로그인에서-토큰-발급까지)에 있습니다.
+설정 항목은 `CONSENT_UI_URL`과, `client_id`가 `https://` 주소인 클라이언트에 쓰는 `CLIENT_ID_METADATA_TRUSTED_CLIENTS`, `CLIENT_ID_METADATA_READ_SCOPE`, `CLIENT_ID_METADATA_WRITE_SCOPE`, `CLIENT_ID_METADATA_OPT_IN_SCOPES`입니다([환경 변수](../reference/env.md)). 인가 요청과 계정 정보는 요청마다 Hydra와 Kratos에서 읽습니다. 전체 순서에서 인가 서비스가 호출되는 위치는 [Kratos와 Hydra](../flow/kratos-hydra.md#로그인에서-토큰-발급까지)에 있습니다.
 
 ## 인가 요청의 처리
 
@@ -125,15 +125,19 @@ flowchart TD
 | 요청 | 응답 |
 | --- | --- |
 | `GET /consent/request?consent_challenge=<값>` | 200. `client_id`, `client_name`, `requested_scope`, `requested_access_token_audience` |
-| `POST /consent` (JSON `{"consent_challenge": "<값>", "accept": true, "write": false}`) | 200. `{"redirect_to": "<주소>"}`. 인가 화면은 브라우저를 이 주소로 이동시킵니다 |
+| `POST /consent` (JSON `{"consent_challenge": "<값>", "accept": true, "write": false, "opt_in": []}`) | 200. `{"redirect_to": "<주소>"}`. 인가 화면은 브라우저를 이 주소로 이동시킵니다 |
 
 `requested_access_token_audience`는 수락하면 액세스 토큰에 들어갈 [audience](#액세스-토큰의-audience)입니다. 인가 요청의 `resource`도 여기에 들어 있습니다.
 
 `accept`가 `false`이면 인가 요청을 거부하며, 클라이언트는 `redirect_uri`에서 `error=access_denied`를 받습니다.
 
-`accept`가 `true`이면 요청한 scope를 모두 허용합니다. `client_id`가 `https://` 주소인 클라이언트에는 `write`가 `true`일 때만 쓰기 scope를 허용합니다. `write`는 생략할 수 있고 기본값은 `false`이며, 다른 클라이언트에는 쓰지 않습니다.
+`accept`가 `true`이면 요청한 scope를 모두 허용합니다. `client_id`가 `https://` 주소인 클라이언트는 다릅니다. 요청한 scope 중 읽기 scope와 `offline_access`를 허용하고, 쓰기 scope는 `write`가 `true`일 때만, 선택 scope는 `opt_in`에 있을 때만 허용합니다. 그 밖의 scope는 허용하지 않습니다.
 
-`client_id`가 `https://` 주소인 클라이언트의 인가 요청은 `accept`가 `true`여도 허용할 scope가 `offline_access`뿐이거나 없으면 `access_denied`로 거부합니다. 쓰기 scope만 요청하고 `write`를 켜지 않은 경우입니다.
+`write`는 생략할 수 있고 기본값은 `false`입니다. `opt_in`은 켠 선택 scope 이름의 목록이고, 생략하면 빈 목록과 같습니다. 둘 다 다른 클라이언트에는 쓰지 않습니다.
+
+`opt_in`에 요청하지 않은 scope나 선택 scope가 아닌 이름이 있으면 그 이름은 무시합니다. 쓰기 scope를 요청하지 않았는데 `write`가 `true`일 때와 같습니다.
+
+`client_id`가 `https://` 주소인 클라이언트의 인가 요청은 `accept`가 `true`여도 허용할 scope가 `offline_access`뿐이거나 없으면 `access_denied`로 거부합니다. 쓰기 scope나 선택 scope만 요청하고 켜지 않은 경우입니다.
 
 ### URL client_id 클라이언트의 값
 
@@ -144,7 +148,7 @@ flowchart TD
   "client_id": "https://tool.example.net/oauth/client.json",
   "client_name": "",
   "requested_access_token_audience": ["https://mcp.example.com/mcp"],
-  "requested_scope": ["mcp:read", "mcp:write", "offline_access"],
+  "requested_scope": ["mcp:read", "mcp:write", "mcp:share", "offline_access"],
   "client_id_metadata": {
     "trusted": false,
     "client_id_host": "tool.example.net",
@@ -153,7 +157,8 @@ flowchart TD
     "loopback_redirect": true,
     "new_domain": "unknown",
     "read_requested": true,
-    "write_requested": true
+    "write_requested": true,
+    "opt_in_requested": ["mcp:share"]
   }
 }
 ```
@@ -168,6 +173,7 @@ flowchart TD
 | `new_domain` | `client_id`의 호스트가 최근 등록된 도메인의 이름이면 `yes`, 아니면 `no`, 확인하지 않았거나 확인하지 못했으면 `unknown`([최근 등록된 도메인](client-id-metadata.md#최근-등록된-도메인)) |
 | `read_requested` | 읽기 scope(`CLIENT_ID_METADATA_READ_SCOPE`)를 요청했는지 |
 | `write_requested` | 쓰기 scope(`CLIENT_ID_METADATA_WRITE_SCOPE`)를 요청했는지 |
+| `opt_in_requested` | 요청한 선택 scope(`CLIENT_ID_METADATA_OPT_IN_SCOPES`)의 목록. `CLIENT_ID_METADATA_OPT_IN_SCOPES`에 적은 순서입니다. 요청하지 않았으면 필드가 없습니다 |
 
 `trusted`가 `false`이면 `client_name`은 빈 문자열입니다.
 
@@ -195,14 +201,15 @@ flowchart TD
     {
       "client_id": "https://tool.example.net/oauth/client.json",
       "client_name": "",
-      "granted_scope": ["mcp:read", "offline_access"],
+      "granted_scope": ["mcp:read", "mcp:share", "offline_access"],
       "handled_at": "2026-12-05T09:30:00Z",
       "client_id_metadata": {
         "trusted": false,
         "client_id_host": "tool.example.net",
         "declared_name": "예시 도구",
         "read_granted": true,
-        "write_granted": false
+        "write_granted": false,
+        "opt_in_granted": ["mcp:share"]
       }
     },
     {
@@ -223,7 +230,7 @@ flowchart TD
 | `handled_at` | 마지막으로 승인한 시각(RFC 3339, UTC) |
 | `client_id_metadata` | `client_id`가 `https://` 주소인 클라이언트에만 있습니다 |
 
-`client_id_metadata`의 `trusted`, `client_id_host`, `declared_name`은 마지막 승인의 인가 화면이 받은 값과 같습니다([URL client_id 클라이언트의 값](#url-client_id-클라이언트의-값)). `read_granted`, `write_granted`는 읽기 scope, 쓰기 scope를 주었는지입니다.
+`client_id_metadata`의 `trusted`, `client_id_host`, `declared_name`은 마지막 승인의 인가 화면이 받은 값과 같습니다([URL client_id 클라이언트의 값](#url-client_id-클라이언트의-값)). `read_granted`, `write_granted`는 읽기 scope, 쓰기 scope를 주었는지입니다. `opt_in_granted`는 준 선택 scope의 목록이고, 주지 않았으면 필드가 없습니다.
 
 `--skip-consent`로 등록한 클라이언트는 인가 화면 없이 수락하므로 목록에 없습니다.
 
@@ -270,7 +277,7 @@ URL `client_id` 클라이언트의 인가 요청은 subject가 게스트이면 �
 | `logout_challenge`가 없음 | 400 `invalid_logout_challenge` |
 | Hydra가 로그아웃 요청을 찾지 못함 | Hydra의 상태 코드(알 수 없는 값은 404, 이미 끝난 로그아웃은 410)와 `invalid_logout_challenge` |
 | `id_token_hint` 없이 시작한 로그아웃 요청 | 400 `id_token_hint_required` |
-| `POST /consent`의 본문이 JSON이 아니거나 `consent_challenge`, `accept`가 없거나 `write`가 불리언이 아님 | 400 `invalid_request_body` |
+| `POST /consent`의 본문이 JSON이 아니거나 `consent_challenge`, `accept`가 없거나 `write`가 불리언이 아니거나 `opt_in`이 문자열 목록이 아님 | 400 `invalid_request_body` |
 | `DELETE /consent/approvals`의 본문이 JSON이 아니거나 `client_id`가 없거나 빈 문자열임 | 400 `invalid_request_body` |
 | 세션이 없거나 세션의 계정이 인가 요청의 사용자와 다름 | 403 `consent_forbidden` |
 | `/consent/approvals`에 세션이 없음 | 403 `consent_forbidden` |

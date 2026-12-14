@@ -1,4 +1,4 @@
-package consent_test
+package identityclaims_test
 
 import (
 	"encoding/json/v2"
@@ -6,7 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/onprem-hipster-timer/auth/internal/consent"
+	"github.com/onprem-hipster-timer/auth/internal/consent/internal/identityclaims"
 	"github.com/onprem-hipster-timer/auth/internal/ory/kratosapi"
 )
 
@@ -18,7 +18,7 @@ func identity(t *testing.T, raw string) *kratosapi.Identity {
 	return &i
 }
 
-func TestClaims(t *testing.T) {
+func TestOf(t *testing.T) {
 	cases := []struct {
 		name, identity string
 		want           map[string]any
@@ -55,14 +55,14 @@ func TestClaims(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			require.Equal(t, c.want, consent.Claims(identity(t, c.identity)))
+			require.Equal(t, c.want, identityclaims.Of(identity(t, c.identity)))
 		})
 	}
-	t.Run("클레임 이름은 ClaimNames 안에 있다", func(t *testing.T) {
-		got := consent.Claims(identity(t, `{"schema_id":"default","traits":{"email":"a@example.com","name":"a"}}`))
+	t.Run("클레임 이름은 Names 안에 있다", func(t *testing.T) {
+		got := identityclaims.Of(identity(t, `{"schema_id":"default","traits":{"email":"a@example.com","name":"a"}}`))
 		for name := range got {
-			require.Contains(t, consent.ClaimNames, name)
+			require.Contains(t, identityclaims.Names, name)
 		}
-		require.Len(t, got, len(consent.ClaimNames))
+		require.Len(t, got, len(identityclaims.Names))
 	})
 }

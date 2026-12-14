@@ -12,12 +12,17 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 	"github.com/onprem-hipster-timer/auth/internal/consent"
 )
 
-// consentService는 테스트가 layout.ConsentPort에 띄우는 인가 서비스다. use로 CONSENT_UI_URL 값을 바꾼다.
-type consentService struct{ handler atomic.Pointer[http.Handler] }
+// consentService는 테스트가 layout.ConsentPort에 띄우는 인가 서비스다. use로 CONSENT_UI_URL 값을 바꾼다. settings는
+// startConsent가 읽은 URL client_id 설정이다.
+type consentService struct {
+	handler  atomic.Pointer[http.Handler]
+	settings clientconfig.Settings
+}
 
 func (c *consentService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	(*c.handler.Load()).ServeHTTP(w, r)
@@ -30,15 +35,21 @@ func (c *consentService) use(uiURL string) {
 
 // useUpstreams는 이후 요청을 CONSENT_UI_URL이 uiURL이고 upstreams를 호출하는 인가 서비스로 처리한다.
 func (c *consentService) useUpstreams(uiURL string, upstreams consent.Upstreams) {
-	h := consent.New(uiURL, upstreams).Handler()
+	service := consent.New(uiURL, upstreams)
+	service.ClientIDs = c.settings
+	h := service.Handler()
 	c.handler.Store(&h)
 }
 
 var consentServer = &consentService{}
 
-// startConsent는 CONSENT_UI_URL 없는 인가 서비스를 띄운다. 테스트가 끝나면 닫는다.
+// startConsent는 테스트 컨테이너의 환경 변수로 URL client_id 설정(clientconfig.FromEnv)을 읽고 CONSENT_UI_URL 없는
+// 인가 서비스를 띄운다. 설정을 읽을 수 없으면 테스트를 멈춘다. 테스트가 끝나면 닫는다.
 func startConsent(t *testing.T) {
 	t.Helper()
+	settings, err := clientconfig.FromEnv()
+	require.NoError(t, err, "URL client_id 설정을 읽지 못함")
+	consentServer.settings = settings
 	consentServer.use("")
 	serve(t, layout.ConsentPort, consentServer)
 }

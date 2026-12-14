@@ -21,6 +21,10 @@ func TestWriteConfigScopes(t *testing.T) {
 			map[string]string{"CLIENT_ID_METADATA_ENABLED": "true", "SECOND_FACTOR_ENABLED": "true", "TURNSTILE_SECRET_KEY": "key",
 				"CLIENT_ID_METADATA_READ_SCOPE":  "files:read",
 				"CLIENT_ID_METADATA_WRITE_SCOPE": "files:write"}, []string{"files:read", "files:write"}},
+		"CLIENT_ID_METADATA_ENABLED를 켜고 선택 scope를 정하면 discovery 문서에 읽기, 쓰기 scope 뒤에 선택 scope를 더한다": {
+			map[string]string{"CLIENT_ID_METADATA_ENABLED": "true", "SECOND_FACTOR_ENABLED": "true", "TURNSTILE_SECRET_KEY": "key",
+				"CLIENT_ID_METADATA_OPT_IN_SCOPES": "files:share,files:delete"},
+			[]string{"mcp:read", "mcp:write", "files:share", "files:delete"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			clearConfigEnv(t)

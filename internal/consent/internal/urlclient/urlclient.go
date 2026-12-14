@@ -48,20 +48,40 @@ func Describe(req *hydraapi.OAuth2ConsentRequest, settings clientconfig.Settings
 		NewDomain:        oauthflow.NewDomainOf(value(client.Metadata)),
 		ReadRequested:    slices.Contains(requested, settings.ReadScope),
 		WriteRequested:   slices.Contains(requested, settings.WriteScope),
+		OptInRequested:   Among(settings.OptInScopes, requested),
 	}, nil
 }
 
-// GrantScope는 req를 수락할 때 줄 scope다. 요청한 scope를 그대로 준다. Is인 req에는 write가 false이면 쓰기
-// scope(settings.WriteScope)를 빼고 준다.
-func GrantScope(req *hydraapi.OAuth2ConsentRequest, settings clientconfig.Settings, write bool) []string {
+// GrantScope는 req를 수락할 때 줄 scope다. Is가 아닌 req에는 요청한 scope를 그대로 준다. Is인 req에는 요청한 scope 중 읽기
+// scope와 clientconfig.OfflineScope, choice.Write이면 쓰기 scope, choice.OptIn에 있는 선택 scope(settings.OptInScopes)만 준다.
+func GrantScope(req *hydraapi.OAuth2ConsentRequest, settings clientconfig.Settings, choice Choice) []string {
 	requested := slices.Clone(value(req.RequestedScope))
 	if requested == nil {
 		requested = []string{}
 	}
-	if !Is(req) || write {
+	if !Is(req) {
 		return requested
 	}
-	return slices.DeleteFunc(requested, func(scope string) bool { return scope == settings.WriteScope })
+	return slices.DeleteFunc(requested, func(scope string) bool {
+		switch scope {
+		case settings.ReadScope, clientconfig.OfflineScope:
+			return false
+		case settings.WriteScope:
+			return !choice.Write
+		}
+		return !slices.Contains(settings.OptInScopes, scope) || !slices.Contains(choice.OptIn, scope)
+	})
+}
+
+// Among은 scopes 중 list에 있는 것이다. scopes의 순서를 따른다.
+func Among(scopes, list []string) []string {
+	var out []string
+	for _, scope := range scopes {
+		if slices.Contains(list, scope) {
+			out = append(out, scope)
+		}
+	}
+	return out
 }
 
 // GrantsResource는 scope에 clientconfig.OfflineScope 밖의 scope가 있는지다. 없는 수락은 리소스에 쓸 권한이 없는 토큰만 준다.

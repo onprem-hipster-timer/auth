@@ -1,6 +1,6 @@
 # 저장소 구조
 
-<!-- structure-reviewed: e9b5309e8dca -->
+<!-- structure-reviewed: 88b686b8fea5 -->
 
 ## 한눈에 보기
 
@@ -27,7 +27,7 @@ flowchart TD
         consent["consent<br/>인가 서비스"]
         admin["hydra, kratosadmin<br/>관리 API 호출"]
         urlclient["urlclient<br/>URL client_id의 인가 화면 값, scope, 2단계 인증 확인"]
-        approvals["approvals, accessrecord, reply<br/>승인 목록과 철회, 계정 접근 기록, 응답 쓰기"]
+        approvals["approvals, accessrecord, reply, identityclaims<br/>승인 목록과 철회, 계정 접근 기록, 응답 쓰기, 계정 클레임"]
         consent --> admin
         consent --> urlclient
         consent --> approvals
@@ -126,7 +126,7 @@ flowchart TD
 
     ??? note "consent | 인가 서비스"
 
-        Hydra가 로그인 뒤 브라우저를 보내는 인가 요청을 처리하고, 토큰에 넣을 클레임을 만듭니다. 요청 읽기는 `handler.go`, 판정은 `service.go`, 주고받는 값은 `dto.go`에 있습니다. 안쪽의 `hydra`, `kratosadmin`은 Hydra와 Kratos의 관리 API를 호출합니다. 안쪽의 `urlclient`는 `client_id`가 `https://` 주소인 클라이언트의 인가 요청에서 인가 화면이 보여 줄 값과 수락할 때 줄 scope, 세션이 최근 2단계 인증을 마쳤는지를 정하고, 모든 인가 요청의 `resource`를 audience로 바꾸며, `clientid`의 `oauthflow`, `clientconfig`를 씁니다. 안쪽의 `approvals`는 사용자가 승인한 클라이언트의 목록과 철회 요청(`/consent/approvals`)을 처리하고, `accessrecord`는 승인과 철회마다 계정 접근 기록 줄을 쓰고, `reply`는 인가 서비스의 JSON 응답과 오류 응답을 씁니다.
+        Hydra가 로그인 뒤 브라우저를 보내는 인가 요청을 처리하고, 토큰에 넣을 클레임을 만듭니다. 요청 읽기는 `handler.go`, 판정은 `service.go`, 주고받는 값은 `dto.go`에 있습니다. 안쪽의 `hydra`, `kratosadmin`은 Hydra와 Kratos의 관리 API를 호출합니다. 안쪽의 `urlclient`는 `client_id`가 `https://` 주소인 클라이언트의 인가 요청에서 인가 화면이 보여 줄 값과 수락할 때 줄 scope, 세션이 최근 2단계 인증을 마쳤는지를 정하고, 모든 인가 요청의 `resource`를 audience로 바꾸며, `clientid`의 `oauthflow`, `clientconfig`를 씁니다. 안쪽의 `approvals`는 사용자가 승인한 클라이언트의 목록과 철회 요청(`/consent/approvals`)을 처리하고, `accessrecord`는 승인과 철회마다 계정 접근 기록 줄을 쓰고, `reply`는 인가 서비스의 JSON 응답과 오류 응답을 씁니다. 안쪽의 `identityclaims`는 Kratos identity로 토큰에 넣을 계정 클레임을 만듭니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/consent:start -->" end="<!-- packages:internal/consent:end -->" %}
 
@@ -142,7 +142,7 @@ flowchart TD
 
         `oauthflow`는 `client_id`가 `https://` 주소인 인가 요청과 토큰 요청을 Hydra로 넘기기 전에 다룹니다. 문서를 읽은 클라이언트로 `redirect_uri`를 확인하고, 같은 공개 클라이언트를 Hydra 관리 API로 만들거나 바꾸며(안쪽의 `hydraclient`), 읽은 문서를 정한 시간 동안 기억합니다(안쪽의 `cache`). `extproc`가 `CLIENT_ID_METADATA_ENABLED`를 켰을 때 부릅니다.
 
-        `clientconfig`는 믿는 클라이언트 목록, 읽기·쓰기 scope, 지정할 수 있는 resource 설정(`CLIENT_ID_METADATA_TRUSTED_CLIENTS`, `CLIENT_ID_METADATA_READ_SCOPE`, `CLIENT_ID_METADATA_WRITE_SCOPE`, `CLIENT_ID_METADATA_RESOURCES`)을 읽습니다. `oauthflow`, `extproc`, policy 이미지의 `config`가 씁니다.
+        `clientconfig`는 믿는 클라이언트 목록, 읽기·쓰기·선택 scope, 지정할 수 있는 resource 설정(`CLIENT_ID_METADATA_TRUSTED_CLIENTS`, `CLIENT_ID_METADATA_READ_SCOPE`, `CLIENT_ID_METADATA_WRITE_SCOPE`, `CLIENT_ID_METADATA_OPT_IN_SCOPES`, `CLIENT_ID_METADATA_RESOURCES`)을 읽습니다. `oauthflow`, `extproc`, policy 이미지의 `config`가 씁니다.
 
         `clientidtest`는 테스트가 루프백 주소의 문서 서버에서 문서를 가져오게 하는 설정이며 테스트에서만 씁니다.
 

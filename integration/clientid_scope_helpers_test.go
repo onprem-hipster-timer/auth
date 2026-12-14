@@ -31,7 +31,15 @@ func (a metadataAuthorization) consentChallenge(t *testing.T, b *browser, subjec
 // decide는 b의 세션으로 인가 화면 주소 screen의 인가 요청을 write로 수락하고, 클라이언트의 redirect URI로 가는 인가 응답의 code다.
 func (a metadataAuthorization) decide(t *testing.T, b *browser, screen string, write bool) string {
 	t.Helper()
-	body, _ := json.Marshal(map[string]any{"consent_challenge": challengeOf(t, screen), "accept": true, "write": write})
+	return a.decideOptIn(t, b, screen, write, nil)
+}
+
+// decideOptIn은 decide에 선택 scope optIn을 켜서 수락한다.
+func (a metadataAuthorization) decideOptIn(t *testing.T, b *browser, screen string, write bool, optIn []string) string {
+	t.Helper()
+	body, _ := json.Marshal(map[string]any{
+		"consent_challenge": challengeOf(t, screen), "accept": true, "write": write, "opt_in": optIn,
+	})
 	resp := consentAPI(t, b, "POST", layout.ConsentPath, string(body))
 	require.Equal(t, 200, resp.status, "결정 응답: %s", resp.body)
 	var out struct {
