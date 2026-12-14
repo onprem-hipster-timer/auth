@@ -57,9 +57,3 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataClientAuthentication(t *testing.T
 func basicCredentials(id, secret string) string {
 	return base64.StdEncoding.EncodeToString([]byte(url.QueryEscape(id) + ":" + url.QueryEscape(secret)))
 }
-
-// sendForm은 header를 붙여 토큰 엔드포인트에 form을 보낸 응답이다.
-func sendForm(t *testing.T, header http.Header, form url.Values) reply {
-	t.Helper()
-	return send(t, "POST", "/oauth2/token", header, form.Encode())
-}

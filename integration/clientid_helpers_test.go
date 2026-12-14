@@ -135,7 +135,13 @@ func locationQuery(t *testing.T, location string) url.Values {
 // tokenRequest는 토큰 엔드포인트에 form을 보낸 응답이다.
 func tokenRequest(t *testing.T, form url.Values) reply {
 	t.Helper()
-	return send(t, "POST", "/oauth2/token", http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}, form.Encode())
+	return sendForm(t, http.Header{"Content-Type": {"application/x-www-form-urlencoded"}}, form)
+}
+
+// sendForm은 header를 붙여 토큰 엔드포인트에 form을 보낸 응답이다.
+func sendForm(t *testing.T, header http.Header, form url.Values) reply {
+	t.Helper()
+	return send(t, "POST", "/oauth2/token", header, form.Encode())
 }
 
 // codeOf는 인가 응답 주소 location이 prefix 뒤에 ?로 이어질 때 그 쿼리의 code다.
