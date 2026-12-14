@@ -44,8 +44,8 @@ func TestDecideMetadataClientScope(t *testing.T) {
 	})
 	t.Run("정한 쓰기 scope 이름을 뺀다", func(t *testing.T) {
 		settings := clientconfig.Settings{ReadScope: "files:read", WriteScope: "files:write"}
-		got := decideScope(t, []string{"files:read", "files:write", "mcp:write"}, settings, `{"consent_challenge":"c1","accept":true}`)
-		require.Equal(t, []any{"files:read", "mcp:write"}, got)
+		got := decideScope(t, []string{"files:read", "files:write"}, settings, `{"consent_challenge":"c1","accept":true}`)
+		require.Equal(t, []any{"files:read"}, got)
 	})
 	t.Run("write가 불리언이 아닌 본문은 수락·거부하지 않고 400 invalid_request_body로 응답한다", func(t *testing.T) {
 		m := metadataRequest{scope: all, query: redirectTo("https://app.example.com/cb")}

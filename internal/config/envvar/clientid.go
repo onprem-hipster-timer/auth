@@ -61,6 +61,14 @@ var (
 	}
 )
 
+// ClientIDMetadataOptInScopes는 client_id가 https 주소인 클라이언트가 요청할 수 있고 사용자가 하나씩 켜는 scope다.
+var ClientIDMetadataOptInScopes = Var{
+	Name: "CLIENT_ID_METADATA_OPT_IN_SCOPES",
+	Effect: "`client_id`가 https 주소인 클라이언트가 요청할 수 있는 선택 scope(쉼표로 구분). 요청한 선택 scope는 사용자가 인가 " +
+		"화면에서 하나씩 켰을 때만 준다. 비워 두면 선택 scope가 없다. 빈 항목, scope 이름으로 쓸 수 없는 값, `offline_access`, " +
+		"`offline`, `openid`, 읽기 scope나 쓰기 scope와 같은 값, 두 번 적은 값이 있으면 실행되지 않는다",
+}
+
 // ClientIDMetadataResources는 client_id가 https 주소인 클라이언트가 인가 요청의 resource로 지정할 수 있는 값이다.
 var ClientIDMetadataResources = Var{
 	Name: "CLIENT_ID_METADATA_RESOURCES",

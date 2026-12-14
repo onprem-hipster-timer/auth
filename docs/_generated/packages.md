@@ -79,6 +79,7 @@
 | `internal/consent/internal/accessrecord` |
 | `internal/consent/internal/approvals` |
 | `internal/consent/internal/hydra` |
+| `internal/consent/internal/identityclaims` |
 | `internal/consent/internal/kratosadmin` |
 | `internal/consent/internal/reply` |
 | `internal/consent/internal/urlclient` |

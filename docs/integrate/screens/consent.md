@@ -36,11 +36,14 @@
 | 최근 등록된 도메인 안내 | `new_domain`이 `yes`일 때 |
 | 허용하면 클라이언트가 받는 것 | `read_requested`가 `true`이면 읽기 권한, `requested_scope`에 `offline_access`가 있으면 로그인 상태 유지. 이 클라이언트의 토큰에는 계정의 이메일 주소와 이름이 없으므로 표시하지 않음 |
 | 쓰기 권한 선택 | `write_requested`가 `true`일 때. 처음에는 꺼져 있고, 켠 상태를 `write`로 제출 |
+| 선택 권한 선택 | `opt_in_requested`의 scope마다 하나. 처음에는 꺼져 있고, 켠 scope의 이름을 목록으로 모아 `opt_in`으로 제출 |
 | 이동할 주소 | `redirect_host`. 언제나 표시 |
-| 허용 버튼 | `accept: true`와 `write`로 제출. `read_requested`가 `false`이면 쓰기 권한을 켰을 때만 누를 수 있음 |
+| 허용 버튼 | `accept: true`와 `write`, `opt_in`으로 제출. `read_requested`가 `false`이면 쓰기 권한이나 선택 권한을 하나 이상 켰을 때만 누를 수 있음 |
 | 거부 버튼 | `accept: false`로 제출 |
 
-이 클라이언트가 요청할 수 있는 scope는 읽기, 쓰기, `offline_access`뿐입니다([요청할 수 있는 scope](../../features/client-id-metadata.md#요청할-수-있는-scope)). 읽기와 쓰기의 scope 이름은 운영자가 정하므로 화면은 `read_requested`, `write_requested`로 판단합니다.
+이 클라이언트가 요청할 수 있는 scope는 읽기, 쓰기, 선택 scope, `offline_access`뿐입니다([요청할 수 있는 scope](../../features/client-id-metadata.md#요청할-수-있는-scope)). 읽기와 쓰기의 scope 이름은 운영자가 정하므로 화면은 `read_requested`, `write_requested`로 판단합니다.
+
+선택 scope는 `opt_in_requested`에 이름으로만 옵니다. 선택 권한의 설명은 화면이 scope 이름마다 정하고, 설명을 정하지 않은 scope는 이름을 그대로 표시합니다.
 
 ## 처리 순서
 
@@ -54,7 +57,7 @@
 | 용도 | 요청 |
 | --- | --- |
 | 인가 요청 읽기 | `GET /consent/request?consent_challenge=<값>` |
-| 결정 제출 | `POST /consent` `{"consent_challenge":"<값>","accept":true,"write":false}` |
+| 결정 제출 | `POST /consent` `{"consent_challenge":"<값>","accept":true,"write":false,"opt_in":[]}` |
 
 ## 응답 처리
 
@@ -108,6 +111,8 @@
 
 !!! warning "쓰기 권한"
     쓰기 권한 선택은 꺼진 상태로 시작합니다. 사용자가 켰을 때만 `write: true`를 제출합니다.
+
+    선택 권한 선택도 꺼진 상태로 시작합니다. 사용자가 켠 scope만 `opt_in`에 담습니다.
 
 !!! warning "요청한 scope"
     `requested_scope`의 scope를 모두 표시합니다. 설명을 정하지 않은 scope도 숨기지 않고 이름을 그대로 표시합니다.

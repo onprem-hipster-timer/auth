@@ -11,6 +11,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/consent/internal/accessrecord"
 	"github.com/onprem-hipster-timer/auth/internal/consent/internal/approvals"
+	"github.com/onprem-hipster-timer/auth/internal/consent/internal/identityclaims"
 	"github.com/onprem-hipster-timer/auth/internal/consent/internal/urlclient"
 	"github.com/onprem-hipster-timer/auth/internal/ory/hydraapi"
 	"github.com/onprem-hipster-timer/auth/internal/ory/kratosapi"
@@ -54,7 +55,7 @@ type Service struct {
 	Sessions   SessionFinder
 	// Approved는 사용자가 승인한 클라이언트를 읽고 철회한다(layout.ApprovalsPath)
 	Approved approvals.Store
-	// ClientIDs는 client_id가 https 주소인 클라이언트의 믿는 클라이언트와 읽기, 쓰기 scope다
+	// ClientIDs는 client_id가 https 주소인 클라이언트의 믿는 클라이언트와 읽기, 쓰기, 선택 scope다
 	ClientIDs clientconfig.Settings
 	// Records는 클라이언트 승인과 철회마다 계정 접근 기록 줄을 쓰는 출력이다(internal/consent/internal/accessrecord). nil이면 쓰지 않는다
 	Records io.Writer
@@ -107,7 +108,7 @@ func (s *Service) Start(ctx context.Context, session Session, challenge string) 
 	case !done && (!pending || s.UIURL == ""):
 		return s.reject(ctx, challenge, rejection)
 	case !urlclient.Is(req) && (value(req.Skip) || value(value(req.Client).SkipConsent)):
-		return s.accept(ctx, session, req, urlclient.GrantScope(req, s.ClientIDs, false))
+		return s.accept(ctx, session, req, urlclient.GrantScope(req, s.ClientIDs, urlclient.Choice{}))
 	case s.UIURL != "":
 		return withChallenge(s.UIURL, challenge)
 	default:
@@ -115,11 +116,12 @@ func (s *Service) Start(ctx context.Context, session Session, challenge string) 
 	}
 }
 
-// Decide는 session의 사용자가 challenge의 인가 요청을 accept이면 urlclient.GrantScope의 scope로 수락하고(accept) 아니면 거부한
+// Decide는 session의 사용자가 challenge의 인가 요청을 accept이면 choice로 정한 urlclient.GrantScope의 scope로 수락하고(accept) 아니면 거부한
 // redirect_to다. client_id가 https 주소인 클라이언트는 회원이 아닌(urlclient.Member) 세션이면 거부하고, 2단계 인증을 거친 세션이
 // 아니면(urlclient.SecondFactorDone) accept일 때 수락도 거부도 하지 않고 apierror.SecondFactorRequired이고, 줄 scope에
 // offline_access 밖의 scope가 없으면 accept여도 거부한다. session이 인가 요청의 subject가 아니면 apierror.ConsentForbidden이다(authorized).
-func (s *Service) Decide(ctx context.Context, session Session, challenge string, accept, write bool) (string, error) {
+func (s *Service) Decide(ctx context.Context, session Session, challenge string, accept bool,
+	choice Choice) (string, error) {
 	req, found, err := s.authorized(ctx, session, challenge)
 	if err != nil {
 		return "", err
@@ -127,7 +129,7 @@ func (s *Service) Decide(ctx context.Context, session Session, challenge string,
 	if !accept {
 		return s.reject(ctx, challenge, rejection)
 	}
-	scope := urlclient.GrantScope(req, s.ClientIDs, write)
+	scope := urlclient.GrantScope(req, s.ClientIDs, choice)
 	switch {
 	case !urlclient.Is(req):
 		return s.accept(ctx, session, req, scope)
@@ -193,7 +195,7 @@ func (s *Service) Refresh(ctx context.Context, subject string) (map[string]any, 
 		// Kratos는 active가 아닌 identity의 로그인을 거부하고 그 세션을 인정하지 않는다
 		return nil, apierror.IdentityInactive
 	}
-	return Claims(identity), nil
+	return identityclaims.Of(identity), nil
 }
 
 // accept는 req를 scope, audience(urlclient.Audience), subject identity의 클레임으로 수락하고 redirect_to를 반환한다. Hydra가
@@ -217,7 +219,7 @@ func (s *Service) accept(
 	case err != nil:
 		return "", err
 	}
-	claims := urlclient.TokenClaims(req, Claims(identity))
+	claims := urlclient.TokenClaims(req, identityclaims.Of(identity))
 	to, err := redirect(s.Requests.AcceptConsentRequest(ctx, req.Challenge, map[string]any{
 		"grant_scope":                 scope,
 		"grant_access_token_audience": granted,
