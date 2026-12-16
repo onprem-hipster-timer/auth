@@ -217,3 +217,11 @@ main 브랜치에 푸시하면 `.github/workflows/docs.yml`이 같은 명령으�
 ### 다른 파일의 포함 내용
 
 문서 페이지에는 저장소의 다른 파일에서 가져온 내용이 포함되어 있습니다. 표는 `cmd/docgen`이 생성한 `docs/_generated/`에서, 설정과 명령은 원본 파일의 `docs:<이름>:start`와 `docs:<이름>:end` 주석 사이에서 가져옵니다. 이 주석을 삭제하거나 이름을 변경하면 `mkdocs build --strict`가 실패하므로, 해당 내용을 가져오는 문서 페이지도 함께 수정해야 합니다.
+
+### Material for MkDocs 지원 종료 경고
+
+`mkdocs build`와 `mkdocs serve`는 Material for MkDocs의 지원이 2027년 5월 5일에 끝나니 후속 도구인 [Zensical](https://zensical.org/)을 써 보라는 경고를 출력합니다. 이 경고는 `--strict` 빌드를 실패시키지 않습니다.
+
+문서는 아직 Material for MkDocs로 빌드합니다. Zensical은 검색할 때 열리는 창의 문구(입력란 안내, 결과 수)를 아직 영어로만 보여 주어([사이트 검색](https://zensical.org/docs/setup/search/)) 한국어 문서에 영어 검색 창이 나옵니다. Zensical이 이 창을 한국어로 보여 주면 Zensical로 옮깁니다.
+
+옮길 때는 `start`와 `end`로 원본 파일의 일부를 가져오는 포함 구문을 [Snippets의 구간 표기](https://facelessuser.github.io/pymdown-extensions/extensions/snippets/#snippet-sections)로 바꿉니다. Zensical은 include-markdown의 `start`와 `end`를 무시하고 파일 전체를 가져오며, `--strict` 빌드도 이를 알리지 않습니다([MkDocs 플러그인 호환 표](https://zensical.org/docs/compatibility/mkdocs/plugins/)).
