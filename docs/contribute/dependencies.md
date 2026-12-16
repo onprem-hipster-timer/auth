@@ -48,7 +48,7 @@ policy 서비스가 Hydra의 응답에 값을 추가하는 부분([Hydra 요청]
 
 ### Go 버전
 
-Go 버전을 올릴 때는 `go.mod`의 `go` 지시문과 `integration/compose.yaml`의 `golang` 이미지를 같은 버전으로 함께 변경합니다.
+Go 버전을 올릴 때는 `go.mod`의 `go` 지시문과 `golang` 이미지를 같은 버전으로 함께 변경합니다. `golang` 이미지는 태그와 digest로 `integration/compose.yaml`, `integration/compose.override.yaml`, `integration/compose.features.yaml`, `integration/compose.postquantum.yaml`, `examples/screens/try/override.yaml`에 있습니다.
 
 ### `go run`으로 실행하는 도구
 
