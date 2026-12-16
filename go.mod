@@ -1,6 +1,6 @@
 module github.com/onprem-hipster-timer/auth
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/compose-spec/compose-go/v2 v2.17.0
