@@ -165,7 +165,7 @@ func startHookClient(t *testing.T) *grpc.Server {
 	t.Helper()
 	file, err := os.ReadFile(filepath.Join(layout.HookClientDir, layout.HookClientFile))
 	require.NoError(t, err)
-	tokens, err := hooktoken.New(file)
+	tokens, err := hooktoken.New(file, hooktoken.LocalHydra())
 	require.NoError(t, err)
 	server := hooktoken.NewGRPCServer(tokens)
 	lis := listen(t, layout.HookClientPort)

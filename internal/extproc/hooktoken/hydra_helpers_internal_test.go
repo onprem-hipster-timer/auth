@@ -153,9 +153,8 @@ func newTokens(t *testing.T, h *fakeHydra) (*Tokens, *clock) {
 	t.Helper()
 	server := httptest.NewServer(h)
 	t.Cleanup(server.Close)
-	tokens, err := New([]byte("[" + testClient + "]"))
+	tokens, err := New([]byte("["+testClient+"]"), Hydra{Public: server.URL, Admin: server.URL})
 	require.NoError(t, err)
-	tokens.publicURL, tokens.adminURL = server.URL, server.URL
 	c := &clock{t: time.Unix(1_800_000_000, 0)}
 	tokens.now = c.now
 	return tokens, c

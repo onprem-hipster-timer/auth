@@ -29,7 +29,7 @@ func serveHookClient() error {
 		<-ctx.Done()
 		return nil
 	}
-	tokens, err := hooktoken.New(client)
+	tokens, err := hooktoken.New(client, hooktoken.LocalHydra())
 	if err != nil {
 		return err
 	}

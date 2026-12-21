@@ -23,7 +23,7 @@ func TestNew(t *testing.T) {
 		"audience가 둘인 클라이언트": `[{"client_id":"kratos-hook","client_secret":"s","audience":["a","b"]}]`,
 	} {
 		t.Run(name+"은 비밀 값을 담지 않은 오류다", func(t *testing.T) {
-			_, err := New([]byte(file))
+			_, err := New([]byte(file), LocalHydra())
 			require.Error(t, err)
 			require.NotContains(t, err.Error(), testSecret)
 		})

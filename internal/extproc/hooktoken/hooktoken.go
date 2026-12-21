@@ -36,10 +36,19 @@ type Tokens struct {
 	registered bool
 }
 
-// New는 file(layout.HookClientFile의 내용, 클라이언트 하나를 담은 JSON 목록)의 클라이언트를 같은 인스턴스의 Hydra 관리 API에
-// 등록하고 Hydra 공개 API의 토큰 엔드포인트에서 토큰을 받는 Tokens다. 만들 때는 Hydra를 호출하지 않는다. 클라이언트가 하나가
-// 아니거나 client_id, client_secret, audience 하나가 없으면 err다.
-func New(file []byte) (*Tokens, error) {
+// LocalHydra는 같은 네트워크 네임스페이스의 Hydra(layout.HydraHost:HydraPort, HydraAdminHost:HydraAdminPort)다.
+func LocalHydra() Hydra {
+	address := func(host string, port int) string { return "http://" + net.JoinHostPort(host, strconv.Itoa(port)) }
+	return Hydra{
+		Public: address(layout.HydraHost, layout.HydraPort),
+		Admin:  address(layout.HydraAdminHost, layout.HydraAdminPort),
+	}
+}
+
+// New는 file(layout.HookClientFile의 내용, 클라이언트 하나를 담은 JSON 목록)의 클라이언트를 hydra의 관리 API에 등록하고 hydra의
+// 공개 API의 토큰 엔드포인트에서 토큰을 받는 Tokens다. 만들 때는 Hydra를 호출하지 않는다. 클라이언트가 하나가 아니거나
+// client_id, client_secret, audience 하나가 없으면 err다.
+func New(file []byte, hydra Hydra) (*Tokens, error) {
 	var clients []jsontext.Value
 	if err := json.Unmarshal(file, &clients); err != nil || len(clients) != 1 {
 		return nil, errors.New("훅 클라이언트 파일이 클라이언트 하나를 담은 JSON 목록이 아님")
@@ -48,12 +57,9 @@ func New(file []byte) (*Tokens, error) {
 	if err := json.Unmarshal(clients[0], &c); err != nil || c.ID == "" || c.Secret == "" || len(c.Audience) != 1 {
 		return nil, errors.New("훅 클라이언트에 client_id, client_secret, audience 하나가 없음")
 	}
-	address := func(host string, port int) string { return "http://" + net.JoinHostPort(host, strconv.Itoa(port)) }
 	return &Tokens{
-		client: c, body: clients[0],
-		publicURL: address(layout.HydraHost, layout.HydraPort),
-		adminURL:  address(layout.HydraAdminHost, layout.HydraAdminPort),
-		http:      &http.Client{CheckRedirect: outbound.NoRedirect}, now: time.Now, turn: make(chan struct{}, 1),
+		client: c, body: clients[0], publicURL: hydra.Public, adminURL: hydra.Admin,
+		http: &http.Client{CheckRedirect: outbound.NoRedirect}, now: time.Now, turn: make(chan struct{}, 1),
 	}, nil
 }
 
