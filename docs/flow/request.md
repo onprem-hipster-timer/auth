@@ -1,6 +1,6 @@
 # 요청 경로
 
-auth는 프로세스 다섯 개와 훅 클라이언트를 등록하는 컨테이너 하나로 구성됩니다. 모든 컨테이너는 네트워크 네임스페이스 하나를 공유하고 루프백 주소로 통신합니다. 주소와 포트는 코드에 고정되어 있어 변경할 수 없습니다.
+auth는 아래 표의 컨테이너로 구성됩니다. 모든 컨테이너는 네트워크 네임스페이스 하나를 공유하고 루프백 주소로 통신합니다. 주소와 포트는 코드에 고정되어 있어 변경할 수 없습니다.
 
 ## 컨테이너
 
@@ -12,7 +12,7 @@ auth는 프로세스 다섯 개와 훅 클라이언트를 등록하는 컨테이
 | Kratos | `oryd/kratos` | 회원 가입, 로그인, 이메일 인증, 계정 복구, 설정 변경, 세션을 처리합니다 |
 | Hydra | `oryd/hydra` | OAuth 2.0과 OpenID Connect를 처리합니다 |
 | Smokescreen | 이 저장소가 빌드한 `github.com/stripe/smokescreen` 이미지 | `CLIENT_ID_METADATA_ENABLED`를 켰을 때 policy 서비스가 클라이언트 정보 문서를 받는 연결을 중계합니다([URL client_id](../features/client-id-metadata.md)) |
-| hook-client | `oryd/hydra` | `KRATOS_HOOK_URL`을 설정했을 때 Envoy가 훅 요청 토큰을 받는 OAuth 2.0 클라이언트를 Hydra에 등록합니다([훅 요청 토큰](../features/guest.md#훅-요청-토큰)) |
+| 훅 토큰 서비스(hook-client) | policy 서비스와 같은 이미지(`hook-client` 명령) | `KRATOS_HOOK_URL`을 설정했을 때 Envoy 훅 리스너가 훅 요청에 넣을 토큰을 줍니다. 첫 훅 요청에서 훅 클라이언트를 Hydra에 등록하고 토큰을 받습니다([훅 요청 토큰](../features/guest.md#훅-요청-토큰)) |
 
 이미지 버전은 [Compose 서비스](../reference/containers.md#compose-서비스)에서 확인할 수 있습니다.
 
@@ -106,7 +106,9 @@ flowchart TB
 | Kratos → Hydra 관리 API | 없음. 관리 API는 네임스페이스 안에서만 접근할 수 있습니다 |
 | Hydra → 인가 서비스(토큰 갱신 훅) | 없음. 훅 경로는 네임스페이스 안에서만 접근할 수 있습니다 |
 | Kratos → Envoy 훅 리스너 | 없음. 훅 리스너는 네임스페이스 안에서만 접근할 수 있습니다 |
-| Envoy 훅 리스너 → Hydra(`/oauth2/token`) | 훅 클라이언트의 id와 비밀 값(`client_secret_post`) |
+| Envoy 훅 리스너 → 훅 토큰 서비스 | 없음. 훅 토큰 서비스는 네임스페이스 안에서만 접근할 수 있습니다 |
+| 훅 토큰 서비스 → Hydra 관리 API(`/admin/clients`) | 없음. 관리 API는 네임스페이스 안에서만 접근할 수 있습니다 |
+| 훅 토큰 서비스 → Hydra(`/oauth2/token`) | 훅 클라이언트의 id와 비밀 값(`client_secret_post`) |
 | Envoy 훅 리스너 → 애플리케이션 훅 | Hydra가 발급한 액세스 토큰(JWT). 애플리케이션이 JWKS로 검증합니다([훅 요청 확인](../features/guest.md#훅-요청-확인)) |
 
 ## 경로 구분
@@ -197,9 +199,9 @@ discovery 문서와 `response_mode=form_post`의 인가 응답은 `Content-Lengt
 
 ## 상태 확인
 
-`/healthz`는 Envoy가 직접 응답합니다. Envoy, policy 서비스, 인가 서비스, Kratos, Hydra가 모두 정상이면 200, 하나라도 비정상이면 503입니다. policy 서비스의 검사와 요청 제한, 앞단 프록시 확인은 적용되지 않습니다.
+`/healthz`는 Envoy가 직접 응답합니다. Envoy, policy 서비스, 인가 서비스, Kratos, Hydra와 `KRATOS_HOOK_URL`을 설정했으면 훅 토큰 서비스가 모두 정상이면 200, 하나라도 비정상이면 503입니다. policy 서비스의 검사와 요청 제한, 앞단 프록시 확인은 적용되지 않습니다.
 
-Envoy는 네 서비스의 상태를 다음과 같이 주기적으로 확인합니다.
+Envoy는 각 서비스의 상태를 다음과 같이 주기적으로 확인합니다.
 
 {% include-markdown "../_generated/health.md" %}
 
