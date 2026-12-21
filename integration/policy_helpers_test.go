@@ -4,6 +4,7 @@ package integration
 
 import (
 	"context"
+	"net"
 	"net/http"
 	"strconv"
 	"sync"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
+	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 
 	"github.com/onprem-hipster-timer/auth/internal/adapter/turnstile"
@@ -113,6 +115,7 @@ type policyEnv struct {
 
 // startPolicy는 Kratos·Hydra·인가 서비스 자리에 기록용 서버를 띄우고 게스트 규칙을 켠 policy 서비스와, KRATOS_HOOK_URL이
 // 있으면 hook-client(startHookClient)를 띄운 뒤, Envoy가 policy 서비스를 거쳐 답할 때까지 기다린다. 테스트가 끝나면 모두 닫는다.
+// CLIENT_ID_METADATA_ENABLED이면 Smokescreen 자리(startSmokescreen)도 연다.
 func startPolicy(t *testing.T) *policyEnv {
 	t.Helper()
 	env := &policyEnv{kratos: &upstream{}, hydra: &upstream{}, consent: &upstream{}, mail: newCourier()}
@@ -131,6 +134,7 @@ func startPolicy(t *testing.T) *policyEnv {
 	if envvar.KratosHookURL.Value() != "" {
 		env.hookClient = startHookClient(t)
 	}
+	startSmokescreen(t)
 
 	waitForEnvoy(t, "/identity/health/ready")
 	env.kratos.take()
@@ -164,4 +168,33 @@ func (env *policyEnv) countProcessStreams(srv any, ss grpc.ServerStream, info *g
 		env.processStreams.Add(1)
 	}
 	return handler(srv, ss)
+}
+
+// smokescreenOnce는 startSmokescreen이 Smokescreen 자리를 한 번만 열게 한다.
+var smokescreenOnce sync.Once
+
+// startSmokescreen은 CLIENT_ID_METADATA_ENABLED이면 Smokescreen 자리(layout.ProxyHost:ProxyPort)에 연결을 받아 바로 닫는
+// 리스너를 연다. 통합 테스트는 smokescreen 서비스를 실행하지 않고, Envoy와 인가 서비스는 이 자리가 연결을 받는지만 본다.
+// 리스너는 테스트 프로세스가 끝날 때까지 둔다.
+func startSmokescreen(t *testing.T) {
+	t.Helper()
+	on, err := envvar.ClientIDMetadataEnabled.Bool()
+	require.NoError(t, err)
+	if !on {
+		return
+	}
+	smokescreenOnce.Do(func() {
+		var lc net.ListenConfig
+		lis, err := lc.Listen(t.Context(), "tcp", net.JoinHostPort(layout.ProxyHost, strconv.Itoa(layout.ProxyPort)))
+		require.NoError(t, err)
+		go func() {
+			for {
+				conn, err := lis.Accept()
+				if err != nil {
+					return
+				}
+				_ = conn.Close()
+			}
+		}()
+	})
 }

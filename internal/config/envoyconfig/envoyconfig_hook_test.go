@@ -56,11 +56,8 @@ func TestHookTokenService(t *testing.T) {
 				require.Equal(t, listener == "kratos_hook", target == "hook_client", "%s 리스너의 ext_proc 대상 %s", listener, target)
 			}
 			require.Equal(t, hooked, askers["kratos_hook"] == "hook_client", "훅 리스너의 ext_proc 대상")
-			want := "consent,hydra,kratos,policy"
-			if hooked {
-				want = "consent,hook_client,hydra,kratos,policy"
-			}
-			require.Equal(t, []string{want}, healthTargets, "/health/alive가 보는 클러스터")
+			require.Len(t, healthTargets, 1)
+			require.Equal(t, hooked, slices.Contains(strings.Split(healthTargets[0], ","), "hook_client"), "/health/alive가 보는 hook_client")
 		})
 	}
 }

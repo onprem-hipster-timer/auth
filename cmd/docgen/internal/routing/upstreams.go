@@ -61,6 +61,8 @@ func Health() [][]string {
 		{docformat.HookClientName + "(" + code(envvar.KratosHookURL.Name) + " 설정 시)",
 			"gRPC 상태 확인(" + code("grpc.health.v1.Health/Check") + ", 전체 서비스). Hydra를 호출하지 않음",
 			interval, timeout, failures, healthy},
+		{"Smokescreen(" + code(envvar.ClientIDMetadataEnabled.Name) + " 설정 시)", "TCP 연결. 아무것도 보내지 않음",
+			interval, timeout, failures, healthy},
 	}
 	for _, name := range []string{docformat.ConsentName, "Kratos", "Hydra"} {
 		rows = append(rows, []string{name, code("GET " + layout.AlivePath), interval, timeout,

@@ -135,7 +135,8 @@ spec:
             - {name: http, containerPort: 8080}
             # 관리 리스너(kubernetes/admin을 넣었을 때 연다)
             - {name: admin, containerPort: 8081}
-          # /health/alive는 policy 서비스, 인가 서비스, Kratos, Hydra(KRATOS_HOOK_URL을 설정했으면 hook-client도)가 모두 정상일 때 200이다
+          # /health/alive는 policy 서비스, 인가 서비스, Kratos, Hydra(KRATOS_HOOK_URL을 설정했으면 hook-client,
+          # CLIENT_ID_METADATA_ENABLED를 켰으면 Smokescreen도)가 모두 정상일 때 200이다
           readinessProbe:
             httpGet: {path: /health/alive, port: http}
             periodSeconds: 10

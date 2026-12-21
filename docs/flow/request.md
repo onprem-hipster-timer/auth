@@ -205,7 +205,7 @@ discovery 문서와 `response_mode=form_post`의 인가 응답은 `Content-Lengt
 
 ## 상태 확인
 
-`/health/alive`는 프로세스가 살아 있는지 답하며 Envoy가 직접 응답합니다. Envoy가 주기적으로 검사하는 policy 서비스, 인가 서비스, Kratos, Hydra와 `KRATOS_HOOK_URL`을 설정했으면 `hook-client`가 모두 정상이면 200, 하나라도 비정상이면 503입니다. 경로가 정확히 `/health/alive`인 요청에는 쿼리 문자열과 상관없이 같게 답하고, policy 서비스의 검사와 요청 제한, 앞단 프록시 확인은 적용되지 않습니다.
+`/health/alive`는 프로세스가 살아 있는지 답하며 Envoy가 직접 응답합니다. Envoy가 주기적으로 검사하는 policy 서비스, 인가 서비스, Kratos, Hydra와 `KRATOS_HOOK_URL`을 설정했으면 `hook-client`, `CLIENT_ID_METADATA_ENABLED`를 켰으면 Smokescreen이 모두 정상이면 200, 하나라도 비정상이면 503입니다. 경로가 정확히 `/health/alive`인 요청에는 쿼리 문자열과 상관없이 같게 답하고, policy 서비스의 검사와 요청 제한, 앞단 프록시 확인은 적용되지 않습니다.
 
 Envoy는 각 서비스의 상태를 다음과 같이 주기적으로 확인합니다.
 

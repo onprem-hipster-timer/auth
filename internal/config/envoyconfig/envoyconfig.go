@@ -22,9 +22,9 @@
 // 요청은 수신 시작부터 Kratos·Hydra로 전달 완료까지(policy 서비스 대기 시간 포함) 60초 안에 끝나야 하고, 초과하면 408로 응답한다.
 //
 // Envoy는 policy 서비스(gRPC 상태 확인), 인가 서비스, Kratos, Hydra(GET layout.AlivePath)와 훅 리스너를 두면 hook-client(gRPC
-// 상태 확인)를 주기적으로 검사하고, 경로가 layout.AlivePath인 요청에는 policy 서비스를 호출하지 않고 직접 응답한다(대상이 모두
-// 정상이면 200, 아니면 503). 대상이 비정상이어도 그 대상으로 가는 요청은 전과 같이 전달한다(대상마다 호스트가 하나라 패닉 임계값
-// 아래에서 모든 호스트로 보낸다).
+// 상태 확인), Settings.ClientIDMetadata가 true이면 Smokescreen(TCP 연결)을 주기적으로 검사하고, 경로가 layout.AlivePath인
+// 요청에는 policy 서비스를 호출하지 않고 직접 응답한다(대상이 모두 정상이면 200, 아니면 503). 대상이 비정상이어도 그 대상으로
+// 가는 요청은 전과 같이 전달한다(대상마다 호스트가 하나라 패닉 임계값 아래에서 모든 호스트로 보낸다).
 //
 // Settings.KratosHook을 정하면 layout.KratosHookListenHost:KratosHookListenPort에 훅 리스너를 둔다(hooklistener.go). Kratos가
 // 보낸 훅 요청을 애플리케이션으로 전달하며 Authorization 헤더를 hook-client(layout.HookClientHost:HookClientPort)가 준 훅
@@ -109,6 +109,9 @@ func bootstrap(s Settings) *bootstrapv3.Bootstrap {
 		listeners = append(listeners, httpListener(hookName, address, hookManager(h)))
 		clusters = append(clusters, hookCluster(h), cluster.HookClient())
 	}
+	if s.ClientIDMetadata {
+		clusters = append(clusters, cluster.Smokescreen())
+	}
 	return &bootstrapv3.Bootstrap{
 		StaticResources: &bootstrapv3.Bootstrap_StaticResources{Listeners: listeners, Clusters: clusters},
 	}
@@ -116,7 +119,7 @@ func bootstrap(s Settings) *bootstrapv3.Bootstrap {
 
 func listener(s Settings) *listenerv3.Listener {
 	// policy 서비스에 묻는 ext_proc보다 앞에서 응답한다
-	filters := []*hcmv3.HttpFilter{accesslog.PathRecorder(), httpfilter.Health(s.KratosHook != nil)}
+	filters := []*hcmv3.HttpFilter{accesslog.PathRecorder(), httpfilter.Health(s.KratosHook != nil, s.ClientIDMetadata)}
 	if s.OriginHeader != "" {
 		filters = append(filters, httpfilter.Origin(s.OriginHeader, s.OriginValue))
 	}

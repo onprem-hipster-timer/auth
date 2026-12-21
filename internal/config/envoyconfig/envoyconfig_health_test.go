@@ -7,11 +7,13 @@ import (
 	"testing"
 
 	bootstrapv3 "github.com/envoyproxy/go-control-plane/envoy/config/bootstrap/v3"
+	clusterv3 "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
 	healthcheckv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/health_check/v3"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/encoding/protojson"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 // aliveFilter는 s로 생성한 공개 리스너의 상태 확인 필터 설정이다.
@@ -71,6 +73,37 @@ func TestAlive(t *testing.T) {
 			for cluster, p := range targets {
 				require.InDelta(t, 100, p.GetValue(), 0, "%s 클러스터의 정상 호스트 비율", cluster)
 			}
+		})
+	}
+}
+
+func TestAliveSmokescreen(t *testing.T) {
+	for name, s := range variants {
+		t.Run(name+" 조합은 CLIENT_ID_METADATA_ENABLED일 때만 Smokescreen이 연결을 받는지 검사해 /health/alive에 넣는다", func(t *testing.T) {
+			out, err := envoyconfig.Render(s)
+			require.NoError(t, err)
+			var b bootstrapv3.Bootstrap
+			require.NoError(t, protojson.Unmarshal(out, &b))
+			i := slices.IndexFunc(b.GetStaticResources().GetClusters(), func(c *clusterv3.Cluster) bool {
+				return c.GetName() == "smokescreen"
+			})
+			_, inAlive := aliveFilter(t, s).GetClusterMinHealthyPercentages()["smokescreen"]
+			if !s.ClientIDMetadata {
+				require.Equal(t, -1, i, "smokescreen 클러스터")
+				require.False(t, inAlive, "/health/alive의 smokescreen")
+				return
+			}
+			require.NotEqual(t, -1, i, "smokescreen 클러스터")
+			require.True(t, inAlive, "/health/alive의 smokescreen")
+			c := b.GetStaticResources().GetClusters()[i]
+			address := c.GetLoadAssignment().GetEndpoints()[0].GetLbEndpoints()[0].GetEndpoint().GetAddress().GetSocketAddress()
+			require.Equal(t, layout.ProxyHost, address.GetAddress())
+			require.Equal(t, uint32(layout.ProxyPort), address.GetPortValue())
+			require.Len(t, c.GetHealthChecks(), 1)
+			tcp := c.GetHealthChecks()[0].GetTcpHealthCheck()
+			require.NotNil(t, tcp, "TCP 검사")
+			require.Nil(t, tcp.GetSend(), "연결만 하고 보내는 내용이 없다")
+			require.Empty(t, tcp.GetReceive(), "연결만 하고 기다리는 응답이 없다")
 		})
 	}
 }

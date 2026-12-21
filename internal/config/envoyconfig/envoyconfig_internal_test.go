@@ -72,7 +72,7 @@ func TestListenerFilters(t *testing.T) {
 			OriginHeader: "x-o", OriginValue: "v", CORSOrigins: []string{"https://a.example.com"}, AdminJWT: jwt, RateLimit: rl,
 		}))
 		require.Equal(t, []string{
-			accesslog.PathRecorder().GetName(), httpfilter.Health(false).GetName(), "origin", httpfilter.CORSName,
+			accesslog.PathRecorder().GetName(), httpfilter.Health(false, false).GetName(), "origin", httpfilter.CORSName,
 			"envoy.filters.http.jwt_authn", "admin_subject", httpfilter.BufferName, httpfilter.AddressLimitName,
 			httpfilter.ExtProcName, httpfilter.IdentifierLimitName, httpfilter.Router().GetName(),
 		}, names)

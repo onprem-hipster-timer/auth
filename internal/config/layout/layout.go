@@ -218,8 +218,8 @@ const RequestTimeout = 60 * time.Second
 // Envoy가 인가 서비스, Kratos, Hydra를 검사하는 GET 경로이기도 하다.
 const AlivePath = "/health/alive"
 
-// Envoy가 policy 서비스와 hook-client(gRPC 상태 확인 프로토콜), 인가 서비스, Kratos, Hydra(GET AlivePath)를 검사하는
-// 간격, 응답 제한 시간, 비정상과 정상으로 바꾸는 연속 실패·성공 횟수.
+// Envoy가 policy 서비스와 hook-client(gRPC 상태 확인 프로토콜), 인가 서비스, Kratos, Hydra(GET AlivePath), Smokescreen(TCP
+// 연결)을 검사하는 간격, 응답 제한 시간, 비정상과 정상으로 바꾸는 연속 실패·성공 횟수.
 const (
 	HealthCheckInterval    = 2 * time.Second
 	HealthCheckTimeout     = 1 * time.Second

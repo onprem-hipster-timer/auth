@@ -45,7 +45,8 @@ func getJSON(t *testing.T, url string, out any) {
 }
 
 // startKratosPolicy는 게스트 규칙을 켠 policy 서비스와 CONSENT_UI_URL 없는 인가 서비스(startConsent)를 띄우고 Envoy가
-// policy 서비스를 거쳐 Kratos로 답할 때까지 기다린다. KRATOS_HOOK_URL이 있으면 hook-client(startHookClient)도 띄운다.
+// policy 서비스를 거쳐 Kratos로 답할 때까지 기다린다. KRATOS_HOOK_URL이 있으면 hook-client(startHookClient),
+// CLIENT_ID_METADATA_ENABLED이면 Smokescreen 자리(startSmokescreen)도 띄운다.
 // 기록용 siteverify를 돌려준다. 테스트가 끝나면 모두 멈춘다.
 func startKratosPolicy(t *testing.T) *siteverify {
 	t.Helper()
@@ -62,6 +63,7 @@ func startKratosPolicy(t *testing.T) *siteverify {
 	if envvar.KratosHookURL.Value() != "" {
 		startHookClient(t)
 	}
+	startSmokescreen(t)
 	waitForEnvoy(t, "/identity/health/ready")
 	return turnstile
 }

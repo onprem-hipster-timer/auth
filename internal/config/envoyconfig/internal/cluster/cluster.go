@@ -22,6 +22,7 @@ const (
 	KratosAdminName = "kratos_admin"
 	HydraAdminName  = "hydra_admin"
 	HookClientName  = "hook_client"
+	SmokescreenName = "smokescreen"
 )
 
 // Consent는 인가 서비스다.
@@ -85,6 +86,16 @@ func Policy() *clusterv3.Cluster {
 // 호출하지 않고 답한다.
 func HookClient() *clusterv3.Cluster {
 	return grpcService(HookClientName, layout.HookClientHost, layout.HookClientPort)
+}
+
+// Smokescreen은 Client ID Metadata Document를 가져오는 연결이 거치는 Smokescreen이다. Envoy는 요청을 보내지 않고 연결을
+// 받는지만 검사한다.
+func Smokescreen() *clusterv3.Cluster {
+	c := Static(SmokescreenName, layout.ProxyHost, layout.ProxyPort)
+	h := healthCheck()
+	h.HealthChecker = &corev3.HealthCheck_TcpHealthCheck_{TcpHealthCheck: &corev3.HealthCheck_TcpHealthCheck{}}
+	c.HealthChecks = []*corev3.HealthCheck{h}
+	return c
 }
 
 // grpcService는 host:port의 gRPC 서비스로 가는 name 클러스터다.
