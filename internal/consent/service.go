@@ -59,6 +59,8 @@ type Service struct {
 	ClientIDs clientconfig.Settings
 	// Records는 클라이언트 승인과 철회마다 계정 접근 기록 줄을 쓰는 출력이다(internal/consent/internal/accessrecord). nil이면 쓰지 않는다
 	Records io.Writer
+	// Ready는 GET layout.ReadyPath에 답한다(ReadyFromEnv). nil이면 그 경로에 답하지 않는다
+	Ready http.Handler
 }
 
 // rejection은 인가 화면이 필요한 인가 요청을 거부할 때 Hydra에 보내는 OAuth 2.0 오류다(RFC 6749 4.1.2.1).

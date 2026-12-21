@@ -25,6 +25,10 @@
 //     반환하고, 없거나(Kratos 404) state가 active가 아니면 403으로 응답한다. Kratos에 닿지 않거나 Kratos가 다른 상태로 답하거나 RefreshTimeout 안에
 //     끝나지 않으면 502로 응답한다. Hydra는 403에는 갱신을 access_denied로 거부하고, 502에는 두 번 더 요청한 뒤 server_error로
 //     거부한다
+//   - GET layout.AlivePath: 200 {"status":"ok"}로 응답한다. Envoy가 주기적으로 검사한다
+//   - GET layout.ReadyPath: 요청을 받을 때 policy 서비스, Kratos, Hydra와 켠 선택 대상(hook-client, Smokescreen)을 확인해
+//     모두 준비됐으면 200 {"status":"ok"}, 아니면 503 {"errors":{"<대상>":"<이유>"}}로 응답한다(ReadyFromEnv,
+//     internal/consent/internal/ready)
 //
 // 수락은 액세스 토큰과 ID 토큰의 클레임(Claims)을 subject identity로 만든다(Kratos 관리 API). subject identity가 없거나
 // state가 active가 아니면 수락 대신 access_denied로 거부하고 거부와 같이 응답한다(GET은 303, POST는 200 {"redirect_to"}).
@@ -56,7 +60,7 @@ type handler struct {
 }
 
 // Handler는 인가 경로, 로그아웃 경로(layout.LogoutPath), 리프레시 토큰 훅 경로(layout.RefreshHookPath), 상태 확인
-// 경로(layout.AlivePath)를 처리하는 핸들러다.
+// 경로(layout.AlivePath와, Ready가 있으면 layout.ReadyPath)를 처리하는 핸들러다.
 func (s *Service) Handler() http.Handler {
 	h := &handler{service: s}
 	mux := http.NewServeMux()
@@ -76,6 +80,9 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("GET "+layout.AlivePath, func(w http.ResponseWriter, _ *http.Request) {
 		reply.JSON(w, http.StatusOK, `{"status":"ok"}`)
 	})
+	if s.Ready != nil {
+		mux.Handle("GET "+layout.ReadyPath, s.Ready)
+	}
 	return mux
 }
 

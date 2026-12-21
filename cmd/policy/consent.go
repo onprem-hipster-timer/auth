@@ -25,6 +25,10 @@ func serveConsent() error {
 	if err != nil {
 		return err
 	}
+	ready, err := consent.ReadyFromEnv()
+	if err != nil {
+		return err
+	}
 	var lc net.ListenConfig
 	address := net.JoinHostPort(layout.ConsentHost, strconv.Itoa(layout.ConsentPort))
 	lis, err := lc.Listen(context.Background(), "tcp", address)
@@ -33,6 +37,7 @@ func serveConsent() error {
 	}
 	service := consent.New(uiURL, consent.LocalUpstreams())
 	service.ClientIDs = settings
+	service.Ready = ready
 	server := &http.Server{
 		Handler:           service.Handler(),
 		ReadHeaderTimeout: consentReadHeaderTimeout,

@@ -1,6 +1,7 @@
 package consent_test
 
 import (
+	"context"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -9,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
+	"github.com/onprem-hipster-timer/auth/internal/consent/internal/ready"
 )
 
 // refusal은 apierror 목록의 오류 entry를 받는 요청 하나와 그 응답이다.
@@ -55,6 +57,9 @@ var refusals = []refusal{
 		t.Cleanup(server.Close)
 		return request(t, "POST", newRefreshService(t, server.URL), hydraHeader, hookBody("identity-1"))
 	}, 403, `{"error":{"id":"identity_inactive","code":403,"status":"Forbidden","reason":"토큰의 subject인 identity가 비활성 상태입니다."}}`},
+	{"NotReady", "Kratos가 준비되지 않았을 때의 상태 확인", func(t *testing.T) result {
+		return kratosReady(t, func(context.Context) error { return ready.ErrNotReady })
+	}, 503, `{"errors":{"kratos":"준비되지 않았습니다."}}`},
 }
 
 func TestRefusals(t *testing.T) {

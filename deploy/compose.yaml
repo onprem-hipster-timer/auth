@@ -58,6 +58,7 @@ services:
       CLIENT_ID_METADATA_RESOURCES: ${CLIENT_ID_METADATA_RESOURCES:-}
       # 인가 서비스가 읽는 값. 인가 서비스의 시작과 같은 방법으로 검사한다
       CONSENT_UI_URL: ${CONSENT_UI_URL:-}
+      HEALTH_READY_TIMEOUT: ${HEALTH_READY_TIMEOUT:-5s}
       # Kratos와 Hydra가 읽는 값. 길이와 형식이 맞지 않아 Kratos, Hydra가 실행되지 않는 값인지 검사한다
       KRATOS_SECRETS_DEFAULT: ${KRATOS_SECRETS_DEFAULT:-}
       KRATOS_SECRETS_COOKIE: ${KRATOS_SECRETS_COOKIE:-}
@@ -185,6 +186,10 @@ services:
       CLIENT_ID_METADATA_WRITE_SCOPE: ${CLIENT_ID_METADATA_WRITE_SCOPE:-mcp:write}
       CLIENT_ID_METADATA_OPT_IN_SCOPES: ${CLIENT_ID_METADATA_OPT_IN_SCOPES:-}
       CLIENT_ID_METADATA_RESOURCES: ${CLIENT_ID_METADATA_RESOURCES:-}
+      # /health/ready가 확인을 기다리는 시간과 확인할 선택 대상(hook-client, Smokescreen)
+      HEALTH_READY_TIMEOUT: ${HEALTH_READY_TIMEOUT:-5s}
+      KRATOS_HOOK_URL: ${KRATOS_HOOK_URL:-}
+      CLIENT_ID_METADATA_ENABLED: ${CLIENT_ID_METADATA_ENABLED:-false}
   # docs:consent:end
 
   # docs:smokescreen:start

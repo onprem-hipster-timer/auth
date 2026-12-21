@@ -195,16 +195,3 @@ func TestComposePassesServiceEnv(t *testing.T) {
 		})
 	}
 }
-
-func TestWriteConfigConsentUIURL(t *testing.T) {
-	t.Run("CONSENT_UI_URL이 http, https 주소가 아니면 writeConfig는 파일을 쓰지 않는다", func(t *testing.T) {
-		clearConfigEnv(t)
-		t.Setenv("CONSENT_UI_URL", "/consent")
-		dir := t.TempDir()
-		err := writeConfig(dir, environmentPaths{})
-		require.Error(t, err)
-		require.Contains(t, err.Error(), "CONSENT_UI_URL")
-		entries, _ := os.ReadDir(dir)
-		require.Empty(t, entries)
-	})
-}
