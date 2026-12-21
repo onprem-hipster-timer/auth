@@ -75,7 +75,7 @@ Smokescreen은 연결하는 포트를 제한하지 않습니다. 배포 환경�
 | 서비스 | 이미지 | 하는 일 | 실행 |
 | --- | --- | --- | --- |
 | `config` | policy 이미지(`config` 명령) | 환경 변수를 검사하고 Envoy 설정, Kratos와 Hydra 추가 설정, Smokescreen 설정, 훅 클라이언트 파일을 `config`, `hook-client` 볼륨에 씁니다 | 한 번 실행하고 종료. 네트워크 없이 실행 |
-| `envoy` | `envoyproxy/envoy` | 모든 요청을 받습니다. 호스트에 여는 포트는 이 서비스에만 있습니다 | policy 서비스가 연결을 받을 때까지 기다린 뒤 실행. `/health`가 200이면 정상 |
+| `envoy` | `envoyproxy/envoy` | 모든 요청을 받습니다. 호스트에 여는 포트는 이 서비스에만 있습니다 | policy 서비스가 연결을 받을 때까지 기다린 뒤 실행. `/healthz`가 200이면 정상 |
 | `policy` | policy 이미지 | Envoy의 ext_proc 호출을 받아 요청을 검사합니다 | 계속 실행 |
 | `consent` | policy 이미지(`consent` 명령) | Hydra의 인가 요청을 처리합니다 | 계속 실행 |
 | `hook-client` | policy 이미지(`hook-client` 명령) | Envoy 훅 리스너가 훅 요청에 넣을 토큰을 줍니다. `hook-client` 볼륨의 훅 클라이언트 파일을 읽습니다 | 계속 실행. `KRATOS_HOOK_URL`을 설정하지 않았으면 연결을 받지 않고 대기 |
