@@ -1,6 +1,6 @@
 package hooktoken
 
-// Hydra는 훅 토큰 서비스가 호출하는 Hydra 공개 API와 관리 API의 주소다.
+// Hydra는 hook-client가 호출하는 Hydra 공개 API와 관리 API의 주소다.
 type Hydra struct {
 	Public, Admin string
 }

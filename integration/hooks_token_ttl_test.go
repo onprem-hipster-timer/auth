@@ -28,7 +28,7 @@ func hydraAdminStatus(t *testing.T, method, path string) int {
 	return resp.StatusCode
 }
 
-// TestEnvoyWithHookTokenTTL은 ACCESS_TOKEN_TTL을 짧게 바꾼 실행에서 훅 토큰 서비스가 첫 훅 요청에야 훅 클라이언트를 등록하고,
+// TestEnvoyWithHookTokenTTL은 ACCESS_TOKEN_TTL을 짧게 바꾼 실행에서 hook-client가 첫 훅 요청에야 훅 클라이언트를 등록하고,
 // 받은 토큰을 갱신 시점까지 다시 쓰다가 새 토큰으로 바꾸며, Hydra에서 지운 클라이언트를 다시 등록하는지 확인한다
 // (compose.features.yaml의 test-features-ory-hook-token).
 func TestEnvoyWithHookTokenTTL(t *testing.T) {
@@ -42,7 +42,7 @@ func TestEnvoyWithHookTokenTTL(t *testing.T) {
 	startKratosPolicy(t)
 	hooks := startHooks(t)
 
-	t.Run("훅 요청이 오기 전에는 Envoy가 훅 토큰 서비스를 검사해도 훅 클라이언트를 Hydra에 등록하지 않는다", func(t *testing.T) {
+	t.Run("훅 요청이 오기 전에는 Envoy가 hook-client를 검사해도 훅 클라이언트를 Hydra에 등록하지 않는다", func(t *testing.T) {
 		waitForHealth(t, http.StatusOK, 30*time.Second)
 		time.Sleep(layout.HealthCheckInterval*layout.HealthCheckHealthyAt + time.Second)
 		require.Equal(t, http.StatusNotFound, hydraAdminStatus(t, "GET", clientPath))

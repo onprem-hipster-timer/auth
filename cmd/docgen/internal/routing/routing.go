@@ -24,7 +24,7 @@ func Ports() [][]string {
 		{docformat.ConsentName, address(layout.ConsentHost, layout.ConsentPort),
 			code(layout.ConsentPath) + " 요청과 " + code(layout.ConsentPath+"/") + "로 시작하는 요청(경로 유지), Hydra의 " +
 				code("POST "+layout.RefreshHookPath) + "(리프레시 토큰 갱신)"},
-		{"Hydra 공개 API", address(layout.HydraHost, layout.HydraPort), "나머지 요청(경로 유지), 훅 토큰 서비스의 토큰 요청"},
+		{"Hydra 공개 API", address(layout.HydraHost, layout.HydraPort), "나머지 요청(경로 유지), hook-client의 토큰 요청"},
 		{docformat.EnvoyName + " 훅 리스너", address(layout.KratosHookListenHost, layout.KratosHookListenPort),
 			"Kratos의 애플리케이션 훅 요청(" + code(envvar.KratosHookURL.Name) + " 설정 시)"},
 		{docformat.HookClientName, address(layout.HookClientHost, layout.HookClientPort),

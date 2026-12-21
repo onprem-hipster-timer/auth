@@ -58,7 +58,7 @@ func TestPostQuantumKeyExchange(t *testing.T) {
 
 	t.Run("Envoy 훅 리스너는 X25519MLKEM768만 받는 https 훅 주소로 요청을 전달한다", func(t *testing.T) {
 		if err := ready(t, hydraReady)(); err != nil {
-			t.Skipf("Hydra가 준비되지 않아 훅 토큰 서비스가 토큰을 받을 수 없음: %v", err)
+			t.Skipf("Hydra가 준비되지 않아 hook-client가 토큰을 받을 수 없음: %v", err)
 		}
 		// Envoy는 policy 서비스가 연결을 받은 뒤에 시작한다
 		startHydraPolicy(t)

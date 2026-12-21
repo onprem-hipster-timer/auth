@@ -1,5 +1,5 @@
 # 선택 기능을 켠 통합 테스트: compose.yaml과 같이 deploy/compose.yaml을 실행하되 features.env의 값을 더한다. 테스트 컨테이너도
-# features.env를 읽어 켠 기능의 값을 알고, config가 쓴 훅 클라이언트 파일로 훅 토큰 서비스를 테스트 프로세스 안에서 띄운다.
+# features.env를 읽어 켠 기능의 값을 알고, config가 쓴 훅 클라이언트 파일로 hook-client를 테스트 프로세스 안에서 띄운다.
 # 호스트에 여는 포트는 없다.
 #
 # test-features는 Kratos·Hydra 자리에 기록용 서버를 띄운다(TestEnvoyWithFeaturesPolicy로 시작하는 테스트).

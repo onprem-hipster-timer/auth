@@ -19,7 +19,7 @@ func TestHookTokenService(t *testing.T) {
 	settings := maps.Clone(variants)
 	settings["deploy"] = envoyconfig.Settings{RateLimit: &envoyconfig.DefaultRateLimit}
 	for name, s := range settings {
-		t.Run(name+" 조합은 훅 토큰을 Envoy가 받지 않고, 훅 리스너를 두면 훅 리스너만 훅 토큰 서비스에 묻는다", func(t *testing.T) {
+		t.Run(name+" 조합은 훅 토큰을 Envoy가 받지 않고, 훅 리스너를 두면 훅 리스너만 hook-client에 묻는다", func(t *testing.T) {
 			out, err := envoyconfig.Render(s)
 			require.NoError(t, err)
 			for _, absent := range []string{"credential_injector", "injected_credentials", "sdsConfig", "client-secret"} {

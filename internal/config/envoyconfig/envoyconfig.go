@@ -27,7 +27,7 @@
 // 아래에서 모든 호스트로 보낸다).
 //
 // Settings.KratosHook을 정하면 layout.KratosHookListenHost:KratosHookListenPort에 훅 리스너를 둔다(hooklistener.go). Kratos가
-// 보낸 훅 요청을 애플리케이션으로 전달하며 Authorization 헤더를 훅 토큰 서비스(layout.HookClientHost:HookClientPort)가 준 훅
+// 보낸 훅 요청을 애플리케이션으로 전달하며 Authorization 헤더를 hook-client(layout.HookClientHost:HookClientPort)가 준 훅
 // 클라이언트의 액세스 토큰으로 바꾼다.
 //
 // 이 패키지는 Settings를 읽어 리스너, 필터 순서, 경로, 클러스터를 조립한다. 조각은 internal 아래에 있다: 필터(httpfilter),

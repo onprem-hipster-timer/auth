@@ -81,7 +81,7 @@ func Policy() *clusterv3.Cluster {
 	return grpcService(PolicyName, layout.PolicyHost, layout.PolicyPort)
 }
 
-// HookClient는 훅 토큰 서비스다. gRPC라 HTTP/2로만 붙고, gRPC 상태 확인 프로토콜로 검사한다. 훅 토큰 서비스는 상태 확인에 Hydra를
+// HookClient는 hook-client다. gRPC라 HTTP/2로만 붙고, gRPC 상태 확인 프로토콜로 검사한다. hook-client는 상태 확인에 Hydra를
 // 호출하지 않고 답한다.
 func HookClient() *clusterv3.Cluster {
 	return grpcService(HookClientName, layout.HookClientHost, layout.HookClientPort)

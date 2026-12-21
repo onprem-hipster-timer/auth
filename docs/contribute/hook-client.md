@@ -1,12 +1,12 @@
-# 훅 토큰 서비스
+# hook-client
 
-훅 토큰 서비스는 Kratos가 애플리케이션 훅을 부를 때 요청에 넣을 액세스 토큰을 Envoy 훅 리스너에 주는 서비스입니다. policy 서비스와 같은 이미지의 `hook-client` 명령으로 실행하며, `KRATOS_HOOK_URL`을 설정했을 때만 동작합니다. 운영자가 보는 동작은 [게스트의 훅 요청 토큰](../features/guest.md#훅-요청-토큰)에 있고, 이 페이지는 코드를 고치는 데 필요한 내용을 다룹니다.
+`hook-client`는 Kratos가 애플리케이션 훅을 부를 때 요청에 넣을 액세스 토큰을 Envoy 훅 리스너에 주는 서비스입니다. policy 서비스와 같은 이미지의 `hook-client` 명령으로 실행하며, `KRATOS_HOOK_URL`을 설정했을 때만 동작합니다. 운영자가 보는 동작은 [게스트의 훅 요청 토큰](../features/guest.md#훅-요청-토큰)에 있고, 이 페이지는 코드를 고치는 데 필요한 내용을 다룹니다.
 
 ## 요청 하나의 흐름
 
 {% include-markdown "../features/guest.md" start="<!-- hook-token-flow:start -->" end="<!-- hook-token-flow:end -->" %}
 
-훅 토큰 서비스는 훅 요청이 왔을 때만 Hydra를 호출합니다. 시작할 때와 Envoy의 상태 확인에 답할 때는 호출하지 않습니다. Hydra를 호출하면 Hydra가 데이터베이스에 접속하므로, 요청이 없는 동안 데이터베이스가 멈춰 있을 수 있게 하기 위해서입니다. 이 성질을 깨는 변경(시작할 때 토큰 받기, 주기적으로 갱신하기, 상태 확인에서 Hydra 확인하기)은 아래 테스트가 막습니다.
+`hook-client`는 훅 요청이 왔을 때만 Hydra를 호출합니다. 시작할 때와 Envoy의 상태 확인에 답할 때는 호출하지 않습니다. Hydra를 호출하면 Hydra가 데이터베이스에 접속하므로, 요청이 없는 동안 데이터베이스가 멈춰 있을 수 있게 하기 위해서입니다. 이 성질을 깨는 변경(시작할 때 토큰 받기, 주기적으로 갱신하기, 상태 확인에서 Hydra 확인하기)은 아래 테스트가 막습니다.
 
 ## 코드 위치
 
@@ -24,9 +24,9 @@
 | 위치 | 내용 |
 | --- | --- |
 | `cmd/policy/hookclient.go` | `hook-client` 명령. 훅 클라이언트 파일을 읽어 서비스를 실행합니다. 파일이 비어 있으면(`KRATOS_HOOK_URL` 미설정) 서비스를 실행하지 않고 종료 신호를 기다립니다 |
-| `internal/config/envoyconfig/hooklistener.go` | 훅 리스너. `hookAuthorization`이 훅 토큰 서비스에 묻는 ext_proc 필터이고, 404로 응답하는 경로에서는 필터를 끕니다 |
-| `internal/config/envoyconfig/internal/cluster/cluster.go` | `HookClient`. 훅 토큰 서비스로 가는 클러스터와 상태 확인 |
-| `internal/config/envoyconfig/internal/httpfilter/health.go` | `/health`. `KRATOS_HOOK_URL`을 설정하면 훅 토큰 서비스가 정상이어야 200입니다 |
+| `internal/config/envoyconfig/hooklistener.go` | 훅 리스너. `hookAuthorization`이 `hook-client`에 묻는 ext_proc 필터이고, 404로 응답하는 경로에서는 필터를 끕니다 |
+| `internal/config/envoyconfig/internal/cluster/cluster.go` | `HookClient`. `hook-client`로 가는 클러스터와 상태 확인 |
+| `internal/config/envoyconfig/internal/httpfilter/health.go` | `/health`. `KRATOS_HOOK_URL`을 설정하면 `hook-client`가 정상이어야 200입니다 |
 | `internal/config/envoyconfig/hookclient.go` | `HookClientFile`. `config`가 쓰는 훅 클라이언트 파일의 내용 |
 | `internal/config/layout/layout.go` | 주소와 포트(`HookClientHost`, `HookClientPort`), 제한 시간(`HookTokenTimeout`, `HookTokenMessageTimeout`), 갱신 시점(`HookTokenRenewBefore`), 파일 경로(`HookClientDir`, `HookClientFile`) |
 | `deploy/compose.yaml`, `deploy/kubernetes/deployment.yaml` | `hook-client` 컨테이너 |
@@ -40,7 +40,7 @@ Envoy 쪽 설정과 서비스는 한 쌍입니다. Envoy는 요청 헤더만 보
 | 훅 리스너의 응답 | 실패한 단계 | `hook-client` 로그 |
 | --- | --- | --- |
 | 401(본문 없음) | 서비스가 5초 안에 토큰을 받지 못함. 클라이언트 등록 실패, 토큰 요청 실패, 앞선 요청을 기다리다 시간 초과 | `훅 요청 토큰을 받지 못해 401로 응답함: <원인>` |
-| 500 | Envoy가 훅 토큰 서비스에 연결하지 못함. 컨테이너가 없거나 서비스를 실행하지 않는 상태 | 없음. 시작할 때 `훅 클라이언트 파일이 비어 있어(KRATOS_HOOK_URL 미설정) 훅 토큰 서비스를 실행하지 않음`을 남겼는지 확인합니다 |
+| 500 | Envoy가 `hook-client`에 연결하지 못함. 컨테이너가 없거나 서비스를 실행하지 않는 상태 | 없음. 시작할 때 `훅 클라이언트 파일이 비어 있어(KRATOS_HOOK_URL 미설정) hook-client를 실행하지 않음`을 남겼는지 확인합니다 |
 | 애플리케이션의 401 | 토큰은 넣었으나 애플리케이션이 받아들이지 않음. `aud`(`KRATOS_HOOK_AUDIENCE`), 발급자, 서명 키를 확인합니다 | 없음 |
 
 클라이언트를 등록할 때마다 `훅 클라이언트 <id>를 Hydra에 등록함`을 남깁니다. 프로세스마다 첫 훅 요청에서 한 번 남는 것이 정상이고, 그 뒤에 다시 남으면 Hydra가 토큰 요청에 `invalid_client`로 답해(Hydra의 데이터가 바뀜) 다시 등록한 것입니다. 비밀 값과 토큰은 어떤 로그에도 남기지 않습니다.

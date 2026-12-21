@@ -160,7 +160,7 @@ func currentName(t *testing.T, token string) string {
 // hookListenerURL은 Kratos가 훅 요청을 보내는 Envoy 훅 리스너의 주소다.
 var hookListenerURL = "http://" + net.JoinHostPort(layout.KratosHookListenHost, strconv.Itoa(layout.KratosHookListenPort))
 
-// startHookClient는 config가 쓴 훅 클라이언트 파일로 훅 토큰 서비스를 layout.HookClientPort에 띄운다. 테스트가 끝나면 멈춘다.
+// startHookClient는 config가 쓴 훅 클라이언트 파일로 hook-client를 layout.HookClientPort에 띄운다. 테스트가 끝나면 멈춘다.
 func startHookClient(t *testing.T) *grpc.Server {
 	t.Helper()
 	file, err := os.ReadFile(filepath.Join(layout.HookClientDir, layout.HookClientFile))

@@ -62,7 +62,7 @@ flowchart TB
 | `cmd/` | 실행 파일(`policy`)과 생성 명령(`envoyconfig`, `docgen`, `apispec`) |
 | `internal/policy/` | 요청 검사 규칙 |
 | `internal/consent/` | 인가 서비스 |
-| `internal/extproc/` | Envoy와 주고받는 ext_proc gRPC 서버(policy 서비스, 훅 토큰 서비스) |
+| `internal/extproc/` | Envoy와 주고받는 ext_proc gRPC 서버(policy 서비스, `hook-client`) |
 | `internal/clientid/` | URL client_id의 Client ID Metadata Document 가져오기, 읽기, 인가·토큰 요청 처리 |
 | `internal/ory/` | Kratos, Hydra API 타입과 세션 조회 |
 | `internal/adapter/` | Turnstile, 메일 제출 훅, HTTP 클라이언트 |

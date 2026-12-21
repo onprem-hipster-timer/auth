@@ -122,7 +122,7 @@ func TestEnvoyWithFeaturesPolicyHookToken(t *testing.T) {
 	handler := http.HandlerFunc(endpoint.serve)
 	env.hydra.token.Store(&handler)
 
-	t.Run("훅 요청이 없으면 Envoy가 훅 토큰 서비스를 검사해도 Hydra에 클라이언트 등록이나 토큰을 요청하지 않는다", func(t *testing.T) {
+	t.Run("훅 요청이 없으면 Envoy가 hook-client를 검사해도 Hydra에 클라이언트 등록이나 토큰을 요청하지 않는다", func(t *testing.T) {
 		waitForHealth(t, http.StatusOK, 30*time.Second)
 		time.Sleep(layout.HealthCheckInterval*layout.HealthCheckHealthyAt + time.Second)
 		require.Empty(t, registry.take(), "Hydra 관리 API가 받은 요청")
@@ -164,7 +164,7 @@ func TestEnvoyWithFeaturesPolicyHookToken(t *testing.T) {
 	testHookTokenOutages(t, env, hooks, registry, renewAfter)
 }
 
-// testHookTokenOutages는 Hydra 자리의 서버를 닫았을 때와 훅 토큰 서비스를 멈췄을 때 훅 요청을 애플리케이션에 전달하지 않는지,
+// testHookTokenOutages는 Hydra 자리의 서버를 닫았을 때와 hook-client를 멈췄을 때 훅 요청을 애플리케이션에 전달하지 않는지,
 // 다시 띄우면 다음 훅 요청이 토큰을 받는지 확인한다. 끝나면 Envoy가 두 대상을 다시 정상으로 볼 때까지 기다린다.
 func testHookTokenOutages(t *testing.T, env *policyEnv, hooks *hookServer, registry *clientRegistry, renewAfter time.Duration) {
 	t.Helper()
@@ -180,11 +180,11 @@ func testHookTokenOutages(t *testing.T, env *policyEnv, hooks *hookServer, regis
 		require.Equal(t, hookAttempt{status: http.StatusOK, key: "Bearer tok-3"}, postHook(t, hooks))
 		require.Empty(t, registry.take())
 	})
-	t.Run("훅 토큰 서비스가 멈추면 훅 요청을 애플리케이션에 전달하지 않고 500으로 응답한다", func(t *testing.T) {
+	t.Run("hook-client가 멈추면 훅 요청을 애플리케이션에 전달하지 않고 500으로 응답한다", func(t *testing.T) {
 		env.hookClient.Stop()
 		require.Equal(t, hookAttempt{status: http.StatusInternalServerError}, postHook(t, hooks))
 		env.hookClient = startHookClient(parent)
 	})
-	// 다음 테스트를 위해 Envoy가 다시 연 Hydra 자리와 훅 토큰 서비스를 정상으로 볼 때까지 기다린다
+	// 다음 테스트를 위해 Envoy가 다시 연 Hydra 자리와 hook-client를 정상으로 볼 때까지 기다린다
 	waitForHealth(t, http.StatusOK, 15*time.Second)
 }

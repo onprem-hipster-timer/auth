@@ -34,7 +34,7 @@ type received struct {
 }
 
 // upstream은 기록용 Kratos·Hydra·인가 서비스다. Envoy의 상태 검사 요청(User-Agent: Envoy/HC)은 기록하지 않고, unhealthy를 켜면
-// layout.UpstreamHealthPath에 503으로 응답한다. 훅 토큰 서비스의 토큰 요청(KRATOS_HOOK_CLIENT_ID의 client_credentials 요청)은
+// layout.UpstreamHealthPath에 503으로 응답한다. hook-client의 토큰 요청(KRATOS_HOOK_CLIENT_ID의 client_credentials 요청)은
 // 기록하지 않고 token이 있으면 token이, 없으면 503으로 응답한다.
 type upstream struct {
 	mu        sync.Mutex
@@ -91,7 +91,7 @@ func (u *upstream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(`{"upstream":true}`))
 }
 
-// unrecorded는 기록하지 않는 요청(unhealthy일 때의 상태 검사 경로, Envoy의 상태 검사 요청, 훅 토큰 서비스의 토큰 요청)에 응답하고
+// unrecorded는 기록하지 않는 요청(unhealthy일 때의 상태 검사 경로, Envoy의 상태 검사 요청, hook-client의 토큰 요청)에 응답하고
 // 응답했는지 답한다.
 func (u *upstream) unrecorded(w http.ResponseWriter, r *http.Request) bool {
 	switch {
@@ -106,7 +106,7 @@ func (u *upstream) unrecorded(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-// hookTokenRequest는 r이 훅 토큰 서비스의 토큰 요청인지 답한다. 본문은 다시 읽을 수 있게 돌려 둔다.
+// hookTokenRequest는 r이 hook-client의 토큰 요청인지 답한다. 본문은 다시 읽을 수 있게 돌려 둔다.
 func hookTokenRequest(r *http.Request) bool {
 	if r.URL.Path != layout.HydraTokenPath || r.Method != http.MethodPost {
 		return false
@@ -117,7 +117,7 @@ func hookTokenRequest(r *http.Request) bool {
 	return form.Get("grant_type") == "client_credentials" && form.Get("client_id") == envvar.KratosHookClientID.Value()
 }
 
-// serveToken은 훅 토큰 서비스의 토큰 요청에 token으로, token이 없으면 503으로 응답한다.
+// serveToken은 hook-client의 토큰 요청에 token으로, token이 없으면 503으로 응답한다.
 func (u *upstream) serveToken(w http.ResponseWriter, r *http.Request) {
 	if token := u.token.Load(); token != nil {
 		(*token)(w, r)

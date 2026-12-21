@@ -26,7 +26,7 @@ go run github.com/google/ko@v0.19.1 build --local --base-import-paths ./cmd/poli
 | --- | --- |
 | (기본) | policy 서비스. Envoy의 ext_proc 호출을 받습니다 |
 | `consent` | 인가 서비스. Hydra의 인가 요청을 처리합니다 |
-| `hook-client` | 훅 토큰 서비스. Envoy 훅 리스너가 훅 요청에 넣을 토큰을 줍니다. `/hook-client/client.json`이 비어 있으면(`KRATOS_HOOK_URL` 미설정) 연결을 받지 않고 종료 신호를 기다립니다([훅 요청 토큰](../features/guest.md#훅-요청-토큰)) |
+| `hook-client` | Envoy 훅 리스너가 훅 요청에 넣을 토큰을 줍니다. `/hook-client/client.json`이 비어 있으면(`KRATOS_HOOK_URL` 미설정) 연결을 받지 않고 종료 신호를 기다립니다([훅 요청 토큰](../features/guest.md#훅-요청-토큰)) |
 | `config` | 환경 변수와 `kratos.env`, `hydra.env`를 검사하고, Envoy 설정과 Kratos, Hydra 추가 설정, Smokescreen 설정, 훅 클라이언트 파일(`/hook-client`)을 생성한 뒤 종료합니다. `--kratos-environment <경로>`, `--hydra-environment <경로>`를 지정하면 `.env`의 값으로 만든 Kratos, Hydra 설정(데이터베이스 주소, 비밀 값, 주소, 토큰 유효 시간)을 그 경로에 파일로 씁니다 |
 
 !!! tip "설정 값 검증"

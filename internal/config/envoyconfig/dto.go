@@ -52,7 +52,7 @@ type RateLimit struct {
 // AccessLogField는 접근 로그 JSON의 필드 하나다.
 type AccessLogField = accesslog.Field
 
-// hydraClient는 훅 토큰 서비스가 Hydra 관리 API로 등록하는 훅 클라이언트다.
+// hydraClient는 hook-client가 Hydra 관리 API로 등록하는 훅 클라이언트다.
 type hydraClient struct {
 	ID                      string   `json:"client_id"`
 	Secret                  string   `json:"client_secret"`

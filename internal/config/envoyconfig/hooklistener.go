@@ -33,7 +33,7 @@ const (
 
 // hookManager는 kratosconfig.WebHookPaths의 POST 요청을 h.URL 뒤에 같은 경로를 붙여 전달하고 그 밖의 요청에는 404로 응답하는 훅
 // 리스너의 HTTP 처리다. 전달하는 요청의 Host는 h.URL의 호스트로 바꾸고 Authorization 헤더는 hookAuthorization이 바꾼다. 404로
-// 응답하는 요청은 훅 토큰 서비스에 묻지 않는다. 요청 본문은 공개 리스너와 같은 상한을 넘으면 413으로 응답한다. h.URL은 FromEnv가
+// 응답하는 요청은 hook-client에 묻지 않는다. 요청 본문은 공개 리스너와 같은 상한을 넘으면 413으로 응답한다. h.URL은 FromEnv가
 // 확인한 주소다.
 func hookManager(h *KratosHook) *hcmv3.HttpConnectionManager {
 	target, _ := url.Parse(h.URL)
@@ -79,9 +79,9 @@ func hookManager(h *KratosHook) *hcmv3.HttpConnectionManager {
 	}
 }
 
-// hookAuthorization은 훅 토큰 서비스(cmd/policy hook-client)에 요청 헤더만 보내 묻는 ext_proc 필터다. 훅 토큰 서비스는 받은
+// hookAuthorization은 hook-client(cmd/policy hook-client)에 요청 헤더만 보내 묻는 ext_proc 필터다. hook-client는 받은
 // Authorization 헤더를 훅 클라이언트의 액세스 토큰(Bearer)으로 바꾸거나, 토큰을 받지 못하면 요청을 전달하지 않고 401로 응답한다.
-// 훅 토큰 서비스에 닿지 않거나 layout.HookTokenMessageTimeout 안에 답이 없으면 요청을 전달하지 않는다. 본문은 보내지 않는다.
+// hook-client에 닿지 않거나 layout.HookTokenMessageTimeout 안에 답이 없으면 요청을 전달하지 않는다. 본문은 보내지 않는다.
 func hookAuthorization() *hcmv3.HttpFilter {
 	return typedconfig.Filter(httpfilter.ExtProcName, &extprocv3.ExternalProcessor{
 		GrpcService: &corev3.GrpcService{

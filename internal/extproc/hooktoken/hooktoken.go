@@ -1,4 +1,4 @@
-// Package hooktoken은 Envoy 훅 리스너가 ext_proc로 묻는 훅 토큰 서비스다(cmd/policy hook-client). 훅 요청마다 요청 헤더만 받아
+// Package hooktoken은 Envoy 훅 리스너가 ext_proc로 묻는 hook-client다(cmd/policy hook-client). 훅 요청마다 요청 헤더만 받아
 // Authorization을 훅 클라이언트의 액세스 토큰(Bearer)으로 바꾸고, 토큰을 받지 못하면 요청을 전달하지 않고 401로 응답한다.
 //
 // 토큰은 훅 요청이 왔을 때만 Hydra에서 받는다. 시작할 때와 훅 요청이 없는 동안에는 Hydra를 호출하지 않으므로 Hydra의

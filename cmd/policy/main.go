@@ -8,7 +8,7 @@
 // policy consent는 gRPC 서버 대신 인가 서비스(internal/consent)를 layout.ConsentHost:ConsentPort에서 실행한다. 읽는 환경 변수는
 // envvar.Consent다. 값을 사용할 수 없으면 종료 코드 1로 종료한다.
 //
-// policy hook-client는 Envoy 훅 리스너가 ext_proc로 묻는 훅 토큰 서비스(internal/extproc/hooktoken)를
+// policy hook-client는 Envoy 훅 리스너가 ext_proc로 묻는 hook-client(internal/extproc/hooktoken)를
 // layout.HookClientHost:HookClientPort에서 실행한다. 환경 변수는 읽지 않고 config가 쓴 훅 클라이언트 파일(layout.HookClientDir의
 // layout.HookClientFile)을 읽는다. 파일을 사용할 수 없으면 종료 코드 1로 종료한다.
 //

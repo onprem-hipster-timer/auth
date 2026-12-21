@@ -26,11 +26,11 @@ func Envoy() [][]string {
 		{"요청 본문 크기(모든 리스너의 모든 경로)", count(layout.MaxRequestBytes) + "바이트", "413(요청을 전달하지 않음)"},
 		{"훅 리스너의 애플리케이션 연결 시간", seconds(layout.KratosHookConnectTimeout), "503"},
 		{"훅 리스너의 애플리케이션 응답 시간", seconds(layout.KratosHookResponseTimeout), "504"},
-		{"훅 토큰 서비스의 응답 시간", seconds(layout.HookTokenMessageTimeout), "504(요청을 전달하지 않음)"},
+		{"hook-client의 응답 시간", seconds(layout.HookTokenMessageTimeout), "504(요청을 전달하지 않음)"},
 	}
 }
 
-// HookToken은 훅 토큰 서비스가 Hydra에서 훅 요청 토큰을 받는 방법 표다.
+// HookToken은 hook-client가 Hydra에서 훅 요청 토큰을 받는 방법 표다.
 func HookToken() [][]string {
 	hydra := "http://" + net.JoinHostPort(layout.HydraHost, strconv.Itoa(layout.HydraPort))
 	admin := "http://" + net.JoinHostPort(layout.HydraAdminHost, strconv.Itoa(layout.HydraAdminPort)) + "/admin/clients"
@@ -45,7 +45,7 @@ func HookToken() [][]string {
 			"토큰 요청에 Hydra가 " + code("invalid_client") + "로 응답했을 때 한 번 더 등록하고 토큰을 다시 요청함"},
 		{"훅 요청 하나의 토큰을 기다리는 시간", seconds(layout.HookTokenTimeout) + "(앞선 요청이 받는 토큰을 기다리는 시간과 등록 포함)"},
 		{"토큰을 받지 못했을 때", "훅 요청을 애플리케이션에 전달하지 않고 401로 응답. 다음 훅 요청이 토큰을 다시 요청함"},
-		{"훅 토큰 서비스에 연결하지 못했을 때", "훅 요청을 애플리케이션에 전달하지 않고 500으로 응답"},
+		{"hook-client에 연결하지 못했을 때", "훅 요청을 애플리케이션에 전달하지 않고 500으로 응답"},
 	}
 }
 

@@ -18,7 +18,7 @@ import (
 	healthgrpc "google.golang.org/grpc/health/grpc_health_v1"
 )
 
-// connect는 tokens로 훅 토큰 서비스를 루프백 주소에 띄우고 그 서비스에 붙은 연결을 반환한다. 테스트가 끝나면 모두 닫는다.
+// connect는 tokens로 hook-client를 루프백 주소에 띄우고 그 서비스에 붙은 연결을 반환한다. 테스트가 끝나면 모두 닫는다.
 func connect(t *testing.T, tokens *Tokens) *grpc.ClientConn {
 	t.Helper()
 	var lc net.ListenConfig

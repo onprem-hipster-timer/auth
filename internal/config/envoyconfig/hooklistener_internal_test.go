@@ -54,7 +54,7 @@ func hookExtProc(t *testing.T, m *hcmv3.HttpConnectionManager) *extprocv3.Extern
 }
 
 func TestHookListener(t *testing.T) {
-	t.Run("KratosHook이 없으면 훅 리스너와 애플리케이션 클러스터, 훅 토큰 서비스 클러스터가 없다", func(t *testing.T) {
+	t.Run("KratosHook이 없으면 훅 리스너와 애플리케이션 클러스터, hook-client 클러스터가 없다", func(t *testing.T) {
 		require.Nil(t, hookListener(Settings{}))
 		require.Nil(t, bootstrapCluster(Settings{}, hookTargetName))
 		require.Nil(t, bootstrapCluster(Settings{}, cluster.HookClientName))
@@ -65,7 +65,7 @@ func TestHookListener(t *testing.T) {
 		require.Equal(t, cluster.SocketAddress("127.0.0.1", layout.KratosHookListenPort).String(), l.GetAddress().String())
 	})
 	m := hookManager(testHook)
-	t.Run("필터는 경로 기록, 본문 상한, 훅 토큰 서비스, 전달 순서이고 리스너 이름으로 접근 로그를 남긴다", func(t *testing.T) {
+	t.Run("필터는 경로 기록, 본문 상한, hook-client, 전달 순서이고 리스너 이름으로 접근 로그를 남긴다", func(t *testing.T) {
 		require.Equal(t, []string{
 			accesslog.PathRecorder().GetName(), httpfilter.BufferName, httpfilter.ExtProcName, httpfilter.Router().GetName(),
 		}, filterNames(m))
@@ -93,7 +93,7 @@ func TestHookListener(t *testing.T) {
 
 func TestHookAuthorization(t *testing.T) {
 	m := hookManager(testHook)
-	t.Run("훅 토큰 서비스에 요청 헤더만 보내고, 닿지 않거나 답이 늦으면 전달하지 않는다", func(t *testing.T) {
+	t.Run("hook-client에 요청 헤더만 보내고, 닿지 않거나 답이 늦으면 전달하지 않는다", func(t *testing.T) {
 		p := hookExtProc(t, m)
 		require.Equal(t, cluster.HookClientName, p.GetGrpcService().GetEnvoyGrpc().GetClusterName())
 		require.False(t, p.GetFailureModeAllow())
@@ -109,7 +109,7 @@ func TestHookAuthorization(t *testing.T) {
 		require.Equal(t, layout.HookTokenMessageTimeout, p.GetMessageTimeout().AsDuration())
 		require.Greater(t, layout.HookTokenMessageTimeout, layout.HookTokenTimeout)
 	})
-	t.Run("훅 경로는 훅 토큰 서비스에 묻고, 404로 응답하는 나머지 요청은 묻지 않는다", func(t *testing.T) {
+	t.Run("훅 경로는 hook-client에 묻고, 404로 응답하는 나머지 요청은 묻지 않는다", func(t *testing.T) {
 		routes := m.GetRouteConfig().GetVirtualHosts()[0].GetRoutes()
 		for _, r := range routes[:len(routes)-1] {
 			require.Empty(t, r.GetTypedPerFilterConfig(), r.GetMatch().GetPath())
@@ -118,7 +118,7 @@ func TestHookAuthorization(t *testing.T) {
 		require.NoError(t, routes[len(routes)-1].GetTypedPerFilterConfig()[httpfilter.ExtProcName].UnmarshalTo(&perRoute))
 		require.True(t, perRoute.GetDisabled())
 	})
-	t.Run("훅 토큰 서비스 클러스터는 루프백 주소의 layout.HookClientPort로 HTTP/2 연결하고 gRPC 상태 확인으로 검사한다", func(t *testing.T) {
+	t.Run("hook-client 클러스터는 루프백 주소의 layout.HookClientPort로 HTTP/2 연결하고 gRPC 상태 확인으로 검사한다", func(t *testing.T) {
 		c := bootstrapCluster(Settings{KratosHook: testHook}, cluster.HookClientName)
 		require.NotNil(t, c)
 		addr := c.GetLoadAssignment().GetEndpoints()[0].GetLbEndpoints()[0].GetEndpoint().GetAddress()

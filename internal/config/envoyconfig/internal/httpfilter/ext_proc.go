@@ -40,7 +40,7 @@ func ExtProc(limitIdentifiers bool) *hcmv3.HttpFilter {
 	return typedconfig.Filter(ExtProcName, p)
 }
 
-// ExtProcDisabled는 ext_proc 필터(policy 서비스나 훅 토큰 서비스)에 묻지 않는 경로 설정이다.
+// ExtProcDisabled는 ext_proc 필터(policy 서비스나 hook-client)에 묻지 않는 경로 설정이다.
 func ExtProcDisabled() *anypb.Any {
 	return typedconfig.Any(&extprocv3.ExtProcPerRoute{Override: &extprocv3.ExtProcPerRoute_Disabled{Disabled: true}})
 }
