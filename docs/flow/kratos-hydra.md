@@ -22,6 +22,7 @@ Hydra는 인가 요청을 받으면 로그인과 인가를 외부에 맡기고, 
 flowchart TB
     subgraph own["auth의 서비스"]
         consent["<b>인가 서비스</b>"]
+        hookclient["<b>hook-client</b>"]
     end
     subgraph ory["Ory"]
         direction LR
@@ -33,10 +34,11 @@ flowchart TB
     consent -- "② 인가 요청 조회, 수락, 거부" --> hydra
     consent -- "③ 세션 조회, 계정 조회" --> kratos
     hydra -- "④ 토큰 갱신 훅" --> consent
+    hookclient -. "⑤ 훅 클라이언트 등록, 토큰 발급" .-> hydra
 
     classDef go fill:transparent,stroke:#00ADD8,stroke-width:2px
     classDef ory fill:transparent,stroke:#5528FF,stroke-width:2px
-    class consent go
+    class consent,hookclient go
     class kratos,hydra ory
     style own fill:transparent,stroke:#00ADD8,stroke-width:1px,stroke-dasharray:3 3
     style ory fill:transparent,stroke:#5528FF,stroke-width:1px,stroke-dasharray:3 3
@@ -48,6 +50,9 @@ flowchart TB
 | ② | 인가 서비스 → Hydra 관리 API | `GET /admin/oauth2/auth/requests/consent`, `PUT /admin/oauth2/auth/requests/consent/accept`, `PUT /admin/oauth2/auth/requests/consent/reject` | 브라우저가 `/consent`에 왔을 때, 인가 화면이 결정을 제출했을 때 |
 | ③ | 인가 서비스 → Kratos | `GET /sessions/whoami`(공개 API), `GET /admin/identities/<id>`(관리 API) | 인가 화면의 요청을 받았을 때, 인가 요청을 수락하기 전, 토큰을 갱신할 때 |
 | ④ | Hydra → 인가 서비스 | `POST /hooks/refresh-token` | 리프레시 토큰으로 토큰을 갱신할 때마다 |
+| ⑤ | `hook-client` → Hydra | `DELETE /admin/clients/<id>`, `POST /admin/clients`(관리 API), `POST /oauth2/token`(공개 API) | 등록은 프로세스의 첫 토큰 요청 때, 토큰 발급은 Kratos가 훅을 호출하는데 받아 둔 토큰이 없거나 갱신 시점이 지났을 때([훅 요청 토큰](../features/guest.md#훅-요청-토큰)) |
+
+점선은 `KRATOS_HOOK_URL`을 설정했을 때만 발생하는 호출입니다.
 
 Hydra에서 로그인 화면과 인가 서비스로 넘어가는 단계는 브라우저 이동(302)입니다.
 

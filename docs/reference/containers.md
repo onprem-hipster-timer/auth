@@ -72,6 +72,23 @@ Smokescreen은 연결하는 포트를 제한하지 않습니다. 배포 환경�
 
 `deploy/compose.yaml`에 정의된 서비스입니다.
 
+| 서비스 | 이미지 | 하는 일 | 실행 |
+| --- | --- | --- | --- |
+| `config` | policy 이미지(`config` 명령) | 환경 변수를 검사하고 Envoy 설정, Kratos와 Hydra 추가 설정, Smokescreen 설정, 훅 클라이언트 파일을 `config`, `hook-client` 볼륨에 씁니다 | 한 번 실행하고 종료. 네트워크 없이 실행 |
+| `envoy` | `envoyproxy/envoy` | 모든 요청을 받습니다. 호스트에 여는 포트는 이 서비스에만 있습니다 | policy 서비스가 연결을 받을 때까지 기다린 뒤 실행. `/health`가 200이면 정상 |
+| `policy` | policy 이미지 | Envoy의 ext_proc 호출을 받아 요청을 검사합니다 | 계속 실행 |
+| `consent` | policy 이미지(`consent` 명령) | Hydra의 인가 요청을 처리합니다 | 계속 실행 |
+| `hook-client` | policy 이미지(`hook-client` 명령) | Envoy 훅 리스너가 훅 요청에 넣을 토큰을 줍니다. `hook-client` 볼륨의 훅 클라이언트 파일을 읽습니다 | 계속 실행. `KRATOS_HOOK_URL`을 설정하지 않았으면 연결을 받지 않고 대기 |
+| `smokescreen` | Smokescreen 이미지 | Client ID Metadata Document를 가져오는 연결을 중계합니다 | 계속 실행 |
+| `kratos-migrate`, `hydra-migrate` | `oryd/kratos`, `oryd/hydra` | 데이터베이스 스키마를 이미지 버전에 맞춥니다 | `kratos`, `hydra`보다 먼저 한 번 실행하고 종료 |
+| `kratos` | `oryd/kratos` | 계정, 로그인, 세션을 처리하고 대기열의 메일을 발송합니다(`--watch-courier`) | 계속 실행 |
+| `hydra` | `oryd/hydra` | OAuth 2.0과 OpenID Connect를 처리합니다 | 계속 실행 |
+| `kratos-cleanup`, `hydra-janitor` | `oryd/kratos`, `oryd/hydra` | 만료된 행을 데이터베이스에서 지웁니다([데이터 정리](../start/cleanup.md)) | `up`으로는 실행되지 않고 명령으로 실행 |
+
+`config`를 뺀 서비스는 `envoy`의 네트워크 네임스페이스에서 실행되어 서로 `127.0.0.1`로 연결합니다([네트워크 구성](#네트워크-구성)). `config`가 다시 실행되거나 `envoy`가 재시작되면 이 서비스들도 함께 재시작합니다.
+
+서비스별 정의는 다음과 같습니다.
+
 ??? note "config"
     ```yaml
     {% include "../../deploy/compose.yaml" start="# docs:config:start" end="# docs:config:end" %}

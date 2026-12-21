@@ -26,11 +26,13 @@ flowchart TB
         policy["<b>policy 서비스</b><br/>Kratos 요청 검사<br/>Hydra 응답에 값 추가"]
         hydra["<b>Hydra</b><br/>OAuth 2.0 · 토큰"]
         smokescreen["<b>Smokescreen</b><br/>선택"]
+        hookclient["<b>hook-client</b><br/>훅 요청 토큰<br/>선택"]
     end
     subgraph external["외부 서비스"]
         document{{"<b>client_id 주소</b><br/>선택"}}
         turnstile{{"<b>Turnstile</b><br/>선택"}}
         hook{{"<b>메일 제출 훅</b><br/>선택"}}
+        apphook{{"<b>애플리케이션 훅</b><br/>선택"}}
         db[("<b>데이터베이스</b>")]
         smtp[/"<b>SMTP 서버</b>"/]
     end
@@ -47,6 +49,8 @@ flowchart TB
     envoy -->|"/identity/"| kratos
     envoy -->|"나머지 경로"| hydra
     envoy <-->|"검사<br/>ext_proc"| policy
+    envoy <-.->|"토큰<br/>ext_proc"| hookclient
+    envoy -.->|"Kratos의 훅 요청"| apphook
 
     classDef proxy fill:transparent,stroke:#AC6199,stroke-width:2px
     classDef go fill:transparent,stroke:#00ADD8,stroke-width:2px
@@ -57,7 +61,7 @@ flowchart TB
     class policy,consent go
     class kratos,hydra ory
     class db,smtp infra
-    class turnstile,hook,smokescreen,document opt
+    class turnstile,hook,smokescreen,document,hookclient,apphook opt
     style ns fill:transparent,stroke:#2496ED,stroke-width:2px,stroke-dasharray:6 4
     style external fill:transparent,stroke:#B0BEC5,stroke-width:1px,stroke-dasharray:3 3
 ```
@@ -72,6 +76,7 @@ flowchart TB
     policy["<b>policy 서비스</b>"]
     hydra["<b>Hydra</b>"]
     consent["<b>인가 서비스</b>"]
+    hookclient["<b>hook-client</b>"]
 
     consent -->|"인가 요청 조회, 수락, 거부<br/>관리 API"| hydra
     policy -->|"세션 조회<br/>공개 API"| kratos
@@ -79,17 +84,18 @@ flowchart TB
     hydra -->|"토큰 갱신 훅"| consent
     consent -->|"세션 조회 · 공개 API<br/>계정 조회 · 관리 API"| kratos
     policy -.->|"URL client_id 클라이언트<br/>조회, 생성, 수정 · 관리 API"| hydra
+    hookclient -.->|"클라이언트 등록 · 관리 API<br/>토큰 발급 · 공개 API"| hydra
 
     classDef proxy fill:transparent,stroke:#AC6199,stroke-width:2px
     classDef go fill:transparent,stroke:#00ADD8,stroke-width:2px
     classDef ory fill:transparent,stroke:#5528FF,stroke-width:2px
     classDef infra fill:transparent,stroke:#607D8B,stroke-width:2px
     classDef opt fill:transparent,stroke:#F38020,stroke-width:2px,stroke-dasharray:5 4
-    class policy,consent go
+    class policy,consent,hookclient go
     class kratos,hydra ory
 ```
 
-점선은 `CLIENT_ID_METADATA_ENABLED`를 켰을 때만 발생하는 호출입니다. 각 호출의 시점과 주고받는 값은 [Kratos와 Hydra](kratos-hydra.md)에 있습니다.
+점선은 `CLIENT_ID_METADATA_ENABLED`를 켰거나 `KRATOS_HOOK_URL`을 설정했을 때만 발생하는 호출입니다. 각 호출의 시점과 주고받는 값은 [Kratos와 Hydra](kratos-hydra.md)에 있습니다.
 
 ## 구간별 인증 수단
 
