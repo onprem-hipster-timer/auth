@@ -7,60 +7,59 @@
 실행 파일이 두 서비스를 조립하고, 두 서비스는 공용 패키지를 사용합니다.
 
 ```mermaid
-flowchart TD
-    cmd(["cmd/policy<br/>실행 파일"])
+flowchart TB
+    cmd(["<span style='color:#ffffff'><b>cmd/policy</b><br/>실행 파일</span>"])
 
     subgraph check["요청 검사"]
-        direction TB
-        extproc["extproc<br/>Envoy와 주고받는 gRPC"]
-        policy["policy<br/>검사 규칙"]
-        submission["submission<br/>제출 본문 읽기"]
-        inspect["inspect<br/>경로, 식별자, 세션 값"]
-        extproc --> policy --> submission
+        direction LR
+        extproc["<b>extproc</b><br/>Envoy와 주고받는 gRPC"]
+        policy["<b>policy</b><br/>검사 규칙"]
+        submission["<b>submission</b><br/>제출 본문 읽기"]
+        inspect["<b>inspect</b><br/>경로, 식별자, 세션 값"]
+        extproc --> policy
+        policy --> submission
         policy --> inspect
     end
 
-    extproc --> oauthflow
-
     subgraph approve["인가"]
-        direction TB
-        consent["consent<br/>인가 서비스"]
-        admin["hydra, kratosadmin<br/>관리 API 호출"]
-        urlclient["urlclient<br/>URL client_id의 인가 화면 값, scope, 2단계 인증 확인"]
-        approvals["approvals, accessrecord, reply, identityclaims<br/>승인 목록과 철회, 계정 접근 기록, 응답 쓰기, 계정 클레임"]
+        direction LR
+        consent["<b>consent</b><br/>인가 서비스"]
+        admin["<b>hydra, kratosadmin</b><br/>관리 API 호출"]
+        urlclient["<b>urlclient</b><br/>URL client_id의<br/>인가 화면 값, scope,<br/>2단계 인증 확인"]
+        approvals["<b>approvals, accessrecord,<br/>reply, identityclaims</b><br/>승인 목록과 철회,<br/>계정 접근 기록,<br/>응답 쓰기, 계정 클레임"]
         consent --> admin
         consent --> urlclient
         consent --> approvals
     end
 
     subgraph metadata["client_id 문서"]
-        direction TB
-        oauthflow["oauthflow<br/>URL client_id의 인가·토큰 요청"]
-        clientid["clientid<br/>URL client_id의 문서 가져오기, 읽기"]
-        urlshape["urlshape, address, proxy, doh<br/>주소 모양, 연결 주소, 프록시 연결과 설정, DNS over HTTPS"]
-        hydraclient["cache, hydraclient<br/>문서 캐시와 가져오기 상한, Hydra 클라이언트 등록"]
-        clientconfig["clientconfig<br/>믿는 클라이언트와 scope 설정"]
-        oauthflow --> clientid --> urlshape
+        direction LR
+        oauthflow["<b>oauthflow</b><br/>URL client_id의<br/>인가·토큰 요청"]
+        clientconfig["<b>clientconfig</b><br/>믿는 클라이언트와<br/>scope 설정"]
+        clientid["<b>clientid</b><br/>문서 가져오기, 읽기"]
+        hydraclient["<b>cache, hydraclient</b><br/>문서 캐시와 가져오기 상한,<br/>Hydra 클라이언트 등록"]
+        urlshape["<b>urlshape, address,<br/>proxy, doh</b><br/>주소 모양, 연결 주소,<br/>프록시, DNS over HTTPS"]
         oauthflow --> clientconfig
+        oauthflow --> clientid
         oauthflow --> hydraclient
         clientid --> hydraclient
+        clientid --> urlshape
     end
 
-    subgraph shared["공용 패키지"]
+    subgraph shared["공용 패키지 | 위의 묶음이 모두 사용"]
         direction LR
-        apierror["apierror<br/>거절 응답 목록"]
-        ory["ory/<br/>Kratos, Hydra 타입과 세션 조회"]
-        adapter["adapter/<br/>외부 호출"]
-        config["config/<br/>설정 값"]
+        apierror["<b>apierror</b><br/>거절 응답 목록"]
+        ory["<b>ory/</b><br/>Kratos, Hydra 타입과<br/>세션 조회"]
+        adapter["<b>adapter/</b><br/>외부 호출"]
+        config["<b>config/</b><br/>설정 값"]
+        apierror ~~~ ory ~~~ adapter ~~~ config
     end
 
     cmd --> check
     cmd --> approve
-    cmd --> metadata
+    check --> metadata
     approve --> metadata
-    check --> shared
-    approve --> shared
-    metadata --> shared
+    metadata ~~~ shared
 
     classDef entry fill:#00695c,stroke:#004d40,color:#ffffff
     classDef service fill:#e0f2f1,stroke:#00897b,color:#004d40
