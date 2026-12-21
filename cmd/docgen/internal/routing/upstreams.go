@@ -40,7 +40,7 @@ func HookToken() [][]string {
 			code("client_id") + ", " + code("client_secret") + ", " + code("audience") + " 폼)"},
 		{"토큰을 요청하는 시점", "훅 요청이 왔는데 받아 둔 토큰이 없거나 갱신 시점이 지났을 때. 동시에 온 훅 요청은 토큰 요청 하나를 기다림"},
 		{"갱신 시점", "토큰을 요청한 때부터 " + code("expires_in") + "에서 " + seconds(layout.HookTokenRenewBefore) +
-			"(유효 시간의 절반보다 길면 절반)을 뺀 시간이 지났을 때"},
+			"를 뺀 시간이 지났을 때. " + seconds(layout.HookTokenRenewBefore) + "가 유효 시간의 절반보다 길면 절반이 지났을 때"},
 		{"훅 클라이언트 등록", code("DELETE "+admin+"/<client_id>") + " 뒤 " + code("POST "+admin) + ". 첫 토큰 요청 전에 한 번, " +
 			"토큰 요청에 Hydra가 " + code("invalid_client") + "로 응답했을 때 한 번 더 등록하고 토큰을 다시 요청함"},
 		{"훅 요청 하나의 토큰을 기다리는 시간", seconds(layout.HookTokenTimeout) + "(앞선 요청이 받는 토큰을 기다리는 시간과 등록 포함)"},
