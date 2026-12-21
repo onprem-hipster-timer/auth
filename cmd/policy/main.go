@@ -8,6 +8,10 @@
 // policy consent는 gRPC 서버 대신 인가 서비스(internal/consent)를 layout.ConsentHost:ConsentPort에서 실행한다. 읽는 환경 변수는
 // envvar.Consent다. 값을 사용할 수 없으면 종료 코드 1로 종료한다.
 //
+// policy hook-client는 Envoy 훅 리스너가 ext_proc로 묻는 훅 토큰 서비스(internal/extproc/hooktoken)를
+// layout.HookClientHost:HookClientPort에서 실행한다. 환경 변수는 읽지 않고 config가 쓴 훅 클라이언트 파일(layout.HookClientDir의
+// layout.HookClientFile)을 읽는다. 파일을 사용할 수 없으면 종료 코드 1로 종료한다.
+//
 // policy config는 서버를 실행하지 않고 환경 변수로 읽은 Envoy 설정과 Kratos, Hydra 추가 설정을 configDir/envoy.json,
 // configDir/kratos.json, configDir/hydra.json에, Smokescreen 설정(clientid.ProxyConfig)을 configDir/smokescreen.json에
 // 쓰고 종료한다. --kratos-environment, --hydra-environment에 경로를 주면 그 경로에
@@ -51,6 +55,12 @@ func main() {
 	}
 	if len(os.Args) == 2 && os.Args[1] == "consent" {
 		log.Fatal(serveConsent())
+	}
+	if len(os.Args) == 2 && os.Args[1] == "hook-client" {
+		if err := serveHookClient(); err != nil {
+			log.Fatal(err)
+		}
+		return
 	}
 	var lc net.ListenConfig
 	address := net.JoinHostPort(layout.PolicyHost, strconv.Itoa(layout.PolicyPort))

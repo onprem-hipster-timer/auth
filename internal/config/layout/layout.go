@@ -50,6 +50,11 @@ const (
 	// ProxyHost와 ProxyPort는 Client ID Metadata Document를 가져오는 연결이 거치는 Smokescreen(HTTP CONNECT 프록시)이 받는 주소다.
 	ProxyHost = "127.0.0.1"
 	ProxyPort = 4750
+
+	// HookClientHost와 HookClientPort는 Envoy 훅 리스너가 ext_proc로 훅 요청 토큰을 묻는 훅 토큰 서비스(cmd/policy hook-client,
+	// gRPC)의 주소다.
+	HookClientHost = "127.0.0.1"
+	HookClientPort = 9002
 )
 
 // HydraAuthPath는 Hydra 공개 API의 인가 엔드포인트 경로다. Envoy는 이 경로(끝 슬래시 하나까지 같은 경로로 본다)의 요청을
@@ -173,11 +178,16 @@ const (
 	KratosHookResponseTimeout = 10 * time.Second
 )
 
-// Envoy 훅 리스너가 Hydra의 토큰 응답을 기다리는 시간과, 토큰을 받지 못했을 때 다시 요청하는 간격.
+// Envoy 훅 리스너가 Hydra의 토큰 응답을 기다리는 시간과, 토큰을 받지 못했을 때 다시 요청하는 간격. 훅 토큰 서비스는
+// HookTokenTimeout 안에 훅 요청 하나의 토큰을 내준다(앞선 요청이 받는 토큰을 기다리는 시간과 처음의 훅 클라이언트 등록 포함).
 const (
 	HookTokenTimeout       = 5 * time.Second
 	HookTokenRetryInterval = 1 * time.Second
 )
+
+// HookTokenRenewBefore는 훅 토큰 서비스가 받아 둔 토큰을 더 쓰지 않고 새로 받는 만료 전 시간이다. 토큰 유효 시간의 절반보다 길면
+// 절반이다.
+const HookTokenRenewBefore = 30 * time.Second
 
 // ConsentResponseTimeout은 Envoy가 인가 서비스의 응답을 기다리는 시간이다. 인가 서비스가 Hydra, Kratos 호출에 쓰는 시간의
 // 상한(consent.RequestTimeout)보다 길다.

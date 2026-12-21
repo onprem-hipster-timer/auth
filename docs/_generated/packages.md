@@ -92,6 +92,7 @@
 | --- |
 | `internal/extproc` |
 | `internal/extproc/extproctest` |
+| `internal/extproc/hooktoken` |
 
 <!-- packages:internal/extproc:end -->
 
