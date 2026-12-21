@@ -37,11 +37,10 @@ const (
 	jwtPayload = "jwt_payload"
 )
 
-// JWKS 요청의 제한 시간, 키를 다시 받는 간격, 받지 못했을 때 다시 시도하는 간격.
+// JWKS 요청의 제한 시간, 받은 키를 보관하는 시간.
 const (
 	jwksTimeout       = 5 * time.Second
 	jwksCacheDuration = 10 * time.Minute
-	jwksRetryInterval = 2 * time.Second
 )
 
 // TokenRoutes는 공개 리스너의 관리 경로다. 토큰의 sub가 subjects 중 하나여야 한다. 전달하는 경로는 토큰을 확인하고(jwtFilter, subjectFilter) policy 서비스를
@@ -89,11 +88,8 @@ func TokenFilters(issuer, jwksURI, audience string) []*hcmv3.HttpFilter {
 				HttpUpstreamType: &corev3.HttpUri_Cluster{Cluster: jwksName},
 				Timeout:          durationpb.New(jwksTimeout),
 			},
+			// 키는 토큰을 확인할 때 받아 CacheDuration 동안 보관한다(async_fetch를 두지 않는다)
 			CacheDuration: durationpb.New(jwksCacheDuration),
-			AsyncFetch: &jwtv3.JwksAsyncFetch{
-				FastListener:          true,
-				FailedRefetchDuration: durationpb.New(jwksRetryInterval),
-			},
 		}},
 		// 확인한 토큰은 Kratos, Hydra로 전달하지 않는다
 		Forward:           false,

@@ -30,7 +30,7 @@
 | `CORS_ALLOWED_ORIGINS` | config(Envoy 설정 생성) | 없음 | 교차 출처 요청을 허용할 출처(쉼표로 구분, 예: `https://app.example.com`). 설정하면 Envoy가 허용한 출처의 사전 요청(preflight)에 직접 응답하고 Kratos, Hydra 경로의 모든 응답에 CORS 헤더를 추가한다. 설정하지 않으면 CORS 헤더를 추가하지 않는다. `스킴://호스트[:포트]` 형식이 아닌 항목이나 빈 항목이 있으면 실행되지 않는다 |
 | `AUTH_ADMIN_LISTEN` | config(Envoy 설정 생성) | 없음 | 관리 리스너를 열 호스트 주소와 포트(예: 10.0.0.5:8081). 설정하면 Envoy가 관리 리스너(포트 8081)를 열고 deploy/compose.yaml이 그 포트를 이 주소에 연결한다. 관리 리스너는 관리 경로 표의 요청만 Kratos 관리 API로 전달한다. 설정하지 않으면 관리 리스너를 열지 않는다 |
 | `ADMIN_JWT_ISSUER` | config(Envoy 설정 생성) | 없음 | 공개 리스너의 관리 경로가 요구하는 토큰의 iss. `ADMIN_JWT_ISSUER`, `ADMIN_JWT_JWKS_URI`, `ADMIN_JWT_AUDIENCE`, `ADMIN_JWT_SUBJECTS`를 모두 설정하면 공개 리스너가 관리 경로 표의 요청을 토큰 확인 후 Kratos 관리 API로 전달한다. 일부만 설정하면 실행되지 않는다 |
-| `ADMIN_JWT_JWKS_URI` | config(Envoy 설정 생성) | 없음 | 관리 경로의 토큰 서명을 확인할 JWKS 주소(http 또는 https). Envoy가 시작할 때와 10분마다 받는다. https 주소의 인증서는 Envoy 이미지의 CA 인증서로 확인한다. 주소 형식이 아니면 실행되지 않는다 |
+| `ADMIN_JWT_JWKS_URI` | config(Envoy 설정 생성) | 없음 | 관리 경로의 토큰 서명을 확인할 JWKS 주소(http 또는 https). Envoy가 관리 경로 요청의 토큰을 확인할 때 받아 10분 동안 보관하고, 받지 못하면 그 요청에 401로 응답한다. https 주소의 인증서는 Envoy 이미지의 CA 인증서로 확인한다. 주소 형식이 아니면 실행되지 않는다 |
 | `ADMIN_JWT_AUDIENCE` | config(Envoy 설정 생성) | 없음 | 관리 경로의 토큰 aud에 있어야 하는 값 |
 | `ADMIN_JWT_SUBJECTS` | config(Envoy 설정 생성) | 없음 | 관리 경로를 호출할 수 있는 토큰의 sub(쉼표로 구분). 빈 항목이 있으면 실행되지 않는다 |
 | `KRATOS_HOOK_URL` | config(Envoy 설정 생성) | 없음 | Kratos가 게스트 identity의 로그인 직후와 설정 변경 저장 전에 호출할 애플리케이션 훅 주소의 기준(예: `http://app:8000/internal/kratos/hooks`). 뒤에 `/login`, `/settings/profile`, `/settings/password`, `/settings/oidc`를 붙여 POST로 호출하며, 요청의 `Authorization` 헤더는 auth가 발급한 액세스 토큰(`Bearer`)이다. `KRATOS_HOOK_AUDIENCE`와 함께 설정해야 하며 설정하지 않으면 훅을 호출하지 않는다. 사용자 정보, 쿼리 문자열이 없는 http, https 주소가 아니면 실행되지 않는다 |

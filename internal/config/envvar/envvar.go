@@ -105,7 +105,8 @@ var (
 	}
 	AdminJWTJWKSURI = Var{
 		Name: "ADMIN_JWT_JWKS_URI",
-		Effect: "관리 경로의 토큰 서명을 확인할 JWKS 주소(http 또는 https). Envoy가 시작할 때와 10분마다 받는다. " +
+		Effect: "관리 경로의 토큰 서명을 확인할 JWKS 주소(http 또는 https). Envoy가 관리 경로 요청의 토큰을 확인할 때 받아 " +
+			"10분 동안 보관하고, 받지 못하면 그 요청에 401로 응답한다. " +
 			"https 주소의 인증서는 Envoy 이미지의 CA 인증서로 확인한다. 주소 형식이 아니면 실행되지 않는다",
 	}
 	AdminJWTAudience = Var{
