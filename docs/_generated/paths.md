@@ -15,5 +15,6 @@
 | `/oauth2/token` | Hydra | `/oauth2/token` |
 | `/.well-known/openid-configuration` | Hydra | `/.well-known/openid-configuration` |
 | `/health/ready` | Hydra | `/health/ready` |
-| `/healthz` | 없음(Envoy가 직접 응답) | 없음 |
+| `/health/alive` | 없음(Envoy가 직접 응답) | 없음 |
+| `/health/alive?x=1` | 없음(Envoy가 직접 응답) | 없음 |
 | `/` | 없음(Envoy가 404로 응답) | 없음 |

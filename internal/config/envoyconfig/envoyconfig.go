@@ -21,8 +21,8 @@
 //
 // 요청은 수신 시작부터 Kratos·Hydra로 전달 완료까지(policy 서비스 대기 시간 포함) 60초 안에 끝나야 하고, 초과하면 408로 응답한다.
 //
-// Envoy는 policy 서비스(gRPC 상태 확인), 인가 서비스, Kratos, Hydra(GET layout.UpstreamHealthPath)와 훅 리스너를 두면 훅 토큰
-// 서비스(gRPC 상태 확인)를 검사하고, :path가 layout.HealthPath인 요청에는 policy 서비스를 호출하지 않고 직접 응답한다(대상이 모두
+// Envoy는 policy 서비스(gRPC 상태 확인), 인가 서비스, Kratos, Hydra(GET layout.AlivePath)와 훅 리스너를 두면 hook-client(gRPC
+// 상태 확인)를 주기적으로 검사하고, 경로가 layout.AlivePath인 요청에는 policy 서비스를 호출하지 않고 직접 응답한다(대상이 모두
 // 정상이면 200, 아니면 503). 대상이 비정상이어도 그 대상으로 가는 요청은 전과 같이 전달한다(대상마다 호스트가 하나라 패닉 임계값
 // 아래에서 모든 호스트로 보낸다).
 //

@@ -56,7 +56,7 @@ type handler struct {
 }
 
 // Handler는 인가 경로, 로그아웃 경로(layout.LogoutPath), 리프레시 토큰 훅 경로(layout.RefreshHookPath), 상태 확인
-// 경로(layout.UpstreamHealthPath)를 처리하는 핸들러다.
+// 경로(layout.AlivePath)를 처리하는 핸들러다.
 func (s *Service) Handler() http.Handler {
 	h := &handler{service: s}
 	mux := http.NewServeMux()
@@ -73,7 +73,7 @@ func (s *Service) Handler() http.Handler {
 			return s.Logout(ctx, challenge)
 		}))
 	mux.HandleFunc("POST "+layout.RefreshHookPath, h.refresh)
-	mux.HandleFunc("GET "+layout.UpstreamHealthPath, func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("GET "+layout.AlivePath, func(w http.ResponseWriter, _ *http.Request) {
 		reply.JSON(w, http.StatusOK, `{"status":"ok"}`)
 	})
 	return mux

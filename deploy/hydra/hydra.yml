@@ -5,7 +5,7 @@
 # 쓰면 config가 시작하지 않는다
 serve:
   public:
-    # /health/alive, /health/ready 요청은 요청 로그에 남기지 않는다(Envoy가 주기적으로 /health/ready를 검사한다)
+    # /health/alive, /health/ready 요청은 요청 로그에 남기지 않는다(Envoy가 주기적으로 /health/alive를 검사한다)
     request_log:
       disable_for_health: true
 

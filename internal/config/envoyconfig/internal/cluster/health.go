@@ -22,7 +22,7 @@ func healthCheck() *corev3.HealthCheck {
 func httpHealthCheck() *corev3.HealthCheck {
 	h := healthCheck()
 	h.HealthChecker = &corev3.HealthCheck_HttpHealthCheck_{HttpHealthCheck: &corev3.HealthCheck_HttpHealthCheck{
-		Path: layout.UpstreamHealthPath,
+		Path: layout.AlivePath,
 	}}
 	return h
 }

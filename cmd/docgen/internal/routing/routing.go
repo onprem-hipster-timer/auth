@@ -50,10 +50,11 @@ func Paths() [][]string {
 		"/oauth2/token",
 		"/.well-known/openid-configuration",
 		"/health/ready",
-		layout.HealthPath,
+		layout.AlivePath,
+		layout.AlivePath + "?x=1",
 		"/",
 	} {
-		if path == layout.HealthPath {
+		if p, _, _ := strings.Cut(path, "?"); p == layout.AlivePath {
 			rows = append(rows, []string{code(path), "없음(Envoy가 직접 응답)", "없음"})
 		} else if path == "/" {
 			rows = append(rows, []string{code(path), "없음(Envoy가 404로 응답)", "없음"})

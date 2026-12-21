@@ -34,7 +34,7 @@ var Fields = []Field{
 	{"upstream_cluster", "%UPSTREAM_CLUSTER%", "요청을 전달한 대상(kratos, hydra, consent 등). Envoy가 직접 답했으면 -"},
 }
 
-// Config는 listener 리스너의 접근 로그다. 상태 확인 필터가 답한 요청(layout.HealthPath)은 남기지 않는다.
+// Config는 listener 리스너의 접근 로그다. 상태 확인 필터가 답한 요청(layout.AlivePath)은 남기지 않는다.
 func Config(listener string) []*accesslogv3.AccessLog {
 	fields := map[string]*structpb.Value{"listener": structpb.NewStringValue(listener)}
 	for _, f := range Fields {

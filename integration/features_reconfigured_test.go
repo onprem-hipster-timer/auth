@@ -53,8 +53,8 @@ func TestEnvoyWithFeaturesReconfiguredOrigin(t *testing.T) {
 		require.Equal(t, 403, resp.status, "응답 %+v", resp)
 	})
 
-	t.Run("/healthz는 200으로 응답한다", func(t *testing.T) {
-		resp := sendRaw(t, "GET", layout.HealthPath, http.Header{}, "")
+	t.Run("/health/alive는 200으로 응답한다", func(t *testing.T) {
+		resp := sendRaw(t, "GET", layout.AlivePath, http.Header{}, "")
 		require.Equal(t, 200, resp.status, "응답 %+v", resp)
 	})
 }

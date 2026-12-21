@@ -193,7 +193,7 @@ Kubernetes에서는 1과 2가 Pod의 init 컨테이너로, 3과 4가 같은 Pod�
 URL=http://127.0.0.1:8080
 EMAIL=check-$(date +%s)@example.com
 PASSWORD=$(openssl rand -base64 18)
-curl -s -o /dev/null -w '%{http_code}\n' "$URL/healthz"
+curl -s -o /dev/null -w '%{http_code}\n' "$URL/health/alive"
 curl -s "$URL/.well-known/openid-configuration" | python3 -c 'import json,sys; print(json.load(sys.stdin)["issuer"])'
 FLOW=$(curl -s -H 'Accept: application/json' "$URL/identity/self-service/registration/api" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
 REGISTRATION=$(curl -s -H 'Content-Type: application/json' -H 'Accept: application/json' -d "{\"method\":\"password\",\"traits\":{\"email\":\"$EMAIL\"},\"password\":\"$PASSWORD\"}" "$URL/identity/self-service/registration?flow=$FLOW")

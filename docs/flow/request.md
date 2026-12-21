@@ -201,11 +201,11 @@ discovery 문서와 `response_mode=form_post`의 인가 응답은 `Content-Lengt
 ### policy 서비스 장애
 
 !!! danger "policy 서비스 중단 시 검사 대상 요청 실패"
-    Envoy는 policy 서비스에 연결할 수 없으면 policy 서비스가 검사하는 Kratos 요청과 Hydra의 `/oauth2/auth`, discovery 문서 요청을 전달하지 않고 500으로 응답합니다. 로그인, 회원 가입, 이메일 인증, 계정 복구, 설정 변경을 할 수 없고, 클라이언트가 로그인을 시작할 수 없습니다. discovery 문서를 읽는 클라이언트와 애플리케이션 서버의 요청도 실패합니다. `/oauth2/token`, `/.well-known/jwks.json`을 포함한 나머지 Hydra 요청과 나머지 Kratos 요청, 인가 서비스로 가는 요청은 그대로 전달합니다. `/healthz`는 503으로 응답합니다.
+    Envoy는 policy 서비스에 연결할 수 없으면 policy 서비스가 검사하는 Kratos 요청과 Hydra의 `/oauth2/auth`, discovery 문서 요청을 전달하지 않고 500으로 응답합니다. 로그인, 회원 가입, 이메일 인증, 계정 복구, 설정 변경을 할 수 없고, 클라이언트가 로그인을 시작할 수 없습니다. discovery 문서를 읽는 클라이언트와 애플리케이션 서버의 요청도 실패합니다. `/oauth2/token`, `/.well-known/jwks.json`을 포함한 나머지 Hydra 요청과 나머지 Kratos 요청, 인가 서비스로 가는 요청은 그대로 전달합니다. `/health/alive`는 503으로 응답합니다.
 
 ## 상태 확인
 
-`/healthz`는 Envoy가 직접 응답합니다. Envoy, policy 서비스, 인가 서비스, Kratos, Hydra와 `KRATOS_HOOK_URL`을 설정했으면 `hook-client`가 모두 정상이면 200, 하나라도 비정상이면 503입니다. policy 서비스의 검사와 요청 제한, 앞단 프록시 확인은 적용되지 않습니다.
+`/health/alive`는 프로세스가 살아 있는지 답하며 Envoy가 직접 응답합니다. Envoy가 주기적으로 검사하는 policy 서비스, 인가 서비스, Kratos, Hydra와 `KRATOS_HOOK_URL`을 설정했으면 `hook-client`가 모두 정상이면 200, 하나라도 비정상이면 503입니다. 경로가 정확히 `/health/alive`인 요청에는 쿼리 문자열과 상관없이 같게 답하고, policy 서비스의 검사와 요청 제한, 앞단 프록시 확인은 적용되지 않습니다.
 
 Envoy는 각 서비스의 상태를 다음과 같이 주기적으로 확인합니다.
 

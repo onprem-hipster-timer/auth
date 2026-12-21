@@ -259,7 +259,9 @@
                           {
                             "name": ":path",
                             "stringMatch": {
-                              "exact": "/healthz"
+                              "safeRegex": {
+                                "regex": "/health/alive(\\?.*)?"
+                              }
                             }
                           }
                         ]
@@ -505,7 +507,7 @@
             "unhealthyThreshold": 2,
             "healthyThreshold": 2,
             "httpHealthCheck": {
-              "path": "/health/ready"
+              "path": "/health/alive"
             },
             "noTrafficInterval": "2s"
           }
@@ -540,7 +542,7 @@
             "unhealthyThreshold": 2,
             "healthyThreshold": 2,
             "httpHealthCheck": {
-              "path": "/health/ready"
+              "path": "/health/alive"
             },
             "noTrafficInterval": "2s"
           }
@@ -616,7 +618,7 @@
             "unhealthyThreshold": 2,
             "healthyThreshold": 2,
             "httpHealthCheck": {
-              "path": "/health/ready"
+              "path": "/health/alive"
             },
             "noTrafficInterval": "2s"
           }

@@ -34,7 +34,7 @@ type received struct {
 }
 
 // upstream은 기록용 Kratos·Hydra·인가 서비스다. Envoy의 상태 검사 요청(User-Agent: Envoy/HC)은 기록하지 않고, unhealthy를 켜면
-// layout.UpstreamHealthPath에 503으로 응답한다. hook-client의 토큰 요청(KRATOS_HOOK_CLIENT_ID의 client_credentials 요청)은
+// layout.AlivePath에 503으로 응답한다. hook-client의 토큰 요청(KRATOS_HOOK_CLIENT_ID의 client_credentials 요청)은
 // 기록하지 않고 token이 있으면 token이, 없으면 503으로 응답한다.
 type upstream struct {
 	mu        sync.Mutex
@@ -95,7 +95,7 @@ func (u *upstream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // 응답했는지 답한다.
 func (u *upstream) unrecorded(w http.ResponseWriter, r *http.Request) bool {
 	switch {
-	case r.URL.Path == layout.UpstreamHealthPath && u.unhealthy.Load():
+	case r.URL.Path == layout.AlivePath && u.unhealthy.Load():
 		w.WriteHeader(http.StatusServiceUnavailable)
 	case r.UserAgent() == "Envoy/HC":
 	case hookTokenRequest(r):

@@ -60,7 +60,7 @@ func TestHookTokenService(t *testing.T) {
 			if hooked {
 				want = "consent,hook_client,hydra,kratos,policy"
 			}
-			require.Equal(t, []string{want}, healthTargets, "/healthz가 보는 클러스터")
+			require.Equal(t, []string{want}, healthTargets, "/health/alive가 보는 클러스터")
 		})
 	}
 }

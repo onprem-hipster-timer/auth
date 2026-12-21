@@ -9,7 +9,7 @@ import (
 // Settings는 배포마다 다른 Envoy 설정 값이다. RateLimit만 DefaultRateLimit인 값이면 deploy/envoy.json과 같은 설정을 만든다.
 type Settings struct {
 	// OriginHeader가 비어 있지 않으면 공개 리스너는 OriginHeader 헤더의 값이 OriginValue인 요청만 처리하고, 그 밖의
-	// 요청에는 403으로 응답한다(layout.HealthPath 제외). Kratos와 Hydra로 전달하기 전에 이 헤더를 제거한다.
+	// 요청에는 403으로 응답한다(layout.AlivePath 제외). Kratos와 Hydra로 전달하기 전에 이 헤더를 제거한다.
 	// OriginHeader는 소문자다
 	OriginHeader, OriginValue string
 	// CORSOrigins가 비어 있지 않으면 이 출처의 교차 출처 요청을 허용한다(corsPolicy). 비어 있으면 CORS 응답 헤더를 붙이지 않는다

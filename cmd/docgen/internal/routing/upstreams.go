@@ -63,7 +63,7 @@ func Health() [][]string {
 			interval, timeout, failures, healthy},
 	}
 	for _, name := range []string{docformat.ConsentName, "Kratos", "Hydra"} {
-		rows = append(rows, []string{name, code("GET " + layout.UpstreamHealthPath), interval, timeout,
+		rows = append(rows, []string{name, code("GET " + layout.AlivePath), interval, timeout,
 			failures + ", 또는 200이 아닌 응답 1회", healthy})
 	}
 	return rows

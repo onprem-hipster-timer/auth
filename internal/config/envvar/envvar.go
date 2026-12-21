@@ -83,7 +83,7 @@ var (
 	OriginHeaderName = Var{
 		Name: "ORIGIN_HEADER_NAME",
 		Effect: "Envoy가 모든 요청에 요구하는 헤더의 이름. 설정하면 이 헤더의 값이 `" + "ORIGIN_HEADER_VALUE" + "`와 정확히 같지 않은 요청에 " +
-			"policy 서비스를 호출하지 않고 403으로 응답하며(`/healthz` 제외), Kratos와 Hydra로 전달하기 전에 이 헤더를 제거한다. " +
+			"policy 서비스를 호출하지 않고 403으로 응답하며(`/health/alive` 제외), Kratos와 Hydra로 전달하기 전에 이 헤더를 제거한다. " +
 			"`ORIGIN_HEADER_VALUE`와 함께 설정해야 한다. 헤더 이름으로 사용할 수 없는 값이면 실행되지 않는다",
 	}
 	OriginHeaderValue = Var{
