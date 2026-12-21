@@ -116,4 +116,5 @@ nav:
     - 저장소 구조: contribute/structure.md
     - 검사 실행: contribute/checks.md
     - 규칙 추가와 변경: contribute/rules.md
+    - 훅 토큰 서비스: contribute/hook-token.md
     - 의존성 갱신: contribute/dependencies.md

@@ -132,7 +132,7 @@ flowchart TD
 
     ??? note "extproc | Envoy와 주고받는 gRPC 서버"
 
-        Envoy의 ext_proc 메시지를 요청으로 바꿔 `policy`에 묻고, 판정을 Envoy의 응답으로 바꿉니다. `extproctest`는 ext_proc 메시지로 검사 규칙을 확인하는 동작별 테스트입니다. `hooktoken`은 Envoy 훅 리스너의 ext_proc 호출에 답하는 훅 토큰 서비스(`hook-client`)이며, 훅 요청이 올 때 Hydra에서 훅 클라이언트의 액세스 토큰을 받아 `Authorization`에 넣습니다.
+        Envoy의 ext_proc 메시지를 요청으로 바꿔 `policy`에 묻고, 판정을 Envoy의 응답으로 바꿉니다. `extproctest`는 ext_proc 메시지로 검사 규칙을 확인하는 동작별 테스트입니다. `hooktoken`은 Envoy 훅 리스너의 ext_proc 호출에 답하는 훅 토큰 서비스(`hook-client`)이며, 훅 요청이 올 때 Hydra에서 훅 클라이언트의 액세스 토큰을 받아 `Authorization`에 넣습니다. 파일별 내용과 테스트는 [훅 토큰 서비스](hook-token.md)에 있습니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/extproc:start -->" end="<!-- packages:internal/extproc:end -->" %}
 
