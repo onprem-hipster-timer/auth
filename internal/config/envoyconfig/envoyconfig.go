@@ -163,7 +163,7 @@ func listener(s Settings) *listenerv3.Listener {
 func routes(s Settings) *routev3.RouteConfiguration {
 	o := route.Options{
 		OriginHeader: s.OriginHeader, CORSOrigins: s.CORSOrigins, LimitAddresses: s.RateLimit != nil,
-		ClientIDMetadata: s.ClientIDMetadata,
+		ClientIDMetadata: s.ClientIDMetadata, ReadyTimeout: s.ReadyTimeout,
 	}
 	var admin []*routev3.Route
 	if s.AdminJWT != nil {

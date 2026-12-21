@@ -22,7 +22,8 @@ func Ports() [][]string {
 		{"Kratos 공개 API", address(layout.KratosHost, layout.KratosPort),
 			code(layout.IdentityPrefix) + "로 시작하는 요청(접두사 제거), policy 서비스의 " + code(kratos+"/sessions/whoami")},
 		{docformat.ConsentName, address(layout.ConsentHost, layout.ConsentPort),
-			code(layout.ConsentPath) + " 요청과 " + code(layout.ConsentPath+"/") + "로 시작하는 요청(경로 유지), Hydra의 " +
+			code(layout.ConsentPath) + " 요청과 " + code(layout.ConsentPath+"/") + "로 시작하는 요청, " + code(layout.ReadyPath) +
+				" 요청(경로 유지), Hydra의 " +
 				code("POST "+layout.RefreshHookPath) + "(리프레시 토큰 갱신)"},
 		{"Hydra 공개 API", address(layout.HydraHost, layout.HydraPort), "나머지 요청(경로 유지), hook-client의 토큰 요청"},
 		{docformat.EnvoyName + " 훅 리스너", address(layout.KratosHookListenHost, layout.KratosHookListenPort),
@@ -49,7 +50,8 @@ func Paths() [][]string {
 		layout.RefreshHookPath,
 		"/oauth2/token",
 		"/.well-known/openid-configuration",
-		"/health/ready",
+		layout.ReadyPath,
+		layout.ReadyPath + "?x=1",
 		layout.AlivePath,
 		layout.AlivePath + "?x=1",
 		"/",
@@ -60,7 +62,7 @@ func Paths() [][]string {
 			rows = append(rows, []string{code(path), "없음(Envoy가 404로 응답)", "없음"})
 		} else if kratos, ok := layout.KratosPath(path); ok {
 			rows = append(rows, []string{code(path), "Kratos", code(kratos)})
-		} else if layout.ToConsent(path) {
+		} else if p, _, _ := strings.Cut(path, "?"); layout.ToConsent(path) || p == layout.ReadyPath {
 			rows = append(rows, []string{code(path), docformat.ConsentName, code(path)})
 		} else {
 			rows = append(rows, []string{code(path), "Hydra", code(path)})

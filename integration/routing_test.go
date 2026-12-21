@@ -27,7 +27,7 @@ func TestEnvoyWithPolicyRoutes(t *testing.T) {
 		{"/identity%2Fx", false, "/identity%2Fx"},
 		{"/x?next=/identity/y", false, "/x?next=/identity/y"},
 		{"/.well-known/anything", false, "/.well-known/anything"},
-		{"/health/ready", false, "/health/ready"},
+		{"/health/ready/", false, "/health/ready/"},
 		{"/identity/../oauth2/token", false, "/oauth2/token"},
 		{"/a/../identity/x", true, "/x"},
 	}
@@ -43,6 +43,17 @@ func TestEnvoyWithPolicyRoutes(t *testing.T) {
 			require.Len(t, reached, 1, "Hydra가 받은 요청: %+v, Kratos가 받은 요청: %+v", atHydra, atKratos)
 			require.Equal(t, r.received, reached[0].uri, "Hydra가 받은 요청: %+v, Kratos가 받은 요청: %+v", atHydra, atKratos)
 			require.Empty(t, missed, "Hydra가 받은 요청: %+v, Kratos가 받은 요청: %+v", atHydra, atKratos)
+		})
+	}
+
+	for _, path := range []string{"/health/ready", "/health/ready?x=1"} {
+		t.Run(path+" GET은 Kratos와 Hydra가 아닌 인가 서비스에 경로 그대로 닿는다", func(t *testing.T) {
+			do(t, "GET", path, "", "")
+			atConsent, atHydra, atKratos := env.consent.take(), env.hydra.take(), env.kratos.take()
+			require.Len(t, atConsent, 1, "인가 서비스가 받은 요청: %+v", atConsent)
+			require.Equal(t, path, atConsent[0].uri)
+			require.Empty(t, atHydra, "Hydra가 받은 요청")
+			require.Empty(t, atKratos, "Kratos가 받은 요청")
 		})
 	}
 

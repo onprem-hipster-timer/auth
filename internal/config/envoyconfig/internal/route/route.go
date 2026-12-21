@@ -3,6 +3,7 @@
 package route
 
 import (
+	"cmp"
 	"net"
 	"net/http"
 	"regexp"
@@ -32,7 +33,7 @@ func PublicHost(o Options, admin []*routev3.Route) *routev3.VirtualHost {
 	}
 	list := append(
 		[]*routev3.Route{settings, kratosUncheckedRoute(), kratos},
-		append(append(append(consentRoutes(), rootNotFound()), hydraRewrittenRoutes(o)...), hydra)...,
+		append(append(append(consentRoutes(), readyRoute(o), rootNotFound()), hydraRewrittenRoutes(o)...), hydra)...,
 	)
 	// layout.AdminPrefix 하위 요청은 Kratos 공개 API로 전달하지 않는다
 	if len(admin) > 0 {
@@ -165,6 +166,19 @@ func hydraPathsRoute(paths ...string) *routev3.Route {
 	}
 	regex := &matcherv3.RegexMatcher{Regex: "(" + strings.Join(quoted, "|") + ")/?"}
 	return route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_SafeRegex{SafeRegex: regex}}, cluster.HydraName)
+}
+
+// readyRoute는 경로가 layout.ReadyPath인 요청(쿼리 문자열은 상관없음, 대소문자 구분)을 경로 그대로 인가 서비스로 전달하는
+// 경로다. layout.AlivePath와 같이 policy 서비스와 앞단 프록시 확인(o.OriginHeader)을 거치지 않고, 주소별 요청 제한에 세지
+// 않는다. 인가 서비스가 제한 시간이 지난 대상을 적어 먼저 답하도록 확인 시간보다 layout.ReadyResponseMargin 더 기다린다.
+func readyRoute(o Options) *routev3.Route {
+	r := route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Path{Path: layout.ReadyPath}}, cluster.ConsentName)
+	r.GetRoute().Timeout = durationpb.New(cmp.Or(o.ReadyTimeout, layout.DefaultReadyTimeout) + layout.ReadyResponseMargin)
+	r.TypedPerFilterConfig = map[string]*anypb.Any{httpfilter.ExtProcName: httpfilter.ExtProcDisabled()}
+	if o.OriginHeader != "" {
+		r.TypedPerFilterConfig[httpfilter.OriginName] = httpfilter.OriginDisabled()
+	}
+	return r
 }
 
 // consentRoutes는 layout.ConsentPath(정확히 같은 경로)와 그 하위 경로를 경로 그대로 인가 서비스로 전달하는 경로다(대소문자 구분).

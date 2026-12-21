@@ -50,6 +50,7 @@ var variants = map[string]envoyconfig.Settings{
 	"rate-limit":           {RateLimit: &envoyconfig.RateLimit{PerAddress: 3, PerIdentifier: 2, Window: 10 * time.Second}},
 	"trusted-proxy-hops-1": {TrustedProxyHops: 1},
 	"trusted-proxy-hops-2": {TrustedProxyHops: 2},
+	"ready-timeout-max":    {ReadyTimeout: 30 * time.Second},
 	"admin-jwt-http": {AdminJWT: &envoyconfig.AdminJWT{
 		Issuer: "https://issuer.example.com", JWKSURI: "http://127.0.0.1:9100/jwks.json", Audience: "auth-admin", Subjects: []string{"a", "b"},
 	}},

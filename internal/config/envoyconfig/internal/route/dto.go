@@ -1,5 +1,7 @@
 package route
 
+import "time"
+
 // Options는 공개 리스너 경로의 배포마다 다른 값이다.
 type Options struct {
 	// OriginHeader가 비어 있지 않으면 Kratos, Hydra, 인가 서비스로 전달하기 전에 이 헤더를 제거한다
@@ -11,4 +13,6 @@ type Options struct {
 	LimitAddresses bool
 	// ClientIDMetadata가 true이면 토큰 엔드포인트(layout.HydraTokenPath)도 policy 서비스를 거쳐 Hydra로 전달한다
 	ClientIDMetadata bool
+	// ReadyTimeout은 인가 서비스가 layout.ReadyPath에서 대상을 확인하는 시간이다. 0이면 layout.DefaultReadyTimeout이다
+	ReadyTimeout time.Duration
 }

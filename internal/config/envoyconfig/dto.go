@@ -9,7 +9,7 @@ import (
 // Settings는 배포마다 다른 Envoy 설정 값이다. RateLimit만 DefaultRateLimit인 값이면 deploy/envoy.json과 같은 설정을 만든다.
 type Settings struct {
 	// OriginHeader가 비어 있지 않으면 공개 리스너는 OriginHeader 헤더의 값이 OriginValue인 요청만 처리하고, 그 밖의
-	// 요청에는 403으로 응답한다(layout.AlivePath 제외). Kratos와 Hydra로 전달하기 전에 이 헤더를 제거한다.
+	// 요청에는 403으로 응답한다(layout.AlivePath, layout.ReadyPath 제외). Kratos와 Hydra로 전달하기 전에 이 헤더를 제거한다.
 	// OriginHeader는 소문자다
 	OriginHeader, OriginValue string
 	// CORSOrigins가 비어 있지 않으면 이 출처의 교차 출처 요청을 허용한다(corsPolicy). 비어 있으면 CORS 응답 헤더를 붙이지 않는다
@@ -28,6 +28,9 @@ type Settings struct {
 	KratosHook *KratosHook
 	// ClientIDMetadata가 true이면 토큰 엔드포인트도 policy 서비스를 거쳐 Hydra로 전달한다(CLIENT_ID_METADATA_ENABLED)
 	ClientIDMetadata bool
+	// ReadyTimeout은 인가 서비스가 layout.ReadyPath에서 대상을 확인하는 시간이다(HEALTH_READY_TIMEOUT). Envoy는 그 응답을
+	// layout.ReadyResponseMargin 더 기다린다. 0이면 layout.DefaultReadyTimeout이다
+	ReadyTimeout time.Duration
 }
 
 // KratosHook은 훅 리스너의 값이다. 훅 리스너는 Kratos가 보낸 훅 요청을 URL 뒤에 같은 경로를 붙인 주소로 전달하고, Authorization

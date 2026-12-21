@@ -17,11 +17,12 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/consent"
 )
 
-// consentService는 테스트가 layout.ConsentPort에 띄우는 인가 서비스다. use로 CONSENT_UI_URL 값을 바꾼다. settings는
-// startConsent가 읽은 URL client_id 설정이다.
+// consentService는 테스트가 layout.ConsentPort에 띄우는 인가 서비스다. use로 CONSENT_UI_URL 값을 바꾼다. settings와 ready는
+// startConsent가 읽은 URL client_id 설정과 layout.ReadyPath 핸들러다.
 type consentService struct {
 	handler  atomic.Pointer[http.Handler]
 	settings clientconfig.Settings
+	ready    http.Handler
 }
 
 func (c *consentService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -37,21 +38,25 @@ func (c *consentService) use(uiURL string) {
 func (c *consentService) useUpstreams(uiURL string, upstreams consent.Upstreams) {
 	service := consent.New(uiURL, upstreams)
 	service.ClientIDs = c.settings
+	service.Ready = c.ready
 	h := service.Handler()
 	c.handler.Store(&h)
 }
 
 var consentServer = &consentService{}
 
-// startConsent는 테스트 컨테이너의 환경 변수로 URL client_id 설정(clientconfig.FromEnv)을 읽고 CONSENT_UI_URL 없는
-// 인가 서비스를 띄운다. 설정을 읽을 수 없으면 테스트를 멈춘다. 테스트가 끝나면 닫는다.
-func startConsent(t *testing.T) {
+// startConsent는 테스트 컨테이너의 환경 변수로 URL client_id 설정(clientconfig.FromEnv)과 layout.ReadyPath
+// 핸들러(consent.ReadyFromEnv)를 읽고 CONSENT_UI_URL 없는 인가 서비스를 띄운다. 설정을 읽을 수 없으면 테스트를 멈춘다.
+// 띄운 서버를 반환하고, 테스트가 끝나면 닫는다.
+func startConsent(t *testing.T) *http.Server {
 	t.Helper()
 	settings, err := clientconfig.FromEnv()
 	require.NoError(t, err, "URL client_id 설정을 읽지 못함")
-	consentServer.settings = settings
+	ready, err := consent.ReadyFromEnv()
+	require.NoError(t, err, "상태 확인 설정을 읽지 못함")
+	consentServer.settings, consentServer.ready = settings, ready
 	consentServer.use("")
-	serve(t, layout.ConsentPort, consentServer)
+	return serve(t, layout.ConsentPort, consentServer)
 }
 
 // newNamedMember는 Kratos 관리 API로 이름이 name이고 인증한 주소의 회원 identity를 만들고 그 이메일과 id를 반환한다.

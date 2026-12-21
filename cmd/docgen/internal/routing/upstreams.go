@@ -27,6 +27,9 @@ func Envoy() [][]string {
 		{"훅 리스너의 애플리케이션 연결 시간", seconds(layout.KratosHookConnectTimeout), "503"},
 		{"훅 리스너의 애플리케이션 응답 시간", seconds(layout.KratosHookResponseTimeout), "504"},
 		{"hook-client의 응답 시간", seconds(layout.HookTokenMessageTimeout), "504(요청을 전달하지 않음)"},
+		{"인가 서비스의 " + code(layout.ReadyPath) + " 응답 시간",
+			code(envvar.HealthReadyTimeout.Name) + "보다 " + seconds(layout.ReadyResponseMargin) + " 더(기본 " +
+				seconds(layout.DefaultReadyTimeout+layout.ReadyResponseMargin) + ")", "504"},
 	}
 }
 
@@ -104,6 +107,13 @@ func Outbound() [][]string {
 			code("GET <client_id>") + "를 보내기 전(" + code(envvar.ClientIDMetadataResolver.Name) + " 설정 시)",
 			"질의 둘을 합쳐 " + seconds(clientid.ConnectTimeout),
 			"요청을 전달하지 않고 503 또는 400 " + code("invalid_client") + "로 응답"},
+		{docformat.ConsentName + "의 " + code("GET "+kratos+layout.ReadyPath) + ", " +
+			code("GET http://"+net.JoinHostPort(layout.HydraHost, strconv.Itoa(layout.HydraPort))+layout.ReadyPath) + ", " +
+			docformat.PolicyName + "와 " + docformat.HookClientName + "(" + code(envvar.KratosHookURL.Name) + " 설정 시)의 " +
+			"gRPC 상태 확인, Smokescreen 연결(" + code(envvar.ClientIDMetadataEnabled.Name) + " 설정 시)",
+			code(layout.ReadyPath) + " 요청. 확인하는 동안 온 요청은 그 확인의 결과를 받음",
+			"모두 합쳐 " + code(envvar.HealthReadyTimeout.Name) + "(기본 " + seconds(layout.DefaultReadyTimeout) + ")",
+			"503 " + code(`{"errors":{"<대상>":"<이유>"}}`) + "로 응답"},
 		{code(upstreams.HydraAdmin+"/admin/clients") + "(조회, 생성, 수정)",
 			"문서를 새로 받았고 마지막으로 맞춘 Hydra 클라이언트와 다를 때(" + code(envvar.ClientIDMetadataEnabled.Name) + " 설정 시)",
 			"연결 " + seconds(oauthflow.HydraConnectTimeout) + ", 응답 " + seconds(oauthflow.HydraResponseTimeout),

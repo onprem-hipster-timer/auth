@@ -16,12 +16,14 @@ var ConsentUIURL = Var{
 		"`skip_consent` 클라이언트의 인가 요청에는 사용하지 않는다. http, https 주소가 아니면 실행되지 않는다",
 }
 
-// HealthReadyTimeout은 인가 서비스가 GET layout.ReadyPath에서 대상을 모두 확인하기까지 기다리는 시간이다(ReadyTimeout).
+// HealthReadyTimeout은 인가 서비스가 GET layout.ReadyPath에서 대상을 모두 확인하기까지 기다리는 시간이다(ReadyTimeout). Envoy
+// 설정을 생성할 때(cmd/policy config)도 읽어 Envoy가 그 응답을 기다리는 시간을 정한다.
 var HealthReadyTimeout = Var{
 	Name:    "HEALTH_READY_TIMEOUT",
 	Default: layout.DefaultReadyTimeout.String(),
 	Effect: "`" + layout.ReadyPath + "`가 대상을 모두 확인하기까지 기다리는 시간(예: `5s`, `1500ms`). 이 시간 안에 답하지 않은 " +
-		"대상은 준비되지 않은 것으로 보고 503으로 응답한다. 0보다 길고 " + seconds(layout.MaxReadyTimeout) + " 이하인 기간이 " +
+		"대상은 준비되지 않은 것으로 보고 503으로 응답한다. Envoy는 이 경로의 응답을 이 시간보다 " +
+		seconds(layout.ReadyResponseMargin) + " 더 기다린다. 0보다 길고 " + seconds(layout.MaxReadyTimeout) + " 이하인 기간이 " +
 		"아니면 실행되지 않는다",
 }
 

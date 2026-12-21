@@ -83,7 +83,7 @@ var (
 	OriginHeaderName = Var{
 		Name: "ORIGIN_HEADER_NAME",
 		Effect: "Envoy가 모든 요청에 요구하는 헤더의 이름. 설정하면 이 헤더의 값이 `" + "ORIGIN_HEADER_VALUE" + "`와 정확히 같지 않은 요청에 " +
-			"policy 서비스를 호출하지 않고 403으로 응답하며(`/health/alive` 제외), Kratos와 Hydra로 전달하기 전에 이 헤더를 제거한다. " +
+			"policy 서비스를 호출하지 않고 403으로 응답하며(`/health/alive`, `/health/ready` 제외), Kratos와 Hydra로 전달하기 전에 이 헤더를 제거한다. " +
 			"`ORIGIN_HEADER_VALUE`와 함께 설정해야 한다. 헤더 이름으로 사용할 수 없는 값이면 실행되지 않는다",
 	}
 	OriginHeaderValue = Var{
@@ -122,8 +122,8 @@ var (
 		Effect: "Kratos가 게스트 identity의 로그인 직후와 설정 변경 저장 전에 호출할 애플리케이션 훅 주소의 기준(예: " +
 			"`http://app:8000/internal/kratos/hooks`). 뒤에 `/login`, `/settings/profile`, `/settings/password`, " +
 			"`/settings/oidc`를 붙여 POST로 호출하며, 요청의 `Authorization` 헤더는 auth가 발급한 액세스 토큰(`Bearer`)이다. " +
-			"`KRATOS_HOOK_AUDIENCE`와 함께 설정해야 하며 설정하지 않으면 훅을 호출하지 않는다. " +
-			"사용자 정보, 쿼리 문자열이 없는 http, https 주소가 아니면 실행되지 않는다",
+			"`KRATOS_HOOK_AUDIENCE`와 함께 설정해야 하며 설정하지 않으면 훅을 호출하지 않는다. 설정하면 `/health/alive`와 " +
+			"`/health/ready`는 hook-client도 확인한다. 사용자 정보, 쿼리 문자열이 없는 http, https 주소가 아니면 실행되지 않는다",
 	}
 	KratosHookAudience = Var{
 		Name: "KRATOS_HOOK_AUDIENCE",
@@ -190,6 +190,7 @@ var Config = []Var{
 	GuestSchemaID,
 	SecondFactorEnabled,
 	ClientIDMetadataEnabled, ClientIDMetadataReadScope, ClientIDMetadataWriteScope, ClientIDMetadataOptInScopes,
+	HealthReadyTimeout,
 }
 
 // Value는 환경 변수의 값이다. 없거나 비었으면 Default다. deploy/compose.yaml의 ${이름:-기본값}과 같고, 빈 값을 그대로 넘기는

@@ -27,7 +27,7 @@ func TestPublicHostExtProc(t *testing.T) {
 			require.Equal(t, r.GetMatch().GetSafeRegex() == nil, disabled, "경로 %v", r)
 			got = append(got, name)
 		}
-		require.Equal(t, []string{cluster.ConsentName, cluster.ConsentName, cluster.HydraName, cluster.HydraName}, got)
+		require.Equal(t, []string{cluster.ConsentName, cluster.ConsentName, cluster.ConsentName, cluster.HydraName, cluster.HydraName}, got)
 	})
 	t.Run("응답을 고치는 Hydra 경로는 인가 엔드포인트와 discovery 경로, 그 끝에 슬래시 하나를 붙인 경로만 받는다", func(t *testing.T) {
 		regex := regexp.MustCompile("^(?:" + hydraRewrittenRoute(false).GetMatch().GetSafeRegex().GetRegex() + ")$")
