@@ -11,7 +11,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 )
 
-// clientIDPattern은 훅 클라이언트 id가 쓸 수 있는 글자다. hook-client 컨테이너가 셸 인수와 Hydra 관리 API의 경로에 그대로 쓴다.
+// clientIDPattern은 훅 클라이언트 id가 쓸 수 있는 글자다. 훅 토큰 서비스가 Hydra 관리 API의 경로와 로그에 쓴다.
 var clientIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
 // kratosHook은 훅 변수를 읽는다. KRATOS_HOOK_URL이 비어 있으면 nil이다. 주소는 끝의 /를 뗀다. 지원하지 않는 변수(envvar.Removed)에

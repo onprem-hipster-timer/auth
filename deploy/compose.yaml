@@ -85,7 +85,7 @@ services:
       KRATOS_HOOK_AUTHORIZATION: ${KRATOS_HOOK_AUTHORIZATION:-}
     volumes:
       - config:/config
-      # KRATOS_HOOK_URL을 설정하면 훅 클라이언트 파일(id, 비밀 값)을 쓴다. envoy와 hook-client만 읽는다
+      # KRATOS_HOOK_URL을 설정하면 훅 클라이언트 파일(id, 비밀 값)을 쓴다. hook-client만 읽는다
       - hook-client:/hook-client
       # 운영자의 kratos/kratos.env, hydra/hydra.env를 읽어 config가 정하는 설정이나 아래 서비스의 environment가 정하는 설정을
       # 바꾸는지 검사한다
@@ -109,12 +109,12 @@ services:
       - 'until (exec 3<>/dev/tcp/127.0.0.1/9000) 2>/dev/null; do sleep 0.5; done; exec envoy -c /config/envoy.json --log-level warn'
     volumes:
       - config:/config:ro
-      - hook-client:/hook-client:ro
     ports:
       - "${AUTH_LISTEN:?AUTH_LISTEN이 필요함}:8080"
       # AUTH_ADMIN_LISTEN을 설정하면 관리 리스너(8081)를 그 주소에 연다. 설정하지 않으면 위와 같은 항목이 되어 추가로 열지 않는다
       - "${AUTH_ADMIN_LISTEN:-${AUTH_LISTEN}:8080}${AUTH_ADMIN_LISTEN:+:8081}"
-    # Envoy의 /healthz가 200이면 정상이다(policy 서비스, 인가 서비스, Kratos, Hydra가 모두 정상). 이미지에 있는 bash로 요청한다
+    # Envoy의 /healthz가 200이면 정상이다(policy 서비스, 인가 서비스, Kratos, Hydra와 KRATOS_HOOK_URL을 설정했으면 훅 토큰 서비스가
+    # 모두 정상). 이미지에 있는 bash로 요청한다
     healthcheck:
       test:
         - CMD
@@ -357,39 +357,24 @@ services:
   # docs:hydra:end
 
   # docs:hook-client:start
-  # KRATOS_HOOK_URL을 설정했으면(config가 쓴 client.json이 비어 있지 않으면) Hydra가 준비된 뒤 같은 id의 클라이언트를 지우고
-  # config가 쓴 훅 클라이언트(client_credentials, 새 비밀 값)를 등록한 뒤 대기한다. 설정하지 않았으면 아무것도 하지 않고 대기한다.
-  # 클라이언트의 비밀 값은 출력하지 않는다
+  # 훅 토큰 서비스(127.0.0.1:9002). Envoy 훅 리스너의 훅 요청마다 Authorization에 넣을 훅 클라이언트의 액세스 토큰을 준다. 첫 훅
+  # 요청에서 config가 쓴 훅 클라이언트를 Hydra에 등록하고 토큰을 받아 만료 전까지 다시 쓰며, 훅 요청이 없으면 Hydra를 호출하지
+  # 않는다. KRATOS_HOOK_URL을 설정하지 않았으면(client.json이 비어 있으면) 받지 않고 대기한다. 비밀 값과 토큰은 출력하지 않는다
   hook-client:
-    image: oryd/hydra:v26.2.0@sha256:ff67c7fb5f95074fa53374d41151713554960504b340cd3f95b09e65deaea2a9
+    image: ${POLICY_IMAGE:?POLICY_IMAGE가 필요함}
     cap_drop: [NET_RAW]
     network_mode: service:envoy
     depends_on:
-      # envoy, hydra가 재시작되거나 config가 다시 생성되면 함께 재시작해 클라이언트를 다시 등록한다
+      # envoy가 재시작되거나 config가 다시 생성되면 함께 재시작해 envoy의 새 네트워크 네임스페이스에 연결하고 새 파일을 읽는다
       envoy:
-        condition: service_started
-        restart: true
-      hydra:
         condition: service_started
         restart: true
       config:
         condition: service_completed_successfully
         restart: true
+    command: ["hook-client"]
     volumes:
       - hook-client:/hook-client:ro
-    entrypoint:
-      - sh
-      - -c
-      - |
-        trap 'exit 0' TERM INT
-        d=/hook-client e=http://127.0.0.1:4445
-        if [ -s $$d/client.json ]; then
-          until wget -q -O /dev/null $$e/health/ready 2>/dev/null; do sleep 1; done
-          until hydra delete oauth2-client "$$(cat $$d/client-id)" -e $$e >/dev/null 2>&1
-            hydra import oauth2-client $$d/client.json -e $$e >/dev/null; do sleep 5; done
-          echo "훅 클라이언트 $$(cat $$d/client-id) 준비됨"
-        fi
-        while :; do sleep 86400 & wait $$!; done
   # docs:hook-client:end
 
 volumes:

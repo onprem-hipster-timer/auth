@@ -65,17 +65,14 @@ const HydraAuthPath = "/oauth2/auth"
 // 경로로 본다)의 요청을 policy 서비스를 거쳐 Hydra로 전달하고, policy 서비스는 문서에 필드를 더한다.
 var DiscoveryPaths = []string{"/.well-known/openid-configuration", "/.well-known/oauth-authorization-server"}
 
-// HydraTokenPath는 Hydra 공개 API의 토큰 엔드포인트 경로다. Envoy 훅 리스너가 훅 클라이언트의 액세스 토큰을 이곳에서 받는다.
+// HydraTokenPath는 Hydra 공개 API의 토큰 엔드포인트 경로다. 훅 토큰 서비스가 훅 클라이언트의 액세스 토큰을 이곳에서 받는다.
 const HydraTokenPath = "/oauth2/token" //nolint:gosec // 경로이고 비밀 값이 아니다
 
-// 훅 클라이언트 파일. config가 KRATOS_HOOK_URL을 설정했을 때 HookClientDir에 쓰고, 설정하지 않았을 때 지운다. Envoy 훅 리스너는
-// HookClientSecretFile(SDS 형식)에서 클라이언트 비밀 값을 읽고, hook-client 컨테이너는 HookClientIDFile의 id로 HookClientFile의
-// 클라이언트를 Hydra에 등록한다.
+// 훅 클라이언트 파일. config가 HookClientDir에 쓰고, KRATOS_HOOK_URL을 설정하지 않았으면 빈 파일로 쓴다. 훅 토큰 서비스가
+// HookClientFile의 클라이언트를 Hydra에 등록하고 그 클라이언트로 토큰을 받는다.
 const (
-	HookClientDir        = "/hook-client"
-	HookClientSecretFile = "client-secret.json"
-	HookClientFile       = "client.json"
-	HookClientIDFile     = "client-id"
+	HookClientDir  = "/hook-client"
+	HookClientFile = "client.json"
 )
 
 // AdminPrefix로 시작하는 경로 중 AdminOperations에 있는 요청만 관리 리스너와 토큰을 확인하는 공개 리스너의 관리 경로가
@@ -178,11 +175,11 @@ const (
 	KratosHookResponseTimeout = 10 * time.Second
 )
 
-// Envoy 훅 리스너가 Hydra의 토큰 응답을 기다리는 시간과, 토큰을 받지 못했을 때 다시 요청하는 간격. 훅 토큰 서비스는
-// HookTokenTimeout 안에 훅 요청 하나의 토큰을 내준다(앞선 요청이 받는 토큰을 기다리는 시간과 처음의 훅 클라이언트 등록 포함).
+// 훅 토큰 서비스가 훅 요청 하나의 토큰을 내주기까지 기다리는 시간(앞선 요청이 받는 토큰을 기다리는 시간과 처음의 훅 클라이언트
+// 등록 포함)과, Envoy 훅 리스너가 훅 토큰 서비스의 답을 기다리는 시간. 훅 토큰 서비스가 먼저 401로 답하도록 Envoy가 더 기다린다.
 const (
-	HookTokenTimeout       = 5 * time.Second
-	HookTokenRetryInterval = 1 * time.Second
+	HookTokenTimeout        = 5 * time.Second
+	HookTokenMessageTimeout = HookTokenTimeout + time.Second
 )
 
 // HookTokenRenewBefore는 훅 토큰 서비스가 받아 둔 토큰을 더 쓰지 않고 새로 받는 만료 전 시간이다. 토큰 유효 시간의 절반보다 길면
@@ -216,15 +213,16 @@ const IdentifierLimitKeys = 10000
 // RequestTimeout은 Envoy가 요청을 다 받아 넘기기까지 기다리는 시간이다: policy 서비스의 한 메시지(MessageTimeout)에 본문을 보내는 시간의 여유를 더한다.
 const RequestTimeout = 60 * time.Second
 
-// HealthPath는 Envoy가 policy 서비스, 인가 서비스, Kratos, Hydra로 전달하지 않고 직접 응답하는 상태 확인 경로다. 네 대상이 모두 정상이면
-// 200, 하나라도 비정상이면 503으로 응답한다. 쿼리 문자열이 붙은 경로는 다른 경로처럼 Hydra로 전달한다.
+// HealthPath는 Envoy가 policy 서비스, 인가 서비스, Kratos, Hydra(훅 리스너를 설정했으면 훅 토큰 서비스도)로 전달하지 않고 직접
+// 응답하는 상태 확인 경로다. 대상이 모두 정상이면 200, 하나라도 비정상이면 503으로 응답한다. 쿼리 문자열이 붙은 경로는 다른 경로처럼
+// Hydra로 전달한다.
 const HealthPath = "/healthz"
 
 // UpstreamHealthPath는 Envoy가 인가 서비스, Kratos, Hydra의 상태를 검사하는 GET 경로다.
 const UpstreamHealthPath = "/health/ready"
 
-// Envoy가 policy 서비스(gRPC 상태 확인 프로토콜), 인가 서비스, Kratos, Hydra(GET UpstreamHealthPath)를 검사하는 간격, 응답 제한 시간,
-// 비정상과 정상으로 바꾸는 연속 실패·성공 횟수.
+// Envoy가 policy 서비스와 훅 토큰 서비스(gRPC 상태 확인 프로토콜), 인가 서비스, Kratos, Hydra(GET UpstreamHealthPath)를 검사하는
+// 간격, 응답 제한 시간, 비정상과 정상으로 바꾸는 연속 실패·성공 횟수.
 const (
 	HealthCheckInterval    = 2 * time.Second
 	HealthCheckTimeout     = 1 * time.Second

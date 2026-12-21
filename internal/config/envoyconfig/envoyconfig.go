@@ -21,12 +21,14 @@
 //
 // 요청은 수신 시작부터 Kratos·Hydra로 전달 완료까지(policy 서비스 대기 시간 포함) 60초 안에 끝나야 하고, 초과하면 408로 응답한다.
 //
-// Envoy는 policy 서비스(gRPC 상태 확인), 인가 서비스, Kratos, Hydra(GET layout.UpstreamHealthPath)를 검사하고, :path가
-// layout.HealthPath인 요청에는 policy 서비스를 호출하지 않고 직접 응답한다(네 대상이 모두 정상이면 200, 아니면 503). 대상이 비정상이어도 그 대상으로
-// 가는 요청은 전과 같이 전달한다(대상마다 호스트가 하나라 패닉 임계값 아래에서 모든 호스트로 보낸다).
+// Envoy는 policy 서비스(gRPC 상태 확인), 인가 서비스, Kratos, Hydra(GET layout.UpstreamHealthPath)와 훅 리스너를 두면 훅 토큰
+// 서비스(gRPC 상태 확인)를 검사하고, :path가 layout.HealthPath인 요청에는 policy 서비스를 호출하지 않고 직접 응답한다(대상이 모두
+// 정상이면 200, 아니면 503). 대상이 비정상이어도 그 대상으로 가는 요청은 전과 같이 전달한다(대상마다 호스트가 하나라 패닉 임계값
+// 아래에서 모든 호스트로 보낸다).
 //
 // Settings.KratosHook을 정하면 layout.KratosHookListenHost:KratosHookListenPort에 훅 리스너를 둔다(hooklistener.go). Kratos가
-// 보낸 훅 요청을 애플리케이션으로 전달하며 Authorization 헤더를 Hydra가 발급한 훅 클라이언트의 액세스 토큰으로 바꾼다.
+// 보낸 훅 요청을 애플리케이션으로 전달하며 Authorization 헤더를 훅 토큰 서비스(layout.HookClientHost:HookClientPort)가 준 훅
+// 클라이언트의 액세스 토큰으로 바꾼다.
 //
 // 이 패키지는 Settings를 읽어 리스너, 필터 순서, 경로, 클러스터를 조립한다. 조각은 internal 아래에 있다: 필터(httpfilter),
 // 경로(route), 대상(cluster), 관리 리스너와 관리 경로 토큰(adminlistener), 접근 로그(accesslog), Any 감싸기(typedconfig).
@@ -105,21 +107,16 @@ func bootstrap(s Settings) *bootstrapv3.Bootstrap {
 	if h := s.KratosHook; h != nil {
 		address := cluster.SocketAddress(layout.KratosHookListenHost, layout.KratosHookListenPort)
 		listeners = append(listeners, httpListener(hookName, address, hookManager(h)))
-		clusters = append(clusters, hookCluster(h))
+		clusters = append(clusters, hookCluster(h), cluster.HookClient())
 	}
-	b := &bootstrapv3.Bootstrap{
+	return &bootstrapv3.Bootstrap{
 		StaticResources: &bootstrapv3.Bootstrap_StaticResources{Listeners: listeners, Clusters: clusters},
 	}
-	if s.KratosHook != nil {
-		// 훅 클라이언트 비밀 값을 파일(SDS)에서 읽으려면 노드 id와 클러스터 이름이 있어야 한다
-		b.Node = &corev3.Node{Id: nodeName, Cluster: nodeName}
-	}
-	return b
 }
 
 func listener(s Settings) *listenerv3.Listener {
 	// policy 서비스에 묻는 ext_proc보다 앞에서 응답한다
-	filters := []*hcmv3.HttpFilter{accesslog.PathRecorder(), httpfilter.Health()}
+	filters := []*hcmv3.HttpFilter{accesslog.PathRecorder(), httpfilter.Health(s.KratosHook != nil)}
 	if s.OriginHeader != "" {
 		filters = append(filters, httpfilter.Origin(s.OriginHeader, s.OriginValue))
 	}

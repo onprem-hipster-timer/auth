@@ -19,7 +19,7 @@ services:
     image: golang:1.27.5@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb
     network_mode: service:envoy
     working_dir: /src
-    depends_on: [envoy, kratos-migrate, kratos, hydra-migrate, hydra, hook-client, https-mlkem]
+    depends_on: [envoy, kratos-migrate, kratos, hydra-migrate, hydra, https-mlkem]
     environment:
       GOFLAGS: -buildvcs=false
       # policy 서비스의 HTTP 클라이언트가 https-mlkem의 인증서를 확인하는 CA 묶음
@@ -29,4 +29,6 @@ services:
       - gocache:/root/.cache/go-build
       - gomod:/go/pkg/mod
       - mlkem-certs:/mlkem-certs:ro
+      # 테스트가 훅 토큰 서비스를 띄울 때 읽는 훅 클라이언트 파일
+      - hook-client:/hook-client:ro
     command: ["go", "test", "-tags", "integration", "-count=1", "-v", "-run", "^TestPostQuantum", "./integration/"]

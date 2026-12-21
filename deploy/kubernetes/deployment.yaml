@@ -97,7 +97,7 @@ spec:
             - {name: KRATOS_HOOK_AUTHORIZATION, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_HOOK_AUTHORIZATION, optional: true}}}
           volumeMounts:
             - {name: config, mountPath: /config}
-            # 훅 클라이언트 파일(id, 비밀 값). envoy와 hook-client만 읽는다
+            # 훅 클라이언트 파일(id, 비밀 값). hook-client만 읽는다
             - {name: hook-client, mountPath: /hook-client}
             - {name: kratos-environment, mountPath: /environment/kratos}
             - {name: hydra-environment, mountPath: /environment/hydra}
@@ -135,7 +135,7 @@ spec:
             - {name: http, containerPort: 8080}
             # 관리 리스너(kubernetes/admin을 넣었을 때 연다)
             - {name: admin, containerPort: 8081}
-          # /healthz는 policy 서비스, 인가 서비스, Kratos, Hydra가 모두 정상일 때 200이다
+          # /healthz는 policy 서비스, 인가 서비스, Kratos, Hydra(KRATOS_HOOK_URL을 설정했으면 훅 토큰 서비스도)가 모두 정상일 때 200이다
           readinessProbe:
             httpGet: {path: /healthz, port: http}
             periodSeconds: 10
@@ -146,7 +146,6 @@ spec:
               drop: [NET_RAW]
           volumeMounts:
             - {name: config, mountPath: /config, readOnly: true}
-            - {name: hook-client, mountPath: /hook-client, readOnly: true}
 
         - name: policy
           image: policy
@@ -250,24 +249,14 @@ spec:
             - {name: config, mountPath: /config, readOnly: true}
             - {name: hydra-environment, mountPath: /environment/hydra, readOnly: true}
 
-        # KRATOS_HOOK_URL을 설정했으면(config가 쓴 client.json이 비어 있지 않으면) Hydra가 준비된 뒤 같은 id의 클라이언트를 지우고
-        # config가 쓴 훅 클라이언트(client_credentials, 새 비밀 값)를 등록한 뒤 대기한다(deploy/compose.yaml의 hook-client).
-        # 클라이언트의 비밀 값은 출력하지 않는다
+        # 훅 토큰 서비스(127.0.0.1:9002, deploy/compose.yaml의 hook-client). Envoy 훅 리스너의 훅 요청마다 Authorization에 넣을 훅
+        # 클라이언트의 액세스 토큰을 준다. 첫 훅 요청에서 config가 쓴 훅 클라이언트를 Hydra에 등록하고 토큰을 받아 만료 전까지 다시 쓰며,
+        # 훅 요청이 없으면 Hydra를 호출하지 않는다. KRATOS_HOOK_URL을 설정하지 않았으면(client.json이 비어 있으면) 받지 않고 대기한다.
+        # 비밀 값과 토큰은 출력하지 않는다
         - name: hook-client
-          image: oryd/hydra:v26.2.0@sha256:ff67c7fb5f95074fa53374d41151713554960504b340cd3f95b09e65deaea2a9
-          command:
-            - sh
-            - -c
-            - |
-              trap 'exit 0' TERM INT
-              d=/hook-client e=http://127.0.0.1:4445
-              if [ -s $d/client.json ]; then
-                until wget -q -O /dev/null $e/health/ready 2>/dev/null; do sleep 1; done
-                until hydra delete oauth2-client "$(cat $d/client-id)" -e $e >/dev/null 2>&1
-                  hydra import oauth2-client $d/client.json -e $e >/dev/null; do sleep 5; done
-                echo "훅 클라이언트 $(cat $d/client-id) 준비됨"
-              fi
-              while :; do sleep 86400 & wait $!; done
+          image: policy
+          imagePullPolicy: IfNotPresent
+          args: ["hook-client"]
           securityContext:
             capabilities:
               drop: [NET_RAW]
@@ -279,7 +268,7 @@ spec:
         # 환경 파일(DSN, 비밀 값). config와 그 서비스의 컨테이너만 연결하고 메모리에 둔다
         - {name: kratos-environment, emptyDir: {medium: Memory}}
         - {name: hydra-environment, emptyDir: {medium: Memory}}
-        # 훅 클라이언트 파일(id, 비밀 값). config, envoy, hook-client만 연결하고 메모리에 둔다
+        # 훅 클라이언트 파일(id, 비밀 값). config와 hook-client만 연결하고 메모리에 둔다
         - {name: hook-client, emptyDir: {medium: Memory}}
         - {name: kratos-env-file, secret: {secretName: kratos-env-file}}
         - {name: hydra-env-file, secret: {secretName: hydra-env-file}}

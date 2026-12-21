@@ -36,10 +36,6 @@ func TestRenderMatchesDeploy(t *testing.T) {
 // 이 파일을 Envoy 이미지로 검사한다(integration/compose.yaml).
 var variantsDir = flag.String("variants", "", "환경 변수 조합별 설정을 쓸 디렉터리")
 
-// hookSecretFile이 비어 있지 않으면 TestVariants가 훅 리스너를 둔 조합이 읽는 훅 클라이언트 비밀 값 파일을 예시 값으로 쓴다.
-// envoy --mode validate는 이 파일이 있어야 통과한다.
-var hookSecretFile = flag.String("hook-secret", "", "훅 클라이언트 비밀 값 파일을 쓸 경로")
-
 // variants는 envoy --mode validate로 검사할 설정 조합이다.
 var variants = map[string]envoyconfig.Settings{
 	"default": {},
@@ -82,11 +78,6 @@ var variants = map[string]envoyconfig.Settings{
 }
 
 func TestVariants(t *testing.T) {
-	if *hookSecretFile != "" {
-		files, err := envoyconfig.HookClientFiles(&envoyconfig.KratosHook{Audience: "kratos-hook", ClientID: "kratos-hook"}, nil)
-		require.NoError(t, err)
-		require.NoError(t, os.WriteFile(*hookSecretFile, files[layout.HookClientSecretFile], 0o644))
-	}
 	for name, s := range variants {
 		t.Run(name+" 조합의 설정은 JSON 객체로 생성된다", func(t *testing.T) {
 			out, err := envoyconfig.Render(s)

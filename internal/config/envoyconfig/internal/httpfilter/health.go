@@ -13,10 +13,16 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
-// Health는 :path가 layout.HealthPath인 요청에 넘기지 않고 직접 응답하는 필터다. 네 클러스터의 호스트가 모두
-// 정상이면 200, 아니면 503이다.
-func Health() *hcmv3.HttpFilter {
+// Health는 :path가 layout.HealthPath인 요청에 넘기지 않고 직접 응답하는 필터다. Kratos, Hydra, policy 서비스, 인가 서비스와
+// hookClient가 true이면 훅 토큰 서비스까지, 클러스터의 호스트가 모두 정상이면 200, 아니면 503이다.
+func Health(hookClient bool) *hcmv3.HttpFilter {
 	all := &typev3.Percent{Value: 100}
+	clusters := map[string]*typev3.Percent{
+		cluster.KratosName: all, cluster.HydraName: all, cluster.PolicyName: all, cluster.ConsentName: all,
+	}
+	if hookClient {
+		clusters[cluster.HookClientName] = all
+	}
 	return typedconfig.Filter("envoy.filters.http.health_check", &healthcheckv3.HealthCheck{
 		PassThroughMode: wrapperspb.Bool(false),
 		Headers: []*routev3.HeaderMatcher{{
@@ -25,8 +31,6 @@ func Health() *hcmv3.HttpFilter {
 				MatchPattern: &matcherv3.StringMatcher_Exact{Exact: layout.HealthPath},
 			}},
 		}},
-		ClusterMinHealthyPercentages: map[string]*typev3.Percent{
-			cluster.KratosName: all, cluster.HydraName: all, cluster.PolicyName: all, cluster.ConsentName: all,
-		},
+		ClusterMinHealthyPercentages: clusters,
 	})
 }

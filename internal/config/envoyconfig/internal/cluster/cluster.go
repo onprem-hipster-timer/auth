@@ -21,6 +21,7 @@ const (
 	ConsentName     = "consent"
 	KratosAdminName = "kratos_admin"
 	HydraAdminName  = "hydra_admin"
+	HookClientName  = "hook_client"
 )
 
 // Consent는 인가 서비스다.
@@ -77,7 +78,18 @@ func Static(name, host string, port uint32) *clusterv3.Cluster {
 
 // Policy는 policy 서비스다. gRPC라 HTTP/2로만 붙고, gRPC 상태 확인 프로토콜로 검사한다.
 func Policy() *clusterv3.Cluster {
-	c := Static(PolicyName, layout.PolicyHost, layout.PolicyPort)
+	return grpcService(PolicyName, layout.PolicyHost, layout.PolicyPort)
+}
+
+// HookClient는 훅 토큰 서비스다. gRPC라 HTTP/2로만 붙고, gRPC 상태 확인 프로토콜로 검사한다. 훅 토큰 서비스는 상태 확인에 Hydra를
+// 호출하지 않고 답한다.
+func HookClient() *clusterv3.Cluster {
+	return grpcService(HookClientName, layout.HookClientHost, layout.HookClientPort)
+}
+
+// grpcService는 host:port의 gRPC 서비스로 가는 name 클러스터다.
+func grpcService(name, host string, port uint32) *clusterv3.Cluster {
+	c := Static(name, host, port)
 	h := healthCheck()
 	h.HealthChecker = &corev3.HealthCheck_GrpcHealthCheck_{GrpcHealthCheck: &corev3.HealthCheck_GrpcHealthCheck{}}
 	c.HealthChecks = []*corev3.HealthCheck{h}

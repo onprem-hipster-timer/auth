@@ -105,12 +105,14 @@ type policyEnv struct {
 	turnstile                                *siteverify
 	policy                                   *extproc.Server
 	policyServer                             *grpc.Server
+	// hookClient는 KRATOS_HOOK_URL이 있을 때 띄운 훅 토큰 서비스다
+	hookClient *grpc.Server
 	// processStreams는 policy 서비스가 받은 ext_proc 스트림 수다
 	processStreams atomic.Int64
 }
 
-// startPolicy는 Kratos·Hydra·인가 서비스 자리에 기록용 서버를 띄우고 게스트 규칙을 켠 policy 서비스를 띄운 뒤, Envoy가 policy
-// 서비스를 거쳐 답할 때까지 기다린다. 테스트가 끝나면 모두 닫는다.
+// startPolicy는 Kratos·Hydra·인가 서비스 자리에 기록용 서버를 띄우고 게스트 규칙을 켠 policy 서비스와, KRATOS_HOOK_URL이
+// 있으면 훅 토큰 서비스(startHookClient)를 띄운 뒤, Envoy가 policy 서비스를 거쳐 답할 때까지 기다린다. 테스트가 끝나면 모두 닫는다.
 func startPolicy(t *testing.T) *policyEnv {
 	t.Helper()
 	env := &policyEnv{kratos: &upstream{}, hydra: &upstream{}, consent: &upstream{}, mail: newCourier()}
@@ -126,6 +128,9 @@ func startPolicy(t *testing.T) *policyEnv {
 		Issuer:  testIssuer,
 	}
 	env.servePolicy(t)
+	if envvar.KratosHookURL.Value() != "" {
+		env.hookClient = startHookClient(t)
+	}
 
 	waitForEnvoy(t, "/identity/health/ready")
 	env.kratos.take()

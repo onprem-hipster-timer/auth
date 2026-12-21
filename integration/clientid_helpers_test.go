@@ -57,7 +57,7 @@ func newMetadataClient(t *testing.T, host string, redirectURIs ...string) *metad
 }
 
 // startClientIDPolicy는 문서를 c의 서버에서 가져오는 ClientIDs를 둔 policy 서비스(규칙은 policyRules)와 인가 서비스(startConsent)를
-// 띄우고 Envoy가 policy 서비스를 거쳐 답할 때까지 기다린다. KRATOS_HOOK_URL이 있으면 훅 토큰도 기다린다.
+// 띄우고 Envoy가 policy 서비스를 거쳐 답할 때까지 기다린다. KRATOS_HOOK_URL이 있으면 훅 토큰 서비스(startHookClient)도 띄운다.
 // 기록용 siteverify를 돌려준다. 테스트가 끝나면 멈춘다.
 func startClientIDPolicy(t *testing.T, c *metadataClient) *siteverify {
 	t.Helper()
@@ -75,11 +75,11 @@ func startClientIDPolicy(t *testing.T, c *metadataClient) *siteverify {
 	lis := listen(t, layout.PolicyPort)
 	go func() { _ = server.Serve(lis) }()
 	t.Cleanup(server.Stop)
+	if envvar.KratosHookURL.Value() != "" {
+		startHookClient(t)
+	}
 	waitForEnvoy(t, "/health/ready")
 	waitForEnvoy(t, "/identity/health/ready")
-	if envvar.KratosHookURL.Value() != "" {
-		waitForHookToken(t)
-	}
 	return turnstile
 }
 

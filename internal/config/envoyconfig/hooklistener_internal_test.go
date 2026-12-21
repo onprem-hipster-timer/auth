@@ -4,11 +4,10 @@ import (
 	"net/http"
 	"testing"
 
-	corev3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
+	clusterv3 "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
 	listenerv3 "github.com/envoyproxy/go-control-plane/envoy/config/listener/v3"
-	credentialv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/credential_injector/v3"
+	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
 	hcmv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
-	oauth2v3 "github.com/envoyproxy/go-control-plane/envoy/extensions/http/injected_credentials/oauth2/v3"
 	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig/internal/accesslog"
@@ -30,30 +29,35 @@ func hookListener(s Settings) *listenerv3.Listener {
 	return nil
 }
 
-// hookOAuth2는 훅 리스너의 Authorization 필터 설정과 그 안의 OAuth2 설정이다.
-func hookOAuth2(t *testing.T, m *hcmv3.HttpConnectionManager) (*credentialv3.CredentialInjector, *oauth2v3.OAuth2) {
+// bootstrapCluster는 s로 만든 설정의 name 클러스터다. 없으면 nil이다.
+func bootstrapCluster(s Settings, name string) *clusterv3.Cluster {
+	for _, c := range bootstrap(s).GetStaticResources().GetClusters() {
+		if c.GetName() == name {
+			return c
+		}
+	}
+	return nil
+}
+
+// hookExtProc는 훅 리스너의 ext_proc 필터 설정이다.
+func hookExtProc(t *testing.T, m *hcmv3.HttpConnectionManager) *extprocv3.ExternalProcessor {
 	t.Helper()
 	for _, f := range m.GetHttpFilters() {
-		if f.GetName() != hookInjectorFilter {
-			continue
+		if f.GetName() == httpfilter.ExtProcName {
+			var p extprocv3.ExternalProcessor
+			require.NoError(t, f.GetTypedConfig().UnmarshalTo(&p))
+			return &p
 		}
-		var injector credentialv3.CredentialInjector
-		require.NoError(t, f.GetTypedConfig().UnmarshalTo(&injector))
-		var token oauth2v3.OAuth2
-		require.NoError(t, injector.GetCredential().GetTypedConfig().UnmarshalTo(&token))
-		return &injector, &token
 	}
-	require.Fail(t, "Authorization 필터가 없음")
-	return nil, nil
+	require.Fail(t, "ext_proc 필터가 없음")
+	return nil
 }
 
 func TestHookListener(t *testing.T) {
-	t.Run("KratosHook이 없으면 훅 리스너와 애플리케이션 클러스터, 노드 id가 없다", func(t *testing.T) {
+	t.Run("KratosHook이 없으면 훅 리스너와 애플리케이션 클러스터, 훅 토큰 서비스 클러스터가 없다", func(t *testing.T) {
 		require.Nil(t, hookListener(Settings{}))
-		for _, c := range bootstrap(Settings{}).GetStaticResources().GetClusters() {
-			require.NotEqual(t, hookTargetName, c.GetName())
-		}
-		require.Nil(t, bootstrap(Settings{}).GetNode())
+		require.Nil(t, bootstrapCluster(Settings{}, hookTargetName))
+		require.Nil(t, bootstrapCluster(Settings{}, cluster.HookClientName))
 	})
 	t.Run("훅 리스너는 루프백 주소의 layout.KratosHookListenPort에서 받는다", func(t *testing.T) {
 		l := hookListener(Settings{KratosHook: testHook})
@@ -61,9 +65,9 @@ func TestHookListener(t *testing.T) {
 		require.Equal(t, cluster.SocketAddress("127.0.0.1", layout.KratosHookListenPort).String(), l.GetAddress().String())
 	})
 	m := hookManager(testHook)
-	t.Run("필터는 경로 기록, 본문 상한, Authorization 넣기, 전달 순서이고 리스너 이름으로 접근 로그를 남긴다", func(t *testing.T) {
+	t.Run("필터는 경로 기록, 본문 상한, 훅 토큰 서비스, 전달 순서이고 리스너 이름으로 접근 로그를 남긴다", func(t *testing.T) {
 		require.Equal(t, []string{
-			accesslog.PathRecorder().GetName(), httpfilter.BufferName, hookInjectorFilter, httpfilter.Router().GetName(),
+			accesslog.PathRecorder().GetName(), httpfilter.BufferName, httpfilter.ExtProcName, httpfilter.Router().GetName(),
 		}, filterNames(m))
 		require.Equal(t, accesslog.Config(hookName)[0].String(), m.GetAccessLog()[0].String())
 	})
@@ -87,29 +91,41 @@ func TestHookListener(t *testing.T) {
 	})
 }
 
-func TestHookInjector(t *testing.T) {
+func TestHookAuthorization(t *testing.T) {
 	m := hookManager(testHook)
-	t.Run("받은 Authorization은 바꾸고, 토큰이 없으면 전달하지 않는다", func(t *testing.T) {
-		injector, _ := hookOAuth2(t, m)
-		require.True(t, injector.GetOverwrite())
-		require.False(t, injector.GetAllowRequestWithoutCredential())
+	t.Run("훅 토큰 서비스에 요청 헤더만 보내고, 닿지 않거나 답이 늦으면 전달하지 않는다", func(t *testing.T) {
+		p := hookExtProc(t, m)
+		require.Equal(t, cluster.HookClientName, p.GetGrpcService().GetEnvoyGrpc().GetClusterName())
+		require.False(t, p.GetFailureModeAllow())
+		require.Equal(t, &extprocv3.ProcessingMode{
+			RequestHeaderMode:   extprocv3.ProcessingMode_SEND,
+			ResponseHeaderMode:  extprocv3.ProcessingMode_SKIP,
+			RequestBodyMode:     extprocv3.ProcessingMode_NONE,
+			ResponseBodyMode:    extprocv3.ProcessingMode_NONE,
+			RequestTrailerMode:  extprocv3.ProcessingMode_SKIP,
+			ResponseTrailerMode: extprocv3.ProcessingMode_SKIP,
+		}, p.GetProcessingMode())
+		require.False(t, p.GetAllowModeOverride())
+		require.Equal(t, layout.HookTokenMessageTimeout, p.GetMessageTimeout().AsDuration())
+		require.Greater(t, layout.HookTokenMessageTimeout, layout.HookTokenTimeout)
 	})
-	t.Run("토큰은 Hydra 공개 API의 토큰 엔드포인트에서 client_secret_post와 audience로 받는다", func(t *testing.T) {
-		_, token := hookOAuth2(t, m)
-		require.Equal(t, "http://127.0.0.1:4444/oauth2/token", token.GetTokenEndpoint().GetUri())
-		require.Equal(t, cluster.HydraName, token.GetTokenEndpoint().GetCluster())
-		require.Equal(t, layout.HookTokenTimeout, token.GetTokenEndpoint().GetTimeout().AsDuration())
-		credentials := token.GetClientCredentials()
-		require.Equal(t, "kratos-hook", credentials.GetClientId())
-		require.Equal(t, oauth2v3.OAuth2_URL_ENCODED_BODY, credentials.GetAuthType())
-		require.Equal(t, hookSecretName, credentials.GetClientSecret().GetName())
-		require.Equal(t, "/hook-client/client-secret.json", credentials.GetClientSecret().GetSdsConfig().GetPathConfigSource().GetPath())
-		require.Equal(t, corev3.ApiVersion_V3, credentials.GetClientSecret().GetSdsConfig().GetResourceApiVersion())
-		require.Len(t, token.GetEndpointParams(), 1)
-		require.Equal(t, "audience", token.GetEndpointParams()[0].GetName())
-		require.Equal(t, "app-kratos-hook", token.GetEndpointParams()[0].GetValue())
-		require.Empty(t, token.GetScopes())
-		require.Equal(t, layout.HookTokenRetryInterval, token.GetTokenFetchRetryInterval().AsDuration())
+	t.Run("훅 경로는 훅 토큰 서비스에 묻고, 404로 응답하는 나머지 요청은 묻지 않는다", func(t *testing.T) {
+		routes := m.GetRouteConfig().GetVirtualHosts()[0].GetRoutes()
+		for _, r := range routes[:len(routes)-1] {
+			require.Empty(t, r.GetTypedPerFilterConfig(), r.GetMatch().GetPath())
+		}
+		var perRoute extprocv3.ExtProcPerRoute
+		require.NoError(t, routes[len(routes)-1].GetTypedPerFilterConfig()[httpfilter.ExtProcName].UnmarshalTo(&perRoute))
+		require.True(t, perRoute.GetDisabled())
+	})
+	t.Run("훅 토큰 서비스 클러스터는 루프백 주소의 layout.HookClientPort로 HTTP/2 연결하고 gRPC 상태 확인으로 검사한다", func(t *testing.T) {
+		c := bootstrapCluster(Settings{KratosHook: testHook}, cluster.HookClientName)
+		require.NotNil(t, c)
+		addr := c.GetLoadAssignment().GetEndpoints()[0].GetLbEndpoints()[0].GetEndpoint().GetAddress()
+		require.Equal(t, cluster.SocketAddress("127.0.0.1", layout.HookClientPort).String(), addr.String())
+		require.Contains(t, c.GetTypedExtensionProtocolOptions(), "envoy.extensions.upstreams.http.v3.HttpProtocolOptions")
+		require.Len(t, c.GetHealthChecks(), 1)
+		require.NotNil(t, c.GetHealthChecks()[0].GetGrpcHealthCheck())
 	})
 	t.Run("애플리케이션 클러스터는 KRATOS_HOOK_URL의 호스트와 포트로 TLS 연결한다", func(t *testing.T) {
 		c := hookCluster(testHook)
