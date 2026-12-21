@@ -60,32 +60,31 @@ flowchart TB
 flowchart TD
     start(["GET /consent?consent_challenge=..."]) --> resource{"등록되지 않은<br/>resource"}
     resource -- "없음" --> kind{"URL client_id<br/>클라이언트"}
-    kind -- "예" --> sent{"resource를<br/>보낸 요청"}
-    sent -- "예" --> member{"인가 요청 사용자인<br/>회원의 세션"}
-    member -- "예" --> ui{"CONSENT_UI_URL 설정"}
     kind -- "아니요" --> skip{"화면 없이<br/>수락할 수 있는 요청"}
-    skip -- "아니요" --> ui
+    kind -- "예" --> sent{"resource를<br/>보낸 요청"}
+    skip -- "예" --> direct{"계정이 있고<br/>active"}
+    skip -- "아니요" --> ui{"CONSENT_UI_URL 설정"}
+    sent -- "예" --> member{"인가 요청 사용자인<br/>회원의 세션"}
+    member -- "예" --> ui
+    direct -- "예" --> acceptDirect(["수락<br/>Hydra로 이동"])
     ui -- "예" --> screen["인가 화면으로 이동"]
+    direct -- "아니요" --> deniedDirect(["거부(access_denied)<br/>Hydra로 이동"])
+    ui -- "아니요" --> deniedEarly(["거부(access_denied)<br/>Hydra로 이동"])
+    member -- "아니요" --> deniedEarly
+    resource -- "있음" --> target(["거부(invalid_target)<br/>Hydra로 이동"])
+    sent -- "아니요" --> target
     screen -- "POST /consent" --> decide{"accept"}
     decide -- "true" --> decided{"URL client_id<br/>클라이언트"}
     decided -- "예" --> factor{"2단계 인증을<br/>거친 세션"}
     factor -- "예" --> grant{"offline_access 밖에<br/>줄 scope"}
     grant -- "있음" --> account{"계정이 있고<br/>active"}
-    decided -- "아니요" --> account
-    skip -- "예" --> account
-    account -- "예" --> accept["수락"]
-    accept --> done(["Hydra로 이동"])
+    account -- "예" --> accept(["수락<br/>Hydra로 이동"])
     factor -- "아니요" --> required["403 second_factor_required<br/>인가 요청은 그대로 남음"]
     required -. "2단계 인증 뒤 다시 제출" .-> decide
-    resource -- "있음" --> target["거부(invalid_target)"]
-    sent -- "아니요" --> target
-    member -- "아니요" --> reject["거부(access_denied)"]
-    ui -- "아니요" --> reject
-    decide -- "false" --> reject
-    grant -- "없음" --> reject
-    account -- "아니요" --> reject
-    reject --> done
-    target --> done
+    decided -- "아니요" --> account
+    account -- "아니요" --> denied(["거부(access_denied)<br/>Hydra로 이동"])
+    grant -- "없음" --> denied
+    decide -- "false" --> denied
 ```
 
 ## 액세스 토큰의 audience
