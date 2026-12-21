@@ -80,7 +80,7 @@ func startClientIDPolicy(t *testing.T, c *metadataClient) *siteverify {
 		startHookClient(t)
 	}
 	startSmokescreen(t)
-	waitForEnvoy(t, "/health/ready")
+	waitForHydra(t)
 	waitForEnvoy(t, "/identity/health/ready")
 	return turnstile
 }

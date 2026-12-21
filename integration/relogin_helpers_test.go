@@ -17,7 +17,7 @@ import (
 func startLogoutHydra(t *testing.T) (keys []map[string]any, a authorization) {
 	t.Helper()
 	startKratosPolicy(t)
-	waitForEnvoy(t, "/health/ready")
+	waitForHydra(t)
 	_, keys = discovery(t)
 	return keys, newLogoutAuthorization(t)
 }

@@ -15,7 +15,7 @@ import (
 
 func TestEnvoyWithHydra(t *testing.T) {
 	startHydraPolicy(t)
-	waitForEnvoy(t, "/health/ready")
+	waitForHydra(t)
 	waitForEnvoy(t, "/identity/health/ready")
 
 	var config struct {
@@ -76,7 +76,7 @@ func TestEnvoyWithHydra(t *testing.T) {
 
 func TestEnvoyWithHydraAccessToken(t *testing.T) {
 	startHydraPolicy(t)
-	waitForEnvoy(t, "/health/ready")
+	waitForHydra(t)
 
 	t.Run("client_credentials로 받은 액세스 토큰은 jwks_uri에 게시된 키로 서명된 JWT이고 iss는 issuer다", func(t *testing.T) {
 		id, secret := newCredentialsClient(t)
@@ -101,7 +101,7 @@ func TestEnvoyWithHydraAccessToken(t *testing.T) {
 
 func TestEnvoyWithHydraAccessTokenClaims(t *testing.T) {
 	startHydraPolicy(t)
-	waitForEnvoy(t, "/health/ready")
+	waitForHydra(t)
 	_, keys := discovery(t)
 
 	t.Run("인가 요청 수락의 session.access_token 중 허용한 이름은 액세스 토큰의 최상위 클레임이 되고 나머지는 되지 않는다", func(t *testing.T) {

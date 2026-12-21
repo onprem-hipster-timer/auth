@@ -46,7 +46,7 @@ func assertAuthorizeRefused(t *testing.T, query url.Values) {
 
 func TestEnvoyWithHydraPKCE(t *testing.T) {
 	startKratosPolicy(t)
-	waitForEnvoy(t, "/health/ready")
+	waitForHydra(t)
 	a := newAuthorization(t, true)
 	email, _ := newNamedMember(t, "회원")
 

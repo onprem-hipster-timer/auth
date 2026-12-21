@@ -107,7 +107,7 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataUnknownChallenge(t *testing.T) {
 
 func TestEnvoyWithFeaturesHydraSecondFactorOtherClient(t *testing.T) {
 	startKratosPolicy(t)
-	waitForEnvoy(t, "/health/ready")
+	waitForHydra(t)
 	t.Run("URL client_id가 아닌 skip_consent 클라이언트는 2단계 인증을 등록하지 않은 회원도 코드를 받는다", func(t *testing.T) {
 		auth := newAuthorization(t, true)
 		other := newBrowser(t)
