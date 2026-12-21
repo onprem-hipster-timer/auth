@@ -6,7 +6,7 @@
 
 {% include-markdown "../features/guest.md" start="<!-- hook-token-flow:start -->" end="<!-- hook-token-flow:end -->" %}
 
-`hook-client`는 훅 요청이 왔을 때만 Hydra를 호출합니다. 시작할 때와 Envoy의 상태 확인에 답할 때는 호출하지 않습니다. Hydra를 호출하면 Hydra가 데이터베이스에 접속하므로, 요청이 없는 동안 데이터베이스가 멈춰 있을 수 있게 하기 위해서입니다. 이 성질을 깨는 변경(시작할 때 토큰 받기, 주기적으로 갱신하기, 상태 확인에서 Hydra 확인하기)은 아래 테스트가 막습니다.
+`hook-client`는 훅 요청이 왔을 때만 Hydra를 호출합니다. 시작할 때와 Envoy의 상태 확인에 답할 때는 호출하지 않습니다. Hydra를 호출하는 시점은 아래 테스트가 단언합니다.
 
 ## 코드 위치
 

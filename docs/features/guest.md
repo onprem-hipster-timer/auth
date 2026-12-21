@@ -99,7 +99,7 @@ sequenceDiagram
 
 훅 리스너는 훅 요청마다 `hook-client`(`127.0.0.1:9002`)에 요청 헤더를 보내 넣을 토큰을 받습니다. `hook-client`는 Hydra의 OAuth 2.0 클라이언트(`KRATOS_HOOK_CLIENT_ID`)로 client credentials grant를 요청해 토큰을 받습니다. 이 클라이언트는 `client_credentials`만 사용할 수 있고, `KRATOS_HOOK_AUDIENCE`만 대상으로 요청할 수 있습니다.
 
-`hook-client`는 첫 훅 요청에서 이 클라이언트를 Hydra에 등록합니다. 같은 id의 클라이언트가 있으면 지우고 다시 등록합니다. 받은 토큰은 갱신 시점까지 다시 쓰고, 훅 요청이 없으면 Hydra를 호출하지 않습니다. 요청이 없는 동안 Hydra가 데이터베이스에 접속하지 않게 하기 위해서입니다.
+`hook-client`는 첫 훅 요청에서 이 클라이언트를 Hydra에 등록합니다. 같은 id의 클라이언트가 있으면 지우고 다시 등록합니다. 받은 토큰은 갱신 시점까지 다시 쓰고, 훅 요청이 없으면 Hydra를 호출하지 않습니다.
 
 클라이언트의 비밀 값은 `config`가 만들어 `hook-client` 볼륨의 `client.json`에 두고, 볼륨에 이미 있으면 그 값을 그대로 씁니다. `hook-client` 컨테이너만 이 볼륨을 읽으며, 비밀 값과 토큰은 로그에 남기지 않습니다. 애플리케이션에는 비밀 값을 설정하지 않습니다.
 
