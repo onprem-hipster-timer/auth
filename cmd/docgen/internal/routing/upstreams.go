@@ -62,10 +62,10 @@ func Health() [][]string {
 		{"검사 대상", "검사 요청", "간격", "응답 제한 시간", "비정상 판정", "정상 판정"},
 		{docformat.PolicyName, "gRPC 상태 확인(" + code("grpc.health.v1.Health/Check") + ", 전체 서비스)",
 			interval, timeout, failures, healthy},
-		{docformat.HookClientName + "(" + code(envvar.KratosHookURL.Name) + " 설정 시)",
+		{docformat.HookClientName + whenSet(envvar.KratosHookURL),
 			"gRPC 상태 확인(" + code("grpc.health.v1.Health/Check") + ", 전체 서비스). Hydra를 호출하지 않음",
 			interval, timeout, failures, healthy},
-		{"Smokescreen(" + code(envvar.ClientIDMetadataEnabled.Name) + " 설정 시)", "TCP 연결. 아무것도 보내지 않음",
+		{"Smokescreen" + whenSet(envvar.ClientIDMetadataEnabled), "TCP 연결. 아무것도 보내지 않음",
 			interval, timeout, failures, healthy},
 	}
 	for _, name := range []string{docformat.ConsentName, "Kratos", "Hydra"} {
@@ -73,6 +73,11 @@ func Health() [][]string {
 			failures + ", 또는 200이 아닌 응답 1회", healthy})
 	}
 	return rows
+}
+
+// whenSet은 v를 설정했을 때만 해당한다고 덧붙이는 말이다.
+func whenSet(v envvar.Var) string {
+	return "(" + code(v.Name) + " 설정 시)"
 }
 
 // Outbound는 policy 서비스와 인가 서비스가 외부를 호출하는 표다.
@@ -97,19 +102,19 @@ func Outbound() [][]string {
 			"연결 " + seconds(turnstile.ConnectTimeout) + ", 응답 " + seconds(turnstile.Timeout), "요청을 전달하지 않음"},
 		{code("POST <"+envvar.MailSubmitHookURL.Name+">") +
 			"(본문 `{}`, " + code(envvar.MailSubmitHookHeader.Name) + " 헤더 포함)",
-			"메일 발송이 필요한 POST 요청에 Kratos가 200 또는 303으로 응답했을 때(" + code(envvar.MailSubmitHookURL.Name) + " 설정 시)",
+			"메일 발송이 필요한 POST 요청에 Kratos가 200 또는 303으로 응답했을 때" + whenSet(envvar.MailSubmitHookURL),
 			seconds(mailhook.Timeout), "로그를 남기고 응답은 그대로 전달"},
 		{code("GET <client_id>") + "(Client ID Metadata Document, " + code(envvar.ClientIDMetadataProxy.Name) + "의 프록시를 거침)",
-			code("client_id") + "가 " + code("https://") + " 주소인 인가 요청 중 기억한 문서가 없을 때(" +
-				code(envvar.ClientIDMetadataEnabled.Name) + " 설정 시)",
+			code("client_id") + "가 " + code("https://") + " 주소인 인가 요청 중 기억한 문서가 없을 때" +
+				whenSet(envvar.ClientIDMetadataEnabled),
 			"연결 " + seconds(clientid.ConnectTimeout) + ", 전체 " + seconds(clientid.FetchTimeout),
 			"요청을 전달하지 않고 503 또는 400 " + code("invalid_client") + "로 응답"},
 		{code("POST <"+envvar.ClientIDMetadataResolver.Name+">") + "(DNS over HTTPS, A와 AAAA 질의 하나씩)",
-			code("GET <client_id>") + "를 보내기 전(" + code(envvar.ClientIDMetadataResolver.Name) + " 설정 시)",
+			code("GET <client_id>") + "를 보내기 전" + whenSet(envvar.ClientIDMetadataResolver),
 			"질의 둘을 합쳐 " + seconds(clientid.ConnectTimeout),
 			"요청을 전달하지 않고 503 또는 400 " + code("invalid_client") + "로 응답"},
 		{code(upstreams.HydraAdmin+"/admin/clients") + "(조회, 생성, 수정)",
-			"문서를 새로 받았고 마지막으로 맞춘 Hydra 클라이언트와 다를 때(" + code(envvar.ClientIDMetadataEnabled.Name) + " 설정 시)",
+			"문서를 새로 받았고 마지막으로 맞춘 Hydra 클라이언트와 다를 때" + whenSet(envvar.ClientIDMetadataEnabled),
 			"연결 " + seconds(oauthflow.HydraConnectTimeout) + ", 응답 " + seconds(oauthflow.HydraResponseTimeout),
 			"요청을 전달하지 않고 503 또는 400 " + code("invalid_client") + "로 응답"},
 	}
