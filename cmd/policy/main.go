@@ -92,7 +92,7 @@ func writeConfig(dir string, out environmentPaths) error {
 	if err := checkServiceEnv(); err != nil {
 		return err
 	}
-	if err := checkConsentEnv(); err != nil {
+	if _, err := consent.UIURLFromEnv(); err != nil {
 		return err
 	}
 	settings, err := envoyconfig.FromEnv()
@@ -144,16 +144,6 @@ func writeConfig(dir string, out environmentPaths) error {
 		}
 	}
 	return nil
-}
-
-// checkConsentEnv는 인가 서비스가 읽는 값(envvar.Consent)을 인가 서비스의 시작과 같은 함수로 검사한다. client_id 설정은
-// extproc.ServerFromEnv가 검사한다.
-func checkConsentEnv() error {
-	if _, err := consent.UIURLFromEnv(); err != nil {
-		return err
-	}
-	_, err := consent.ReadyFromEnv()
-	return err
 }
 
 // supportedScopes는 discovery 문서의 scopes_supported에 더할 scope다. CLIENT_ID_METADATA_ENABLED를 켜면 client_id가 https

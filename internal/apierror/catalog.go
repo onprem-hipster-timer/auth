@@ -85,20 +85,6 @@ func InvalidLogoutChallenge(status int) Error {
 	return Error{"invalid_logout_challenge", status, "로그아웃 요청을 찾을 수 없습니다."}
 }
 
-// NotReady는 인가 서비스가 상태 확인(layout.ReadyPath)에서 준비되지 않은 대상이 있을 때 답하는 오류다. 대상마다 이유는
-// Target으로 시작하는 문구 중 하나다.
-var NotReady = TargetErrors{http.StatusServiceUnavailable}
-
-// NotReady가 대상마다 적는 이유. 대상의 주소와 받은 오류는 적지 않는다.
-const (
-	// TargetUnreachable은 연결할 수 없거나 연결이 끊긴 대상이다.
-	TargetUnreachable = "연결할 수 없습니다."
-	// TargetNotReady는 준비되지 않았다고 답한 대상이다(HTTP 200이 아닌 응답, gRPC SERVING이 아닌 상태).
-	TargetNotReady = "준비되지 않았습니다."
-	// TargetTimedOut은 정해 둔 시간(HEALTH_READY_TIMEOUT) 안에 답하지 않은 대상이다.
-	TargetTimedOut = "제한 시간 안에 답하지 않았습니다."
-)
-
 // 서비스마다 답하는 오류의 이름(이 파일의 변수, 함수 이름). 세 목록을 합치면 이 파일의 오류 전체다(catalog_test.go).
 // policy 서비스와 인가 서비스의 테스트는 목록의 이름마다 그 오류를 받는 요청을 하나씩 보낸다(internal/extproc/extproctest/refusals_test.go,
 // internal/consent/handler_refusals_test.go). Envoy의 오류는 internal/config/envoyconfig가 설정에 넣는다.
@@ -111,6 +97,6 @@ var (
 	Envoy   = []string{"RateLimited"}
 	Consent = []string{
 		"InvalidRequestBody", "Unavailable", "ConsentForbidden", "IdentityNotFound", "IdentityInactive",
-		"InvalidConsentChallenge", "InvalidLogoutChallenge", "IDTokenHintRequired", "SecondFactorRequired", "NotReady",
+		"InvalidConsentChallenge", "InvalidLogoutChallenge", "IDTokenHintRequired", "SecondFactorRequired",
 	}
 )

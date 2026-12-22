@@ -79,6 +79,7 @@ func TestWriteConfigSettings(t *testing.T) {
 		"지원하지 않는 KRATOS_HOOK_AUTHORIZATION이 있으면": {"KRATOS_HOOK_AUTHORIZATION": "Bearer k"},
 		"TRUSTED_PROXY_HOPS가 정수가 아니면":            {"TRUSTED_PROXY_HOPS": "abc"},
 		"RATE_LIMIT_PER_IP가 숫자가 아니면":             {"RATE_LIMIT_PER_IP": "abc"},
+		"HEALTH_READY_TIMEOUT가 30초보다 길면":         {"HEALTH_READY_TIMEOUT": "31s"},
 	} {
 		t.Run(name+" 파일을 쓰지 않고 오류를 반환한다", func(t *testing.T) {
 			clearConfigEnv(t)
@@ -194,4 +195,17 @@ func TestComposePassesServiceEnv(t *testing.T) {
 			require.Contains(t, config, "\n      "+v.Name+": ${"+v.Name+":-", "config 서비스에 %s: ${%s:-...} 줄이 없음", v.Name, v.Name)
 		})
 	}
+}
+
+func TestWriteConfigConsentUIURL(t *testing.T) {
+	t.Run("CONSENT_UI_URL이 http, https 주소가 아니면 writeConfig는 파일을 쓰지 않는다", func(t *testing.T) {
+		clearConfigEnv(t)
+		t.Setenv("CONSENT_UI_URL", "/consent")
+		dir := t.TempDir()
+		err := writeConfig(dir, environmentPaths{})
+		require.Error(t, err)
+		require.Contains(t, err.Error(), "CONSENT_UI_URL")
+		entries, _ := os.ReadDir(dir)
+		require.Empty(t, entries)
+	})
 }

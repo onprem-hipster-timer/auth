@@ -190,9 +190,6 @@ spec:
             - {name: CLIENT_ID_METADATA_WRITE_SCOPE, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_WRITE_SCOPE, optional: true}}}
             - {name: CLIENT_ID_METADATA_OPT_IN_SCOPES, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_OPT_IN_SCOPES, optional: true}}}
             - {name: CLIENT_ID_METADATA_RESOURCES, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_RESOURCES, optional: true}}}
-            - {name: HEALTH_READY_TIMEOUT, valueFrom: {secretKeyRef: {name: auth-env, key: HEALTH_READY_TIMEOUT, optional: true}}}
-            - {name: KRATOS_HOOK_URL, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_HOOK_URL, optional: true}}}
-            - {name: CLIENT_ID_METADATA_ENABLED, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_ENABLED, optional: true}}}
 
         # Client ID Metadata Document를 가져오는 연결이 거치는 HTTP CONNECT 프록시(127.0.0.1:4750). config가 쓴 설정 파일을 읽는다
         # (deploy/compose.yaml의 smokescreen)

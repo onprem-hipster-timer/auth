@@ -161,12 +161,12 @@ func TestFormat(t *testing.T) {
 	})
 }
 
-// catalogNames는 catalog.go의 오류 이름이다. 형식(Error, Detail, RetryDetail, TargetErrors)의 값인 변수와 Error를 돌려주는 함수다.
+// catalogNames는 catalog.go의 오류 이름이다. 형식(Error, Detail, RetryDetail)의 값인 변수와 Error를 돌려주는 함수다.
 func catalogNames(t *testing.T) []string {
 	t.Helper()
 	file, err := parser.ParseFile(token.NewFileSet(), "catalog.go", nil, 0)
 	require.NoError(t, err)
-	formats := map[string]bool{"Error": true, "Detail": true, "RetryDetail": true, "TargetErrors": true}
+	formats := map[string]bool{"Error": true, "Detail": true, "RetryDetail": true}
 	var names []string
 	for _, decl := range file.Decls {
 		switch d := decl.(type) {

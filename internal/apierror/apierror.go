@@ -1,11 +1,10 @@
 // Package apierror는 policy 서비스와 인가 서비스가 클라이언트에 답하는 오류 응답의 형식과 목록(catalog.go)이다. 본문은 형식의
 // 값을 JSON으로 인코딩해 만들므로 본문의 상태 코드와 응답의 상태가 늘 같다.
 //
-// 형식은 세 가지다.
+// 형식은 두 가지다.
 //
 //   - Error: Kratos 오류와 같은 {"error":{"id","code","status","reason"}}
 //   - Detail, RetryDetail: {"detail"}, 요청 한도는 {"detail","retry_after"}
-//   - TargetErrors: 상태 확인에서 준비되지 않은 대상마다 이유를 적는 {"errors":{"<대상>":"<이유>"}}
 package apierror
 
 import (
@@ -72,18 +71,6 @@ func (d RetryDetail) Template() Response {
 	return resp
 }
 
-// TargetErrors는 대상 이름마다 이유를 적는 {"errors":{"<대상>":"<이유>"}} 형식의 오류다.
-type TargetErrors struct {
-	Status int
-}
-
-// Response는 대상 이름이 키이고 이유가 값인 reasons로 만든 e의 상태와 본문이다. 대상은 이름순으로 적는다.
-func (e TargetErrors) Response(reasons map[string]string) Response {
-	return Response{e.Status, marshal(struct {
-		Errors map[string]string `json:"errors"`
-	}{reasons})}
-}
-
 // fieldNameMax는 FieldName이 남기는 최대 바이트 수다.
 const fieldNameMax = 64
 
@@ -101,9 +88,9 @@ func FieldName(name string) string {
 	return name[:cut]
 }
 
-// marshal은 v의 JSON이다. 맵의 키는 이름순이다. 오류 형식의 값은 문자열과 정수뿐이라 인코딩이 실패하지 않는다.
+// marshal은 v의 JSON이다. 오류 형식의 값은 문자열과 정수뿐이라 인코딩이 실패하지 않는다.
 func marshal(v any) string {
-	out, err := json.Marshal(v, json.Deterministic(true))
+	out, err := json.Marshal(v)
 	if err != nil {
 		panic(err)
 	}

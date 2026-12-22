@@ -2,9 +2,7 @@ package consent
 
 import (
 	"errors"
-	"fmt"
 	"net"
-	"net/http"
 	"net/url"
 	"os"
 	"strconv"
@@ -16,7 +14,6 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 	"github.com/onprem-hipster-timer/auth/internal/consent/internal/hydra"
 	"github.com/onprem-hipster-timer/auth/internal/consent/internal/kratosadmin"
-	"github.com/onprem-hipster-timer/auth/internal/consent/internal/ready"
 	"github.com/onprem-hipster-timer/auth/internal/ory/whoami"
 )
 
@@ -40,21 +37,6 @@ func UIURLFromEnv() (string, error) {
 		return "", errors.New(envvar.ConsentUIURL.Name + "가 http, https 주소가 아님")
 	}
 	return value, nil
-}
-
-// ReadyFromEnv는 GET layout.ReadyPath에 답하는 핸들러다. HEALTH_READY_TIMEOUT 안에 policy 서비스, KRATOS_HOOK_URL을 설정했으면
-// hook-client, CLIENT_ID_METADATA_ENABLED를 켰으면 Smokescreen, Kratos와 Hydra를 확인한다(ready.Local). 값을 사용할 수 없으면
-// 이유를 한 줄로 적은 오류를 반환한다.
-func ReadyFromEnv() (http.Handler, error) {
-	timeout, err := envvar.ReadyTimeout()
-	if err != nil {
-		return nil, err
-	}
-	smokescreen, err := envvar.ClientIDMetadataEnabled.Bool()
-	if err != nil {
-		return nil, fmt.Errorf("%s를 읽을 수 없음: %w", envvar.ClientIDMetadataEnabled.Name, err)
-	}
-	return ready.New(timeout, ready.Local(envvar.KratosHookURL.Value() != "", smokescreen)), nil
 }
 
 // LocalUpstreams는 같은 네트워크 네임스페이스의 Hydra 관리 API, Kratos 관리 API, Kratos 공개 API(internal/config/layout)다.
