@@ -12,6 +12,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
 	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
@@ -29,6 +30,8 @@ func RateLimits() [][]string {
 		{"클라이언트 IP", envoyconfig.AddressLimitRequests, "IP마다 " + refill(l.PerAddress), setting(envvar.RateLimitPerIP)},
 		{"메서드, 제출 경로, 식별자", envoyconfig.IdentifierLimitRequests, "식별자마다 " + refill(l.PerIdentifier),
 			setting(envvar.RateLimitPerIdentifier)},
+		{"모든 클라이언트 합계", code(layout.ReadyPath) + " 요청. Kratos와 Hydra에 묻기 전에 센다",
+			strconv.Itoa(layout.ReadyLimitBurst) + "회까지 연달아, " + seconds(layout.ReadyLimitInterval) + "마다 1회씩 다시 채움", "없음"},
 	}
 }
 

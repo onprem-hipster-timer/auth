@@ -59,33 +59,32 @@ flowchart TB
 ```mermaid
 flowchart TD
     start(["GET /consent?consent_challenge=..."]) --> resource{"등록되지 않은<br/>resource"}
-    resource -- "있음" --> target["거부(invalid_target)"]
     resource -- "없음" --> kind{"URL client_id<br/>클라이언트"}
     kind -- "아니요" --> skip{"화면 없이<br/>수락할 수 있는 요청"}
     kind -- "예" --> sent{"resource를<br/>보낸 요청"}
-    sent -- "아니요" --> target
-    sent -- "예" --> member{"인가 요청 사용자인<br/>회원의 세션"}
-    member -- "아니요" --> reject
-    member -- "예" --> ui
-    skip -- "예" --> account{"계정이 있고<br/>active"}
+    skip -- "예" --> direct{"계정이 있고<br/>active"}
     skip -- "아니요" --> ui{"CONSENT_UI_URL 설정"}
+    sent -- "예" --> member{"인가 요청 사용자인<br/>회원의 세션"}
+    member -- "예" --> ui
+    direct -- "예" --> acceptDirect(["수락<br/>Hydra로 이동"])
     ui -- "예" --> screen["인가 화면으로 이동"]
-    ui -- "아니요" --> reject["거부(access_denied)"]
+    direct -- "아니요" --> deniedDirect(["거부(access_denied)<br/>Hydra로 이동"])
+    ui -- "아니요" --> deniedEarly(["거부(access_denied)<br/>Hydra로 이동"])
+    member -- "아니요" --> deniedEarly
+    resource -- "있음" --> target(["거부(invalid_target)<br/>Hydra로 이동"])
+    sent -- "아니요" --> target
     screen -- "POST /consent" --> decide{"accept"}
-    decide -- "false" --> reject
     decide -- "true" --> decided{"URL client_id<br/>클라이언트"}
-    decided -- "아니요" --> account
     decided -- "예" --> factor{"2단계 인증을<br/>거친 세션"}
+    factor -- "예" --> grant{"offline_access 밖에<br/>줄 scope"}
+    grant -- "있음" --> account{"계정이 있고<br/>active"}
+    account -- "예" --> accept(["수락<br/>Hydra로 이동"])
     factor -- "아니요" --> required["403 second_factor_required<br/>인가 요청은 그대로 남음"]
     required -. "2단계 인증 뒤 다시 제출" .-> decide
-    factor -- "예" --> grant{"offline_access 밖에<br/>줄 scope"}
-    grant -- "없음" --> reject
-    grant -- "있음" --> account
-    account -- "예" --> accept["수락"]
-    account -- "아니요" --> reject
-    accept --> done(["Hydra로 이동"])
-    reject --> done
-    target --> done
+    decided -- "아니요" --> account
+    account -- "아니요" --> denied(["거부(access_denied)<br/>Hydra로 이동"])
+    grant -- "없음" --> denied
+    decide -- "false" --> denied
 ```
 
 ## 액세스 토큰의 audience
@@ -284,4 +283,4 @@ URL `client_id` 클라이언트의 인가 요청은 subject가 게스트이면 �
 | URL `client_id` 클라이언트의 인가 요청을 2단계 인증을 거치지 않은 회원의 세션으로 읽거나 수락함 | 403 `second_factor_required`([2단계 인증](second-factor.md#url-client_id-클라이언트의-인가)) |
 | Hydra나 Kratos에 연결할 수 없거나 제한 시간 초과 | 502 |
 
-인가 서비스가 중단되면 `/healthz`가 503으로 응답합니다([상태 확인](../flow/request.md#상태-확인)).
+인가 서비스가 중단되면 `/health/alive`가 503으로 응답합니다([상태 확인](../flow/request.md#상태-확인)).

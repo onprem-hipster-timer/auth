@@ -35,7 +35,7 @@ func paramsOf(t *testing.T, location string) url.Values {
 func startIssuerTest(t *testing.T) (issuer string, a authorization, email string) {
 	t.Helper()
 	startKratosPolicy(t)
-	waitForEnvoy(t, "/health/ready")
+	waitForHydra(t)
 	issuer, _ = discovery(t)
 	require.Equal(t, testIssuer, issuer, "discovery의 issuer")
 	email, _ = newNamedMember(t, "회원")
@@ -110,7 +110,7 @@ func TestEnvoyWithHydraIssuerErrors(t *testing.T) {
 
 func TestEnvoyWithHydraDiscovery(t *testing.T) {
 	startHydraPolicy(t)
-	waitForEnvoy(t, "/health/ready")
+	waitForHydra(t)
 	hydra := "http://127.0.0.1:" + strconv.Itoa(layout.HydraPort)
 	for _, path := range append(layout.DiscoveryPaths, layout.DiscoveryPaths[0]+"/") {
 		t.Run(path+"는 Hydra의 문서 끝에 authorization_response_iss_parameter_supported: true만 더해 Content-Length 없이 응답한다", func(t *testing.T) {

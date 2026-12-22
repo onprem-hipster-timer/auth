@@ -141,20 +141,18 @@ func TestKubernetesRevisionHistory(t *testing.T) {
 func TestKubernetesHookClient(t *testing.T) {
 	var compose struct {
 		Services map[string]struct {
-			Entrypoint []string `json:"entrypoint"`
+			Command []string `json:"command"`
 		} `json:"services"`
 	}
 	readYAML(t, "deploy/compose.yaml", &compose)
 	pod := deploymentPod(t)
-	t.Run("hook-client 컨테이너는 deploy/compose.yaml의 hook-client 서비스와 같은 명령을 실행한다", func(t *testing.T) {
-		// Compose 파일에서는 $를 $$로 적는다
-		want := compose.Services["hook-client"].Entrypoint
-		require.Len(t, want, 3)
-		want[2] = strings.ReplaceAll(want[2], "$$", "$")
-		require.Equal(t, want, byName(pod)["hook-client"].Command)
+	t.Run("hook-client 컨테이너는 deploy/compose.yaml의 hook-client 서비스와 같은 policy 명령을 실행한다", func(t *testing.T) {
+		require.Equal(t, []string{"hook-client"}, compose.Services["hook-client"].Command)
+		require.Equal(t, compose.Services["hook-client"].Command, byName(pod)["hook-client"].Args)
+		require.Empty(t, byName(pod)["hook-client"].Command)
 	})
-	t.Run("훅 클라이언트 파일의 볼륨은 config, envoy, hook-client만 연결하고 메모리에 둔다", func(t *testing.T) {
-		require.Equal(t, []string{"config", "envoy", "hook-client"}, mountedBy(t, pod, "config", "/hook-client"))
+	t.Run("훅 클라이언트 파일의 볼륨은 config와 hook-client만 연결하고 메모리에 둔다", func(t *testing.T) {
+		require.Equal(t, []string{"config", "hook-client"}, mountedBy(t, pod, "config", "/hook-client"))
 		for _, v := range pod.Volumes {
 			if v.Name == "hook-client" {
 				require.NotNil(t, v.EmptyDir)

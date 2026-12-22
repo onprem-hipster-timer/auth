@@ -20,13 +20,16 @@ func Ports() [][]string {
 		{docformat.EnvoyName, address(layout.ListenHost, layout.ListenPort), "클라이언트의 모든 HTTP 요청"},
 		{docformat.PolicyName, address(layout.PolicyHost, layout.PolicyPort), "Envoy의 ext_proc gRPC(HTTP/2)"},
 		{"Kratos 공개 API", address(layout.KratosHost, layout.KratosPort),
-			code(layout.IdentityPrefix) + "로 시작하는 요청(접두사 제거), policy 서비스의 " + code(kratos+"/sessions/whoami")},
+			code(layout.IdentityPrefix) + "로 시작하는 요청(접두사 제거), Envoy가 확인하는 " + code("GET "+layout.ReadyPath) +
+				", policy 서비스의 " + code(kratos+"/sessions/whoami")},
 		{docformat.ConsentName, address(layout.ConsentHost, layout.ConsentPort),
 			code(layout.ConsentPath) + " 요청과 " + code(layout.ConsentPath+"/") + "로 시작하는 요청(경로 유지), Hydra의 " +
 				code("POST "+layout.RefreshHookPath) + "(리프레시 토큰 갱신)"},
-		{"Hydra 공개 API", address(layout.HydraHost, layout.HydraPort), "나머지 요청(경로 유지), 훅 리스너의 토큰 요청"},
+		{"Hydra 공개 API", address(layout.HydraHost, layout.HydraPort), "나머지 요청(경로 유지), hook-client의 토큰 요청"},
 		{docformat.EnvoyName + " 훅 리스너", address(layout.KratosHookListenHost, layout.KratosHookListenPort),
 			"Kratos의 애플리케이션 훅 요청(" + code(envvar.KratosHookURL.Name) + " 설정 시)"},
+		{docformat.HookClientName, address(layout.HookClientHost, layout.HookClientPort),
+			"Envoy 훅 리스너의 ext_proc gRPC(HTTP/2, " + code(envvar.KratosHookURL.Name) + " 설정 시)"},
 		{"Smokescreen", address(layout.ProxyHost, layout.ProxyPort), "Client ID Metadata Document를 가져오는 연결의 HTTP CONNECT 요청"},
 	}
 }
@@ -47,19 +50,26 @@ func Paths() [][]string {
 		layout.RefreshHookPath,
 		"/oauth2/token",
 		"/.well-known/openid-configuration",
-		"/health/ready",
-		layout.HealthPath,
+		layout.ReadyPath,
+		layout.ReadyPath + "?x=1",
+		layout.AlivePath,
+		layout.AlivePath + "?x=1",
 		"/",
 	} {
-		if path == layout.HealthPath {
+		p, _, _ := strings.Cut(path, "?")
+		kratos, toKratos := layout.KratosPath(path)
+		switch {
+		case p == layout.AlivePath:
 			rows = append(rows, []string{code(path), "없음(Envoy가 직접 응답)", "없음"})
-		} else if path == "/" {
+		case path == "/":
 			rows = append(rows, []string{code(path), "없음(Envoy가 404로 응답)", "없음"})
-		} else if kratos, ok := layout.KratosPath(path); ok {
+		case toKratos:
 			rows = append(rows, []string{code(path), "Kratos", code(kratos)})
-		} else if layout.ToConsent(path) {
+		case p == layout.ReadyPath:
+			rows = append(rows, []string{code(path), "Kratos, Kratos가 200으로 답하면 이어서 Hydra", code(path)})
+		case layout.ToConsent(path):
 			rows = append(rows, []string{code(path), docformat.ConsentName, code(path)})
-		} else {
+		default:
 			rows = append(rows, []string{code(path), "Hydra", code(path)})
 		}
 	}

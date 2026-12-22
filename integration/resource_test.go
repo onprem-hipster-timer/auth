@@ -28,7 +28,7 @@ func claimList(t *testing.T, token string, keys []map[string]any, name string) [
 
 func TestEnvoyWithHydraResource(t *testing.T) {
 	startKratosPolicy(t)
-	waitForEnvoy(t, "/health/ready")
+	waitForHydra(t)
 	_, keys := discovery(t)
 	a := newAuthorization(t, true)
 	// newAuthorization의 클라이언트와 같고 audience에 mcpResource를 더 등록한 클라이언트

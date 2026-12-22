@@ -156,6 +156,13 @@ func do(t *testing.T, method, path, contentType, body string) reply {
 	return r
 }
 
+// waitForHydra는 Envoy가 policy 서비스를 거치지 않고 Hydra로 전달하는 GET /.well-known/jwks.json에 200으로 답할 때까지
+// 기다린다.
+func waitForHydra(t *testing.T) {
+	t.Helper()
+	waitForEnvoy(t, "/.well-known/jwks.json")
+}
+
 // waitForEnvoy는 Envoy가 policy 서비스를 거쳐 path에 200으로 답할 때까지 기다린다.
 func waitForEnvoy(t *testing.T, path string) {
 	t.Helper()

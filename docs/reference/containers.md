@@ -20,12 +20,13 @@ go run github.com/google/ko@v0.19.1 build --local --base-import-paths ./cmd/poli
 
 `deploy/kubernetes`는 Pod의 `fsGroup`을 `65532`로 지정합니다. `fsGroup`은 볼륨에 붙는 그룹이며, `config`는 이 그룹 권한으로 볼륨에 쓰고 다른 컨테이너는 `config`가 쓴 파일을 이 그룹 권한으로 읽습니다. 컨테이너를 실행하는 사용자와는 별개의 값입니다.
 
-이 이미지는 세 가지 용도로 실행됩니다.
+이 이미지는 네 가지 용도로 실행됩니다.
 
 | 명령 | 용도 |
 | --- | --- |
 | (기본) | policy 서비스. Envoy의 ext_proc 호출을 받습니다 |
 | `consent` | 인가 서비스. Hydra의 인가 요청을 처리합니다 |
+| `hook-client` | Envoy 훅 리스너가 훅 요청에 넣을 토큰을 줍니다. `/hook-client/client.json`이 비어 있으면(`KRATOS_HOOK_URL` 미설정) 연결을 받지 않고 종료 신호를 기다립니다([훅 요청 토큰](../features/guest.md#훅-요청-토큰)) |
 | `config` | 환경 변수와 `kratos.env`, `hydra.env`를 검사하고, Envoy 설정과 Kratos, Hydra 추가 설정, Smokescreen 설정, 훅 클라이언트 파일(`/hook-client`)을 생성한 뒤 종료합니다. `--kratos-environment <경로>`, `--hydra-environment <경로>`를 지정하면 `.env`의 값으로 만든 Kratos, Hydra 설정(데이터베이스 주소, 비밀 값, 주소, 토큰 유효 시간)을 그 경로에 파일로 씁니다 |
 
 !!! tip "설정 값 검증"
@@ -34,6 +35,16 @@ go run github.com/google/ko@v0.19.1 build --local --base-import-paths ./cmd/poli
     ```bash
     docker run --rm --network none -e GUEST_ENABLED=true ko.local/policy:latest
     ```
+
+## hook-client 실행 구성
+
+`hook-client` 컨테이너는 policy 이미지의 `hook-client` 명령을 실행하며, `config`가 쓴 `/hook-client/client.json`을 읽기 전용 볼륨으로 받습니다. Envoy는 이 볼륨을 사용하지 않습니다.
+
+`KRATOS_HOOK_URL`을 설정하면 `hook-client`가 `127.0.0.1:9002`에서 Envoy의 ext_proc 요청을 받습니다. 첫 훅 요청에서 Hydra에 클라이언트를 등록하고 토큰을 받습니다. 서비스 시작과 gRPC 상태 확인은 Hydra를 호출하지 않습니다.
+
+파일을 읽을 수 없거나 내용이 올바르지 않으면 종료 코드 1로 종료합니다. 설정하지 않아 파일이 비어 있으면 연결을 받지 않고 종료 신호를 기다립니다.
+
+호출 순서는 [훅 요청 Flow](../contribute/services.md#훅-요청-flow), 응답별 원인과 구현 위치는 [hook-client](../contribute/hook-client.md)에 있습니다.
 
 ## Smokescreen 이미지
 
@@ -70,6 +81,23 @@ Smokescreen은 연결하는 포트를 제한하지 않습니다. 배포 환경�
 ## Compose 서비스
 
 `deploy/compose.yaml`에 정의된 서비스입니다.
+
+| 서비스 | 이미지 | 하는 일 | 실행 |
+| --- | --- | --- | --- |
+| `config` | policy 이미지(`config` 명령) | 환경 변수를 검사하고 Envoy 설정, Kratos와 Hydra 추가 설정, Smokescreen 설정, 훅 클라이언트 파일을 `config`, `hook-client` 볼륨에 씁니다 | 한 번 실행하고 종료. 네트워크 없이 실행 |
+| `envoy` | `envoyproxy/envoy` | 모든 요청을 받습니다. 호스트에 여는 포트는 이 서비스에만 있습니다 | policy 서비스가 연결을 받을 때까지 기다린 뒤 실행. `/health/alive`가 200이면 정상 |
+| `policy` | policy 이미지 | Envoy의 ext_proc 호출을 받아 요청을 검사합니다 | 계속 실행 |
+| `consent` | policy 이미지(`consent` 명령) | Hydra의 인가 요청을 처리합니다 | 계속 실행 |
+| `hook-client` | policy 이미지(`hook-client` 명령) | Envoy 훅 리스너가 훅 요청에 넣을 토큰을 줍니다. `hook-client` 볼륨의 훅 클라이언트 파일을 읽습니다 | 계속 실행. `KRATOS_HOOK_URL`을 설정하지 않았으면 연결을 받지 않고 대기 |
+| `smokescreen` | Smokescreen 이미지 | Client ID Metadata Document를 가져오는 연결을 중계합니다 | 계속 실행 |
+| `kratos-migrate`, `hydra-migrate` | `oryd/kratos`, `oryd/hydra` | 데이터베이스 스키마를 이미지 버전에 맞춥니다 | `kratos`, `hydra`보다 먼저 한 번 실행하고 종료 |
+| `kratos` | `oryd/kratos` | 계정, 로그인, 세션을 처리하고 대기열의 메일을 발송합니다(`--watch-courier`) | 계속 실행 |
+| `hydra` | `oryd/hydra` | OAuth 2.0과 OpenID Connect를 처리합니다 | 계속 실행 |
+| `kratos-cleanup`, `hydra-janitor` | `oryd/kratos`, `oryd/hydra` | 만료된 행을 데이터베이스에서 지웁니다([데이터 정리](../start/cleanup.md)) | `up`으로는 실행되지 않고 명령으로 실행 |
+
+`config`를 뺀 서비스는 `envoy`의 네트워크 네임스페이스에서 실행되어 서로 `127.0.0.1`로 연결합니다([네트워크 구성](#네트워크-구성)). `config`가 다시 실행되거나 `envoy`가 재시작되면 이 서비스들도 함께 재시작합니다.
+
+서비스별 정의는 다음과 같습니다.
 
 ??? note "config"
     ```yaml
@@ -172,7 +200,9 @@ kubectl apply -k "$DEPLOY" --prune -l app.kubernetes.io/part-of=auth \
 
 ## 네트워크 구성
 
-Envoy를 제외한 컨테이너는 Envoy의 네트워크 네임스페이스를 공유하고(Compose는 `network_mode: service:envoy`, Kubernetes는 같은 Pod) `127.0.0.1`로 통신합니다. policy 서비스, 인가 서비스, Smokescreen, Kratos, Hydra는 `127.0.0.1`에서만 연결을 받으며 이 주소는 바꿀 수 없습니다. 네임스페이스 안의 통신은 평문 HTTP와 gRPC입니다.
+실행 중인 서비스는 Envoy의 네트워크 네임스페이스를 공유하고(Compose는 `network_mode: service:envoy`, Kubernetes는 같은 Pod) `127.0.0.1`로 통신합니다. Compose의 `config`는 네트워크 없이 실행합니다.
+
+policy 서비스, 인가 서비스, `hook-client`, Smokescreen, Kratos, Hydra는 `127.0.0.1`에서만 연결을 받으며 이 주소는 바꿀 수 없습니다. 네임스페이스 안의 통신은 평문 HTTP와 gRPC입니다.
 
 ### 전제 조건
 

@@ -71,7 +71,7 @@ func logOut(t *testing.T, b *browser, idToken string) string {
 
 func TestEnvoyWithHydraLogout(t *testing.T) {
 	startKratosPolicy(t)
-	waitForEnvoy(t, "/health/ready")
+	waitForHydra(t)
 	_, keys := discovery(t)
 	a := newLogoutAuthorization(t)
 

@@ -79,7 +79,7 @@ var (
 )
 
 // startIssuer는 127.0.0.1:jwksPort에 발급자의 JWKS를 응답하는 서버를 띄우고 발급자를 반환한다. 서버는 테스트 프로세스가
-// 끝날 때까지 둔다(Envoy가 시작할 때와 주기적으로 키를 받는다).
+// 끝날 때까지 둔다(Envoy가 토큰을 확인할 때 키를 받는다).
 func startIssuer(t *testing.T) *signer {
 	t.Helper()
 	issuerOnce.Do(func() {

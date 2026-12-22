@@ -14,7 +14,7 @@ import (
 func TestEnvoyWithHydraClientIDMetadataOff(t *testing.T) {
 	c := newMetadataClient(t, "off.example.com", metadataCallback)
 	startHydraPolicy(t)
-	waitForEnvoy(t, "/health/ready")
+	waitForHydra(t)
 
 	t.Run("기능을 끄면 client_id가 https 주소인 인가 요청을 Hydra가 모르는 클라이언트로 거절하고 문서를 가져오지 않는다", func(t *testing.T) {
 		resp := newBrowser(t).do(t, "GET", newMetadataAuthorization(t, c.id, metadataCallback).url(), nil, "")

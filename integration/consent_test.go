@@ -17,7 +17,7 @@ import (
 
 func TestEnvoyWithHydraConsentSkip(t *testing.T) {
 	startKratosPolicy(t)
-	waitForEnvoy(t, "/health/ready")
+	waitForHydra(t)
 	_, keys := discovery(t)
 	a := newAuthorization(t, true)
 
@@ -67,7 +67,7 @@ func challengeOf(t *testing.T, address string) string {
 
 func TestEnvoyWithHydraConsentScreen(t *testing.T) {
 	startKratosPolicy(t)
-	waitForEnvoy(t, "/health/ready")
+	waitForHydra(t)
 	const screen = "https://app.example.com/consent"
 	consentServer.use(screen)
 	t.Cleanup(func() { consentServer.use("") })
@@ -126,7 +126,7 @@ func TestEnvoyWithHydraConsentScreen(t *testing.T) {
 
 func TestEnvoyWithHydraConsentScreenDecision(t *testing.T) {
 	startKratosPolicy(t)
-	waitForEnvoy(t, "/health/ready")
+	waitForHydra(t)
 	consentServer.use("https://app.example.com/consent")
 	t.Cleanup(func() { consentServer.use("") })
 	a := newAuthorization(t, false)
@@ -162,7 +162,7 @@ func setState(t *testing.T, id, state string) {
 
 func TestEnvoyWithHydraConsentAccount(t *testing.T) {
 	startKratosPolicy(t)
-	waitForEnvoy(t, "/health/ready")
+	waitForHydra(t)
 	a := newAuthorization(t, true)
 
 	t.Run("로그인 뒤 인가 서비스 주소로 가기 전에 identity를 비활성으로 바꾸면 skip_consent 클라이언트는 코드 없이 access_denied를 받는다", func(t *testing.T) {

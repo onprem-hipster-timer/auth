@@ -7,6 +7,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -14,8 +16,10 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
+	"github.com/onprem-hipster-timer/auth/internal/extproc/hooktoken"
 )
 
 // hookPort는 테스트가 기록용 애플리케이션 훅 서버를 띄우는 포트다(features.env의 KRATOS_HOOK_URL).
@@ -156,18 +160,18 @@ func currentName(t *testing.T, token string) string {
 // hookListenerURL은 Kratos가 훅 요청을 보내는 Envoy 훅 리스너의 주소다.
 var hookListenerURL = "http://" + net.JoinHostPort(layout.KratosHookListenHost, strconv.Itoa(layout.KratosHookListenPort))
 
-// waitForHookToken은 훅 리스너가 토큰을 받을 때까지 기다린다. 훅 경로가 아닌 요청에 토큰이 없으면 401, 있으면 404로 응답하고
-// 애플리케이션에는 전달하지 않는다.
-func waitForHookToken(t *testing.T) {
+// startHookClient는 config가 쓴 훅 클라이언트 파일로 hook-client를 layout.HookClientPort에 띄운다. 테스트가 끝나면 멈춘다.
+func startHookClient(t *testing.T) *grpc.Server {
 	t.Helper()
-	deadline := time.Now().Add(30 * time.Second)
-	for time.Now().Before(deadline) {
-		if hookListenerStatus(t, "GET", "/", nil) == http.StatusNotFound {
-			return
-		}
-		time.Sleep(200 * time.Millisecond)
-	}
-	require.Fail(t, "훅 리스너가 토큰을 받지 못함")
+	file, err := os.ReadFile(filepath.Join(layout.HookClientDir, layout.HookClientFile))
+	require.NoError(t, err)
+	tokens, err := hooktoken.New(file, hooktoken.LocalHydra())
+	require.NoError(t, err)
+	server := hooktoken.NewGRPCServer(tokens)
+	lis := listen(t, layout.HookClientPort)
+	go func() { _ = server.Serve(lis) }()
+	t.Cleanup(server.Stop)
+	return server
 }
 
 // hookListenerStatus는 훅 리스너에 직접 보낸 요청의 응답 상태다. 연결할 수 없으면 0이다.

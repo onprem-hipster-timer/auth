@@ -21,6 +21,8 @@ const (
 	ConsentName     = "consent"
 	KratosAdminName = "kratos_admin"
 	HydraAdminName  = "hydra_admin"
+	HookClientName  = "hook_client"
+	SmokescreenName = "smokescreen"
 )
 
 // Consent는 인가 서비스다.
@@ -77,7 +79,28 @@ func Static(name, host string, port uint32) *clusterv3.Cluster {
 
 // Policy는 policy 서비스다. gRPC라 HTTP/2로만 붙고, gRPC 상태 확인 프로토콜로 검사한다.
 func Policy() *clusterv3.Cluster {
-	c := Static(PolicyName, layout.PolicyHost, layout.PolicyPort)
+	return grpcService(PolicyName, layout.PolicyHost, layout.PolicyPort)
+}
+
+// HookClient는 hook-client다. gRPC라 HTTP/2로만 붙고, gRPC 상태 확인 프로토콜로 검사한다. hook-client는 상태 확인에 Hydra를
+// 호출하지 않고 답한다.
+func HookClient() *clusterv3.Cluster {
+	return grpcService(HookClientName, layout.HookClientHost, layout.HookClientPort)
+}
+
+// Smokescreen은 Client ID Metadata Document를 가져오는 연결이 거치는 Smokescreen이다. Envoy는 요청을 보내지 않고 연결을
+// 받는지만 검사한다.
+func Smokescreen() *clusterv3.Cluster {
+	c := Static(SmokescreenName, layout.ProxyHost, layout.ProxyPort)
+	h := healthCheck()
+	h.HealthChecker = &corev3.HealthCheck_TcpHealthCheck_{TcpHealthCheck: &corev3.HealthCheck_TcpHealthCheck{}}
+	c.HealthChecks = []*corev3.HealthCheck{h}
+	return c
+}
+
+// grpcService는 host:port의 gRPC 서비스로 가는 name 클러스터다.
+func grpcService(name, host string, port uint32) *clusterv3.Cluster {
+	c := Static(name, host, port)
 	h := healthCheck()
 	h.HealthChecker = &corev3.HealthCheck_GrpcHealthCheck_{GrpcHealthCheck: &corev3.HealthCheck_GrpcHealthCheck{}}
 	c.HealthChecks = []*corev3.HealthCheck{h}

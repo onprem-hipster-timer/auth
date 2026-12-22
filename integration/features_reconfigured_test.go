@@ -41,7 +41,7 @@ func TestEnvoyWithFeaturesReconfiguredOrigin(t *testing.T) {
 
 	t.Run("바꾼 값의 헤더를 붙인 요청은 Kratos와 Hydra로 전달한다", func(t *testing.T) {
 		kratos := send(t, "GET", "/identity/health/ready", http.Header{}, "")
-		hydra := send(t, "GET", "/health/ready", http.Header{}, "")
+		hydra := send(t, "GET", "/.well-known/jwks.json", http.Header{}, "")
 		require.Equal(t, 200, kratos.status, "Kratos 응답 %+v", kratos)
 		require.Equal(t, 200, hydra.status, "Hydra 응답 %+v", hydra)
 	})
@@ -53,8 +53,8 @@ func TestEnvoyWithFeaturesReconfiguredOrigin(t *testing.T) {
 		require.Equal(t, 403, resp.status, "응답 %+v", resp)
 	})
 
-	t.Run("/healthz는 200으로 응답한다", func(t *testing.T) {
-		resp := sendRaw(t, "GET", layout.HealthPath, http.Header{}, "")
+	t.Run("/health/alive는 200으로 응답한다", func(t *testing.T) {
+		resp := sendRaw(t, "GET", layout.AlivePath, http.Header{}, "")
 		require.Equal(t, 200, resp.status, "응답 %+v", resp)
 	})
 }

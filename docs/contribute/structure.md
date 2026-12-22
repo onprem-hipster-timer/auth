@@ -1,73 +1,76 @@
 # 저장소 구조
 
-<!-- structure-reviewed: 88b686b8fea5 -->
+<!-- structure-reviewed: ef003c934b39 -->
 
-## 한눈에 보기
+## 서비스 구조
 
-실행 파일이 두 서비스를 조립하고, 두 서비스는 공용 패키지를 사용합니다.
+`cmd/policy`는 policy 서비스, 인가 서비스, `hook-client`를 실행합니다. 세 서비스는 별도 프로세스이며 공용 패키지를 사용합니다.
+
+처음 기여한다면 [서비스 구성과 문제 추적](services.md)에서 실행 구성과 호출 순서를 먼저 확인하세요.
 
 ```mermaid
-flowchart TD
-    cmd(["cmd/policy<br/>실행 파일"])
+flowchart TB
+    cmd(["<span style='color:#ffffff'><b>cmd/policy</b><br/>실행 파일</span>"])
 
     subgraph check["요청 검사"]
-        direction TB
-        extproc["extproc<br/>Envoy와 주고받는 gRPC"]
-        policy["policy<br/>검사 규칙"]
-        submission["submission<br/>제출 본문 읽기"]
-        inspect["inspect<br/>경로, 식별자, 세션 값"]
-        extproc --> policy --> submission
+        direction LR
+        extproc["<b>extproc</b><br/>Envoy와 주고받는 gRPC"]
+        policy["<b>policy</b><br/>검사 규칙"]
+        submission["<b>submission</b><br/>제출 본문 읽기"]
+        inspect["<b>inspect</b><br/>경로, 식별자, 세션 값"]
+        extproc --> policy
+        policy --> submission
         policy --> inspect
     end
 
-    extproc --> oauthflow
-
     subgraph approve["인가"]
-        direction TB
-        consent["consent<br/>인가 서비스"]
-        admin["hydra, kratosadmin<br/>관리 API 호출"]
-        urlclient["urlclient<br/>URL client_id의 인가 화면 값, scope, 2단계 인증 확인"]
-        approvals["approvals, accessrecord, reply, identityclaims<br/>승인 목록과 철회, 계정 접근 기록, 응답 쓰기, 계정 클레임"]
+        direction LR
+        consent["<b>consent</b><br/>인가 서비스"]
+        admin["<b>hydra, kratosadmin</b><br/>관리 API 호출"]
+        urlclient["<b>urlclient</b><br/>URL client_id의<br/>인가 화면 값, scope,<br/>2단계 인증 확인"]
+        approvals["<b>approvals, accessrecord,<br/>reply, identityclaims</b><br/>승인 목록과 철회,<br/>계정 접근 기록,<br/>응답 쓰기, 계정 클레임"]
         consent --> admin
         consent --> urlclient
         consent --> approvals
     end
 
     subgraph metadata["client_id 문서"]
-        direction TB
-        oauthflow["oauthflow<br/>URL client_id의 인가·토큰 요청"]
-        clientid["clientid<br/>URL client_id의 문서 가져오기, 읽기"]
-        urlshape["urlshape, address, proxy, doh<br/>주소 모양, 연결 주소, 프록시 연결과 설정, DNS over HTTPS"]
-        hydraclient["cache, hydraclient<br/>문서 캐시와 가져오기 상한, Hydra 클라이언트 등록"]
-        clientconfig["clientconfig<br/>믿는 클라이언트와 scope 설정"]
-        oauthflow --> clientid --> urlshape
+        direction LR
+        oauthflow["<b>oauthflow</b><br/>URL client_id의<br/>인가·토큰 요청"]
+        clientconfig["<b>clientconfig</b><br/>믿는 클라이언트와<br/>scope 설정"]
+        clientid["<b>clientid</b><br/>문서 가져오기, 읽기"]
+        hydraclient["<b>cache, hydraclient</b><br/>문서 캐시와 가져오기 상한,<br/>Hydra 클라이언트 등록"]
+        urlshape["<b>urlshape, address,<br/>proxy, doh</b><br/>주소 모양, 연결 주소,<br/>프록시, DNS over HTTPS"]
         oauthflow --> clientconfig
+        oauthflow --> clientid
         oauthflow --> hydraclient
         clientid --> hydraclient
+        clientid --> urlshape
     end
 
-    subgraph shared["공용 패키지"]
+    subgraph shared["공용 패키지 | 위의 묶음이 모두 사용"]
         direction LR
-        apierror["apierror<br/>거절 응답 목록"]
-        ory["ory/<br/>Kratos, Hydra 타입과 세션 조회"]
-        adapter["adapter/<br/>외부 호출"]
-        config["config/<br/>설정 값"]
+        apierror["<b>apierror</b><br/>거절 응답 목록"]
+        ory["<b>ory/</b><br/>Kratos, Hydra 타입과<br/>세션 조회"]
+        adapter["<b>adapter/</b><br/>외부 호출"]
+        config["<b>config/</b><br/>설정 값"]
+        apierror ~~~ ory ~~~ adapter ~~~ config
     end
 
     cmd --> check
+    hooktoken["<b>hooktoken</b><br/>hook-client · 훅 요청 토큰"]
+    cmd --> hooktoken
     cmd --> approve
-    cmd --> metadata
+    check --> metadata
     approve --> metadata
-    check --> shared
-    approve --> shared
-    metadata --> shared
+    metadata ~~~ shared
 
     classDef entry fill:#00695c,stroke:#004d40,color:#ffffff
     classDef service fill:#e0f2f1,stroke:#00897b,color:#004d40
     classDef inner fill:#ffffff,stroke:#00897b,stroke-dasharray:4 3,color:#004d40
     classDef common fill:#eceff1,stroke:#78909c,color:#263238
     class cmd entry
-    class extproc,policy,consent service
+    class extproc,policy,consent,hooktoken service
     class clientid service
     class oauthflow,clientconfig service
     class submission,inspect,admin,urlclient,approvals,urlshape,hydraclient inner
@@ -110,7 +113,7 @@ flowchart TD
 
 ??? abstract "cmd/ | 실행 파일과 생성 명령"
 
-    `policy`는 서비스의 실행 파일이며 ext_proc gRPC 서버, 인가 서비스(`consent`), 설정 생성(`config`)을 하위 명령으로 실행합니다. 나머지는 저장소에 두는 파일을 생성하는 명령입니다. `envoyconfig`는 기본 Envoy 설정(`deploy/envoy.json`)을, `docgen`은 문서의 표(`docs/_generated/`)를, `apispec`은 타입 생성에 쓰는 Kratos, Hydra API 명세를 만듭니다. `docgen`의 표 생성 코드는 문서 영역별 안쪽 패키지에 있습니다. `policy`의 안쪽 `database`는 config가 Kratos, Hydra의 DSN을 만드는 환경 변수를 검사합니다.
+    `policy`는 서비스의 실행 파일이며 ext_proc gRPC 서버, 인가 서비스(`consent`), `hook-client`, 설정 생성(`config`)을 하위 명령으로 실행합니다. 나머지는 저장소에 두는 파일을 생성하는 명령입니다. `envoyconfig`는 기본 Envoy 설정(`deploy/envoy.json`)을, `docgen`은 문서의 표(`docs/_generated/`)를, `apispec`은 타입 생성에 쓰는 Kratos, Hydra API 명세를 만듭니다. `docgen`의 표 생성 코드는 문서 영역별 안쪽 패키지에 있습니다. `policy`의 안쪽 `database`는 config가 Kratos, Hydra의 DSN을 만드는 환경 변수를 검사합니다.
 
     {% include-markdown "../_generated/packages.md" start="<!-- packages:cmd:start -->" end="<!-- packages:cmd:end -->" %}
 
@@ -132,7 +135,7 @@ flowchart TD
 
     ??? note "extproc | Envoy와 주고받는 gRPC 서버"
 
-        Envoy의 ext_proc 메시지를 요청으로 바꿔 `policy`에 묻고, 판정을 Envoy의 응답으로 바꿉니다. `extproctest`는 ext_proc 메시지로 검사 규칙을 확인하는 동작별 테스트입니다.
+        Envoy의 ext_proc 메시지를 요청으로 바꿔 `policy`에 묻고, 판정을 Envoy의 응답으로 바꿉니다. `extproctest`는 ext_proc 메시지로 검사 규칙을 확인하는 동작별 테스트입니다. `hooktoken`은 Envoy 훅 리스너의 ext_proc 호출에 답하는 `hook-client`이며, 훅 요청이 올 때 Hydra에서 훅 클라이언트의 액세스 토큰을 받아 `Authorization`에 넣습니다. 파일별 내용과 테스트는 [`hook-client`](hook-client.md)에 있습니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/extproc:start -->" end="<!-- packages:internal/extproc:end -->" %}
 

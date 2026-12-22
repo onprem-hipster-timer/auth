@@ -68,19 +68,44 @@
 
 ### 훅 요청 토큰
 
-Envoy는 Hydra의 OAuth 2.0 클라이언트(`KRATOS_HOOK_CLIENT_ID`)로 client credentials grant를 요청해 토큰을 받습니다. 이 클라이언트는 `client_credentials`만 사용할 수 있고, `KRATOS_HOOK_AUDIENCE`만 대상으로 요청할 수 있습니다.
+<!-- hook-token-flow:start -->
+```mermaid
+sequenceDiagram
+    participant K as Kratos
+    participant E as Envoy 훅 리스너
+    participant T as hook-client
+    participant H as Hydra
+    participant A as 애플리케이션 훅
+    K->>E: POST 훅 경로
+    E->>T: 요청 헤더
+    opt 받아 둔 토큰이 없거나 갱신 시점이 지남
+        opt 이 프로세스의 첫 토큰 요청
+            T->>H: 훅 클라이언트 삭제 후 등록(관리 API)
+        end
+        T->>H: POST /oauth2/token
+        H-->>T: 액세스 토큰, 유효 시간
+    end
+    alt 쓸 토큰이 있음
+        T-->>E: Authorization을 Bearer 토큰으로 교체
+        E->>A: 훅 요청
+        A-->>E: 응답
+        E-->>K: 애플리케이션의 응답
+    else 5초 안에 토큰을 받지 못함
+        T-->>E: 401
+        E-->>K: 401(애플리케이션을 호출하지 않음)
+    end
+```
+<!-- hook-token-flow:end -->
 
-`hook-client` 컨테이너가 Hydra가 준비된 뒤 이 클라이언트를 Hydra에 등록합니다. 같은 id의 클라이언트가 있으면 지우고 다시 등록합니다.
+훅 리스너는 훅 요청마다 `hook-client`(`127.0.0.1:9002`)에 요청 헤더를 보내 넣을 토큰을 받습니다. `hook-client`는 Hydra의 OAuth 2.0 클라이언트(`KRATOS_HOOK_CLIENT_ID`)로 client credentials grant를 요청해 토큰을 받습니다. 이 클라이언트는 `client_credentials`만 사용할 수 있고, `KRATOS_HOOK_AUDIENCE`만 대상으로 요청할 수 있습니다.
 
-클라이언트의 비밀 값은 `config`가 만들어 `hook-client` 볼륨에 두고, 볼륨에 이미 있으면 그 값을 그대로 씁니다. Envoy와 `hook-client` 컨테이너만 이 볼륨을 읽으며, 애플리케이션에는 비밀 값을 설정하지 않습니다.
+`hook-client`는 첫 훅 요청에서 이 클라이언트를 Hydra에 등록합니다. 같은 id의 클라이언트가 있으면 지우고 다시 등록합니다. 받은 토큰은 갱신 시점까지 다시 쓰고, 훅 요청이 없으면 Hydra를 호출하지 않습니다.
+
+클라이언트의 비밀 값은 `config`가 만들어 `hook-client` 볼륨의 `client.json`에 두고, 볼륨에 이미 있으면 그 값을 그대로 씁니다. `hook-client` 컨테이너만 이 볼륨을 읽으며, 비밀 값과 토큰은 로그에 남기지 않습니다. 애플리케이션에는 비밀 값을 설정하지 않습니다.
 
 {% include-markdown "../_generated/hook-token.md" %}
 
-auth가 시작된 직후 Envoy가 첫 토큰을 받기 전의 게스트 요청과, Hydra에 연결할 수 없어 받아 둔 토큰이 만료된 뒤의 게스트 요청은 애플리케이션을 호출하지 않고 실패합니다. Hydra가 다시 응답하면 Envoy는 다시 시작하지 않아도 1초 남짓 안에 토큰을 받습니다.
-
-Hydra가 토큰이 없는 200으로 응답하면 Envoy는 토큰을 다시 요청하지 않습니다. 이때는 Envoy를 다시 시작해야 합니다.
-
-Envoy는 토큰을 받는 확장(`envoy.http.injected_credentials.oauth2`)을 alpha로 분류합니다. Envoy 버전을 올리면 이 확장의 설정 형식이 바뀔 수 있습니다.
+Hydra에 연결할 수 없는 동안의 게스트 요청은 애플리케이션을 호출하지 않고 실패합니다. Hydra가 다시 응답하면 다음 훅 요청이 토큰을 받습니다.
 
 ### 응답
 
@@ -106,7 +131,8 @@ Envoy는 토큰을 받는 확장(`envoy.http.injected_credentials.oauth2`)을 al
 | 본문이 비어 있거나 JSON이 아닌 200, 위 형식의 본문이 없는 4xx | 400과 오류 본문(`error.code` 500) |
 | 5xx 응답, 또는 애플리케이션에 연결할 수 없음 | Kratos가 같은 요청을 모두 세 번 보낸 뒤 400과 오류 본문(`error.code` 500). 오류 본문에 훅 리스너의 주소가 들어 있습니다 |
 | 10초 안에 응답하지 않음 | Envoy가 Kratos에 504로 응답하고 Kratos가 다시 호출합니다. 클라이언트는 요청 15초 뒤 Envoy의 504를 받습니다 |
-| Envoy에 넣을 토큰이 없음 | 애플리케이션을 호출하지 않고 400과 오류 본문(`error.code` 500) |
+| `hook-client`가 토큰을 받지 못함 | 훅 리스너가 애플리케이션을 호출하지 않고 본문 없이 401로 응답합니다. 클라이언트는 400과 오류 본문(`error.code` 500)을 받습니다 |
+| `hook-client`에 연결할 수 없음 | 훅 리스너가 애플리케이션을 호출하지 않고 500으로 응답합니다. Kratos는 위의 5xx 응답과 같이 처리합니다 |
 
 ## Turnstile
 

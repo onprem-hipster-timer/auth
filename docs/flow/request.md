@@ -1,6 +1,6 @@
 # 요청 경로
 
-auth는 프로세스 다섯 개와 훅 클라이언트를 등록하는 컨테이너 하나로 구성됩니다. 모든 컨테이너는 네트워크 네임스페이스 하나를 공유하고 루프백 주소로 통신합니다. 주소와 포트는 코드에 고정되어 있어 변경할 수 없습니다.
+auth는 아래 표의 컨테이너로 구성됩니다. 모든 컨테이너는 네트워크 네임스페이스 하나를 공유하고 루프백 주소로 통신합니다. 주소와 포트는 코드에 고정되어 있어 변경할 수 없습니다.
 
 ## 컨테이너
 
@@ -12,7 +12,7 @@ auth는 프로세스 다섯 개와 훅 클라이언트를 등록하는 컨테이
 | Kratos | `oryd/kratos` | 회원 가입, 로그인, 이메일 인증, 계정 복구, 설정 변경, 세션을 처리합니다 |
 | Hydra | `oryd/hydra` | OAuth 2.0과 OpenID Connect를 처리합니다 |
 | Smokescreen | 이 저장소가 빌드한 `github.com/stripe/smokescreen` 이미지 | `CLIENT_ID_METADATA_ENABLED`를 켰을 때 policy 서비스가 클라이언트 정보 문서를 받는 연결을 중계합니다([URL client_id](../features/client-id-metadata.md)) |
-| hook-client | `oryd/hydra` | `KRATOS_HOOK_URL`을 설정했을 때 Envoy가 훅 요청 토큰을 받는 OAuth 2.0 클라이언트를 Hydra에 등록합니다([훅 요청 토큰](../features/guest.md#훅-요청-토큰)) |
+| `hook-client` | policy 서비스와 같은 이미지(`hook-client` 명령) | `KRATOS_HOOK_URL`을 설정했을 때 Envoy 훅 리스너가 훅 요청에 넣을 토큰을 줍니다. 첫 훅 요청에서 훅 클라이언트를 Hydra에 등록하고 토큰을 받습니다([훅 요청 토큰](../features/guest.md#훅-요청-토큰)) |
 
 이미지 버전은 [Compose 서비스](../reference/containers.md#compose-서비스)에서 확인할 수 있습니다.
 
@@ -26,11 +26,13 @@ flowchart TB
         policy["<b>policy 서비스</b><br/>Kratos 요청 검사<br/>Hydra 응답에 값 추가"]
         hydra["<b>Hydra</b><br/>OAuth 2.0 · 토큰"]
         smokescreen["<b>Smokescreen</b><br/>선택"]
+        hookclient["<b>hook-client</b><br/>훅 요청 토큰<br/>선택"]
     end
     subgraph external["외부 서비스"]
         document{{"<b>client_id 주소</b><br/>선택"}}
         turnstile{{"<b>Turnstile</b><br/>선택"}}
         hook{{"<b>메일 제출 훅</b><br/>선택"}}
+        apphook{{"<b>애플리케이션 훅</b><br/>선택"}}
         db[("<b>데이터베이스</b>")]
         smtp[/"<b>SMTP 서버</b>"/]
     end
@@ -47,6 +49,9 @@ flowchart TB
     envoy -->|"/identity/"| kratos
     envoy -->|"나머지 경로"| hydra
     envoy <-->|"검사<br/>ext_proc"| policy
+    envoy <-.->|"토큰<br/>ext_proc"| hookclient
+    kratos -.->|"훅 요청"| envoy
+    envoy -.->|"Kratos의 훅 요청"| apphook
 
     classDef proxy fill:transparent,stroke:#AC6199,stroke-width:2px
     classDef go fill:transparent,stroke:#00ADD8,stroke-width:2px
@@ -57,7 +62,7 @@ flowchart TB
     class policy,consent go
     class kratos,hydra ory
     class db,smtp infra
-    class turnstile,hook,smokescreen,document opt
+    class turnstile,hook,smokescreen,document,hookclient,apphook opt
     style ns fill:transparent,stroke:#2496ED,stroke-width:2px,stroke-dasharray:6 4
     style external fill:transparent,stroke:#B0BEC5,stroke-width:1px,stroke-dasharray:3 3
 ```
@@ -72,6 +77,7 @@ flowchart TB
     policy["<b>policy 서비스</b>"]
     hydra["<b>Hydra</b>"]
     consent["<b>인가 서비스</b>"]
+    hookclient["<b>hook-client</b>"]
 
     consent -->|"인가 요청 조회, 수락, 거부<br/>관리 API"| hydra
     policy -->|"세션 조회<br/>공개 API"| kratos
@@ -79,17 +85,18 @@ flowchart TB
     hydra -->|"토큰 갱신 훅"| consent
     consent -->|"세션 조회 · 공개 API<br/>계정 조회 · 관리 API"| kratos
     policy -.->|"URL client_id 클라이언트<br/>조회, 생성, 수정 · 관리 API"| hydra
+    hookclient -.->|"클라이언트 등록 · 관리 API<br/>토큰 발급 · 공개 API"| hydra
 
     classDef proxy fill:transparent,stroke:#AC6199,stroke-width:2px
     classDef go fill:transparent,stroke:#00ADD8,stroke-width:2px
     classDef ory fill:transparent,stroke:#5528FF,stroke-width:2px
     classDef infra fill:transparent,stroke:#607D8B,stroke-width:2px
     classDef opt fill:transparent,stroke:#F38020,stroke-width:2px,stroke-dasharray:5 4
-    class policy,consent go
+    class policy,consent,hookclient go
     class kratos,hydra ory
 ```
 
-점선은 `CLIENT_ID_METADATA_ENABLED`를 켰을 때만 발생하는 호출입니다. 각 호출의 시점과 주고받는 값은 [Kratos와 Hydra](kratos-hydra.md)에 있습니다.
+점선은 `CLIENT_ID_METADATA_ENABLED`를 켰거나 `KRATOS_HOOK_URL`을 설정했을 때만 발생하는 호출입니다. 각 호출의 시점과 주고받는 값은 [Kratos와 Hydra](kratos-hydra.md)에 있습니다.
 
 ## 구간별 인증 수단
 
@@ -106,7 +113,9 @@ flowchart TB
 | Kratos → Hydra 관리 API | 없음. 관리 API는 네임스페이스 안에서만 접근할 수 있습니다 |
 | Hydra → 인가 서비스(토큰 갱신 훅) | 없음. 훅 경로는 네임스페이스 안에서만 접근할 수 있습니다 |
 | Kratos → Envoy 훅 리스너 | 없음. 훅 리스너는 네임스페이스 안에서만 접근할 수 있습니다 |
-| Envoy 훅 리스너 → Hydra(`/oauth2/token`) | 훅 클라이언트의 id와 비밀 값(`client_secret_post`) |
+| Envoy 훅 리스너 → `hook-client` | 없음. `hook-client`는 네임스페이스 안에서만 접근할 수 있습니다 |
+| `hook-client` → Hydra 관리 API(`/admin/clients`) | 없음. 관리 API는 네임스페이스 안에서만 접근할 수 있습니다 |
+| `hook-client` → Hydra(`/oauth2/token`) | 훅 클라이언트의 id와 비밀 값(`client_secret_post`) |
 | Envoy 훅 리스너 → 애플리케이션 훅 | Hydra가 발급한 액세스 토큰(JWT). 애플리케이션이 JWKS로 검증합니다([훅 요청 확인](../features/guest.md#훅-요청-확인)) |
 
 ## 경로 구분
@@ -120,7 +129,7 @@ Envoy는 경로를 정규화한 다음 `/identity/`로 시작하는지 확인합
 
 정규화 과정에서 `..`과 `.`이 해석됩니다. `/a/../identity/x`는 Kratos의 `/x`로, `/identity/../oauth2/token`은 Hydra의 `/oauth2/token`으로 전달됩니다. `/identity%2Fx`처럼 슬래시가 퍼센트 인코딩된 경로는 Hydra로 전달됩니다.
 
-## 요청 처리 흐름
+## 요청 처리 Flow
 
 Envoy는 Kratos로 가는 요청 중 메서드가 POST, PUT, PATCH, DELETE이거나 경로가 [셀프서비스 제출 경로](checks.md)인 요청만 전달하기 전에 policy 서비스를 호출합니다. 세션 조회(`/sessions/whoami`)나 플로우 생성·조회 같은 나머지 Kratos 요청과 인가 서비스로 가는 요청은 policy 서비스를 거치지 않습니다. Hydra로 가는 요청은 [응답을 고치는 경로](#hydra-요청)만 policy 서비스를 거칩니다. Kratos 셀프서비스 플로우의 제출 요청은 다음과 같이 처리됩니다.
 
@@ -188,19 +197,42 @@ Hydra로 가는 요청 중 다음 경로는 policy 서비스가 응답에 값을
 
 discovery 문서와 `response_mode=form_post`의 인가 응답은 `Content-Length` 없이 반환됩니다. HTTP/1.1에서는 chunked로 전송됩니다.
 
-나머지 Hydra 요청은 policy 서비스를 거치지 않습니다. 본문 크기가 제한을 넘는 요청에는 413으로 응답합니다([본문 크기 제한](../reference/limits.md#envoy의-시간과-본문-크기-제한)). 헤더는 위의 첫 번째 표와 같이 처리합니다.
+`CLIENT_ID_METADATA_ENABLED`를 켜면 `/oauth2/auth`와 `/oauth2/token`의 요청도 policy 서비스가 처리합니다. URL `client_id`의 문서를 읽고 클라이언트를 확인한 뒤 Hydra로 전달합니다([URL client_id](../features/client-id-metadata.md)).
+
+그 밖의 Hydra 요청은 policy 서비스를 거치지 않습니다. 본문 크기가 제한을 넘는 요청에는 413으로 응답합니다([본문 크기 제한](../reference/limits.md#envoy의-시간과-본문-크기-제한)). 헤더는 위의 첫 번째 표와 같이 처리합니다.
 
 ### policy 서비스 장애
 
 !!! danger "policy 서비스 중단 시 검사 대상 요청 실패"
-    Envoy는 policy 서비스에 연결할 수 없으면 policy 서비스가 검사하는 Kratos 요청과 Hydra의 `/oauth2/auth`, discovery 문서 요청을 전달하지 않고 500으로 응답합니다. 로그인, 회원 가입, 이메일 인증, 계정 복구, 설정 변경을 할 수 없고, 클라이언트가 로그인을 시작할 수 없습니다. discovery 문서를 읽는 클라이언트와 애플리케이션 서버의 요청도 실패합니다. `/oauth2/token`, `/.well-known/jwks.json`을 포함한 나머지 Hydra 요청과 나머지 Kratos 요청, 인가 서비스로 가는 요청은 그대로 전달합니다. `/healthz`는 503으로 응답합니다.
+    Envoy는 policy 서비스에 연결할 수 없으면 policy 서비스가 검사하는 Kratos 요청과 Hydra의 `/oauth2/auth`, discovery 문서 요청을 전달하지 않고 500으로 응답합니다. 로그인, 회원 가입, 이메일 인증, 계정 복구, 설정 변경을 할 수 없고, 클라이언트가 로그인을 시작할 수 없습니다. discovery 문서를 읽는 클라이언트와 애플리케이션 서버의 요청도 실패합니다. `CLIENT_ID_METADATA_ENABLED`를 켰으면 `/oauth2/token` 요청도 실패합니다. 이 기능을 껐을 때의 `/oauth2/token`과 `/.well-known/jwks.json` 등 나머지 Hydra 요청과 나머지 Kratos 요청, 인가 서비스로 가는 요청은 그대로 전달합니다. `/health/alive`는 503으로 응답합니다.
+
+구현을 수정할 때는 [서비스 구성과 문제 추적](../contribute/services.md)의 증상별 코드·테스트 위치를 참고하세요.
 
 ## 상태 확인
 
-`/healthz`는 Envoy가 직접 응답합니다. Envoy, policy 서비스, 인가 서비스, Kratos, Hydra가 모두 정상이면 200, 하나라도 비정상이면 503입니다. policy 서비스의 검사와 요청 제한, 앞단 프록시 확인은 적용되지 않습니다.
+`/health/alive`는 프로세스가 살아 있는지 답하며 Envoy가 직접 응답합니다. Envoy가 주기적으로 검사하는 policy 서비스, 인가 서비스, Kratos, Hydra와 `KRATOS_HOOK_URL`을 설정했으면 `hook-client`, `CLIENT_ID_METADATA_ENABLED`를 켰으면 Smokescreen이 모두 정상이면 200, 하나라도 비정상이면 503입니다. 경로가 정확히 `/health/alive`인 요청에는 쿼리 문자열과 상관없이 같게 답하고, policy 서비스의 검사와 요청 제한, 앞단 프록시 확인은 적용되지 않습니다.
 
-Envoy는 네 서비스의 상태를 다음과 같이 주기적으로 확인합니다.
+Envoy는 각 서비스의 상태를 다음과 같이 주기적으로 확인합니다.
 
 {% include-markdown "../_generated/health.md" %}
 
-Kratos와 Hydra 각각의 상태는 `/identity/health/ready`(Kratos)와 `/health/ready`(Hydra)로 확인할 수 있습니다.
+`/health/ready`는 Kratos와 Hydra가 데이터베이스까지 써서 요청을 처리할 수 있는지 답합니다. policy 서비스, 인가 서비스, `hook-client`, Smokescreen의 상태는 `/health/alive`에만 들어갑니다.
+
+Envoy는 `/health/ready` 요청을 받으면 Kratos에 `/health/ready`로 먼저 묻고, Kratos가 200으로 답하면 요청을 Hydra의 `/health/ready`로 전달합니다. Kratos와 Hydra는 각자의 데이터베이스 연결과 마이그레이션까지 확인해 답합니다.
+
+| 상황 | 응답 |
+| --- | --- |
+| Kratos와 Hydra가 모두 준비됨 | 200 `{"status":"ok"}` |
+| Kratos가 준비되지 않았거나, 연결할 수 없거나, `HEALTH_READY_TIMEOUT`(기본 5초) 안에 답하지 않음 | 본문 없는 503. Hydra에는 묻지 않음 |
+| Hydra가 준비되지 않음 | 503과 Hydra가 보낸 본문 |
+| Hydra에 연결할 수 없음 | 503 |
+| Hydra가 `HEALTH_READY_TIMEOUT` 안에 답하지 않음 | 504 |
+| 요청 제한을 초과함 | 429. Kratos와 Hydra에는 묻지 않음 |
+
+Envoy는 `/health/ready` 요청이 올 때만 Kratos와 Hydra에 묻습니다. 주기적인 상태 확인은 `/health/alive`만 사용하므로 데이터베이스에 접속하지 않습니다.
+
+경로가 정확히 `/health/ready`인 요청에는 쿼리 문자열과 상관없이 같게 답합니다. policy 서비스의 검사와 앞단 프록시 확인은 적용되지 않습니다. 접근 로그에는 남습니다.
+
+`/health/ready` 요청은 모든 클라이언트를 합해 5번까지 연달아 받고, 사용한 횟수는 1초마다 한 번씩 다시 채웁니다. 초과한 요청에는 Envoy가 `Retry-After` 헤더와 함께 429로 응답합니다([요청 제한](../features/rate-limits.md#제한-초과-요청)).
+
+이 제한은 `RATE_LIMIT_ENABLED`와 상관없이 항상 적용됩니다. `/health/ready` 요청은 클라이언트 주소별 제한에 세지 않습니다.

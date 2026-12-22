@@ -21,12 +21,18 @@
 //
 // 요청은 수신 시작부터 Kratos·Hydra로 전달 완료까지(policy 서비스 대기 시간 포함) 60초 안에 끝나야 하고, 초과하면 408로 응답한다.
 //
-// Envoy는 policy 서비스(gRPC 상태 확인), 인가 서비스, Kratos, Hydra(GET layout.UpstreamHealthPath)를 검사하고, :path가
-// layout.HealthPath인 요청에는 policy 서비스를 호출하지 않고 직접 응답한다(네 대상이 모두 정상이면 200, 아니면 503). 대상이 비정상이어도 그 대상으로
+// Envoy는 policy 서비스(gRPC 상태 확인), 인가 서비스, Kratos, Hydra(GET layout.AlivePath)와 훅 리스너를 두면 hook-client(gRPC
+// 상태 확인), Settings.ClientIDMetadata가 true이면 Smokescreen(TCP 연결)을 주기적으로 검사하고, 경로가 layout.AlivePath인
+// 요청에는 policy 서비스를 호출하지 않고 직접 응답한다(대상이 모두 정상이면 200, 아니면 503). 대상이 비정상이어도 그 대상으로
 // 가는 요청은 전과 같이 전달한다(대상마다 호스트가 하나라 패닉 임계값 아래에서 모든 호스트로 보낸다).
 //
+// 경로가 layout.ReadyPath인 요청은 policy 서비스를 호출하지 않고 같은 경로로 Kratos에 먼저 묻고, Kratos가 200으로 답하면 Hydra로
+// 전달한다. 주기적으로 묻지 않으므로 요청이 없는 동안 Kratos와 Hydra가 이 경로 때문에 데이터베이스에 접속하지 않는다. 이 경로의
+// 요청은 Settings.RateLimit과 상관없이 모든 클라이언트를 합해 세고(layout.ReadyLimitBurst), 넘으면 묻지 않고 429로 응답한다.
+//
 // Settings.KratosHook을 정하면 layout.KratosHookListenHost:KratosHookListenPort에 훅 리스너를 둔다(hooklistener.go). Kratos가
-// 보낸 훅 요청을 애플리케이션으로 전달하며 Authorization 헤더를 Hydra가 발급한 훅 클라이언트의 액세스 토큰으로 바꾼다.
+// 보낸 훅 요청을 애플리케이션으로 전달하며 Authorization 헤더를 hook-client(layout.HookClientHost:HookClientPort)가 준 훅
+// 클라이언트의 액세스 토큰으로 바꾼다.
 //
 // 이 패키지는 Settings를 읽어 리스너, 필터 순서, 경로, 클러스터를 조립한다. 조각은 internal 아래에 있다: 필터(httpfilter),
 // 경로(route), 대상(cluster), 관리 리스너와 관리 경로 토큰(adminlistener), 접근 로그(accesslog), Any 감싸기(typedconfig).
@@ -34,7 +40,9 @@ package envoyconfig
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
+	"time"
 
 	bootstrapv3 "github.com/envoyproxy/go-control-plane/envoy/config/bootstrap/v3"
 	clusterv3 "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
@@ -105,21 +113,19 @@ func bootstrap(s Settings) *bootstrapv3.Bootstrap {
 	if h := s.KratosHook; h != nil {
 		address := cluster.SocketAddress(layout.KratosHookListenHost, layout.KratosHookListenPort)
 		listeners = append(listeners, httpListener(hookName, address, hookManager(h)))
-		clusters = append(clusters, hookCluster(h))
+		clusters = append(clusters, hookCluster(h), cluster.HookClient())
 	}
-	b := &bootstrapv3.Bootstrap{
+	if s.ClientIDMetadata {
+		clusters = append(clusters, cluster.Smokescreen())
+	}
+	return &bootstrapv3.Bootstrap{
 		StaticResources: &bootstrapv3.Bootstrap_StaticResources{Listeners: listeners, Clusters: clusters},
 	}
-	if s.KratosHook != nil {
-		// 훅 클라이언트 비밀 값을 파일(SDS)에서 읽으려면 노드 id와 클러스터 이름이 있어야 한다
-		b.Node = &corev3.Node{Id: nodeName, Cluster: nodeName}
-	}
-	return b
 }
 
 func listener(s Settings) *listenerv3.Listener {
 	// policy 서비스에 묻는 ext_proc보다 앞에서 응답한다
-	filters := []*hcmv3.HttpFilter{accesslog.PathRecorder(), httpfilter.Health()}
+	filters := []*hcmv3.HttpFilter{accesslog.PathRecorder(), httpfilter.Health(s.KratosHook != nil, s.ClientIDMetadata)}
 	if s.OriginHeader != "" {
 		filters = append(filters, httpfilter.Origin(s.OriginHeader, s.OriginValue))
 	}
@@ -140,7 +146,7 @@ func listener(s Settings) *listenerv3.Listener {
 		// policy 서비스가 본문을 검사하며 붙인 식별자 키로 센다
 		filters = append(filters, httpfilter.IdentifierLimit(rl.PerIdentifier, rl.Window))
 	}
-	filters = append(filters, httpfilter.Router())
+	filters = append(filters, httpfilter.ReadyLimit(), httpfilter.ReadyKratos(readyTimeout(s)), httpfilter.Router())
 	manager := &hcmv3.HttpConnectionManager{
 		StatPrefix:     ingressName,
 		NormalizePath:  wrapperspb.Bool(true),
@@ -152,9 +158,7 @@ func listener(s Settings) *listenerv3.Listener {
 		// "1.1.1.1, 203.0.113.7"이면 203.0.113.7). 항목이 N개보다 적거나 그 항목이 IP가 아니면 연결한 쪽 주소다
 		UseRemoteAddress:  wrapperspb.Bool(true),
 		XffNumTrustedHops: s.TrustedProxyHops,
-	}
-	if s.RateLimit != nil {
-		manager.LocalReplyConfig = httpfilter.RateLimitedReply()
+		LocalReplyConfig:  httpfilter.RateLimitedReply(),
 	}
 	return httpListener(ingressName, cluster.SocketAddress(layout.ListenHost, layout.ListenPort), manager)
 }
@@ -163,7 +167,7 @@ func listener(s Settings) *listenerv3.Listener {
 func routes(s Settings) *routev3.RouteConfiguration {
 	o := route.Options{
 		OriginHeader: s.OriginHeader, CORSOrigins: s.CORSOrigins, LimitAddresses: s.RateLimit != nil,
-		ClientIDMetadata: s.ClientIDMetadata,
+		ClientIDMetadata: s.ClientIDMetadata, ReadyTimeout: readyTimeout(s),
 	}
 	var admin []*routev3.Route
 	if s.AdminJWT != nil {
@@ -171,6 +175,11 @@ func routes(s Settings) *routev3.RouteConfiguration {
 	}
 	host := route.PublicHost(o, admin)
 	return &routev3.RouteConfiguration{Name: ingressName, VirtualHosts: []*routev3.VirtualHost{host}}
+}
+
+// readyTimeout은 layout.ReadyPath 요청에서 Kratos와 Hydra 각각의 응답을 기다리는 시간이다.
+func readyTimeout(s Settings) time.Duration {
+	return cmp.Or(s.ReadyTimeout, layout.DefaultReadyTimeout)
 }
 
 // httpListener는 address에서 받아 manager로 처리하는 리스너다.

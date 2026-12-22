@@ -15,7 +15,7 @@ import (
 
 func TestEnvoyWithHydra(t *testing.T) {
 	startHydraPolicy(t)
-	waitForEnvoy(t, "/health/ready")
+	waitForHydra(t)
 	waitForEnvoy(t, "/identity/health/ready")
 
 	var config struct {
@@ -45,8 +45,14 @@ func TestEnvoyWithHydra(t *testing.T) {
 		require.NotEmpty(t, jwks.Keys[0].Kid, "응답: %+v", resp)
 	})
 
-	// 두 서버의 /health/ready는 같은 본문이라, 없는 경로에 답하는 404 본문으로 어느 서버인지 가린다
-	// (Hydra는 HTML "404 - Route not found", Kratos는 text/plain "404 page not found")
+	t.Run("/identity/health/ready는 Kratos가 200으로 답한다", func(t *testing.T) {
+		ready := send(t, "GET", "/identity/health/ready", http.Header{}, "")
+		require.NoError(t, ready.err, "health 응답: %+v", ready)
+		require.Equal(t, 200, ready.status, "health 응답: %+v", ready)
+		require.Equal(t, `{"status":"ok"}`+"\n", ready.body, "health 응답")
+	})
+
+	// 없는 경로에 답하는 404 본문으로 어느 서버인지 가린다(Hydra는 HTML "404 - Route not found", Kratos는 text/plain "404 page not found")
 	servers := []struct {
 		name, prefix, notFound string
 	}{
@@ -54,12 +60,8 @@ func TestEnvoyWithHydra(t *testing.T) {
 		{"Kratos", "/identity", "404 page not found"},
 	}
 	for _, s := range servers {
-		t.Run(s.prefix+"/health/ready는 "+s.name+"가 200으로 답하고, 같은 접두사의 없는 경로에는 "+s.name+"의 404 본문이 온다", func(t *testing.T) {
-			ready := send(t, "GET", s.prefix+"/health/ready", http.Header{}, "")
+		t.Run(s.prefix+"/no-such-path에는 "+s.name+"의 404 본문이 온다", func(t *testing.T) {
 			missing := send(t, "GET", s.prefix+"/no-such-path", http.Header{}, "")
-			require.NoError(t, ready.err, "health 응답: %+v", ready)
-			require.Equal(t, 200, ready.status, "health 응답: %+v", ready)
-			require.Equal(t, `{"status":"ok"}`+"\n", ready.body, "health 응답")
 			require.NoError(t, missing.err, "없는 경로 응답: %d %s", missing.status, missing.body)
 			require.Equal(t, 404, missing.status, "없는 경로 응답: %s", missing.body)
 			require.Contains(t, missing.body, s.notFound, "없는 경로 응답")
@@ -76,7 +78,7 @@ func TestEnvoyWithHydra(t *testing.T) {
 
 func TestEnvoyWithHydraAccessToken(t *testing.T) {
 	startHydraPolicy(t)
-	waitForEnvoy(t, "/health/ready")
+	waitForHydra(t)
 
 	t.Run("client_credentials로 받은 액세스 토큰은 jwks_uri에 게시된 키로 서명된 JWT이고 iss는 issuer다", func(t *testing.T) {
 		id, secret := newCredentialsClient(t)
@@ -101,7 +103,7 @@ func TestEnvoyWithHydraAccessToken(t *testing.T) {
 
 func TestEnvoyWithHydraAccessTokenClaims(t *testing.T) {
 	startHydraPolicy(t)
-	waitForEnvoy(t, "/health/ready")
+	waitForHydra(t)
 	_, keys := discovery(t)
 
 	t.Run("인가 요청 수락의 session.access_token 중 허용한 이름은 액세스 토큰의 최상위 클레임이 되고 나머지는 되지 않는다", func(t *testing.T) {

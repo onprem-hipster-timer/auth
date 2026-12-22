@@ -12,11 +12,13 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 	"github.com/onprem-hipster-timer/auth/internal/consent"
+	"github.com/onprem-hipster-timer/auth/internal/extproc/hooktoken"
 	"github.com/onprem-hipster-timer/auth/internal/ory/whoami"
 )
 
 // Envoy는 Envoy의 시간·본문 상한 표다.
 func Envoy() [][]string {
+	ready := code(envvar.HealthReadyTimeout.Name) + "(기본 " + seconds(layout.DefaultReadyTimeout) + ")"
 	return [][]string{
 		{"구간", "제한", "초과 시 응답"},
 		{"요청 수신 시작부터 Kratos, Hydra로 전달 완료까지(policy 서비스 대기 시간 포함)", seconds(layout.RequestTimeout), "408"},
@@ -26,20 +28,28 @@ func Envoy() [][]string {
 		{"요청 본문 크기(모든 리스너의 모든 경로)", count(layout.MaxRequestBytes) + "바이트", "413(요청을 전달하지 않음)"},
 		{"훅 리스너의 애플리케이션 연결 시간", seconds(layout.KratosHookConnectTimeout), "503"},
 		{"훅 리스너의 애플리케이션 응답 시간", seconds(layout.KratosHookResponseTimeout), "504"},
+		{"hook-client의 응답 시간", seconds(layout.HookTokenMessageTimeout), "504(요청을 전달하지 않음)"},
+		{code(layout.ReadyPath) + " 요청에서 Kratos의 응답 시간", ready, "503(Hydra로 전달하지 않음)"},
+		{code(layout.ReadyPath) + " 요청에서 Hydra의 응답 시간", ready, "504"},
 	}
 }
 
-// HookToken은 훅 리스너가 Hydra에서 훅 요청 토큰을 받는 방법 표다.
+// HookToken은 hook-client가 Hydra에서 훅 요청 토큰을 받는 방법 표다.
 func HookToken() [][]string {
-	hydra := "http://" + net.JoinHostPort(layout.HydraHost, strconv.Itoa(layout.HydraPort))
+	hydra := hooktoken.LocalHydra()
+	admin := hydra.Admin + "/admin/clients"
 	return [][]string{
 		{"항목", "값"},
-		{"토큰 요청", code("POST "+hydra+layout.HydraTokenPath) + "(" + code("grant_type=client_credentials") + ", " +
+		{"토큰 요청", code("POST "+hydra.Public+layout.HydraTokenPath) + "(" + code("grant_type=client_credentials") + ", " +
 			code("client_id") + ", " + code("client_secret") + ", " + code("audience") + " 폼)"},
-		{"토큰 응답 제한 시간", seconds(layout.HookTokenTimeout)},
-		{"새 토큰을 받는 시점", "받은 토큰의 유효 시간이 절반 지났을 때"},
-		{"토큰을 받지 못했을 때", seconds(layout.HookTokenRetryInterval) + "마다 다시 요청하고, 그동안 받아 둔 토큰을 만료될 때까지 넣음"},
-		{"넣을 토큰이 없을 때", "훅 요청을 애플리케이션에 전달하지 않고 401로 응답"},
+		{"토큰을 요청하는 시점", "훅 요청이 왔는데 받아 둔 토큰이 없거나 갱신 시점이 지났을 때. 동시에 온 훅 요청은 토큰 요청 하나를 기다림"},
+		{"갱신 시점", "토큰을 요청한 때부터 " + code("expires_in") + "에서 " + seconds(layout.HookTokenRenewBefore) +
+			"를 뺀 시간이 지났을 때. " + seconds(layout.HookTokenRenewBefore) + "가 유효 시간의 절반보다 길면 절반이 지났을 때"},
+		{"훅 클라이언트 등록", code("DELETE "+admin+"/<client_id>") + " 뒤 " + code("POST "+admin) + ". 첫 토큰 요청 전에 한 번, " +
+			"토큰 요청에 Hydra가 " + code("invalid_client") + "로 응답했을 때 한 번 더 등록하고 토큰을 다시 요청함"},
+		{"훅 요청 하나의 토큰을 기다리는 시간", seconds(layout.HookTokenTimeout) + "(앞선 요청이 받는 토큰을 기다리는 시간과 등록 포함)"},
+		{"토큰을 받지 못했을 때", "훅 요청을 애플리케이션에 전달하지 않고 401로 응답. 다음 훅 요청이 토큰을 다시 요청함"},
+		{"hook-client에 연결하지 못했을 때", "훅 요청을 애플리케이션에 전달하지 않고 500으로 응답"},
 	}
 }
 
@@ -52,12 +62,22 @@ func Health() [][]string {
 		{"검사 대상", "검사 요청", "간격", "응답 제한 시간", "비정상 판정", "정상 판정"},
 		{docformat.PolicyName, "gRPC 상태 확인(" + code("grpc.health.v1.Health/Check") + ", 전체 서비스)",
 			interval, timeout, failures, healthy},
+		{docformat.HookClientName + whenSet(envvar.KratosHookURL),
+			"gRPC 상태 확인(" + code("grpc.health.v1.Health/Check") + ", 전체 서비스). Hydra를 호출하지 않음",
+			interval, timeout, failures, healthy},
+		{"Smokescreen" + whenSet(envvar.ClientIDMetadataEnabled), "TCP 연결. 아무것도 보내지 않음",
+			interval, timeout, failures, healthy},
 	}
 	for _, name := range []string{docformat.ConsentName, "Kratos", "Hydra"} {
-		rows = append(rows, []string{name, code("GET " + layout.UpstreamHealthPath), interval, timeout,
+		rows = append(rows, []string{name, code("GET " + layout.AlivePath), interval, timeout,
 			failures + ", 또는 200이 아닌 응답 1회", healthy})
 	}
 	return rows
+}
+
+// whenSet은 v를 설정했을 때만 해당한다고 덧붙이는 말이다.
+func whenSet(v envvar.Var) string {
+	return "(" + code(v.Name) + " 설정 시)"
 }
 
 // Outbound는 policy 서비스와 인가 서비스가 외부를 호출하는 표다.
@@ -82,19 +102,19 @@ func Outbound() [][]string {
 			"연결 " + seconds(turnstile.ConnectTimeout) + ", 응답 " + seconds(turnstile.Timeout), "요청을 전달하지 않음"},
 		{code("POST <"+envvar.MailSubmitHookURL.Name+">") +
 			"(본문 `{}`, " + code(envvar.MailSubmitHookHeader.Name) + " 헤더 포함)",
-			"메일 발송이 필요한 POST 요청에 Kratos가 200 또는 303으로 응답했을 때(" + code(envvar.MailSubmitHookURL.Name) + " 설정 시)",
+			"메일 발송이 필요한 POST 요청에 Kratos가 200 또는 303으로 응답했을 때" + whenSet(envvar.MailSubmitHookURL),
 			seconds(mailhook.Timeout), "로그를 남기고 응답은 그대로 전달"},
 		{code("GET <client_id>") + "(Client ID Metadata Document, " + code(envvar.ClientIDMetadataProxy.Name) + "의 프록시를 거침)",
-			code("client_id") + "가 " + code("https://") + " 주소인 인가 요청 중 기억한 문서가 없을 때(" +
-				code(envvar.ClientIDMetadataEnabled.Name) + " 설정 시)",
+			code("client_id") + "가 " + code("https://") + " 주소인 인가 요청 중 기억한 문서가 없을 때" +
+				whenSet(envvar.ClientIDMetadataEnabled),
 			"연결 " + seconds(clientid.ConnectTimeout) + ", 전체 " + seconds(clientid.FetchTimeout),
 			"요청을 전달하지 않고 503 또는 400 " + code("invalid_client") + "로 응답"},
 		{code("POST <"+envvar.ClientIDMetadataResolver.Name+">") + "(DNS over HTTPS, A와 AAAA 질의 하나씩)",
-			code("GET <client_id>") + "를 보내기 전(" + code(envvar.ClientIDMetadataResolver.Name) + " 설정 시)",
+			code("GET <client_id>") + "를 보내기 전" + whenSet(envvar.ClientIDMetadataResolver),
 			"질의 둘을 합쳐 " + seconds(clientid.ConnectTimeout),
 			"요청을 전달하지 않고 503 또는 400 " + code("invalid_client") + "로 응답"},
 		{code(upstreams.HydraAdmin+"/admin/clients") + "(조회, 생성, 수정)",
-			"문서를 새로 받았고 마지막으로 맞춘 Hydra 클라이언트와 다를 때(" + code(envvar.ClientIDMetadataEnabled.Name) + " 설정 시)",
+			"문서를 새로 받았고 마지막으로 맞춘 Hydra 클라이언트와 다를 때" + whenSet(envvar.ClientIDMetadataEnabled),
 			"연결 " + seconds(oauthflow.HydraConnectTimeout) + ", 응답 " + seconds(oauthflow.HydraResponseTimeout),
 			"요청을 전달하지 않고 503 또는 400 " + code("invalid_client") + "로 응답"},
 	}

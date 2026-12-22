@@ -67,17 +67,18 @@ func filterNames(manager *hcmv3.HttpConnectionManager) []string {
 func TestListenerFilters(t *testing.T) {
 	jwt := &AdminJWT{Issuer: "https://i.example.com", JWKSURI: "https://i.example.com/jwks", Audience: "a", Subjects: []string{"s"}}
 	rl := &RateLimit{PerAddress: 7, PerIdentifier: 3, Window: 30 * time.Second}
-	t.Run("공개 리스너의 필터는 경로 기록, 상태 확인, 출처 확인, CORS, 토큰 확인, 본문, 주소별 제한, policy 서비스, 식별자별 제한, 전달 순서다", func(t *testing.T) {
+	t.Run("공개 리스너의 필터는 경로 기록, 상태 확인, 출처 확인, CORS, 토큰 확인, 본문, 주소별 제한, policy 서비스, 식별자별 제한, 준비 상태 요청 제한, Kratos 준비 확인, 전달 순서다", func(t *testing.T) {
 		names := filterNames(publicManager(t, Settings{
 			OriginHeader: "x-o", OriginValue: "v", CORSOrigins: []string{"https://a.example.com"}, AdminJWT: jwt, RateLimit: rl,
 		}))
 		require.Equal(t, []string{
-			accesslog.PathRecorder().GetName(), httpfilter.Health().GetName(), "origin", httpfilter.CORSName,
+			accesslog.PathRecorder().GetName(), httpfilter.Health(false, false).GetName(), "origin", httpfilter.CORSName,
 			"envoy.filters.http.jwt_authn", "admin_subject", httpfilter.BufferName, httpfilter.AddressLimitName,
-			httpfilter.ExtProcName, httpfilter.IdentifierLimitName, httpfilter.Router().GetName(),
+			httpfilter.ExtProcName, httpfilter.IdentifierLimitName, httpfilter.ReadyLimitName, httpfilter.ReadyKratosName,
+			httpfilter.Router().GetName(),
 		}, names)
 	})
-	t.Run("요청 제한을 켜면 두 제한 필터에 값을 넘기고, 제한 응답 본문을 바꾸고, policy 서비스가 넘긴 키를 받는다", func(t *testing.T) {
+	t.Run("요청 제한을 켜면 두 제한 필터에 값을 넘기고 policy 서비스가 넘긴 키를 받는다", func(t *testing.T) {
 		manager := publicManager(t, Settings{RateLimit: rl})
 		filters := map[string]string{}
 		for _, f := range manager.GetHttpFilters() {
@@ -86,18 +87,21 @@ func TestListenerFilters(t *testing.T) {
 		require.Equal(t, httpfilter.AddressLimit(7, 30*time.Second).String(), filters[httpfilter.AddressLimitName])
 		require.Equal(t, httpfilter.IdentifierLimit(3, 30*time.Second).String(), filters[httpfilter.IdentifierLimitName])
 		require.Equal(t, httpfilter.ExtProc(true).String(), filters[httpfilter.ExtProcName])
-		require.Equal(t, httpfilter.RateLimitedReply().String(), manager.GetLocalReplyConfig().String())
 	})
-	t.Run("요청 제한을 끄면 제한 필터와 제한 응답 설정이 없고 policy 서비스가 넘긴 키를 받지 않는다", func(t *testing.T) {
+	t.Run("요청 제한을 끄면 주소별, 식별자별 제한 필터가 없고 policy 서비스가 넘긴 키를 받지 않는다", func(t *testing.T) {
 		manager := publicManager(t, Settings{})
 		require.NotContains(t, filterNames(manager), httpfilter.AddressLimitName)
 		require.NotContains(t, filterNames(manager), httpfilter.IdentifierLimitName)
-		require.Nil(t, manager.GetLocalReplyConfig())
 		require.Contains(t, filterNames(manager), httpfilter.ExtProcName)
 		for _, f := range manager.GetHttpFilters() {
 			if f.GetName() == httpfilter.ExtProcName {
 				require.Equal(t, httpfilter.ExtProc(false).String(), f.String())
 			}
+		}
+	})
+	t.Run("요청 제한을 켜거나 꺼도 제한 응답 본문을 바꾼다", func(t *testing.T) {
+		for _, s := range []Settings{{}, {RateLimit: rl}} {
+			require.Equal(t, httpfilter.RateLimitedReply().String(), publicManager(t, s).GetLocalReplyConfig().String())
 		}
 	})
 	t.Run("공개 리스너는 리스너 이름 ingress로 접근 로그를 남긴다", func(t *testing.T) {

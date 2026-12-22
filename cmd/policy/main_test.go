@@ -79,6 +79,7 @@ func TestWriteConfigSettings(t *testing.T) {
 		"지원하지 않는 KRATOS_HOOK_AUTHORIZATION이 있으면": {"KRATOS_HOOK_AUTHORIZATION": "Bearer k"},
 		"TRUSTED_PROXY_HOPS가 정수가 아니면":            {"TRUSTED_PROXY_HOPS": "abc"},
 		"RATE_LIMIT_PER_IP가 숫자가 아니면":             {"RATE_LIMIT_PER_IP": "abc"},
+		"HEALTH_READY_TIMEOUT가 30초보다 길면":         {"HEALTH_READY_TIMEOUT": "31s"},
 	} {
 		t.Run(name+" 파일을 쓰지 않고 오류를 반환한다", func(t *testing.T) {
 			clearConfigEnv(t)

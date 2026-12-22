@@ -49,8 +49,8 @@ func TestEnvoyWithFeaturesPolicyOrigin(t *testing.T) {
 		}
 	}
 
-	t.Run("헤더 없는 /healthz 요청은 200으로 응답한다", func(t *testing.T) {
-		resp := sendRaw(t, "GET", layout.HealthPath, http.Header{}, "")
+	t.Run("헤더 없는 /health/alive 요청은 200으로 응답한다", func(t *testing.T) {
+		resp := sendRaw(t, "GET", layout.AlivePath, http.Header{}, "")
 		require.NoError(t, resp.err, "응답 %+v", resp)
 		require.Equal(t, 200, resp.status, "응답 %+v", resp)
 	})

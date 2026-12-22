@@ -40,7 +40,7 @@ func consentChallenge(t *testing.T, b *browser, address string) string {
 
 func TestEnvoyWithHydraBrowserLogin(t *testing.T) {
 	startKratosPolicy(t)
-	waitForEnvoy(t, "/health/ready")
+	waitForHydra(t)
 	email := newMember(t, password)
 	a := newAuthorization(t, true)
 	b := newBrowser(t)
@@ -85,7 +85,7 @@ func TestEnvoyWithHydraBrowserLogin(t *testing.T) {
 
 func TestEnvoyWithHydraBrowserGuestLogin(t *testing.T) {
 	turnstile := startKratosPolicy(t)
-	waitForEnvoy(t, "/health/ready")
+	waitForHydra(t)
 	handle := strconv.FormatInt(time.Now().UnixNano(), 36) + "@guest.invalid"
 	guestID := newGuestIdentity(t, handle, "민수")
 	a := newAuthorization(t, true)

@@ -40,7 +40,7 @@ func lifetime(t *testing.T, token string, keys []map[string]any) time.Duration {
 
 func TestEnvoyWithHydraTokenLifetime(t *testing.T) {
 	startKratosPolicy(t)
-	waitForEnvoy(t, "/health/ready")
+	waitForHydra(t)
 	_, keys := discovery(t)
 	a := newAuthorization(t, true)
 	email, _ := newNamedMember(t, "회원")

@@ -200,8 +200,8 @@ func jsonHeader(extra ...string) http.Header {
 }
 
 func TestHealth(t *testing.T) {
-	t.Run("GET /health/ready에 200으로 응답한다", func(t *testing.T) {
-		resp := request(t, "GET", newTestService(t, &fakeOry{}, "")+"/health/ready", nil, "")
+	t.Run("GET /health/alive에 200으로 응답한다", func(t *testing.T) {
+		resp := request(t, "GET", newTestService(t, &fakeOry{}, "")+"/health/alive", nil, "")
 		require.Equal(t, 200, resp.status, "응답 %+v", resp)
 		require.Equal(t, `{"status":"ok"}`, resp.body)
 	})

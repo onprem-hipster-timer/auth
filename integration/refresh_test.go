@@ -68,7 +68,7 @@ func assertRefreshRefused(t *testing.T, resp reply, status int, code string) {
 
 func TestEnvoyWithHydraRefresh(t *testing.T) {
 	startKratosPolicy(t)
-	waitForEnvoy(t, "/health/ready")
+	waitForHydra(t)
 	_, keys := discovery(t)
 	a := newAuthorization(t, true)
 	email, id := newNamedMember(t, "회원")
@@ -113,7 +113,7 @@ func TestEnvoyWithHydraRefresh(t *testing.T) {
 
 func TestEnvoyWithHydraRefreshGuest(t *testing.T) {
 	startKratosPolicy(t)
-	waitForEnvoy(t, "/health/ready")
+	waitForHydra(t)
 	_, keys := discovery(t)
 	a := newAuthorization(t, true)
 	handle := strconv.FormatInt(time.Now().UnixNano(), 36) + "@guest.invalid"
@@ -160,7 +160,7 @@ func useKratosStub(t *testing.T, stub *kratosStub) {
 
 func TestEnvoyWithHydraRefreshUnavailable(t *testing.T) {
 	startKratosPolicy(t)
-	waitForEnvoy(t, "/health/ready")
+	waitForHydra(t)
 	a := newAuthorization(t, true)
 	email, _ := newNamedMember(t, "회원")
 	current := a.exchange(t, a.code(t, email, nil)).RefreshToken
@@ -185,7 +185,7 @@ func TestEnvoyWithHydraRefreshUnavailable(t *testing.T) {
 
 func TestEnvoyWithHydraRefreshHookScope(t *testing.T) {
 	startKratosPolicy(t)
-	waitForEnvoy(t, "/health/ready")
+	waitForHydra(t)
 	a := newAuthorization(t, true)
 	email, id := newNamedMember(t, "회원")
 	code := a.code(t, email, nil)

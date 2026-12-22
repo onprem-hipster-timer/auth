@@ -70,6 +70,7 @@ spec:
                 - {name: CLIENT_ID_METADATA_OPT_IN_SCOPES, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_OPT_IN_SCOPES, optional: true}}}
                 - {name: CLIENT_ID_METADATA_RESOURCES, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_RESOURCES, optional: true}}}
                 - {name: CONSENT_UI_URL, valueFrom: {secretKeyRef: {name: auth-env, key: CONSENT_UI_URL, optional: true}}}
+                - {name: HEALTH_READY_TIMEOUT, valueFrom: {secretKeyRef: {name: auth-env, key: HEALTH_READY_TIMEOUT, optional: true}}}
                 - {name: KRATOS_SECRETS_DEFAULT, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_SECRETS_DEFAULT, optional: true}}}
                 - {name: KRATOS_SECRETS_COOKIE, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_SECRETS_COOKIE, optional: true}}}
                 - {name: KRATOS_SECRETS_CIPHER, valueFrom: {secretKeyRef: {name: auth-env, key: KRATOS_SECRETS_CIPHER, optional: true}}}
