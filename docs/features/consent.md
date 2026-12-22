@@ -283,4 +283,4 @@ URL `client_id` 클라이언트의 인가 요청은 subject가 게스트이면 �
 | URL `client_id` 클라이언트의 인가 요청을 2단계 인증을 거치지 않은 회원의 세션으로 읽거나 수락함 | 403 `second_factor_required`([2단계 인증](second-factor.md#url-client_id-클라이언트의-인가)) |
 | Hydra나 Kratos에 연결할 수 없거나 제한 시간 초과 | 502 |
 
-인가 서비스가 중단되면 `/health/alive`가 503으로 응답합니다([상태 확인](../flow/request.md#상태-확인)).
+인가 서비스가 중단되면 `/health/alive`와 `/health/ready`가 503으로 응답합니다([상태 확인](../flow/request.md#상태-확인)).

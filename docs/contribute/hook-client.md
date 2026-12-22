@@ -26,7 +26,7 @@
 | `cmd/policy/hookclient.go` | `hook-client` 명령. 훅 클라이언트 파일을 읽어 서비스를 실행합니다. 파일이 비어 있으면(`KRATOS_HOOK_URL` 미설정) 서비스를 실행하지 않고 종료 신호를 기다립니다 |
 | `internal/config/envoyconfig/hooklistener.go` | 훅 리스너. `hookAuthorization`이 `hook-client`에 묻는 ext_proc 필터이고, 404로 응답하는 경로에서는 필터를 끕니다 |
 | `internal/config/envoyconfig/internal/cluster/cluster.go` | `HookClient`. `hook-client`로 가는 클러스터와 상태 확인 |
-| `internal/config/envoyconfig/internal/httpfilter/health.go` | `/health/alive`. `KRATOS_HOOK_URL`을 설정하면 `hook-client`가 정상이어야 200입니다 |
+| `internal/config/envoyconfig/internal/httpfilter/health.go` | `/health/alive`와 `/health/ready`의 상태 조건. `KRATOS_HOOK_URL`을 설정하면 `hook-client`가 정상이어야 200입니다 |
 | `internal/config/envoyconfig/hookclient.go` | `HookClientFile`. `config`가 쓰는 훅 클라이언트 파일의 내용 |
 | `internal/config/layout/layout.go` | 주소와 포트(`HookClientHost`, `HookClientPort`), 제한 시간(`HookTokenTimeout`, `HookTokenMessageTimeout`), 갱신 시점(`HookTokenRenewBefore`), 파일 경로(`HookClientDir`, `HookClientFile`) |
 | `deploy/compose.yaml`, `deploy/kubernetes/deployment.yaml` | `hook-client` 컨테이너 |
