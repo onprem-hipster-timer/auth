@@ -34,40 +34,53 @@ func aliveFilter(t *testing.T, s envoyconfig.Settings) *healthcheckv3.HealthChec
 	return found[0]
 }
 
+// requireAlivePath는 s로 생성한 상태 확인 필터가 정확히 /health/alive인 경로에만 쿼리 문자열과 상관없이 직접 답하는지 확인한다.
+func requireAlivePath(t *testing.T, s envoyconfig.Settings) {
+	t.Helper()
+	h := aliveFilter(t, s)
+	require.False(t, h.GetPassThroughMode().GetValue(), "pass_through_mode")
+	require.Len(t, h.GetHeaders(), 1)
+	require.Equal(t, ":path", h.GetHeaders()[0].GetName())
+	re := regexp.MustCompile("^(?:" + h.GetHeaders()[0].GetStringMatch().GetSafeRegex().GetRegex() + ")$")
+	for _, path := range []string{"/health/alive", "/health/alive?x=1", "/health/alive?"} {
+		require.True(t, re.MatchString(path), path)
+	}
+	for _, path := range []string{
+		"/health/alive/", "/health/alivex", "/HEALTH/ALIVE", "/health/ready", "/healthz", "/x/health/alive",
+		"/identity/health/alive",
+	} {
+		require.False(t, re.MatchString(path), path)
+	}
+}
+
+// checkedClusters는 s로 생성한 설정에서 능동 검사를 하는 클러스터의 이름이다. HTTP 검사의 경로가 /health/alive인지도 확인한다.
+func checkedClusters(t *testing.T, s envoyconfig.Settings) []string {
+	t.Helper()
+	out, err := envoyconfig.Render(s)
+	require.NoError(t, err)
+	var b bootstrapv3.Bootstrap
+	require.NoError(t, protojson.Unmarshal(out, &b))
+	var checked []string
+	for _, c := range b.GetStaticResources().GetClusters() {
+		for _, check := range c.GetHealthChecks() {
+			checked = append(checked, c.GetName())
+			if hc := check.GetHttpHealthCheck(); hc != nil {
+				require.Equal(t, "/health/alive", hc.GetPath(), "%s 클러스터의 검사 경로", c.GetName())
+			}
+		}
+	}
+	return checked
+}
+
 func TestAlive(t *testing.T) {
 	settings := maps.Clone(variants)
 	settings["deploy"] = envoyconfig.Settings{RateLimit: &envoyconfig.DefaultRateLimit}
 	for name, s := range settings {
 		t.Run(name+" 조합의 상태 확인 필터는 경로가 정확히 /health/alive인 요청에 쿼리 문자열과 상관없이 직접 답한다", func(t *testing.T) {
-			h := aliveFilter(t, s)
-			require.False(t, h.GetPassThroughMode().GetValue(), "pass_through_mode")
-			require.Len(t, h.GetHeaders(), 1)
-			require.Equal(t, ":path", h.GetHeaders()[0].GetName())
-			re := regexp.MustCompile("^(?:" + h.GetHeaders()[0].GetStringMatch().GetSafeRegex().GetRegex() + ")$")
-			for _, path := range []string{"/health/alive", "/health/alive?x=1", "/health/alive?"} {
-				require.True(t, re.MatchString(path), path)
-			}
-			for _, path := range []string{
-				"/health/alive/", "/health/alivex", "/HEALTH/ALIVE", "/health/ready", "/healthz", "/x/health/alive",
-				"/identity/health/alive",
-			} {
-				require.False(t, re.MatchString(path), path)
-			}
+			requireAlivePath(t, s)
 		})
 		t.Run(name+" 조합의 /health/alive는 능동 검사를 하는 클러스터를 모두 보고, HTTP 검사는 GET /health/alive다", func(t *testing.T) {
-			out, err := envoyconfig.Render(s)
-			require.NoError(t, err)
-			var b bootstrapv3.Bootstrap
-			require.NoError(t, protojson.Unmarshal(out, &b))
-			var checked []string
-			for _, c := range b.GetStaticResources().GetClusters() {
-				for _, check := range c.GetHealthChecks() {
-					checked = append(checked, c.GetName())
-					if hc := check.GetHttpHealthCheck(); hc != nil {
-						require.Equal(t, "/health/alive", hc.GetPath(), "%s 클러스터의 검사 경로", c.GetName())
-					}
-				}
-			}
+			checked := checkedClusters(t, s)
 			targets := aliveFilter(t, s).GetClusterMinHealthyPercentages()
 			require.ElementsMatch(t, checked, slices.Collect(maps.Keys(targets)))
 			for cluster, p := range targets {

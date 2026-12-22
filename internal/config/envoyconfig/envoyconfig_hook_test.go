@@ -3,17 +3,31 @@ package envoyconfig_test
 import (
 	"maps"
 	"slices"
-	"strings"
 	"testing"
 
 	bootstrapv3 "github.com/envoyproxy/go-control-plane/envoy/config/bootstrap/v3"
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
-	healthcheckv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/health_check/v3"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/encoding/protojson"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig"
 )
+
+// extProcTargets는 s로 생성한 리스너의 이름마다 ext_proc 필터가 묻는 클러스터다.
+func extProcTargets(t *testing.T, s envoyconfig.Settings) map[string]string {
+	t.Helper()
+	targets := map[string]string{}
+	for _, m := range renderedManagers(t, s) {
+		for _, f := range m.GetHttpFilters() {
+			var p extprocv3.ExternalProcessor
+			if f.GetTypedConfig().MessageIs(&p) {
+				require.NoError(t, f.GetTypedConfig().UnmarshalTo(&p))
+				targets[m.GetStatPrefix()] = p.GetGrpcService().GetEnvoyGrpc().GetClusterName()
+			}
+		}
+	}
+	return targets
+}
 
 func TestHookTokenService(t *testing.T) {
 	settings := maps.Clone(variants)
@@ -36,28 +50,13 @@ func TestHookTokenService(t *testing.T) {
 			}
 			require.Equal(t, hooked, slices.Contains(clusters, "hook_client"), "hook_client 클러스터")
 
-			askers := map[string]string{}
-			var healthTargets []string
-			for _, m := range renderedManagers(t, s) {
-				for _, f := range m.GetHttpFilters() {
-					var p extprocv3.ExternalProcessor
-					if f.GetTypedConfig().MessageIs(&p) {
-						require.NoError(t, f.GetTypedConfig().UnmarshalTo(&p))
-						askers[m.GetStatPrefix()] = p.GetGrpcService().GetEnvoyGrpc().GetClusterName()
-					}
-					var h healthcheckv3.HealthCheck
-					if f.GetTypedConfig().MessageIs(&h) {
-						require.NoError(t, f.GetTypedConfig().UnmarshalTo(&h))
-						healthTargets = append(healthTargets, strings.Join(slices.Sorted(maps.Keys(h.GetClusterMinHealthyPercentages())), ","))
-					}
-				}
-			}
+			askers := extProcTargets(t, s)
 			for listener, target := range askers {
 				require.Equal(t, listener == "kratos_hook", target == "hook_client", "%s 리스너의 ext_proc 대상 %s", listener, target)
 			}
 			require.Equal(t, hooked, askers["kratos_hook"] == "hook_client", "훅 리스너의 ext_proc 대상")
-			require.Len(t, healthTargets, 1)
-			require.Equal(t, hooked, slices.Contains(strings.Split(healthTargets[0], ","), "hook_client"), "/health/alive가 보는 hook_client")
+			_, inAlive := aliveFilter(t, s).GetClusterMinHealthyPercentages()["hook_client"]
+			require.Equal(t, hooked, inAlive, "/health/alive가 보는 hook_client")
 		})
 	}
 }
