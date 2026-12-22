@@ -59,7 +59,7 @@ func ReadyKratos(timeout time.Duration) *hcmv3.HttpFilter {
 	f := typedconfig.Filter(ReadyKratosName, &extauthzv3.ExtAuthz{
 		Services: &extauthzv3.ExtAuthz_HttpService{HttpService: &extauthzv3.HttpService{
 			ServerUri: &corev3.HttpUri{
-				Uri:              "http://" + net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort)),
+				Uri:              net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort)),
 				HttpUpstreamType: &corev3.HttpUri_Cluster{Cluster: cluster.KratosName},
 				Timeout:          durationpb.New(timeout),
 			},
