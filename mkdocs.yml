@@ -113,6 +113,7 @@ nav:
     - 컨테이너와 이미지: reference/containers.md
     - 양자내성: reference/post-quantum.md
   - 기여:
+    - 서비스 구성과 문제 추적: contribute/services.md
     - 저장소 구조: contribute/structure.md
     - 검사 실행: contribute/checks.md
     - 규칙 추가와 변경: contribute/rules.md

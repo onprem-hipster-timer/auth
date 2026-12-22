@@ -2,9 +2,11 @@
 
 <!-- structure-reviewed: ef003c934b39 -->
 
-## 한눈에 보기
+## 서비스 구조
 
-실행 파일이 두 서비스를 조립하고, 두 서비스는 공용 패키지를 사용합니다.
+`cmd/policy`는 policy 서비스, 인가 서비스, `hook-client`를 실행합니다. 세 서비스는 별도 프로세스이며 공용 패키지를 사용합니다.
+
+처음 기여한다면 [서비스 구성과 문제 추적](services.md)에서 실행 구성과 호출 순서를 먼저 확인하세요.
 
 ```mermaid
 flowchart TB
@@ -56,6 +58,8 @@ flowchart TB
     end
 
     cmd --> check
+    hooktoken["<b>hooktoken</b><br/>hook-client · 훅 요청 토큰"]
+    cmd --> hooktoken
     cmd --> approve
     check --> metadata
     approve --> metadata
@@ -66,7 +70,7 @@ flowchart TB
     classDef inner fill:#ffffff,stroke:#00897b,stroke-dasharray:4 3,color:#004d40
     classDef common fill:#eceff1,stroke:#78909c,color:#263238
     class cmd entry
-    class extproc,policy,consent service
+    class extproc,policy,consent,hooktoken service
     class clientid service
     class oauthflow,clientconfig service
     class submission,inspect,admin,urlclient,approvals,urlshape,hydraclient inner

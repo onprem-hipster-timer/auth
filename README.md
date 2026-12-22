@@ -55,6 +55,8 @@ flowchart TB
 - **회원 계정**의 비밀번호는 메일로 받은 복구 코드로 본인 확인을 마친 세션에서만 변경할 수 있습니다. 클라이언트 주소와 식별자 단위로 요청 횟수를 제한하고, 요청마다 접근 로그를 남깁니다.
 - **OAuth 2.0 인가 코드 Flow**(PKCE)로 로그인합니다. 회원, 게스트, 외부 클라이언트가 같은 순서로 토큰을 받고, 애플리케이션 서버는 issuer 하나로 토큰을 검증합니다.
 
+게스트의 애플리케이션 훅을 설정하면 별도 `hook-client` 서비스가 Envoy에 훅 요청용 토큰을 제공합니다. 전체 실행 구성과 문제별 코드 위치는 [서비스 구성과 문제 추적](https://onprem-hipster-timer.github.io/auth/contribute/services/)에서 확인할 수 있습니다.
+
 ## 프로젝트 구조
 
 | 디렉터리 | 내용 |
@@ -84,3 +86,4 @@ flowchart TB
 - [연동](https://onprem-hipster-timer.github.io/auth/integrate/client/) (클라이언트 앱, 로그인 화면, 애플리케이션 서버)
 - [참조](https://onprem-hipster-timer.github.io/auth/reference/env/) (환경 변수, 포트, 응답, 로그, 설정 파일)
 - [기여 가이드](https://onprem-hipster-timer.github.io/auth/contribute/structure/) (저장소 구조, 검사 실행, 규칙 추가)
+- [서비스 구성과 문제 추적](https://onprem-hipster-timer.github.io/auth/contribute/services/) (처음 기여할 때 읽는 서비스 지도)
