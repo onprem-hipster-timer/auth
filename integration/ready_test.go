@@ -68,7 +68,7 @@ func TestEnvoyWithPolicyReady(t *testing.T) {
 		for _, path := range []string{layout.ReadyPath, layout.ReadyPath + "?x=1"} {
 			resp := doReady(t, path)
 			require.Equal(t, 503, resp.status, "%s 응답 %+v", path, resp)
-			require.Empty(t, resp.body, path)
+			requireUnavailable(t, resp)
 		}
 		require.Empty(t, env.hydra.take(), "Hydra가 받은 요청")
 		requireStaysAlive(t)
@@ -110,7 +110,9 @@ func TestEnvoyWithPolicyReadyFailures(t *testing.T) {
 	t.Run("Kratos가 멈추면 /health/ready는 Hydra에 묻지 않고 503이고, 다시 띄우면 200이다", func(t *testing.T) {
 		env.hydra.take()
 		require.NoError(t, env.kratosServer.Close())
-		require.Equal(t, 503, doReady(t, layout.ReadyPath).status)
+		resp := doReady(t, layout.ReadyPath)
+		require.Equal(t, 503, resp.status, "응답 %+v", resp)
+		requireUnavailable(t, resp)
 		require.Empty(t, env.hydra.take(), "Hydra가 받은 요청")
 		env.kratosServer = serve(parent, layout.KratosPort, env.kratos)
 		waitForHealth(t, 200, healthUpWithin)
@@ -118,7 +120,9 @@ func TestEnvoyWithPolicyReadyFailures(t *testing.T) {
 	})
 	t.Run("Hydra가 멈추면 /health/ready는 503이고, 다시 띄우면 200이다", func(t *testing.T) {
 		require.NoError(t, env.hydraServer.Close())
-		require.Equal(t, 503, doReady(t, layout.ReadyPath).status)
+		resp := doReady(t, layout.ReadyPath)
+		require.Equal(t, 503, resp.status, "응답 %+v", resp)
+		requireUnavailable(t, resp)
 		env.hydraServer = serve(parent, layout.HydraPort, env.hydra)
 		waitForHealth(t, 200, healthUpWithin)
 		require.Equal(t, 200, doReady(t, layout.ReadyPath).status)
@@ -135,6 +139,8 @@ func requireReadyNeedsAlive(t *testing.T, env *policyEnv, stop, restart func()) 
 	env.hydra.take()
 	resp := doReady(t, layout.ReadyPath)
 	assert.Equal(t, 503, resp.status, "응답 %+v", resp)
+	assert.Equal(t, unavailable, resp.body)
+	assert.Equal(t, "application/json", resp.contentType)
 	assert.Empty(t, env.kratos.take(), "Kratos가 받은 요청")
 	assert.Empty(t, env.hydra.take(), "Hydra가 받은 요청")
 	restart()
@@ -186,6 +192,7 @@ func requireReadyTimeout(t *testing.T, status int) {
 	resp := do(t, "GET", layout.ReadyPath, "", "")
 	took := time.Since(start)
 	require.Equal(t, status, resp.status, "응답 %+v", resp)
+	requireUnavailable(t, resp)
 	require.InDelta(t, layout.DefaultReadyTimeout.Seconds(), took.Seconds(), 1, "걸린 시간(초)")
 }
 

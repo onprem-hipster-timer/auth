@@ -164,7 +164,7 @@ func listener(s Settings) *listenerv3.Listener {
 		// "1.1.1.1, 203.0.113.7"이면 203.0.113.7). 항목이 N개보다 적거나 그 항목이 IP가 아니면 연결한 쪽 주소다
 		UseRemoteAddress:  wrapperspb.Bool(true),
 		XffNumTrustedHops: s.TrustedProxyHops,
-		LocalReplyConfig:  httpfilter.RateLimitedReply(),
+		LocalReplyConfig:  httpfilter.LocalReplies(),
 	}
 	return httpListener(ingressName, cluster.SocketAddress(layout.ListenHost, layout.ListenPort), manager)
 }

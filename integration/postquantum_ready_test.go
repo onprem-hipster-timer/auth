@@ -113,8 +113,9 @@ func TestPostQuantumReady(t *testing.T) {
 			parent.Cleanup(func() { allowConnections(parent, c.database, true) })
 			allowConnections(t, c.database, false)
 			resp := waitForReady(t, 503)
-			// Kratos의 503은 Envoy가 본문 없이 답하고, Hydra의 503은 본문까지 그대로 온다
-			require.Equal(t, c.name == "Kratos", resp.body == "", "응답 %+v", resp)
+			// Kratos가 준비되지 않았으면 Envoy가 답하고, Hydra의 503은 본문까지 그대로 온다
+			require.Equal(t, c.name == "Kratos", resp.body == unavailable, "응답 %+v", resp)
+			require.NotEmpty(t, resp.body)
 			// Envoy가 비정상으로 볼 만큼 검사한 뒤에도 /health/alive는 그대로다
 			time.Sleep(healthDownWithin)
 			require.Equal(t, 200, do(t, "GET", layout.AlivePath, "", "").status)

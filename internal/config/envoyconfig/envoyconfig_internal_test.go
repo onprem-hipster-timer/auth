@@ -99,9 +99,9 @@ func TestListenerFilters(t *testing.T) {
 			}
 		}
 	})
-	t.Run("요청 제한을 켜거나 꺼도 제한 응답 본문을 바꾼다", func(t *testing.T) {
+	t.Run("요청 제한을 켜거나 꺼도 제한 응답과 상태 확인 응답의 본문을 바꾼다", func(t *testing.T) {
 		for _, s := range []Settings{{}, {RateLimit: rl}} {
-			require.Equal(t, httpfilter.RateLimitedReply().String(), publicManager(t, s).GetLocalReplyConfig().String())
+			require.Equal(t, httpfilter.LocalReplies().String(), publicManager(t, s).GetLocalReplyConfig().String())
 		}
 	})
 	t.Run("공개 리스너는 리스너 이름 ingress로 접근 로그를 남긴다", func(t *testing.T) {
