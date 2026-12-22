@@ -160,7 +160,7 @@ func TestRequestBodyLimit(t *testing.T) {
 	for name, s := range settings {
 		t.Run(name+" 조합의 모든 리스너는 본문 상한 필터를 하나 두고 어떤 가상 호스트와 경로도 그 필터를 끄지 않는다", func(t *testing.T) {
 			managers := renderedManagers(t, s)
-			want := 1
+			want := 2
 			if s.AdminListener {
 				want++
 			}

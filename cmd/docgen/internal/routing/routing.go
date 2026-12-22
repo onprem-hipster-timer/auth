@@ -66,7 +66,8 @@ func Paths() [][]string {
 		case toKratos:
 			rows = append(rows, []string{code(path), "Kratos", code(kratos)})
 		case p == layout.ReadyPath:
-			rows = append(rows, []string{code(path), "Kratos, Kratos가 200으로 답하면 이어서 Hydra", code(path)})
+			rows = append(rows, []string{code(path),
+				code(layout.AlivePath) + "가 200인 상태이면 Kratos, Kratos가 200으로 답하면 이어서 Hydra", code(path)})
 		case layout.ToConsent(path):
 			rows = append(rows, []string{code(path), docformat.ConsentName, code(path)})
 		default:

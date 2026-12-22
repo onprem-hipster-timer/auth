@@ -167,17 +167,18 @@ func hydraPathsRoute(paths ...string) *routev3.Route {
 	return route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_SafeRegex{SafeRegex: regex}}, cluster.HydraName)
 }
 
-// readyRoute는 경로가 layout.ReadyPath인 요청(쿼리 문자열은 상관없음, 대소문자 구분)을 Kratos에 먼저 묻고(httpfilter.ReadyKratos),
-// Kratos가 200으로 답하면 경로 그대로 Hydra로 전달하는 경로다. 모든 클라이언트의 요청을 합해 세고(httpfilter.ReadyLimit), 넘은
-// 요청은 Kratos에 묻기 전에 429로 답한다. layout.AlivePath와 같이 policy 서비스와 앞단 프록시 확인(o.OriginHeader)을 거치지 않고,
-// 주소별 요청 제한에 세지 않는다.
+// readyRoute는 경로가 layout.ReadyPath인 요청(쿼리 문자열은 상관없음, 대소문자 구분)을 layout.AlivePath가 200인 상태일 때만
+// (httpfilter.ReadyAlive) Kratos에 묻고(httpfilter.ReadyKratos), Kratos가 200으로 답하면 경로 그대로 Hydra로 전달하는 경로다. 모든
+// 클라이언트의 요청을 합해 세고(httpfilter.ReadyLimit), 넘은 요청은 묻기 전에 429로 답한다. layout.AlivePath와 같이 policy
+// 서비스와 앞단 프록시 확인(o.OriginHeader)을 거치지 않고, 주소별 요청 제한에 세지 않는다.
 func readyRoute(o Options) *routev3.Route {
 	r := route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Path{Path: layout.ReadyPath}}, cluster.HydraName)
 	r.GetRoute().Timeout = durationpb.New(o.ReadyTimeout)
 	r.TypedPerFilterConfig = map[string]*anypb.Any{
 		httpfilter.ExtProcName:     httpfilter.ExtProcDisabled(),
 		httpfilter.ReadyLimitName:  httpfilter.ReadyLimitEnabled(),
-		httpfilter.ReadyKratosName: httpfilter.ReadyKratosEnabled(),
+		httpfilter.ReadyAliveName:  httpfilter.ReadyCheckEnabled(),
+		httpfilter.ReadyKratosName: httpfilter.ReadyCheckEnabled(),
 	}
 	if o.OriginHeader != "" {
 		r.TypedPerFilterConfig[httpfilter.OriginName] = httpfilter.OriginDisabled()

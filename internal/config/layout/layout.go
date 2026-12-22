@@ -218,8 +218,9 @@ const RequestTimeout = 60 * time.Second
 // Envoy가 인가 서비스, Kratos, Hydra를 검사하는 GET 경로이기도 하다.
 const AlivePath = "/health/alive"
 
-// ReadyPath는 Kratos와 Hydra가 데이터베이스까지 써서 요청을 처리할 수 있는지 답하는 상태 확인 경로다. Envoy는 경로가 정확히
-// ReadyPath인 요청(쿼리 문자열은 상관없음)을 받을 때만 같은 경로로 Kratos에 묻고, Kratos가 200으로 답하면 Hydra로 전달한다.
+// ReadyPath는 AlivePath가 200이고 Kratos와 Hydra가 데이터베이스까지 써서 요청을 처리할 수 있는지 답하는 상태 확인 경로다. Envoy는
+// 경로가 정확히 ReadyPath인 요청(쿼리 문자열은 상관없음)을 받을 때만, AlivePath가 200인 상태이면 같은 경로로 Kratos에 묻고 Kratos가
+// 200으로 답하면 Hydra로 전달한다. AlivePath가 503인 상태이면 묻지 않고 503으로 응답한다.
 // Kratos와 Hydra는 이 경로에서 자기 데이터베이스 연결과 마이그레이션까지 확인해 답한다.
 const ReadyPath = "/health/ready"
 
