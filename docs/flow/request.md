@@ -50,6 +50,7 @@ flowchart TB
     envoy -->|"나머지 경로"| hydra
     envoy <-->|"검사<br/>ext_proc"| policy
     envoy <-.->|"토큰<br/>ext_proc"| hookclient
+    kratos -.->|"훅 요청"| envoy
     envoy -.->|"Kratos의 훅 요청"| apphook
 
     classDef proxy fill:transparent,stroke:#AC6199,stroke-width:2px
@@ -128,7 +129,7 @@ Envoy는 경로를 정규화한 다음 `/identity/`로 시작하는지 확인합
 
 정규화 과정에서 `..`과 `.`이 해석됩니다. `/a/../identity/x`는 Kratos의 `/x`로, `/identity/../oauth2/token`은 Hydra의 `/oauth2/token`으로 전달됩니다. `/identity%2Fx`처럼 슬래시가 퍼센트 인코딩된 경로는 Hydra로 전달됩니다.
 
-## 요청 처리 흐름
+## 요청 처리 Flow
 
 Envoy는 Kratos로 가는 요청 중 메서드가 POST, PUT, PATCH, DELETE이거나 경로가 [셀프서비스 제출 경로](checks.md)인 요청만 전달하기 전에 policy 서비스를 호출합니다. 세션 조회(`/sessions/whoami`)나 플로우 생성·조회 같은 나머지 Kratos 요청과 인가 서비스로 가는 요청은 policy 서비스를 거치지 않습니다. Hydra로 가는 요청은 [응답을 고치는 경로](#hydra-요청)만 policy 서비스를 거칩니다. Kratos 셀프서비스 플로우의 제출 요청은 다음과 같이 처리됩니다.
 
@@ -196,12 +197,16 @@ Hydra로 가는 요청 중 다음 경로는 policy 서비스가 응답에 값을
 
 discovery 문서와 `response_mode=form_post`의 인가 응답은 `Content-Length` 없이 반환됩니다. HTTP/1.1에서는 chunked로 전송됩니다.
 
-나머지 Hydra 요청은 policy 서비스를 거치지 않습니다. 본문 크기가 제한을 넘는 요청에는 413으로 응답합니다([본문 크기 제한](../reference/limits.md#envoy의-시간과-본문-크기-제한)). 헤더는 위의 첫 번째 표와 같이 처리합니다.
+`CLIENT_ID_METADATA_ENABLED`를 켜면 `/oauth2/auth`와 `/oauth2/token`의 요청도 policy 서비스가 처리합니다. URL `client_id`의 문서를 읽고 클라이언트를 확인한 뒤 Hydra로 전달합니다([URL client_id](../features/client-id-metadata.md)).
+
+그 밖의 Hydra 요청은 policy 서비스를 거치지 않습니다. 본문 크기가 제한을 넘는 요청에는 413으로 응답합니다([본문 크기 제한](../reference/limits.md#envoy의-시간과-본문-크기-제한)). 헤더는 위의 첫 번째 표와 같이 처리합니다.
 
 ### policy 서비스 장애
 
 !!! danger "policy 서비스 중단 시 검사 대상 요청 실패"
-    Envoy는 policy 서비스에 연결할 수 없으면 policy 서비스가 검사하는 Kratos 요청과 Hydra의 `/oauth2/auth`, discovery 문서 요청을 전달하지 않고 500으로 응답합니다. 로그인, 회원 가입, 이메일 인증, 계정 복구, 설정 변경을 할 수 없고, 클라이언트가 로그인을 시작할 수 없습니다. discovery 문서를 읽는 클라이언트와 애플리케이션 서버의 요청도 실패합니다. `/oauth2/token`, `/.well-known/jwks.json`을 포함한 나머지 Hydra 요청과 나머지 Kratos 요청, 인가 서비스로 가는 요청은 그대로 전달합니다. `/health/alive`는 503으로 응답합니다.
+    Envoy는 policy 서비스에 연결할 수 없으면 policy 서비스가 검사하는 Kratos 요청과 Hydra의 `/oauth2/auth`, discovery 문서 요청을 전달하지 않고 500으로 응답합니다. 로그인, 회원 가입, 이메일 인증, 계정 복구, 설정 변경을 할 수 없고, 클라이언트가 로그인을 시작할 수 없습니다. discovery 문서를 읽는 클라이언트와 애플리케이션 서버의 요청도 실패합니다. `CLIENT_ID_METADATA_ENABLED`를 켰으면 `/oauth2/token` 요청도 실패합니다. 이 기능을 껐을 때의 `/oauth2/token`과 `/.well-known/jwks.json` 등 나머지 Hydra 요청과 나머지 Kratos 요청, 인가 서비스로 가는 요청은 그대로 전달합니다. `/health/alive`는 503으로 응답합니다.
+
+구현을 수정할 때는 [서비스 구성과 문제 추적](../contribute/services.md)의 증상별 코드·테스트 위치를 참고하세요.
 
 ## 상태 확인
 
