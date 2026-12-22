@@ -8,7 +8,7 @@ Envoy는 평문 HTTP만 받습니다. TLS는 Envoy 앞단의 프록시에서 처
 | --- | --- | --- |
 | 프로토콜 | `TRUSTED_PROXY_HOPS` | 0이면 Envoy가 `X-Forwarded-Proto`를 `http`로 설정해 전달합니다. 1 이상이면 앞단 프록시가 보낸 값을 그대로 전달하고, 없으면 `http`로 설정합니다. Kratos와 Hydra의 공개 주소는 `AUTH_PUBLIC_URL`이 정합니다 |
 | 클라이언트 주소 | `TRUSTED_PROXY_HOPS` | Envoy가 `X-Forwarded-For`에서 클라이언트 주소를 정합니다. 요청 제한과 접근 로그에 이 주소가 쓰입니다([클라이언트 주소](#클라이언트-주소)) |
-| 앞단 프록시 확인 | `ORIGIN_HEADER_NAME`, `ORIGIN_HEADER_VALUE` | 앞단 프록시를 거치지 않은 요청을 거부할 때 사용합니다. 설정하면 이 헤더의 값이 일치하지 않는 요청에 Envoy가 403(본문 `RBAC: access denied`)으로 응답합니다. 헤더는 Kratos와 Hydra로 전달하기 전에 제거됩니다 |
+| 앞단 프록시 확인 | `ORIGIN_HEADER_NAME`, `ORIGIN_HEADER_VALUE` | 앞단 프록시를 거치지 않은 요청을 거부할 때 사용합니다. 설정하면 이 헤더의 값이 일치하지 않는 요청에 Envoy가 403(본문 `RBAC: access denied`)으로 응답합니다. `/health/alive`와 `/health/ready`에는 이 헤더가 없어도 됩니다. 헤더는 Kratos와 Hydra로 전달하기 전에 제거됩니다 |
 
 Envoy는 `X-Request-Id`를 새로 만들어 전달하고, 클라이언트가 보낸 `x-envoy-`로 시작하는 헤더는 제거합니다.
 

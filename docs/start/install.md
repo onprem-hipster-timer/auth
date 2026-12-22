@@ -187,7 +187,7 @@ Kubernetes에서는 1과 2가 Pod의 init 컨테이너로, 3과 4가 같은 Pod�
     kubectl port-forward service/auth 8080:8080
     ```
 
-`ORIGIN_HEADER_NAME`을 설정했다면 두 번째 명령부터 `-H '<이름>: <값>'`을 추가해야 합니다.
+`ORIGIN_HEADER_NAME`을 설정했다면 `/health/ready`를 요청하는 명령을 뺀 나머지 `curl` 명령에 `-H '<이름>: <값>'`을 추가해야 합니다. 상태 확인 경로에는 이 헤더가 필요하지 않습니다.
 
 ```bash
 URL=http://127.0.0.1:8080
