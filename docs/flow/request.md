@@ -217,19 +217,22 @@ discovery 문서와 `response_mode=form_post`의 인가 응답은 `Content-Lengt
 | 모두 정상 | 200 `{"status":"ok"}` |
 | 하나라도 비정상 | 503 `{"status":"unavailable"}` |
 
-경로가 정확히 `/health/alive`인 요청에는 쿼리 문자열과 상관없이 같게 답하고, policy 서비스의 검사와 요청 제한, 앞단 프록시 확인은 적용되지 않습니다.
+본문의 `Content-Type`은 `application/json`입니다. 경로가 정확히 `/health/alive`인 요청에는 메서드, 쿼리 문자열과 상관없이 같은 상태로 답합니다. `HEAD` 응답에는 본문이 없습니다. policy 서비스의 검사와 요청 제한, 앞단 프록시 확인은 적용되지 않습니다.
 
 Envoy는 각 서비스의 상태를 다음과 같이 주기적으로 확인합니다.
 
 {% include-markdown "../_generated/health.md" %}
 
+중단됐던 서비스가 다시 응답하면 이 검사가 연속 2회 성공한 뒤에 정상으로 판정됩니다. `/health/alive`와 `/health/ready`는 그 전까지 503입니다.
+
 `/health/ready`는 요청을 처리할 준비가 됐는지 답합니다. `/health/alive`가 200인 상태이고 Kratos와 Hydra가 각자의 데이터베이스를 쓸 수 있을 때만 200입니다.
 
 Envoy는 `/health/ready` 요청을 받으면 다음 순서로 확인합니다. 앞 단계에서 실패하면 다음 단계로 가지 않습니다.
 
-1. `/health/alive`가 200인 상태인지 확인합니다.
-2. Kratos에 `/health/ready`로 묻습니다.
-3. Kratos가 200으로 답하면 요청을 Hydra의 `/health/ready`로 전달합니다.
+1. 모든 클라이언트의 요청을 합해 세는 요청 제한을 적용합니다.
+2. `/health/alive`가 200인 상태인지 확인합니다.
+3. Kratos에 `/health/ready`로 묻습니다.
+4. Kratos가 200으로 답하면 요청을 Hydra의 `/health/ready`로 전달합니다.
 
 Kratos와 Hydra는 각자의 데이터베이스 연결과 마이그레이션까지 확인해 답합니다.
 
@@ -243,12 +246,38 @@ Kratos와 Hydra는 각자의 데이터베이스 연결과 마이그레이션까�
 | Hydra가 `HEALTH_READY_TIMEOUT` 안에 답하지 않음 | 504 `{"status":"unavailable"}` |
 | 요청 제한을 초과함 | 429. Kratos와 Hydra에는 묻지 않음 |
 
-Envoy가 답하는 본문에는 어느 서비스가 원인인지 들어 있지 않습니다. 원인을 찾는 순서는 [증상별 코드와 테스트](../contribute/services.md#증상별-코드와-테스트)에 있습니다.
+Envoy가 답하는 본문의 `Content-Type`은 `application/json`입니다. `HEAD` 요청에는 `GET`과 같은 상태를 본문 없이 답합니다. `GET`과 `HEAD`가 아닌 메서드에는 모두 준비된 상태에서도 200이 아니라 405로 답합니다.
 
-Envoy는 `/health/ready` 요청이 올 때만 Kratos와 Hydra에 묻습니다. 주기적인 상태 확인은 `/health/alive`만 사용하므로 데이터베이스에 접속하지 않습니다.
+`HEALTH_READY_TIMEOUT`은 Kratos와 Hydra에 각각 적용됩니다. 요청 하나는 이 값의 두 배까지 걸릴 수 있습니다.
+
+Envoy는 `/health/ready` 요청을 처리할 때만 Kratos와 Hydra의 `/health/ready`를 호출합니다. Envoy의 주기적인 상태 확인은 두 서비스의 `/health/alive`를 호출하며, 이 호출은 데이터베이스에 접속하지 않습니다.
+
+클라이언트나 모니터링 도구가 주기적으로 요청할 경로는 데이터베이스 접속 여부를 기준으로 고릅니다.
+
+| 요청 경로 | 데이터베이스 접속 |
+| --- | --- |
+| `/health/alive` | 없음 |
+| `/health/ready` | 위 순서의 2단계까지 통과한 요청마다 접속 |
 
 경로가 정확히 `/health/ready`인 요청에는 쿼리 문자열과 상관없이 같게 답합니다. policy 서비스의 검사와 앞단 프록시 확인은 적용되지 않습니다. 접근 로그에는 남습니다.
 
-`/health/ready` 요청은 모든 클라이언트를 합해 5번까지 연달아 받고, 사용한 횟수는 1초마다 한 번씩 다시 채웁니다. 초과한 요청에는 Envoy가 `Retry-After` 헤더와 함께 429로 응답합니다([요청 제한](../features/rate-limits.md#제한-초과-요청)).
+`/health/ready` 요청은 모든 클라이언트를 합해 5번까지 연달아 받고, 사용한 횟수는 1초마다 한 번씩 다시 채웁니다. `/health/alive`가 503인 상태라서 503으로 답한 요청도 횟수에 포함됩니다. 초과한 요청에는 Envoy가 `Retry-After` 헤더와 함께 429로 응답합니다([요청 제한](../features/rate-limits.md#제한-초과-요청)).
 
 이 제한은 `RATE_LIMIT_ENABLED`와 상관없이 항상 적용됩니다. `/health/ready` 요청은 클라이언트 주소별 제한에 세지 않습니다.
+
+### 상태 확인 실패 원인
+
+Envoy가 답하는 `{"status":"unavailable"}`에는 어느 서비스가 원인인지 들어 있지 않습니다. `/health/ready`가 이 본문으로 답하면 `/health/alive`를 요청해 원인을 나눕니다.
+
+- 503이면 Envoy의 주기적인 상태 확인에 정상으로 답하지 않는 컨테이너가 있습니다. 각 컨테이너의 실행 상태와 로그를 확인합니다.
+- 200이면 Kratos나 Hydra가 원인입니다. `/health/ready` 요청의 [접근 로그](../reference/logs.md#접근-로그)에서 `response_flags`를 확인합니다.
+
+| `/health/alive`가 200일 때의 `response_flags` | 원인 |
+| --- | --- |
+| `UAEX` | Kratos가 준비되지 않았거나, 연결할 수 없거나, `HEALTH_READY_TIMEOUT` 안에 답하지 않음 |
+| `UF`, `UC` | Hydra에 연결할 수 없거나 Hydra가 응답 전에 연결을 끊음 |
+| `UT` | Hydra가 `HEALTH_READY_TIMEOUT` 안에 답하지 않음 |
+
+Hydra가 준비되지 않았으면 `response_flags`는 `-`이고, 응답 본문은 Hydra가 보낸 본문입니다.
+
+`/health/ready` 요청의 `upstream_cluster`는 Hydra에 묻지 않은 요청에도 `hydra`로 남습니다.

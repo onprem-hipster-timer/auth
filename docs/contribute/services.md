@@ -71,7 +71,7 @@ flowchart TD
 
 아래 경로는 저장소 루트 기준입니다. 먼저 [접근 로그](../reference/logs.md)에서 응답한 리스너와 upstream을 구분하세요.
 
-`/health/alive`의 직접 응답은 접근 로그에 남지 않으며 `/health/ready`는 남습니다.
+`/health/alive`의 직접 응답은 접근 로그에 남지 않으며 `/health/ready`는 남습니다. `/health/ready`의 로그로 원인을 구분하는 방법은 [상태 확인 실패 원인](../flow/request.md#상태-확인-실패-원인)에 있습니다.
 
 | 증상 또는 바꾸려는 동작 | 먼저 확인할 곳 | 수정할 코드 | 관련 테스트 |
 | --- | --- | --- | --- |
