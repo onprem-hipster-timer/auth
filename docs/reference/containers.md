@@ -36,6 +36,16 @@ go run github.com/google/ko@v0.19.1 build --local --base-import-paths ./cmd/poli
     docker run --rm --network none -e GUEST_ENABLED=true ko.local/policy:latest
     ```
 
+## hook-client 실행 구성
+
+`hook-client` 컨테이너는 policy 이미지의 `hook-client` 명령을 실행하며, `config`가 쓴 `/hook-client/client.json`을 읽기 전용 볼륨으로 받습니다. Envoy는 이 볼륨을 사용하지 않습니다.
+
+`KRATOS_HOOK_URL`을 설정하면 `hook-client`가 `127.0.0.1:9002`에서 Envoy의 ext_proc 요청을 받습니다. 첫 훅 요청에서 Hydra에 클라이언트를 등록하고 토큰을 받습니다. 서비스 시작과 gRPC 상태 확인은 Hydra를 호출하지 않습니다.
+
+파일을 읽을 수 없거나 내용이 올바르지 않으면 종료 코드 1로 종료합니다. 설정하지 않아 파일이 비어 있으면 연결을 받지 않고 종료 신호를 기다립니다.
+
+호출 순서는 [훅 요청 Flow](../contribute/services.md#훅-요청-flow), 응답별 원인과 구현 위치는 [hook-client](../contribute/hook-client.md)에 있습니다.
+
 ## Smokescreen 이미지
 
 Smokescreen은 Client ID Metadata Document를 가져오는 연결이 거치는 HTTP CONNECT 프록시입니다. 이미지는 `ghcr.io/onprem-hipster-timer/auth/smokescreen`에 게시되어 있습니다. `.github/workflows/image.yml`이 policy 이미지와 같은 태그로 게시합니다.
@@ -190,7 +200,9 @@ kubectl apply -k "$DEPLOY" --prune -l app.kubernetes.io/part-of=auth \
 
 ## 네트워크 구성
 
-Envoy를 제외한 컨테이너는 Envoy의 네트워크 네임스페이스를 공유하고(Compose는 `network_mode: service:envoy`, Kubernetes는 같은 Pod) `127.0.0.1`로 통신합니다. policy 서비스, 인가 서비스, Smokescreen, Kratos, Hydra는 `127.0.0.1`에서만 연결을 받으며 이 주소는 바꿀 수 없습니다. 네임스페이스 안의 통신은 평문 HTTP와 gRPC입니다.
+실행 중인 서비스는 Envoy의 네트워크 네임스페이스를 공유하고(Compose는 `network_mode: service:envoy`, Kubernetes는 같은 Pod) `127.0.0.1`로 통신합니다. Compose의 `config`는 네트워크 없이 실행합니다.
+
+policy 서비스, 인가 서비스, `hook-client`, Smokescreen, Kratos, Hydra는 `127.0.0.1`에서만 연결을 받으며 이 주소는 바꿀 수 없습니다. 네임스페이스 안의 통신은 평문 HTTP와 gRPC입니다.
 
 ### 전제 조건
 
