@@ -16,22 +16,29 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
-// aliveFilter는 s로 생성한 공개 리스너의 상태 확인 필터 설정이다.
-func aliveFilter(t *testing.T, s envoyconfig.Settings) *healthcheckv3.HealthCheck {
+// healthFilters는 s로 생성한 리스너의 이름마다 그 리스너의 상태 확인 필터 설정이다.
+func healthFilters(t *testing.T, s envoyconfig.Settings) map[string]*healthcheckv3.HealthCheck {
 	t.Helper()
-	var found []*healthcheckv3.HealthCheck
+	found := map[string]*healthcheckv3.HealthCheck{}
 	for _, m := range renderedManagers(t, s) {
 		for _, f := range m.GetHttpFilters() {
 			var h healthcheckv3.HealthCheck
 			if f.GetTypedConfig().MessageIs(&h) {
 				require.NoError(t, f.GetTypedConfig().UnmarshalTo(&h))
-				require.Equal(t, "ingress", m.GetStatPrefix(), "상태 확인 필터를 둔 리스너")
-				found = append(found, &h)
+				require.NotContains(t, found, m.GetStatPrefix(), "리스너마다 상태 확인 필터는 하나다")
+				found[m.GetStatPrefix()] = &h
 			}
 		}
 	}
-	require.Len(t, found, 1, "상태 확인 필터 수")
-	return found[0]
+	return found
+}
+
+// aliveFilter는 s로 생성한 공개 리스너의 상태 확인 필터 설정이다.
+func aliveFilter(t *testing.T, s envoyconfig.Settings) *healthcheckv3.HealthCheck {
+	t.Helper()
+	h := healthFilters(t, s)["ingress"]
+	require.NotNil(t, h, "공개 리스너의 상태 확인 필터")
+	return h
 }
 
 // requireAlivePath는 s로 생성한 상태 확인 필터가 정확히 /health/alive인 경로에만 쿼리 문자열과 상관없이 직접 답하는지 확인한다.

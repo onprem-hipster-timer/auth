@@ -185,6 +185,10 @@
                                 "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExtProcPerRoute",
                                 "disabled": true
                               },
+                              "ready_alive": {
+                                "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthzPerRoute",
+                                "checkSettings": {}
+                              },
                               "ready_kratos": {
                                 "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthzPerRoute",
                                 "checkSettings": {}
@@ -460,6 +464,30 @@
                       "disabled": true
                     },
                     {
+                      "name": "ready_alive",
+                      "typedConfig": {
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz",
+                        "httpService": {
+                          "serverUri": {
+                            "uri": "alive",
+                            "cluster": "alive",
+                            "timeout": "5s"
+                          }
+                        },
+                        "statusOnError": {
+                          "code": "ServiceUnavailable"
+                        },
+                        "disallowedHeaders": {
+                          "patterns": [
+                            {
+                              "exact": "authorization"
+                            }
+                          ]
+                        }
+                      },
+                      "disabled": true
+                    },
+                    {
                       "name": "ready_kratos",
                       "typedConfig": {
                         "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz",
@@ -537,6 +565,40 @@
                           },
                           "contentType": "application/json"
                         }
+                      },
+                      {
+                        "filter": {
+                          "extensionFilter": {
+                            "name": "envoy.access_loggers.extension_filters.cel",
+                            "typedConfig": {
+                              "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter",
+                              "expression": "metadata.filter_metadata['auth.access_log']['path'] == '/health/alive' && response.code == 200"
+                            }
+                          }
+                        },
+                        "bodyFormatOverride": {
+                          "textFormatSource": {
+                            "inlineString": "{\"status\":\"ok\"}"
+                          },
+                          "contentType": "application/json"
+                        }
+                      },
+                      {
+                        "filter": {
+                          "extensionFilter": {
+                            "name": "envoy.access_loggers.extension_filters.cel",
+                            "typedConfig": {
+                              "@type": "type.googleapis.com/envoy.extensions.access_loggers.filters.cel.v3.ExpressionFilter",
+                              "expression": "metadata.filter_metadata['auth.access_log']['path'] in ['/health/alive', '/health/ready'] && response.code >= 500"
+                            }
+                          }
+                        },
+                        "bodyFormatOverride": {
+                          "textFormatSource": {
+                            "inlineString": "{\"status\":\"unavailable\"}"
+                          },
+                          "contentType": "application/json"
+                        }
                       }
                     ]
                   }
@@ -545,6 +607,63 @@
             ]
           }
         ]
+      },
+      {
+        "name": "alive",
+        "filterChains": [
+          {
+            "filters": [
+              {
+                "name": "envoy.filters.network.http_connection_manager",
+                "typedConfig": {
+                  "@type": "type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager",
+                  "statPrefix": "alive",
+                  "routeConfig": {
+                    "name": "alive"
+                  },
+                  "httpFilters": [
+                    {
+                      "name": "envoy.filters.http.health_check",
+                      "typedConfig": {
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.health_check.v3.HealthCheck",
+                        "passThroughMode": false,
+                        "clusterMinHealthyPercentages": {
+                          "consent": {
+                            "value": 100
+                          },
+                          "hydra": {
+                            "value": 100
+                          },
+                          "kratos": {
+                            "value": 100
+                          },
+                          "policy": {
+                            "value": 100
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "name": "envoy.filters.http.buffer",
+                      "typedConfig": {
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.buffer.v3.Buffer",
+                        "maxRequestBytes": 1048576
+                      }
+                    },
+                    {
+                      "name": "envoy.filters.http.router",
+                      "typedConfig": {
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.router.v3.Router",
+                        "suppressEnvoyHeaders": true
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "internalListener": {}
       }
     ],
     "clusters": [
@@ -694,7 +813,37 @@
             "noTrafficInterval": "2s"
           }
         ]
+      },
+      {
+        "name": "alive",
+        "type": "STATIC",
+        "loadAssignment": {
+          "clusterName": "alive",
+          "endpoints": [
+            {
+              "lbEndpoints": [
+                {
+                  "endpoint": {
+                    "address": {
+                      "envoyInternalAddress": {
+                        "serverListenerName": "alive"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
       }
     ]
-  }
+  },
+  "bootstrapExtensions": [
+    {
+      "name": "envoy.bootstrap.internal_listener",
+      "typedConfig": {
+        "@type": "type.googleapis.com/envoy.extensions.bootstrap.internal_listener.v3.InternalListener"
+      }
+    }
+  ]
 }

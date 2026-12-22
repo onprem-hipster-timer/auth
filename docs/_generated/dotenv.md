@@ -28,7 +28,7 @@
 | `KRATOS_SETTINGS_UI_URL` | 아니요 | 없음 | 설정 변경 화면 주소. 비워 두면 AUTH_PUBLIC_URL/을 사용한다 |
 | `KRATOS_ERROR_UI_URL` | 아니요 | 없음 | 오류 화면 주소. 비워 두면 AUTH_PUBLIC_URL/을 사용한다 |
 | `CONSENT_UI_URL` | 아니요 | 없음 | 인가 화면이 필요한 클라이언트의 인가 화면 주소. 비워 두면 그런 클라이언트의 인가 요청은 거부된다 |
-| `HEALTH_READY_TIMEOUT` | 아니요 | `5s` | /health/ready에서 Envoy가 Kratos와 Hydra 각각의 응답을 기다리는 시간(예: 5s, 1500ms). 0보다 길고 30초 이하여야 한다 |
+| `HEALTH_READY_TIMEOUT` | 아니요 | `5s` | /health/ready에서 Envoy가 Kratos와 Hydra 각각의 응답을 기다리는 시간(예: 5s, 1500ms). 요청 하나는 이 값의 두 배까지 걸릴 수 있다. 0보다 길고 30초 이하여야 한다 |
 | `TRUSTED_PROXY_HOPS` | 아니요 | `0` | Envoy 앞에서 X-Forwarded-For에 연결한 상대의 주소를 덧붙이는 프록시의 수(0부터 10까지). X-Forwarded-For를 오른쪽부터 세어 1이면 맨 오른쪽 항목, 2이면 그 왼쪽 항목을 클라이언트 주소로 사용한다(요청 제한, 접근 로그). 0이면 Envoy에 연결한 상대의 주소를 사용한다 |
 | `RATE_LIMIT_ENABLED` | 아니요 | `true` | 요청 제한 사용 여부 |
 | `RATE_LIMIT_PER_IP` | 아니요 | `60` | Envoy가 세는 클라이언트 IP별 요청 제한의 허용 횟수 |
@@ -50,7 +50,7 @@
 | `KRATOS_GUEST_SCHEMA_ID` | 아니요 | `guest` | 게스트 계정의 Kratos identity schema id |
 | `TURNSTILE_SECRET_KEY` | 아니요 | 없음 | Turnstile 비밀 키 |
 | `TURNSTILE_VERIFY_URL` | 아니요 | 없음 | Turnstile 토큰 검증 주소. 비워 두면 기본 주소를 사용한다 |
-| `ORIGIN_HEADER_NAME` | 아니요 | 없음 | 앞단 프록시가 모든 요청에 붙이는 헤더의 이름. 설정하면 이 헤더가 없거나 값이 다른 요청에 403으로 응답한다 |
+| `ORIGIN_HEADER_NAME` | 아니요 | 없음 | 앞단 프록시가 모든 요청에 붙이는 헤더의 이름. 설정하면 이 헤더가 없거나 값이 다른 요청에 403으로 응답한다(/health/alive, /health/ready 제외) |
 | `ORIGIN_HEADER_VALUE` | 아니요 | 없음 | ORIGIN_HEADER_NAME 헤더에 요구하는 값 |
 | `CORS_ALLOWED_ORIGINS` | 아니요 | 없음 | 교차 출처 요청을 허용할 웹 클라이언트의 출처(쉼표로 구분, 예: https://app.example.com). 비워 두면 CORS 헤더를 추가하지 않는다 |
 | `AUTH_ADMIN_LISTEN` | 아니요 | 없음 | 관리 리스너를 열 호스트 주소와 포트(예: 10.0.0.5:8081, 내부 네트워크 주소). 비워 두면 열지 않는다 |

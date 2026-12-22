@@ -122,8 +122,8 @@ var (
 		Effect: "Kratos가 게스트 identity의 로그인 직후와 설정 변경 저장 전에 호출할 애플리케이션 훅 주소의 기준(예: " +
 			"`http://app:8000/internal/kratos/hooks`). 뒤에 `/login`, `/settings/profile`, `/settings/password`, " +
 			"`/settings/oidc`를 붙여 POST로 호출하며, 요청의 `Authorization` 헤더는 auth가 발급한 액세스 토큰(`Bearer`)이다. " +
-			"`KRATOS_HOOK_AUDIENCE`와 함께 설정해야 하며 설정하지 않으면 훅을 호출하지 않는다. 설정하면 `/health/alive`는 " +
-			"hook-client도 확인한다. 사용자 정보, 쿼리 문자열이 없는 http, https 주소가 아니면 실행되지 않는다",
+			"`KRATOS_HOOK_AUDIENCE`와 함께 설정해야 하며 설정하지 않으면 훅을 호출하지 않는다. 설정하면 `/health/alive`와 " +
+			"`/health/ready`는 hook-client도 확인한다. 사용자 정보, 쿼리 문자열이 없는 http, https 주소가 아니면 실행되지 않는다",
 	}
 	KratosHookAudience = Var{
 		Name: "KRATOS_HOOK_AUDIENCE",

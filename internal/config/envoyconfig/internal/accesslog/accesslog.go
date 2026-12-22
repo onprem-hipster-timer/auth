@@ -20,6 +20,10 @@ const (
 	pathMetadataKey = "path"
 )
 
+// ReceivedPath는 PathRecorder가 담은 경로를 읽는 CEL 식이다. PathRecorder를 거치지 않은 요청에서는 값이 없어 이 식을 쓴 조건이
+// 맞지 않는다.
+const ReceivedPath = "metadata.filter_metadata['" + pathMetadata + "']['" + pathMetadataKey + "']"
+
 // Fields는 Envoy가 요청마다 표준 출력에 남기는 접근 로그(JSON 한 줄)의 필드다. listener 필드는 리스너 이름이다.
 // 문서의 접근 로그 표가 쓴다.
 var Fields = []Field{

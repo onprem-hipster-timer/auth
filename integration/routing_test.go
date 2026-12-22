@@ -5,12 +5,14 @@ package integration
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 )
 
 func TestEnvoyWithPolicyRoutes(t *testing.T) {
 	env := startPolicy(t)
+	waitForHealth(t, 200, 30*time.Second)
 
 	routes := []struct {
 		path     string
@@ -28,6 +30,7 @@ func TestEnvoyWithPolicyRoutes(t *testing.T) {
 		{"/x?next=/identity/y", false, "/x?next=/identity/y"},
 		{"/.well-known/anything", false, "/.well-known/anything"},
 		{"/health/ready/", false, "/health/ready/"},
+		{"/alive", false, "/alive"},
 		{"/identity/../oauth2/token", false, "/oauth2/token"},
 		{"/a/../identity/x", true, "/x"},
 	}

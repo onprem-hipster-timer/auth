@@ -22,6 +22,8 @@ Envoy는 공개 리스너와 관리 리스너의 요청마다 표준 출력에 J
 
 `client`는 [클라이언트 주소](../features/proxy.md#클라이언트-주소)입니다.
 
+`/health/ready` 요청의 `upstream_cluster`는 Envoy가 직접 답했을 때도 `hydra`입니다. 원인은 `response_flags`로 구분합니다([상태 확인 실패 원인](../flow/request.md#상태-확인-실패-원인)).
+
 ## 로그인과 회원 가입
 
 Kratos는 로그인과 회원 가입이 성공하면 JSON 한 줄을 남깁니다(`deploy/kratos/kratos.yml`의 `log.level: info`, `log.format: json`).

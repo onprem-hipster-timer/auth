@@ -38,13 +38,15 @@ Smokescreen은 별도 이미지의 프록시이며 `CLIENT_ID_METADATA_ENABLED`�
 
 ## 상태 확인
 
-상태 확인은 Envoy가 담당합니다. `/health/alive`와 `/health/ready`는 서로 다른 대상을 확인하므로 한쪽 성공이 다른 쪽 성공을 뜻하지 않습니다.
+상태 확인은 Envoy가 담당합니다. `/health/ready`가 200이면 `/health/alive`도 200인 상태입니다. `/health/alive`가 200이어도 데이터베이스에 연결할 수 없으면 `/health/ready`는 200이 아닙니다.
 
 | 계기 | 호출 순서 | 확인하는 것 |
 | --- | --- | --- |
 | 주기적인 상태 검사 | Envoy → policy·hook-client의 gRPC 상태 확인, 인가 서비스·Kratos·Hydra의 `/health/alive`, Smokescreen의 TCP 연결 | 프로세스의 응답 여부. hook-client와 Smokescreen은 해당 기능을 켰을 때만 포함 |
 | 클라이언트의 `/health/alive` 요청 | Envoy가 위 검사 결과로 직접 200 또는 503 응답 | 데이터베이스 준비 여부는 확인하지 않음 |
-| 클라이언트의 `/health/ready` 요청 | Envoy의 공통 요청 제한 → Kratos의 `/health/ready` → 200이면 Hydra의 `/health/ready` → 응답 반환 | Kratos·Hydra의 데이터베이스 연결과 마이그레이션 상태 |
+| 클라이언트의 `/health/ready` 요청 | Envoy의 공통 요청 제한 → 위 검사 결과 → 모두 정상이면 Kratos의 `/health/ready` → 200이면 Hydra의 `/health/ready` → 응답 반환 | 위 검사 결과와 Kratos·Hydra의 데이터베이스 연결, 마이그레이션 상태 |
+
+`/health/ready`가 보는 검사 결과는 Envoy의 내부 리스너 `alive`가 답합니다. 이 리스너는 포트를 열지 않으며, 접근 로그도 남기지 않습니다.
 
 `/health/ready`의 요청 제한, 대기 시간과 상태별 응답은 [상태 확인](../flow/request.md#상태-확인)에 있습니다.
 
@@ -69,7 +71,7 @@ flowchart TD
 
 아래 경로는 저장소 루트 기준입니다. 먼저 [접근 로그](../reference/logs.md)에서 응답한 리스너와 upstream을 구분하세요.
 
-`/health/alive`의 직접 응답은 접근 로그에 남지 않으며 `/health/ready`는 남습니다.
+`/health/alive`의 직접 응답은 접근 로그에 남지 않으며 `/health/ready`는 남습니다. `/health/ready`의 로그로 원인을 구분하는 방법은 [상태 확인 실패 원인](../flow/request.md#상태-확인-실패-원인)에 있습니다.
 
 | 증상 또는 바꾸려는 동작 | 먼저 확인할 곳 | 수정할 코드 | 관련 테스트 |
 | --- | --- | --- | --- |
@@ -80,7 +82,8 @@ flowchart TD
 | 훅 리스너가 500 또는 504 응답 | hook-client 실행 여부, 연결과 응답 제한 시간 | `cmd/policy/hookclient.go`, `internal/config/envoyconfig/hooklistener.go` | `integration/features_hook_token_test.go` |
 | 토큰을 너무 자주 받거나 갱신하지 않음 | 토큰 재사용 시점과 `invalid_client` 재등록 로그 | `internal/extproc/hooktoken/hooktoken.go` | `internal/extproc/hooktoken/hooktoken_internal_test.go`, `integration/hooks_token_ttl_test.go` |
 | `/health/alive`가 503 | 선택 서비스까지 포함해 각 프로세스가 응답하는지 | `internal/config/envoyconfig/internal/cluster/health.go`, `internal/config/envoyconfig/internal/cluster/cluster.go`, `internal/config/envoyconfig/internal/httpfilter/health.go` | `integration/health_test.go` |
-| `/health/ready`의 429·503·504 또는 호출 순서가 예상과 다름 | 위 상태 확인 순서와 `HEALTH_READY_TIMEOUT` | `internal/config/envoyconfig/internal/httpfilter/ready.go`, `internal/config/envoyconfig/internal/route/route.go`, `internal/config/envvar/ready.go` | `integration/ready_test.go`, `integration/ready_limit_test.go`, `integration/postquantum_ready_test.go` |
+| 상태 확인 응답의 본문이 예상과 다름 | 응답한 쪽이 Envoy인지 Hydra인지 | `internal/config/envoyconfig/internal/httpfilter/local_reply.go` | `internal/config/envoyconfig/envoyconfig_reply_test.go`, `integration/health_body_test.go` |
+| `/health/ready`의 429·503·504 또는 호출 순서가 예상과 다름 | `/health/alive`의 상태, 위 상태 확인 순서와 `HEALTH_READY_TIMEOUT` | `internal/config/envoyconfig/internal/httpfilter/ready.go`, `internal/config/envoyconfig/alivelistener.go`, `internal/config/envoyconfig/internal/route/route.go`, `internal/config/envvar/ready.go` | `integration/ready_test.go`, `integration/ready_limit_test.go`, `integration/postquantum_ready_test.go` |
 | 관리 토큰 요청 시 JWKS를 받지 못함 | `ADMIN_JWT_JWKS_URI`, Envoy 로그와 JWKS 제공 서버 | `internal/config/envoyconfig/internal/adminlistener/adminlistener.go` | `internal/config/envoyconfig/envoyconfig_jwks_test.go`, `integration/features_admin_test.go` |
 | 배포 후에만 hook-client가 시작되지 않음 | 명령, `/hook-client` 볼륨, config가 쓴 파일 | `deploy/compose.yaml`, `deploy/kubernetes/deployment.yaml`, `cmd/policy/hookclient.go` | `cmd/policy/main_internal_hookclient_test.go`, `cmd/policy/main_internal_kubernetes_containers_test.go` |
 

@@ -53,17 +53,26 @@ func readyRoute(t *testing.T, s envoyconfig.Settings) *routev3.Route {
 	return nil
 }
 
-// readyKratos는 m에서 Kratos에 준비 상태를 묻는 ext_authz 필터와 그 설정이다.
-func readyKratos(t *testing.T, m *hcmv3.HttpConnectionManager) (*hcmv3.HttpFilter, *extauthzv3.ExtAuthz) {
+// requireReadyCheck는 m의 ext_authz 필터 name이 /health/ready 요청만 target 클러스터에 묻고 timeout 안에 200을 받지 못하면
+// 503으로 답하는지 확인한다.
+func requireReadyCheck(t *testing.T, m *hcmv3.HttpConnectionManager, name, target string, timeout time.Duration) {
 	t.Helper()
-	for _, f := range m.GetHttpFilters() {
-		var authz extauthzv3.ExtAuthz
-		if f.GetTypedConfig().UnmarshalTo(&authz) == nil {
-			return f, &authz
-		}
+	at := slices.IndexFunc(m.GetHttpFilters(), func(f *hcmv3.HttpFilter) bool { return f.GetName() == name })
+	require.NotEqual(t, -1, at, "%s 필터", name)
+	filter := m.GetHttpFilters()[at]
+	var authz extauthzv3.ExtAuthz
+	require.NoError(t, filter.GetTypedConfig().UnmarshalTo(&authz))
+	require.True(t, filter.GetDisabled(), "경로 설정이 없는 경로에서는 꺼져 있다")
+	require.Equal(t, target, authz.GetHttpService().GetServerUri().GetCluster())
+	require.Equal(t, timeout, authz.GetHttpService().GetServerUri().GetTimeout().AsDuration())
+	require.Empty(t, authz.GetHttpService().GetPathPrefix())
+	require.Equal(t, typev3.StatusCode_ServiceUnavailable, authz.GetStatusOnError().GetCode())
+	require.False(t, authz.GetFailureModeAllow())
+	require.Equal(t, "authorization", authz.GetDisallowedHeaders().GetPatterns()[0].GetExact())
+	for _, r := range m.GetRouteConfig().GetVirtualHosts()[0].GetRoutes() {
+		_, enabled := r.GetTypedPerFilterConfig()[name]
+		require.Equal(t, r.GetMatch().GetPath() == "/health/ready", enabled, "경로 %v", r)
 	}
-	require.Fail(t, "ext_authz 필터가 없음")
-	return nil, nil
 }
 
 func TestReady(t *testing.T) {
@@ -81,19 +90,10 @@ func TestReady(t *testing.T) {
 			require.Equal(t, timeout, r.GetRoute().GetTimeout().AsDuration())
 		})
 		t.Run(name+" 조합은 /health/ready 요청만 Kratos에 먼저 묻고, HEALTH_READY_TIMEOUT 안에 200을 받지 못하면 503으로 답한다", func(t *testing.T) {
-			m := renderedManagers(t, s)[0]
-			filter, authz := readyKratos(t, m)
-			require.True(t, filter.GetDisabled(), "경로 설정이 없는 경로에서는 꺼져 있다")
-			require.Equal(t, "kratos", authz.GetHttpService().GetServerUri().GetCluster())
-			require.Equal(t, timeout, authz.GetHttpService().GetServerUri().GetTimeout().AsDuration())
-			require.Empty(t, authz.GetHttpService().GetPathPrefix())
-			require.Equal(t, typev3.StatusCode_ServiceUnavailable, authz.GetStatusOnError().GetCode())
-			require.False(t, authz.GetFailureModeAllow())
-			require.Equal(t, "authorization", authz.GetDisallowedHeaders().GetPatterns()[0].GetExact())
-			for _, r := range m.GetRouteConfig().GetVirtualHosts()[0].GetRoutes() {
-				_, enabled := r.GetTypedPerFilterConfig()[filter.GetName()]
-				require.Equal(t, r.GetMatch().GetPath() == "/health/ready", enabled, "경로 %v", r)
-			}
+			requireReadyCheck(t, renderedManagers(t, s)[0], "ready_kratos", "kratos", timeout)
+		})
+		t.Run(name+" 조합은 /health/ready 요청만 alive 내부 리스너에 묻고, 200을 받지 못하면 503으로 답한다", func(t *testing.T) {
+			requireReadyCheck(t, renderedManagers(t, s)[0], "ready_alive", "alive", timeout)
 		})
 		t.Run(name+" 조합의 /health/ready는 policy 서비스, 앞단 프록시 확인, 주소별 요청 제한을 거치지 않는다", func(t *testing.T) {
 			r := readyRoute(t, s)
@@ -134,8 +134,9 @@ func TestReadyLimit(t *testing.T) {
 			require.Empty(t, c.GetDescriptors(), "주소 등으로 나누어 세지 않는다")
 			require.False(t, c.GetLocalRateLimitPerDownstreamConnection(), "연결마다 따로 세지 않는다")
 		})
-		t.Run(name+" 조합은 /health/ready 요청만 Kratos에 묻기 전에 센다", func(t *testing.T) {
-			require.Less(t, at, slices.Index(names, "ready_kratos"), "필터 %v", names)
+		t.Run(name+" 조합은 /health/ready 요청만 세고, 그다음 alive 내부 리스너, Kratos 순서로 묻는다", func(t *testing.T) {
+			alive, kratos := slices.Index(names, "ready_alive"), slices.Index(names, "ready_kratos")
+			require.IsIncreasing(t, []int{at, alive, kratos}, "필터 %v", names)
 			require.True(t, m.GetHttpFilters()[at].GetDisabled(), "경로 설정이 없는 경로에서는 꺼져 있다")
 			for _, r := range m.GetRouteConfig().GetVirtualHosts()[0].GetRoutes() {
 				perRoute, enabled := r.GetTypedPerFilterConfig()["ready_limit"]

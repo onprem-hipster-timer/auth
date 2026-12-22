@@ -86,17 +86,16 @@ func TestIdentifierLimit(t *testing.T) {
 }
 
 func TestRateLimitedReply(t *testing.T) {
-	mappers := RateLimitedReply().GetMappers()
-	require.Len(t, mappers, 1)
-	t.Run("요청 제한 필터가 거절한 응답만 바꾼다", func(t *testing.T) {
+	mapper := LocalReplies().GetMappers()[0]
+	t.Run("요청 제한 필터가 거절한 응답에만 쓴다", func(t *testing.T) {
 		var cel celv3.ExpressionFilter
-		require.NoError(t, mappers[0].GetFilter().GetExtensionFilter().GetTypedConfig().UnmarshalTo(&cel))
+		require.NoError(t, mapper.GetFilter().GetExtensionFilter().GetTypedConfig().UnmarshalTo(&cel))
 		require.Equal(t, "response.code_details == 'local_rate_limited'", cel.GetExpression())
-		require.Nil(t, mappers[0].GetStatusCode(), "상태는 필터의 429를 그대로 쓴다")
+		require.Nil(t, mapper.GetStatusCode(), "상태는 필터의 429를 그대로 쓴다")
 	})
 	t.Run("본문은 retry_after 자리에 Retry-After 값을 넣은 apierror.RateLimited이고 형식은 JSON이다", func(t *testing.T) {
 		require.Equal(t, []string{"RateLimited"}, apierror.Envoy)
-		format := mappers[0].GetBodyFormatOverride()
+		format := mapper.GetBodyFormatOverride()
 		require.Equal(t, "application/json", format.GetContentType())
 		body := format.GetTextFormatSource().GetInlineString()
 		require.Equal(t, 1, strings.Count(body, "%RESP(RETRY-AFTER)%"), body)

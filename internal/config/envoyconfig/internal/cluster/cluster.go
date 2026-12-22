@@ -1,4 +1,4 @@
-// Package cluster는 Envoy가 요청을 전달하는 대상(클러스터)이다. 모든 대상은 layout의 주소 하나로 가는 정적 클러스터다.
+// Package cluster는 Envoy가 요청을 전달하는 대상(클러스터)이다. 모든 대상은 주소 하나로 가는 정적 클러스터다.
 package cluster
 
 import (
@@ -23,6 +23,8 @@ const (
 	HydraAdminName  = "hydra_admin"
 	HookClientName  = "hook_client"
 	SmokescreenName = "smokescreen"
+	// AliveName은 Alive 클러스터와 그 대상인 Envoy 내부 리스너의 이름이다.
+	AliveName = "alive"
 )
 
 // Consent는 인가 서비스다.
@@ -59,8 +61,22 @@ func HydraAdmin() *clusterv3.Cluster {
 	return Static(HydraAdminName, layout.HydraAdminHost, layout.HydraAdminPort)
 }
 
+// Alive는 layout.AlivePath와 같은 조건으로 답하는 Envoy 내부 리스너다. 포트 없이 같은 Envoy 안에서만 연결한다.
+func Alive() *clusterv3.Cluster {
+	return single(AliveName, &corev3.Address{Address: &corev3.Address_EnvoyInternalAddress{
+		EnvoyInternalAddress: &corev3.EnvoyInternalAddress{
+			AddressNameSpecifier: &corev3.EnvoyInternalAddress_ServerListenerName{ServerListenerName: AliveName},
+		},
+	}})
+}
+
 // Static은 host:port 하나로 가는 name 클러스터다.
 func Static(name, host string, port uint32) *clusterv3.Cluster {
+	return single(name, SocketAddress(host, port))
+}
+
+// single은 address 하나로 가는 name 클러스터다.
+func single(name string, address *corev3.Address) *clusterv3.Cluster {
 	return &clusterv3.Cluster{
 		Name:                 name,
 		ClusterDiscoveryType: &clusterv3.Cluster_Type{Type: clusterv3.Cluster_STATIC},
@@ -69,7 +85,7 @@ func Static(name, host string, port uint32) *clusterv3.Cluster {
 			Endpoints: []*endpointv3.LocalityLbEndpoints{{
 				LbEndpoints: []*endpointv3.LbEndpoint{{
 					HostIdentifier: &endpointv3.LbEndpoint_Endpoint{Endpoint: &endpointv3.Endpoint{
-						Address: SocketAddress(host, port),
+						Address: address,
 					}},
 				}},
 			}},

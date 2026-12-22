@@ -10,9 +10,7 @@ import (
 	"time"
 
 	bootstrapv3 "github.com/envoyproxy/go-control-plane/envoy/config/bootstrap/v3"
-	celv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/access_loggers/filters/cel/v3"
 	bufferv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/buffer/v3"
-	localratelimitv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/local_ratelimit/v3"
 	hcmv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -115,52 +113,13 @@ func renderedManagers(t *testing.T, s envoyconfig.Settings) []*hcmv3.HttpConnect
 	return managers
 }
 
-func TestRateLimitedReplyRetryAfter(t *testing.T) {
-	settings := maps.Clone(variants)
-	settings["deploy"] = envoyconfig.Settings{RateLimit: &envoyconfig.DefaultRateLimit}
-	for name, s := range settings {
-		t.Run(name+" 조합의 local_ratelimit 필터는 모두 Retry-After를 붙이고, 제한 응답 본문은 그 필터가 거절한 응답에만 쓴다", func(t *testing.T) {
-			limits, mappers := 0, 0
-			for _, m := range renderedManagers(t, s) {
-				for _, f := range m.GetHttpFilters() {
-					var c localratelimitv3.LocalRateLimit
-					if !f.GetTypedConfig().MessageIs(&c) {
-						continue
-					}
-					require.NoError(t, f.GetTypedConfig().UnmarshalTo(&c))
-					require.True(t, c.GetEnableRetryAfterHeader(), "%s 필터의 enable_retry_after_header", f.GetName())
-					// 토큰이 0개인 기본 버킷은 Retry-After 없이 거절한다
-					if b := c.GetTokenBucket(); b != nil {
-						require.NotZero(t, b.GetMaxTokens(), "%s 필터의 기본 버킷", f.GetName())
-					}
-					limits++
-				}
-				for _, mapper := range m.GetLocalReplyConfig().GetMappers() {
-					ext := mapper.GetFilter().GetExtensionFilter()
-					require.Equal(t, "envoy.access_loggers.extension_filters.cel", ext.GetName())
-					var cel celv3.ExpressionFilter
-					require.NoError(t, ext.GetTypedConfig().UnmarshalTo(&cel))
-					require.Equal(t, "response.code_details == 'local_rate_limited'", cel.GetExpression())
-					mappers++
-				}
-			}
-			want := 1
-			if s.RateLimit != nil {
-				want = 3
-			}
-			require.Equal(t, want, limits, "local_ratelimit 필터 수")
-			require.Equal(t, 1, mappers, "제한 응답 본문을 바꾸는 설정 수")
-		})
-	}
-}
-
 func TestRequestBodyLimit(t *testing.T) {
 	settings := maps.Clone(variants)
 	settings["deploy"] = envoyconfig.Settings{RateLimit: &envoyconfig.DefaultRateLimit}
 	for name, s := range settings {
 		t.Run(name+" 조합의 모든 리스너는 본문 상한 필터를 하나 두고 어떤 가상 호스트와 경로도 그 필터를 끄지 않는다", func(t *testing.T) {
 			managers := renderedManagers(t, s)
-			want := 1
+			want := 2
 			if s.AdminListener {
 				want++
 			}

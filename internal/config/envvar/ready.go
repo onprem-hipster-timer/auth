@@ -13,8 +13,8 @@ var HealthReadyTimeout = Var{
 	Name:    "HEALTH_READY_TIMEOUT",
 	Default: layout.DefaultReadyTimeout.String(),
 	Effect: "`" + layout.ReadyPath + "`에서 Envoy가 Kratos와 Hydra 각각의 응답을 기다리는 시간(예: `5s`, `1500ms`). Kratos가 이 " +
-		"시간 안에 답하지 않으면 503, Hydra가 답하지 않으면 504로 응답한다. 0보다 길고 " + seconds(layout.MaxReadyTimeout) +
-		" 이하인 기간이 아니면 실행되지 않는다",
+		"시간 안에 답하지 않으면 503, Hydra가 답하지 않으면 504로 응답한다. 두 서비스에 차례로 묻기 때문에 요청 하나가 이 값의 두 배까지 " +
+		"걸릴 수 있다. 0보다 길고 " + seconds(layout.MaxReadyTimeout) + " 이하인 기간이 아니면 실행되지 않는다",
 }
 
 // ReadyTimeout은 HealthReadyTimeout을 time.ParseDuration으로 읽는다. 없거나 비었으면 Default를 읽는다. 기간이 아니거나, 0

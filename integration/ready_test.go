@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
@@ -67,7 +68,7 @@ func TestEnvoyWithPolicyReady(t *testing.T) {
 		for _, path := range []string{layout.ReadyPath, layout.ReadyPath + "?x=1"} {
 			resp := doReady(t, path)
 			require.Equal(t, 503, resp.status, "%s 응답 %+v", path, resp)
-			require.Empty(t, resp.body, path)
+			requireUnavailable(t, resp)
 		}
 		require.Empty(t, env.hydra.take(), "Hydra가 받은 요청")
 		requireStaysAlive(t)
@@ -106,26 +107,74 @@ func TestEnvoyWithPolicyReadyFailures(t *testing.T) {
 		answerReady(t, env.hydra, silent)
 		requireReadyTimeout(t, 504)
 	})
-	t.Run("policy 서비스와 인가 서비스가 멈춰도 /health/ready는 200이다", func(t *testing.T) {
-		env.policyServer.Stop()
-		require.NoError(t, env.consentServer.Close())
-		waitForHealth(t, 503, healthDownWithin)
-		require.Equal(t, 200, doReady(t, layout.ReadyPath).status)
-	})
 	t.Run("Kratos가 멈추면 /health/ready는 Hydra에 묻지 않고 503이고, 다시 띄우면 200이다", func(t *testing.T) {
 		env.hydra.take()
 		require.NoError(t, env.kratosServer.Close())
-		require.Equal(t, 503, doReady(t, layout.ReadyPath).status)
+		resp := doReady(t, layout.ReadyPath)
+		require.Equal(t, 503, resp.status, "응답 %+v", resp)
+		requireUnavailable(t, resp)
 		require.Empty(t, env.hydra.take(), "Hydra가 받은 요청")
 		env.kratosServer = serve(parent, layout.KratosPort, env.kratos)
+		waitForHealth(t, 200, healthUpWithin)
 		require.Equal(t, 200, doReady(t, layout.ReadyPath).status)
 	})
 	t.Run("Hydra가 멈추면 /health/ready는 503이고, 다시 띄우면 200이다", func(t *testing.T) {
 		require.NoError(t, env.hydraServer.Close())
-		require.Equal(t, 503, doReady(t, layout.ReadyPath).status)
+		resp := doReady(t, layout.ReadyPath)
+		require.Equal(t, 503, resp.status, "응답 %+v", resp)
+		requireUnavailable(t, resp)
 		env.hydraServer = serve(parent, layout.HydraPort, env.hydra)
+		waitForHealth(t, 200, healthUpWithin)
 		require.Equal(t, 200, doReady(t, layout.ReadyPath).status)
 	})
+}
+
+// requireReadyNeedsAlive는 stop 뒤 layout.AlivePath가 503이면 layout.ReadyPath도 Kratos와 Hydra에 묻지 않고 503이고, restart 뒤
+// layout.AlivePath가 200이면 layout.ReadyPath도 200인지 확인한다.
+func requireReadyNeedsAlive(t *testing.T, env *policyEnv, stop, restart func()) {
+	t.Helper()
+	stop()
+	waitForHealth(t, 503, healthDownWithin)
+	env.kratos.take()
+	env.hydra.take()
+	resp := doReady(t, layout.ReadyPath)
+	assert.Equal(t, 503, resp.status, "응답 %+v", resp)
+	assert.Equal(t, unavailable, resp.body)
+	assert.Equal(t, "application/json", resp.contentType)
+	assert.Empty(t, env.kratos.take(), "Kratos가 받은 요청")
+	assert.Empty(t, env.hydra.take(), "Hydra가 받은 요청")
+	restart()
+	waitForHealth(t, 200, healthUpWithin)
+	require.Equal(t, 200, doReady(t, layout.ReadyPath).status)
+}
+
+func TestEnvoyWithPolicyReadyNeedsAlive(t *testing.T) {
+	env := startPolicy(t)
+	waitForHealth(t, 200, 30*time.Second)
+	// 다시 띄운 서버는 하위 테스트가 아니라 이 테스트가 끝날 때 닫는다
+	parent := t
+	for _, c := range []struct {
+		name          string
+		stop, restart func()
+	}{
+		{"policy 서비스가 멈추면", func() { env.policyServer.Stop() }, func() { env.servePolicy(parent) }},
+		{
+			"인가 서비스가 멈추면", func() { _ = env.consentServer.Close() },
+			func() { env.consentServer = serve(parent, layout.ConsentPort, env.consent) },
+		},
+		{
+			"Kratos가 상태 검사에만 503으로 답하면",
+			func() { env.kratos.unhealthy.Store(true) }, func() { env.kratos.unhealthy.Store(false) },
+		},
+		{
+			"Hydra가 상태 검사에만 503으로 답하면",
+			func() { env.hydra.unhealthy.Store(true) }, func() { env.hydra.unhealthy.Store(false) },
+		},
+	} {
+		t.Run(c.name+" /health/ready는 Kratos와 Hydra에 묻지 않고 503이고, 다시 정상이 되면 200이다", func(t *testing.T) {
+			requireReadyNeedsAlive(t, env, c.stop, c.restart)
+		})
+	}
 }
 
 // requireStaysAlive는 Envoy의 상태 검사가 한 번 이상 지나간 뒤 layout.AlivePath가 200인지 확인한다.
@@ -143,6 +192,7 @@ func requireReadyTimeout(t *testing.T, status int) {
 	resp := do(t, "GET", layout.ReadyPath, "", "")
 	took := time.Since(start)
 	require.Equal(t, status, resp.status, "응답 %+v", resp)
+	requireUnavailable(t, resp)
 	require.InDelta(t, layout.DefaultReadyTimeout.Seconds(), took.Seconds(), 1, "걸린 시간(초)")
 }
 
@@ -158,10 +208,12 @@ func TestEnvoyWithFeaturesPolicyReady(t *testing.T) {
 		require.Equal(t, 200, resp.status, "응답 %+v", resp)
 		require.Equal(t, before, env.processStreams.Load(), "policy 서비스가 받은 ext_proc 스트림 수")
 	})
-	t.Run("hook-client가 멈춰도 /health/ready는 200이다", func(t *testing.T) {
-		env.hookClient.Stop()
-		waitForHealth(t, 503, healthDownWithin)
-		require.Equal(t, 200, doReady(t, layout.ReadyPath).status)
+	parent := t
+	t.Run("hook-client가 멈추면 /health/ready는 Kratos와 Hydra에 묻지 않고 503이고, 다시 띄우면 200이다", func(t *testing.T) {
+		requireReadyNeedsAlive(t, env, env.hookClient.Stop, func() { startHookClient(parent) })
+	})
+	t.Run("Smokescreen이 멈추면 /health/ready는 Kratos와 Hydra에 묻지 않고 503이고, 다시 띄우면 200이다", func(t *testing.T) {
+		requireReadyNeedsAlive(t, env, func() { stopSmokescreen(t) }, func() { startSmokescreen(t) })
 	})
 }
 
