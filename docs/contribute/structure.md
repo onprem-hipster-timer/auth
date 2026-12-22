@@ -1,6 +1,6 @@
 # 저장소 구조
 
-<!-- structure-reviewed: cbe96fc0c610 -->
+<!-- structure-reviewed: ef003c934b39 -->
 
 ## 한눈에 보기
 

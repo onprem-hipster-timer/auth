@@ -12,6 +12,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 	"github.com/onprem-hipster-timer/auth/internal/consent"
+	"github.com/onprem-hipster-timer/auth/internal/extproc/hooktoken"
 	"github.com/onprem-hipster-timer/auth/internal/ory/whoami"
 )
 
@@ -35,11 +36,11 @@ func Envoy() [][]string {
 
 // HookToken은 hook-client가 Hydra에서 훅 요청 토큰을 받는 방법 표다.
 func HookToken() [][]string {
-	hydra := "http://" + net.JoinHostPort(layout.HydraHost, strconv.Itoa(layout.HydraPort))
-	admin := "http://" + net.JoinHostPort(layout.HydraAdminHost, strconv.Itoa(layout.HydraAdminPort)) + "/admin/clients"
+	hydra := hooktoken.LocalHydra()
+	admin := hydra.Admin + "/admin/clients"
 	return [][]string{
 		{"항목", "값"},
-		{"토큰 요청", code("POST "+hydra+layout.HydraTokenPath) + "(" + code("grant_type=client_credentials") + ", " +
+		{"토큰 요청", code("POST "+hydra.Public+layout.HydraTokenPath) + "(" + code("grant_type=client_credentials") + ", " +
 			code("client_id") + ", " + code("client_secret") + ", " + code("audience") + " 폼)"},
 		{"토큰을 요청하는 시점", "훅 요청이 왔는데 받아 둔 토큰이 없거나 갱신 시점이 지났을 때. 동시에 온 훅 요청은 토큰 요청 하나를 기다림"},
 		{"갱신 시점", "토큰을 요청한 때부터 " + code("expires_in") + "에서 " + seconds(layout.HookTokenRenewBefore) +
