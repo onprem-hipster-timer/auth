@@ -28,8 +28,8 @@ type Settings struct {
 	KratosHook *KratosHook
 	// ClientIDMetadata가 true이면 토큰 엔드포인트도 policy 서비스를 거쳐 Hydra로 전달한다(CLIENT_ID_METADATA_ENABLED)
 	ClientIDMetadata bool
-	// ReadyTimeout은 인가 서비스가 layout.ReadyPath에서 대상을 확인하는 시간이다(HEALTH_READY_TIMEOUT). Envoy는 그 응답을
-	// layout.ReadyResponseMargin 더 기다린다. 0이면 layout.DefaultReadyTimeout이다
+	// ReadyTimeout은 layout.ReadyPath 요청에서 Kratos와 Hydra 각각의 응답을 기다리는 시간이다(HEALTH_READY_TIMEOUT). 0이면
+	// layout.DefaultReadyTimeout이다
 	ReadyTimeout time.Duration
 }
 

@@ -218,22 +218,17 @@ const RequestTimeout = 60 * time.Second
 // Envoy가 인가 서비스, Kratos, Hydra를 검사하는 GET 경로이기도 하다.
 const AlivePath = "/health/alive"
 
-// ReadyPath는 요청을 처리할 준비가 됐는지 답하는 상태 확인 경로다. Envoy는 경로가 정확히 ReadyPath인 요청(쿼리 문자열은
-// 상관없음)을 인가 서비스(internal/consent)로 전달하고, 인가 서비스가 요청을 받을 때만 대상을 모두 확인한다. Kratos와 Hydra가
-// 자기 데이터베이스 연결과 마이그레이션까지 확인해 답하는 경로이기도 하다.
+// ReadyPath는 Kratos와 Hydra가 데이터베이스까지 써서 요청을 처리할 수 있는지 답하는 상태 확인 경로다. Envoy는 경로가 정확히
+// ReadyPath인 요청(쿼리 문자열은 상관없음)을 받을 때만 같은 경로로 Kratos에 묻고, Kratos가 200으로 답하면 Hydra로 전달한다.
+// Kratos와 Hydra는 이 경로에서 자기 데이터베이스 연결과 마이그레이션까지 확인해 답한다.
 const ReadyPath = "/health/ready"
 
-// DefaultReadyTimeout과 MaxReadyTimeout은 인가 서비스가 ReadyPath에서 대상을 모두 확인하기까지 기다리는
-// 시간(HEALTH_READY_TIMEOUT)의 기본값과 상한이다. 상한에 ReadyResponseMargin을 더해도 Envoy가 요청 하나를 기다리는
-// RequestTimeout보다 짧다.
+// DefaultReadyTimeout과 MaxReadyTimeout은 Envoy가 ReadyPath 요청에서 Kratos와 Hydra 각각의 응답을 기다리는
+// 시간(HEALTH_READY_TIMEOUT)의 기본값과 상한이다. 상한은 Envoy가 요청 하나를 기다리는 RequestTimeout보다 짧다.
 const (
 	DefaultReadyTimeout = 5 * time.Second
 	MaxReadyTimeout     = 30 * time.Second
 )
-
-// ReadyResponseMargin은 Envoy가 ReadyPath의 응답을 인가 서비스의 확인 시간(HEALTH_READY_TIMEOUT)보다 더 기다리는 시간이다.
-// 인가 서비스가 제한 시간이 지난 대상을 적어 먼저 답한다.
-const ReadyResponseMargin = time.Second
 
 // Envoy가 policy 서비스와 hook-client(gRPC 상태 확인 프로토콜), 인가 서비스, Kratos, Hydra(GET AlivePath), Smokescreen(TCP
 // 연결)을 검사하는 간격, 응답 제한 시간, 비정상과 정상으로 바꾸는 연속 실패·성공 횟수.

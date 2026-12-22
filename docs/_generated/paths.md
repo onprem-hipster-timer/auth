@@ -14,8 +14,8 @@
 | `/hooks/refresh-token` | Hydra | `/hooks/refresh-token` |
 | `/oauth2/token` | Hydra | `/oauth2/token` |
 | `/.well-known/openid-configuration` | Hydra | `/.well-known/openid-configuration` |
-| `/health/ready` | 인가 서비스 | `/health/ready` |
-| `/health/ready?x=1` | 인가 서비스 | `/health/ready?x=1` |
+| `/health/ready` | Kratos, Kratos가 200으로 답하면 이어서 Hydra | `/health/ready` |
+| `/health/ready?x=1` | Kratos, Kratos가 200으로 답하면 이어서 Hydra | `/health/ready?x=1` |
 | `/health/alive` | 없음(Envoy가 직접 응답) | 없음 |
 | `/health/alive?x=1` | 없음(Envoy가 직접 응답) | 없음 |
 | `/` | 없음(Envoy가 404로 응답) | 없음 |

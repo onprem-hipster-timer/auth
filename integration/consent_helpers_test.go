@@ -47,8 +47,8 @@ var consentServer = &consentService{}
 
 // startConsent는 테스트 컨테이너의 환경 변수로 URL client_id 설정(clientconfig.FromEnv)과 layout.ReadyPath
 // 핸들러(consent.ReadyFromEnv)를 읽고 CONSENT_UI_URL 없는 인가 서비스를 띄운다. 설정을 읽을 수 없으면 테스트를 멈춘다.
-// 띄운 서버를 반환하고, 테스트가 끝나면 닫는다.
-func startConsent(t *testing.T) *http.Server {
+// 테스트가 끝나면 닫는다.
+func startConsent(t *testing.T) {
 	t.Helper()
 	settings, err := clientconfig.FromEnv()
 	require.NoError(t, err, "URL client_id 설정을 읽지 못함")
@@ -56,7 +56,7 @@ func startConsent(t *testing.T) *http.Server {
 	require.NoError(t, err, "상태 확인 설정을 읽지 못함")
 	consentServer.settings, consentServer.ready = settings, ready
 	consentServer.use("")
-	return serve(t, layout.ConsentPort, consentServer)
+	serve(t, layout.ConsentPort, consentServer)
 }
 
 // newNamedMember는 Kratos 관리 API로 이름이 name이고 인증한 주소의 회원 identity를 만들고 그 이메일과 id를 반환한다.

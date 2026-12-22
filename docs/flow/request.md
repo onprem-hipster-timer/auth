@@ -201,7 +201,7 @@ discovery 문서와 `response_mode=form_post`의 인가 응답은 `Content-Lengt
 ### policy 서비스 장애
 
 !!! danger "policy 서비스 중단 시 검사 대상 요청 실패"
-    Envoy는 policy 서비스에 연결할 수 없으면 policy 서비스가 검사하는 Kratos 요청과 Hydra의 `/oauth2/auth`, discovery 문서 요청을 전달하지 않고 500으로 응답합니다. 로그인, 회원 가입, 이메일 인증, 계정 복구, 설정 변경을 할 수 없고, 클라이언트가 로그인을 시작할 수 없습니다. discovery 문서를 읽는 클라이언트와 애플리케이션 서버의 요청도 실패합니다. `/oauth2/token`, `/.well-known/jwks.json`을 포함한 나머지 Hydra 요청과 나머지 Kratos 요청, 인가 서비스로 가는 요청은 그대로 전달합니다. `/health/alive`와 `/health/ready`는 503으로 응답합니다.
+    Envoy는 policy 서비스에 연결할 수 없으면 policy 서비스가 검사하는 Kratos 요청과 Hydra의 `/oauth2/auth`, discovery 문서 요청을 전달하지 않고 500으로 응답합니다. 로그인, 회원 가입, 이메일 인증, 계정 복구, 설정 변경을 할 수 없고, 클라이언트가 로그인을 시작할 수 없습니다. discovery 문서를 읽는 클라이언트와 애플리케이션 서버의 요청도 실패합니다. `/oauth2/token`, `/.well-known/jwks.json`을 포함한 나머지 Hydra 요청과 나머지 Kratos 요청, 인가 서비스로 가는 요청은 그대로 전달합니다. `/health/alive`는 503으로 응답합니다.
 
 ## 상태 확인
 
@@ -211,28 +211,18 @@ Envoy는 각 서비스의 상태를 다음과 같이 주기적으로 확인합�
 
 {% include-markdown "../_generated/health.md" %}
 
-`/health/ready`는 요청을 처리할 준비가 됐는지 답합니다. `/health/alive`는 프로세스만 보고, 데이터베이스 연결과 마이그레이션은 `/health/ready`가 봅니다. Envoy는 경로가 정확히 `/health/ready`인 요청을 쿼리 문자열과 상관없이 인가 서비스로 전달하고, 인가 서비스가 그 요청을 받을 때만 아래 대상을 모두 동시에 확인합니다. 주기적으로 확인하지 않습니다.
+`/health/ready`는 Kratos와 Hydra가 데이터베이스까지 써서 요청을 처리할 수 있는지 답합니다. policy 서비스, 인가 서비스, `hook-client`, Smokescreen의 상태는 `/health/alive`에만 들어갑니다.
 
-| 대상 | 확인 | 이름 |
-| --- | --- | --- |
-| policy 서비스 | gRPC 상태 확인 | `policy` |
-| `hook-client`(`KRATOS_HOOK_URL` 설정 시) | gRPC 상태 확인. Hydra를 호출하지 않음 | `hook-client` |
-| Smokescreen(`CLIENT_ID_METADATA_ENABLED` 설정 시) | 연결 | `smokescreen` |
-| Kratos | `GET /health/ready`(데이터베이스 연결과 마이그레이션 포함) | `kratos` |
-| Hydra | `GET /health/ready`(데이터베이스 연결과 마이그레이션 포함) | `hydra` |
+Envoy는 `/health/ready` 요청을 받으면 Kratos에 `/health/ready`로 먼저 묻고, Kratos가 200으로 답하면 요청을 Hydra의 `/health/ready`로 전달합니다. Kratos와 Hydra는 각자의 데이터베이스 연결과 마이그레이션까지 확인해 답합니다.
 
-`HEALTH_READY_TIMEOUT`(기본 5초) 안에 모두 준비됐으면 200 `{"status":"ok"}`, 아니면 503으로 준비되지 않은 대상만 적어 답합니다. 이유는 대상의 주소나 받은 오류 대신 아래 문구 중 하나입니다.
-
-```json
-{"errors":{"hydra":"제한 시간 안에 답하지 않았습니다.","kratos":"준비되지 않았습니다.","policy":"연결할 수 없습니다."}}
-```
-
-| 이유 | 뜻 |
+| 상황 | 응답 |
 | --- | --- |
-| `연결할 수 없습니다.` | 연결하지 못했거나 연결이 끊겼습니다 |
-| `준비되지 않았습니다.` | 대상이 준비되지 않았다고 답했습니다(200이 아닌 응답, `SERVING`이 아닌 상태) |
-| `제한 시간 안에 답하지 않았습니다.` | `HEALTH_READY_TIMEOUT` 안에 답하지 않았습니다 |
+| Kratos와 Hydra가 모두 준비됨 | 200 `{"status":"ok"}` |
+| Kratos가 준비되지 않았거나, 연결할 수 없거나, `HEALTH_READY_TIMEOUT`(기본 5초) 안에 답하지 않음 | 본문 없는 503. Hydra에는 묻지 않음 |
+| Hydra가 준비되지 않음 | 503과 Hydra가 보낸 본문 |
+| Hydra에 연결할 수 없음 | 503 |
+| Hydra가 `HEALTH_READY_TIMEOUT` 안에 답하지 않음 | 504 |
 
-확인하는 동안 온 요청은 대상을 다시 확인하지 않고 그 확인의 결과를 받습니다. 결과는 두지 않으므로 확인이 끝난 뒤 온 요청은 다시 확인합니다. 인가 서비스가 중단되면 `/health/ready`는 Envoy가 503으로 응답하고, 인가 서비스가 `HEALTH_READY_TIMEOUT`보다 1초 넘게 답하지 않으면 504로 응답합니다.
+Envoy는 `/health/ready` 요청이 올 때만 Kratos와 Hydra에 묻습니다. 주기적인 상태 확인은 `/health/alive`만 사용하므로 데이터베이스에 접속하지 않습니다.
 
-`/health/ready`에는 policy 서비스의 검사와 앞단 프록시 확인이 적용되지 않고, 요청 제한에 세지 않습니다. 접근 로그에는 남습니다.
+경로가 정확히 `/health/ready`인 요청에는 쿼리 문자열과 상관없이 같게 답합니다. policy 서비스의 검사와 앞단 프록시 확인이 적용되지 않고, 요청 제한에 세지 않습니다. 접근 로그에는 남습니다.

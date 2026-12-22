@@ -177,13 +177,17 @@
                               "path": "/health/ready"
                             },
                             "route": {
-                              "cluster": "consent",
-                              "timeout": "6s"
+                              "cluster": "hydra",
+                              "timeout": "5s"
                             },
                             "typedPerFilterConfig": {
                               "envoy.filters.http.ext_proc": {
                                 "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExtProcPerRoute",
                                 "disabled": true
+                              },
+                              "ready_kratos": {
+                                "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthzPerRoute",
+                                "checkSettings": {}
                               }
                             }
                           },
@@ -426,6 +430,30 @@
                         "maxDynamicDescriptors": 10000,
                         "enableRetryAfterHeader": true
                       }
+                    },
+                    {
+                      "name": "ready_kratos",
+                      "typedConfig": {
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz",
+                        "httpService": {
+                          "serverUri": {
+                            "uri": "http://127.0.0.1:4433",
+                            "cluster": "kratos",
+                            "timeout": "5s"
+                          }
+                        },
+                        "statusOnError": {
+                          "code": "ServiceUnavailable"
+                        },
+                        "disallowedHeaders": {
+                          "patterns": [
+                            {
+                              "exact": "authorization"
+                            }
+                          ]
+                        }
+                      },
+                      "disabled": true
                     },
                     {
                       "name": "envoy.filters.http.router",

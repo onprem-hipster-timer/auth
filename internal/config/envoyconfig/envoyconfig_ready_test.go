@@ -1,6 +1,7 @@
 package envoyconfig_test
 
 import (
+	"cmp"
 	"maps"
 	"regexp"
 	"strings"
@@ -8,8 +9,11 @@ import (
 	"time"
 
 	routev3 "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
+	extauthzv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_authz/v3"
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
 	rbacv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/rbac/v3"
+	hcmv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
+	typev3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
 	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig"
@@ -47,24 +51,47 @@ func readyRoute(t *testing.T, s envoyconfig.Settings) *routev3.Route {
 	return nil
 }
 
+// readyKratos는 m에서 Kratos에 준비 상태를 묻는 ext_authz 필터와 그 설정이다.
+func readyKratos(t *testing.T, m *hcmv3.HttpConnectionManager) (*hcmv3.HttpFilter, *extauthzv3.ExtAuthz) {
+	t.Helper()
+	for _, f := range m.GetHttpFilters() {
+		var authz extauthzv3.ExtAuthz
+		if f.GetTypedConfig().UnmarshalTo(&authz) == nil {
+			return f, &authz
+		}
+	}
+	require.Fail(t, "ext_authz 필터가 없음")
+	return nil, nil
+}
+
 func TestReady(t *testing.T) {
 	settings := maps.Clone(variants)
 	settings["deploy"] = envoyconfig.Settings{RateLimit: &envoyconfig.DefaultRateLimit}
 	for name, s := range settings {
-		t.Run(name+" 조합은 경로가 /health/ready인 요청을 쿼리 문자열과 상관없이 Hydra가 아닌 인가 서비스로 보낸다", func(t *testing.T) {
+		timeout := cmp.Or(s.ReadyTimeout, 5*time.Second)
+		t.Run(name+" 조합은 경로가 /health/ready인 요청을 쿼리 문자열과 상관없이 Hydra로 보내고 HEALTH_READY_TIMEOUT까지 기다린다", func(t *testing.T) {
 			r := readyRoute(t, s)
 			require.Equal(t, "/health/ready", r.GetMatch().GetPath(), "경로 %v", r)
 			require.Empty(t, r.GetMatch().GetHeaders(), "경로 %v", r)
-			require.Equal(t, "consent", r.GetRoute().GetCluster())
+			require.Equal(t, "hydra", r.GetRoute().GetCluster())
 			require.Empty(t, r.GetRoute().GetPrefixRewrite())
 			require.Nil(t, r.GetRoute().GetRegexRewrite())
+			require.Equal(t, timeout, r.GetRoute().GetTimeout().AsDuration())
 		})
-		t.Run(name+" 조합의 /health/ready는 HEALTH_READY_TIMEOUT보다 1초 더 기다린다", func(t *testing.T) {
-			want := 5*time.Second + time.Second
-			if s.ReadyTimeout != 0 {
-				want = s.ReadyTimeout + time.Second
+		t.Run(name+" 조합은 /health/ready 요청만 Kratos에 먼저 묻고, HEALTH_READY_TIMEOUT 안에 200을 받지 못하면 503으로 답한다", func(t *testing.T) {
+			m := renderedManagers(t, s)[0]
+			filter, authz := readyKratos(t, m)
+			require.True(t, filter.GetDisabled(), "경로 설정이 없는 경로에서는 꺼져 있다")
+			require.Equal(t, "kratos", authz.GetHttpService().GetServerUri().GetCluster())
+			require.Equal(t, timeout, authz.GetHttpService().GetServerUri().GetTimeout().AsDuration())
+			require.Empty(t, authz.GetHttpService().GetPathPrefix())
+			require.Equal(t, typev3.StatusCode_ServiceUnavailable, authz.GetStatusOnError().GetCode())
+			require.False(t, authz.GetFailureModeAllow())
+			require.Equal(t, "authorization", authz.GetDisallowedHeaders().GetPatterns()[0].GetExact())
+			for _, r := range m.GetRouteConfig().GetVirtualHosts()[0].GetRoutes() {
+				_, enabled := r.GetTypedPerFilterConfig()[filter.GetName()]
+				require.Equal(t, r.GetMatch().GetPath() == "/health/ready", enabled, "경로 %v", r)
 			}
-			require.Equal(t, want, readyRoute(t, s).GetRoute().GetTimeout().AsDuration())
 		})
 		t.Run(name+" 조합의 /health/ready는 policy 서비스, 앞단 프록시 확인, 주소별 요청 제한을 거치지 않는다", func(t *testing.T) {
 			r := readyRoute(t, s)

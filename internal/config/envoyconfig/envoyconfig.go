@@ -26,6 +26,9 @@
 // 요청에는 policy 서비스를 호출하지 않고 직접 응답한다(대상이 모두 정상이면 200, 아니면 503). 대상이 비정상이어도 그 대상으로
 // 가는 요청은 전과 같이 전달한다(대상마다 호스트가 하나라 패닉 임계값 아래에서 모든 호스트로 보낸다).
 //
+// 경로가 layout.ReadyPath인 요청은 policy 서비스를 호출하지 않고 같은 경로로 Kratos에 먼저 묻고, Kratos가 200으로 답하면 Hydra로
+// 전달한다. 주기적으로 묻지 않으므로 요청이 없는 동안 Kratos와 Hydra가 이 경로 때문에 데이터베이스에 접속하지 않는다.
+//
 // Settings.KratosHook을 정하면 layout.KratosHookListenHost:KratosHookListenPort에 훅 리스너를 둔다(hooklistener.go). Kratos가
 // 보낸 훅 요청을 애플리케이션으로 전달하며 Authorization 헤더를 hook-client(layout.HookClientHost:HookClientPort)가 준 훅
 // 클라이언트의 액세스 토큰으로 바꾼다.
@@ -36,7 +39,9 @@ package envoyconfig
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
+	"time"
 
 	bootstrapv3 "github.com/envoyproxy/go-control-plane/envoy/config/bootstrap/v3"
 	clusterv3 "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
@@ -140,7 +145,7 @@ func listener(s Settings) *listenerv3.Listener {
 		// policy 서비스가 본문을 검사하며 붙인 식별자 키로 센다
 		filters = append(filters, httpfilter.IdentifierLimit(rl.PerIdentifier, rl.Window))
 	}
-	filters = append(filters, httpfilter.Router())
+	filters = append(filters, httpfilter.ReadyKratos(readyTimeout(s)), httpfilter.Router())
 	manager := &hcmv3.HttpConnectionManager{
 		StatPrefix:     ingressName,
 		NormalizePath:  wrapperspb.Bool(true),
@@ -163,7 +168,7 @@ func listener(s Settings) *listenerv3.Listener {
 func routes(s Settings) *routev3.RouteConfiguration {
 	o := route.Options{
 		OriginHeader: s.OriginHeader, CORSOrigins: s.CORSOrigins, LimitAddresses: s.RateLimit != nil,
-		ClientIDMetadata: s.ClientIDMetadata, ReadyTimeout: s.ReadyTimeout,
+		ClientIDMetadata: s.ClientIDMetadata, ReadyTimeout: readyTimeout(s),
 	}
 	var admin []*routev3.Route
 	if s.AdminJWT != nil {
@@ -171,6 +176,11 @@ func routes(s Settings) *routev3.RouteConfiguration {
 	}
 	host := route.PublicHost(o, admin)
 	return &routev3.RouteConfiguration{Name: ingressName, VirtualHosts: []*routev3.VirtualHost{host}}
+}
+
+// readyTimeout은 layout.ReadyPath 요청에서 Kratos와 Hydra 각각의 응답을 기다리는 시간이다.
+func readyTimeout(s Settings) time.Duration {
+	return cmp.Or(s.ReadyTimeout, layout.DefaultReadyTimeout)
 }
 
 // httpListener는 address에서 받아 manager로 처리하는 리스너다.

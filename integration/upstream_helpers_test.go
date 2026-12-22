@@ -34,16 +34,14 @@ type received struct {
 }
 
 // upstream은 기록용 Kratos·Hydra·인가 서비스다. Envoy의 상태 검사 요청(User-Agent: Envoy/HC)은 기록하지 않고, unhealthy를 켜면
-// layout.AlivePath에 503으로 응답한다. 인가 서비스가 Envoy를 거치지 않고 보낸 layout.ReadyPath 요청(X-Forwarded-For가 없음)은
-// 기록하지 않고 readyChecks로 세며, unready를 켜면 503으로 응답한다. hook-client의 토큰 요청(KRATOS_HOOK_CLIENT_ID의
-// client_credentials 요청)은 기록하지 않고 token이 있으면 token이, 없으면 503으로 응답한다.
+// layout.AlivePath에 503으로 응답한다. ready가 있으면 layout.ReadyPath에 ready가 응답한다. hook-client의 토큰
+// 요청(KRATOS_HOOK_CLIENT_ID의 client_credentials 요청)은 기록하지 않고 token이 있으면 token이, 없으면 503으로 응답한다.
 type upstream struct {
-	mu          sync.Mutex
-	requests    []received
-	unhealthy   atomic.Bool
-	unready     atomic.Bool
-	readyChecks atomic.Int64
-	token       atomic.Pointer[http.HandlerFunc]
+	mu        sync.Mutex
+	requests  []received
+	unhealthy atomic.Bool
+	ready     atomic.Pointer[http.HandlerFunc]
+	token     atomic.Pointer[http.HandlerFunc]
 }
 
 func (u *upstream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -58,6 +56,10 @@ func (u *upstream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	})
 	u.mu.Unlock()
 	switch r.URL.Path {
+	case layout.ReadyPath:
+		if u.serveReady(w, r) {
+			return
+		}
 	case "/cookie":
 		w.Header().Add("Set-Cookie", "a=1; Path=/; HttpOnly")
 		w.Header().Add("Set-Cookie", "b=2; Path=/")
@@ -94,17 +96,12 @@ func (u *upstream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(`{"upstream":true}`))
 }
 
-// unrecorded는 기록하지 않는 요청(unhealthy일 때의 상태 검사 경로, Envoy의 상태 검사 요청, 인가 서비스의 준비 확인,
-// hook-client의 토큰 요청)에 응답하고 응답했는지 답한다.
+// unrecorded는 기록하지 않는 요청(unhealthy일 때의 상태 검사 경로, Envoy의 상태 검사 요청, hook-client의 토큰 요청)에 응답하고
+// 응답했는지 답한다.
 func (u *upstream) unrecorded(w http.ResponseWriter, r *http.Request) bool {
 	switch {
 	case r.URL.Path == layout.AlivePath && u.unhealthy.Load():
 		w.WriteHeader(http.StatusServiceUnavailable)
-	case r.URL.Path == layout.ReadyPath && r.Header.Get("X-Forwarded-For") == "":
-		u.readyChecks.Add(1)
-		if u.unready.Load() {
-			w.WriteHeader(http.StatusServiceUnavailable)
-		}
 	case r.UserAgent() == "Envoy/HC":
 	case hookTokenRequest(r):
 		u.serveToken(w, r)
@@ -132,6 +129,15 @@ func (u *upstream) serveToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusServiceUnavailable)
+}
+
+// serveReady는 ready가 있으면 ready로 응답하고, 응답했는지 답한다.
+func (u *upstream) serveReady(w http.ResponseWriter, r *http.Request) bool {
+	ready := u.ready.Load()
+	if ready != nil {
+		(*ready)(w, r)
+	}
+	return ready != nil
 }
 
 // take는 지금까지 받은 요청을 돌려주고 비운다.

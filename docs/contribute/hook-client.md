@@ -6,7 +6,7 @@
 
 {% include-markdown "../features/guest.md" start="<!-- hook-token-flow:start -->" end="<!-- hook-token-flow:end -->" %}
 
-`hook-client`는 훅 요청이 왔을 때만 Hydra를 호출합니다. 시작할 때와 gRPC 상태 확인(Envoy의 주기적 검사, 인가 서비스의 `/health/ready` 확인)에 답할 때는 호출하지 않습니다. Hydra를 호출하는 시점은 아래 테스트가 단언합니다.
+`hook-client`는 훅 요청이 왔을 때만 Hydra를 호출합니다. 시작할 때와 Envoy의 상태 확인에 답할 때는 호출하지 않습니다. Hydra를 호출하는 시점은 아래 테스트가 단언합니다.
 
 ## 코드 위치
 
@@ -27,7 +27,6 @@
 | `internal/config/envoyconfig/hooklistener.go` | 훅 리스너. `hookAuthorization`이 `hook-client`에 묻는 ext_proc 필터이고, 404로 응답하는 경로에서는 필터를 끕니다 |
 | `internal/config/envoyconfig/internal/cluster/cluster.go` | `HookClient`. `hook-client`로 가는 클러스터와 상태 확인 |
 | `internal/config/envoyconfig/internal/httpfilter/health.go` | `/health/alive`. `KRATOS_HOOK_URL`을 설정하면 `hook-client`가 정상이어야 200입니다 |
-| `internal/consent/internal/ready/checks.go` | `Local`. `KRATOS_HOOK_URL`을 설정하면 `/health/ready`가 `hook-client`도 gRPC 상태 확인으로 확인합니다 |
 | `internal/config/envoyconfig/hookclient.go` | `HookClientFile`. `config`가 쓰는 훅 클라이언트 파일의 내용 |
 | `internal/config/layout/layout.go` | 주소와 포트(`HookClientHost`, `HookClientPort`), 제한 시간(`HookTokenTimeout`, `HookTokenMessageTimeout`), 갱신 시점(`HookTokenRenewBefore`), 파일 경로(`HookClientDir`, `HookClientFile`) |
 | `deploy/compose.yaml`, `deploy/kubernetes/deployment.yaml` | `hook-client` 컨테이너 |

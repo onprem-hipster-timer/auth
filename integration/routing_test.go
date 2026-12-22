@@ -47,13 +47,14 @@ func TestEnvoyWithPolicyRoutes(t *testing.T) {
 	}
 
 	for _, path := range []string{"/health/ready", "/health/ready?x=1"} {
-		t.Run(path+" GET은 Kratos와 Hydra가 아닌 인가 서비스에 경로 그대로 닿는다", func(t *testing.T) {
+		t.Run(path+" GET은 Kratos와 Hydra에 경로 그대로 한 번씩 닿고 인가 서비스에는 닿지 않는다", func(t *testing.T) {
 			do(t, "GET", path, "", "")
 			atConsent, atHydra, atKratos := env.consent.take(), env.hydra.take(), env.kratos.take()
-			require.Len(t, atConsent, 1, "인가 서비스가 받은 요청: %+v", atConsent)
-			require.Equal(t, path, atConsent[0].uri)
-			require.Empty(t, atHydra, "Hydra가 받은 요청")
-			require.Empty(t, atKratos, "Kratos가 받은 요청")
+			require.Len(t, atKratos, 1, "Kratos가 받은 요청: %+v", atKratos)
+			require.Equal(t, path, atKratos[0].uri)
+			require.Len(t, atHydra, 1, "Hydra가 받은 요청: %+v", atHydra)
+			require.Equal(t, path, atHydra[0].uri)
+			require.Empty(t, atConsent, "인가 서비스가 받은 요청")
 		})
 	}
 
