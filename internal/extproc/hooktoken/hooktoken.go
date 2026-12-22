@@ -38,7 +38,9 @@ type Tokens struct {
 
 // LocalHydra는 같은 네트워크 네임스페이스의 Hydra(layout.HydraHost:HydraPort, HydraAdminHost:HydraAdminPort)다.
 func LocalHydra() Hydra {
-	address := func(host string, port int) string { return "http://" + net.JoinHostPort(host, strconv.Itoa(port)) }
+	address := func(host string, port int) string {
+		return "http://" + net.JoinHostPort(host, strconv.Itoa(port)) // NOSONAR go:S5332 같은 네트워크 네임스페이스의 루프백 주소다.
+	}
 	return Hydra{
 		Public: address(layout.HydraHost, layout.HydraPort),
 		Admin:  address(layout.HydraAdminHost, layout.HydraAdminPort),
