@@ -158,7 +158,7 @@ CI는 여섯 작업을 각각 다른 러너에서 동시에 실행합니다. 로
 | `test-ory` | `deploy/`의 실제 Kratos, Hydra | 회원 가입부터 로그인까지의 흐름, 게스트, 메일 발송 |
 | `test-features-ory` | `deploy/`의 실제 Kratos, Hydra | 관리 API 접근, 애플리케이션 훅 |
 | `test-features-ory-hook-token` | `deploy/`의 실제 Kratos, Hydra | 액세스 토큰 유효 시간을 짧게 바꾼 뒤 훅 클라이언트 등록 시점과 훅 요청 토큰의 재사용, 갱신 |
-| `test-postquantum` | `deploy/`의 실제 Kratos, Hydra(저장소는 X25519MLKEM768만 받는 PostgreSQL) | Kratos와 Hydra → PostgreSQL, Envoy 훅 리스너 → https 훅 주소, policy 서비스의 HTTP 클라이언트 → https 서버가 X25519MLKEM768만 받는 서버에 연결되는지. 먼저 X25519만 제안하는 연결이 거절되는지 확인하고, 실패하면 연결하지 못한 구간을 출력합니다 |
+| `test-postquantum` | `deploy/`의 실제 Kratos, Hydra(저장소는 X25519MLKEM768만 받는 PostgreSQL) | Kratos와 Hydra → PostgreSQL, Envoy 훅 리스너 → https 훅 주소, policy 서비스의 HTTP 클라이언트 → https 서버가 X25519MLKEM768만 받는 서버에 연결되는지. 먼저 X25519만 제안하는 연결이 거절되는지 확인하고, 실패하면 연결하지 못한 구간을 출력합니다. PostgreSQL이 Kratos나 Hydra의 연결을 받지 않는 동안 `/health/ready`는 503, `/health/alive`는 200인지도 확인합니다 |
 
 `test`는 시간 제한이 실제로 만료될 때까지 기다리는 테스트가 포함되어 있어 3분 정도 걸립니다.
 
