@@ -83,16 +83,16 @@ func allowConnections(t *testing.T, database string, allow bool) {
 	postgresExec(t, sql)
 }
 
-// waitForReady는 layout.ReadyPath가 status로 답할 때까지 30초 동안 200ms마다 요청하고 그 응답을 반환한다.
+// waitForReady는 layout.ReadyPath가 status로 답할 때까지 30초 동안 layout.ReadyLimitInterval마다 요청하고 그 응답을 반환한다.
 func waitForReady(t *testing.T, status int) reply {
 	t.Helper()
 	deadline := time.Now().Add(30 * time.Second)
 	var last reply
 	for time.Now().Before(deadline) {
+		waitReadyToken()
 		if last = doQuietly(t, "GET", layout.ReadyPath, "", ""); last.err == nil && last.status == status {
 			return last
 		}
-		time.Sleep(200 * time.Millisecond)
 	}
 	require.Failf(t, "응답이 바뀌지 않음", "30초 안에 %s가 %d로 답하지 않음. 마지막 응답 %+v", layout.ReadyPath, status, last)
 	return last

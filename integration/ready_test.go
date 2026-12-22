@@ -31,6 +31,17 @@ func answerReady(t *testing.T, u *upstream, h http.HandlerFunc) {
 	t.Cleanup(func() { u.ready.Store(nil) })
 }
 
+// waitReadyToken은 layout.ReadyPath 요청 한 번이 요청 제한에 걸리지 않게 기다린다. 제한은 통합 테스트 실행 내내 모든 테스트의
+// 요청을 합해 세고 layout.ReadyLimitInterval마다 한 번씩 채우므로, 앞선 요청 수와 상관없이 그만큼 기다리면 한 번은 받는다.
+func waitReadyToken() { time.Sleep(layout.ReadyLimitInterval) }
+
+// doReady는 waitReadyToken 뒤에 GET path 요청을 보낸다.
+func doReady(t *testing.T, path string) reply {
+	t.Helper()
+	waitReadyToken()
+	return do(t, "GET", path, "", "")
+}
+
 func TestEnvoyWithPolicyReady(t *testing.T) {
 	env := startPolicy(t)
 	waitForHealth(t, 200, 30*time.Second)
@@ -39,6 +50,7 @@ func TestEnvoyWithPolicyReady(t *testing.T) {
 
 	t.Run("모두 준비됐으면 /health/ready는 policy 서비스를 거치지 않고 Kratos와 Hydra에 한 번씩 물어 Hydra의 200으로 답한다", func(t *testing.T) {
 		before := env.processStreams.Load()
+		waitReadyToken()
 		resp := send(t, "GET", layout.ReadyPath, http.Header{"Authorization": {"Bearer t"}}, "")
 		require.NoError(t, resp.err)
 		require.Equal(t, 200, resp.status, "응답 %+v", resp)
@@ -53,7 +65,7 @@ func TestEnvoyWithPolicyReady(t *testing.T) {
 	t.Run("Kratos가 503으로 답하면 /health/ready는 Hydra에 묻지 않고 503이고 /health/alive는 200이다", func(t *testing.T) {
 		answerReady(t, env.kratos, unready)
 		for _, path := range []string{layout.ReadyPath, layout.ReadyPath + "?x=1"} {
-			resp := do(t, "GET", path, "", "")
+			resp := doReady(t, path)
 			require.Equal(t, 503, resp.status, "%s 응답 %+v", path, resp)
 			require.Empty(t, resp.body, path)
 		}
@@ -62,13 +74,13 @@ func TestEnvoyWithPolicyReady(t *testing.T) {
 	})
 	t.Run("Hydra가 503으로 답하면 /health/ready는 Hydra의 503과 본문이고 /health/alive는 200이다", func(t *testing.T) {
 		answerReady(t, env.hydra, unready)
-		resp := do(t, "GET", layout.ReadyPath, "", "")
+		resp := doReady(t, layout.ReadyPath)
 		require.Equal(t, 503, resp.status, "응답 %+v", resp)
 		require.Equal(t, databaseDown, resp.body)
 		requireStaysAlive(t)
 	})
 	t.Run("Kratos와 Hydra가 다시 200으로 답하면 재시작 없이 다음 /health/ready가 200이다", func(t *testing.T) {
-		require.Equal(t, 200, do(t, "GET", layout.ReadyPath, "", "").status)
+		require.Equal(t, 200, doReady(t, layout.ReadyPath).status)
 	})
 	t.Run("/health/ready 요청이 없는 동안 Kratos와 Hydra는 준비 상태를 묻는 요청을 받지 않는다", func(t *testing.T) {
 		env.kratos.take()
@@ -98,21 +110,21 @@ func TestEnvoyWithPolicyReadyFailures(t *testing.T) {
 		env.policyServer.Stop()
 		require.NoError(t, env.consentServer.Close())
 		waitForHealth(t, 503, healthDownWithin)
-		require.Equal(t, 200, do(t, "GET", layout.ReadyPath, "", "").status)
+		require.Equal(t, 200, doReady(t, layout.ReadyPath).status)
 	})
 	t.Run("Kratos가 멈추면 /health/ready는 Hydra에 묻지 않고 503이고, 다시 띄우면 200이다", func(t *testing.T) {
 		env.hydra.take()
 		require.NoError(t, env.kratosServer.Close())
-		require.Equal(t, 503, do(t, "GET", layout.ReadyPath, "", "").status)
+		require.Equal(t, 503, doReady(t, layout.ReadyPath).status)
 		require.Empty(t, env.hydra.take(), "Hydra가 받은 요청")
 		env.kratosServer = serve(parent, layout.KratosPort, env.kratos)
-		require.Equal(t, 200, do(t, "GET", layout.ReadyPath, "", "").status)
+		require.Equal(t, 200, doReady(t, layout.ReadyPath).status)
 	})
 	t.Run("Hydra가 멈추면 /health/ready는 503이고, 다시 띄우면 200이다", func(t *testing.T) {
 		require.NoError(t, env.hydraServer.Close())
-		require.Equal(t, 503, do(t, "GET", layout.ReadyPath, "", "").status)
+		require.Equal(t, 503, doReady(t, layout.ReadyPath).status)
 		env.hydraServer = serve(parent, layout.HydraPort, env.hydra)
-		require.Equal(t, 200, do(t, "GET", layout.ReadyPath, "", "").status)
+		require.Equal(t, 200, doReady(t, layout.ReadyPath).status)
 	})
 }
 
@@ -126,6 +138,7 @@ func requireStaysAlive(t *testing.T) {
 // requireReadyTimeout은 layout.ReadyPath가 제한 시간(HEALTH_READY_TIMEOUT의 기본값)이 지난 뒤 status로 답하는지 확인한다.
 func requireReadyTimeout(t *testing.T, status int) {
 	t.Helper()
+	waitReadyToken()
 	start := time.Now()
 	resp := do(t, "GET", layout.ReadyPath, "", "")
 	took := time.Since(start)
@@ -139,6 +152,7 @@ func TestEnvoyWithFeaturesPolicyReady(t *testing.T) {
 
 	t.Run("ORIGIN_HEADER_NAME 헤더 없는 /health/ready도 policy 서비스를 거치지 않고 200이다", func(t *testing.T) {
 		before := env.processStreams.Load()
+		waitReadyToken()
 		resp := sendRaw(t, "GET", layout.ReadyPath, http.Header{}, "")
 		require.NoError(t, resp.err, "응답 %+v", resp)
 		require.Equal(t, 200, resp.status, "응답 %+v", resp)
@@ -147,7 +161,7 @@ func TestEnvoyWithFeaturesPolicyReady(t *testing.T) {
 	t.Run("hook-client가 멈춰도 /health/ready는 200이다", func(t *testing.T) {
 		env.hookClient.Stop()
 		waitForHealth(t, 503, healthDownWithin)
-		require.Equal(t, 200, do(t, "GET", layout.ReadyPath, "", "").status)
+		require.Equal(t, 200, doReady(t, layout.ReadyPath).status)
 	})
 }
 
@@ -155,7 +169,7 @@ func TestEnvoyWithHydraReady(t *testing.T) {
 	startConsent(t)
 	startHydraPolicy(t)
 	waitForHealth(t, 200, 30*time.Second)
-	resp := do(t, "GET", layout.ReadyPath, "", "")
+	resp := doReady(t, layout.ReadyPath)
 	require.Equal(t, 200, resp.status, "실제 Kratos, Hydra로 확인한 /health/ready 응답 %+v", resp)
 	require.JSONEq(t, `{"status":"ok"}`, resp.body)
 }

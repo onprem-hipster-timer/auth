@@ -29,7 +29,7 @@ var (
 	RateLimitEnabled = Var{
 		Name:    "RATE_LIMIT_ENABLED",
 		Default: "true",
-		Effect:  "요청 제한 사용 여부. `true`, `false`, `1`, `0` 등을 지정한다. 해석할 수 없는 값이면 실행되지 않는다",
+		Effect:  "클라이언트 IP별, 식별자별 요청 제한 사용 여부. `true`, `false`, `1`, `0` 등을 지정한다. 해석할 수 없는 값이면 실행되지 않는다",
 	}
 	// 요청 제한 횟수와 집계 기간의 Default는 envoyconfig.DefaultRateLimit과 같다.
 	RateLimitPerIP = Var{

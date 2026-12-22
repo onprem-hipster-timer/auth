@@ -4,7 +4,7 @@
 | --- | --- | --- | --- |
 | `MAIL_SUBMIT_HOOK_URL` | policy 서비스 | 없음 | 메일 발송이 필요한 요청이 성공했을 때 POST 요청(본문 `{}`)을 보낼 URL. 설정하지 않으면 호출하지 않는다. 시작 시 검증하지 않는다. 연결할 수 없거나 2xx 이외의 응답이 오면 `메일 제출 훅 요청 실패` 로그를 남기며 클라이언트 응답에는 영향이 없다 |
 | `MAIL_SUBMIT_HOOK_HEADER` | policy 서비스 | 없음 | 메일 제출 훅 요청에 추가할 헤더(`이름: 값` 형식). 설정하지 않으면 추가하지 않는다. 형식이 잘못되면 실행되지 않는다 |
-| `RATE_LIMIT_ENABLED` | policy 서비스 | `true` | 요청 제한 사용 여부. `true`, `false`, `1`, `0` 등을 지정한다. 해석할 수 없는 값이면 실행되지 않는다 |
+| `RATE_LIMIT_ENABLED` | policy 서비스 | `true` | 클라이언트 IP별, 식별자별 요청 제한 사용 여부. `true`, `false`, `1`, `0` 등을 지정한다. 해석할 수 없는 값이면 실행되지 않는다 |
 | `GUEST_ENABLED` | policy 서비스 | `false` | 게스트 기능 사용 여부. `true`, `false`, `1`, `0` 등을 지정한다. 해석할 수 없는 값이면 실행되지 않는다 |
 | `SECOND_FACTOR_ENABLED` | policy 서비스 | `false` | 2단계 인증(TOTP, 복구 코드) 사용 여부. `true`, `false`, `1`, `0` 등을 지정한다. 켜면 Kratos의 TOTP와 복구 코드(`lookup_secret`)를 켜고, 2단계 인증을 등록한 회원은 로그인할 때마다 2단계 인증을 거친다. `TURNSTILE_SECRET_KEY`가 필요하다. `CLIENT_ID_METADATA_ENABLED`를 켜려면 이 값도 켜야 한다. 해석할 수 없는 값이면 실행되지 않는다 |
 | `KRATOS_GUEST_SCHEMA_ID` | policy 서비스 | `guest` | 게스트 계정의 Kratos identity schema id |
@@ -21,7 +21,7 @@
 | `CLIENT_ID_METADATA_OPT_IN_SCOPES` | policy 서비스 | 없음 | `client_id`가 https 주소인 클라이언트가 요청할 수 있는 선택 scope(쉼표로 구분). 요청한 선택 scope는 사용자가 인가 화면에서 하나씩 켰을 때만 준다. 비워 두면 선택 scope가 없다. 빈 항목, scope 이름으로 쓸 수 없는 값, `offline_access`, `offline`, `openid`, 읽기 scope나 쓰기 scope와 같은 값, 두 번 적은 값이 있으면 실행되지 않는다 |
 | `CLIENT_ID_METADATA_RESOURCES` | policy 서비스 | 없음 | `client_id`가 https 주소인 클라이언트가 인가 요청의 `resource`로 지정할 수 있는 값(쉼표로 구분, 예: `https://mcp.example.com/mcp`). 리소스 서버가 공개하는 `resource` 값과 글자 그대로 같아야 한다. 이 클라이언트의 인가 요청은 이 중 하나 이상을 `resource`로 지정해야 하며, 지정하지 않거나 목록에 없는 값을 지정하면 `invalid_target`으로 거부한다. 지정한 값이 액세스 토큰의 `aud`가 된다. 비워 두면 이 클라이언트의 인가 요청은 모두 거부된다. 프래그먼트가 없는 https 절대 주소가 아니거나 빈 항목이 있으면 실행되지 않는다 |
 | `TRUSTED_PROXY_HOPS` | config(Envoy 설정 생성) | `0` | Envoy 앞에서 `X-Forwarded-For`에 연결한 상대의 주소를 덧붙이는 프록시의 수. Envoy가 `X-Forwarded-For`를 오른쪽부터 세어 1이면 맨 오른쪽 항목, 2이면 그 왼쪽 항목을 클라이언트 주소로 사용한다(요청 제한, 접근 로그). 예: 1이면 `1.1.1.1, 203.0.113.7`에서 `203.0.113.7`. 항목이 이 수보다 적거나 그 항목이 IP 하나가 아니면 Envoy에 연결한 상대의 주소를 사용한다. 0이면 `X-Forwarded-For`를 읽지 않고 Envoy에 연결한 상대의 주소를 사용한다. Envoy에는 이 수만큼의 프록시를 거쳐서만 연결할 수 있어야 한다. 0부터 10까지의 정수가 아니면 실행되지 않는다 |
-| `RATE_LIMIT_ENABLED` | config(Envoy 설정 생성) | `true` | 요청 제한 사용 여부. `true`, `false`, `1`, `0` 등을 지정한다. 해석할 수 없는 값이면 실행되지 않는다 |
+| `RATE_LIMIT_ENABLED` | config(Envoy 설정 생성) | `true` | 클라이언트 IP별, 식별자별 요청 제한 사용 여부. `true`, `false`, `1`, `0` 등을 지정한다. 해석할 수 없는 값이면 실행되지 않는다 |
 | `RATE_LIMIT_PER_IP` | config(Envoy 설정 생성) | `60` | Envoy가 클라이언트 IP 단위로 세는 요청 제한의 허용 횟수. 메서드와 상관없이 IP마다 이 횟수까지 연달아 받고, 집계 기간마다 이 횟수만큼 고르게 다시 채운다. 1 이상의 정수를 지정한다. 해석할 수 없거나 1보다 작은 값이면 실행되지 않는다 |
 | `RATE_LIMIT_PER_IDENTIFIER` | config(Envoy 설정 생성) | `5` | Envoy가 메서드, 제출 경로, 식별자 단위로 세는 요청 제한의 허용 횟수. 클라이언트 IP와 상관없이 같은 식별자를 함께 센다. 식별자마다 이 횟수까지 연달아 받고, 집계 기간마다 이 횟수만큼 고르게 다시 채운다. 1 이상의 정수를 지정한다. 해석할 수 없거나 1보다 작은 값이면 실행되지 않는다 |
 | `RATE_LIMIT_WINDOW_SECONDS` | config(Envoy 설정 생성) | `60` | 요청 제한의 집계 기간(초). 두 요청 제한에 함께 적용한다. 1 이상의 정수를 지정한다. 해석할 수 없거나 1보다 작은 값이면 실행되지 않는다 |

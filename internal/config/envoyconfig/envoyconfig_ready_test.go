@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"maps"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -11,6 +12,7 @@ import (
 	routev3 "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
 	extauthzv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_authz/v3"
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/ext_proc/v3"
+	localratelimitv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/local_ratelimit/v3"
 	rbacv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/rbac/v3"
 	hcmv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
 	typev3 "github.com/envoyproxy/go-control-plane/envoy/type/v3"
@@ -106,6 +108,45 @@ func TestReady(t *testing.T) {
 				require.Nil(t, rbac.GetRbac(), "RBAC 규칙이 없는 경로 설정은 그 경로에서 필터를 끈다")
 			}
 			require.Nil(t, r.GetMetadata(), "주소별 요청 제한 표시")
+		})
+	}
+}
+
+func TestReadyLimit(t *testing.T) {
+	settings := maps.Clone(variants)
+	settings["deploy"] = envoyconfig.Settings{RateLimit: &envoyconfig.DefaultRateLimit}
+	for name, s := range settings {
+		m := renderedManagers(t, s)[0]
+		names := make([]string, 0, len(m.GetHttpFilters()))
+		for _, f := range m.GetHttpFilters() {
+			names = append(names, f.GetName())
+		}
+		at := slices.Index(names, "ready_limit")
+		t.Run(name+" 조합은 모든 클라이언트의 /health/ready 요청을 합해 5번까지 연달아 받고 1초마다 한 번씩 다시 채운다", func(t *testing.T) {
+			require.NotEqual(t, -1, at, "필터 %v", names)
+			var c localratelimitv3.LocalRateLimit
+			require.NoError(t, m.GetHttpFilters()[at].GetTypedConfig().UnmarshalTo(&c))
+			require.Equal(t, uint32(5), c.GetTokenBucket().GetMaxTokens())
+			require.Equal(t, uint32(1), c.GetTokenBucket().GetTokensPerFill().GetValue())
+			require.Equal(t, time.Second, c.GetTokenBucket().GetFillInterval().AsDuration())
+			require.Equal(t, uint32(100), c.GetFilterEnabled().GetDefaultValue().GetNumerator())
+			require.Equal(t, uint32(100), c.GetFilterEnforced().GetDefaultValue().GetNumerator())
+			require.Empty(t, c.GetDescriptors(), "주소 등으로 나누어 세지 않는다")
+			require.False(t, c.GetLocalRateLimitPerDownstreamConnection(), "연결마다 따로 세지 않는다")
+		})
+		t.Run(name+" 조합은 /health/ready 요청만 Kratos에 묻기 전에 센다", func(t *testing.T) {
+			require.Less(t, at, slices.Index(names, "ready_kratos"), "필터 %v", names)
+			require.True(t, m.GetHttpFilters()[at].GetDisabled(), "경로 설정이 없는 경로에서는 꺼져 있다")
+			for _, r := range m.GetRouteConfig().GetVirtualHosts()[0].GetRoutes() {
+				perRoute, enabled := r.GetTypedPerFilterConfig()["ready_limit"]
+				require.Equal(t, r.GetMatch().GetPath() == "/health/ready", enabled, "경로 %v", r)
+				if enabled {
+					var c routev3.FilterConfig
+					require.NoError(t, perRoute.UnmarshalTo(&c))
+					require.False(t, c.GetDisabled())
+					require.Empty(t, c.GetConfig().GetTypeUrl(), "필터의 버킷을 그대로 쓴다")
+				}
+			}
 		})
 	}
 }

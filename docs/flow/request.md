@@ -222,7 +222,12 @@ Envoy는 `/health/ready` 요청을 받으면 Kratos에 `/health/ready`로 먼저
 | Hydra가 준비되지 않음 | 503과 Hydra가 보낸 본문 |
 | Hydra에 연결할 수 없음 | 503 |
 | Hydra가 `HEALTH_READY_TIMEOUT` 안에 답하지 않음 | 504 |
+| 요청 제한을 초과함 | 429. Kratos와 Hydra에는 묻지 않음 |
 
 Envoy는 `/health/ready` 요청이 올 때만 Kratos와 Hydra에 묻습니다. 주기적인 상태 확인은 `/health/alive`만 사용하므로 데이터베이스에 접속하지 않습니다.
 
-경로가 정확히 `/health/ready`인 요청에는 쿼리 문자열과 상관없이 같게 답합니다. policy 서비스의 검사와 앞단 프록시 확인이 적용되지 않고, 요청 제한에 세지 않습니다. 접근 로그에는 남습니다.
+경로가 정확히 `/health/ready`인 요청에는 쿼리 문자열과 상관없이 같게 답합니다. policy 서비스의 검사와 앞단 프록시 확인은 적용되지 않습니다. 접근 로그에는 남습니다.
+
+`/health/ready` 요청은 모든 클라이언트를 합해 5번까지 연달아 받고, 사용한 횟수는 1초마다 한 번씩 다시 채웁니다. 초과한 요청에는 Envoy가 `Retry-After` 헤더와 함께 429로 응답합니다([요청 제한](../features/rate-limits.md#제한-초과-요청)).
+
+이 제한은 `RATE_LIMIT_ENABLED`와 상관없이 항상 적용됩니다. `/health/ready` 요청은 클라이언트 주소별 제한에 세지 않습니다.

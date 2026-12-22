@@ -230,6 +230,13 @@ const (
 	MaxReadyTimeout     = 30 * time.Second
 )
 
+// ReadyLimitBurst와 ReadyLimitInterval은 Envoy가 받는 ReadyPath 요청의 제한이다. 모든 클라이언트의 요청을 합해 ReadyLimitBurst번까지
+// 연달아 받고, 쓴 횟수는 ReadyLimitInterval마다 한 번씩 다시 채운다. 넘은 요청은 Kratos와 Hydra로 보내지 않고 429로 응답한다.
+const (
+	ReadyLimitBurst    = 5
+	ReadyLimitInterval = time.Second
+)
+
 // Envoy가 policy 서비스와 hook-client(gRPC 상태 확인 프로토콜), 인가 서비스, Kratos, Hydra(GET AlivePath), Smokescreen(TCP
 // 연결)을 검사하는 간격, 응답 제한 시간, 비정상과 정상으로 바꾸는 연속 실패·성공 횟수.
 const (

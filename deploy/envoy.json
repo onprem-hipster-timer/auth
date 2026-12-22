@@ -188,6 +188,10 @@
                               "ready_kratos": {
                                 "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthzPerRoute",
                                 "checkSettings": {}
+                              },
+                              "ready_limit": {
+                                "@type": "type.googleapis.com/envoy.config.route.v3.FilterConfig",
+                                "config": {}
                               }
                             }
                           },
@@ -430,6 +434,30 @@
                         "maxDynamicDescriptors": 10000,
                         "enableRetryAfterHeader": true
                       }
+                    },
+                    {
+                      "name": "ready_limit",
+                      "typedConfig": {
+                        "@type": "type.googleapis.com/envoy.extensions.filters.http.local_ratelimit.v3.LocalRateLimit",
+                        "statPrefix": "ready_limit",
+                        "tokenBucket": {
+                          "maxTokens": 5,
+                          "tokensPerFill": 1,
+                          "fillInterval": "1s"
+                        },
+                        "filterEnabled": {
+                          "defaultValue": {
+                            "numerator": 100
+                          }
+                        },
+                        "filterEnforced": {
+                          "defaultValue": {
+                            "numerator": 100
+                          }
+                        },
+                        "enableRetryAfterHeader": true
+                      },
+                      "disabled": true
                     },
                     {
                       "name": "ready_kratos",

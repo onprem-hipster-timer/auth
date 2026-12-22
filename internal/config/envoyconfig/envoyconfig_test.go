@@ -144,12 +144,12 @@ func TestRateLimitedReplyRetryAfter(t *testing.T) {
 					mappers++
 				}
 			}
+			want := 1
 			if s.RateLimit != nil {
-				require.Equal(t, 2, limits, "local_ratelimit 필터 수")
-				require.Equal(t, 1, mappers, "제한 응답 본문을 바꾸는 설정 수")
-			} else {
-				require.Zero(t, limits+mappers, "요청 제한을 끈 설정")
+				want = 3
 			}
+			require.Equal(t, want, limits, "local_ratelimit 필터 수")
+			require.Equal(t, 1, mappers, "제한 응답 본문을 바꾸는 설정 수")
 		})
 	}
 }

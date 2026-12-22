@@ -27,7 +27,8 @@
 // 가는 요청은 전과 같이 전달한다(대상마다 호스트가 하나라 패닉 임계값 아래에서 모든 호스트로 보낸다).
 //
 // 경로가 layout.ReadyPath인 요청은 policy 서비스를 호출하지 않고 같은 경로로 Kratos에 먼저 묻고, Kratos가 200으로 답하면 Hydra로
-// 전달한다. 주기적으로 묻지 않으므로 요청이 없는 동안 Kratos와 Hydra가 이 경로 때문에 데이터베이스에 접속하지 않는다.
+// 전달한다. 주기적으로 묻지 않으므로 요청이 없는 동안 Kratos와 Hydra가 이 경로 때문에 데이터베이스에 접속하지 않는다. 이 경로의
+// 요청은 Settings.RateLimit과 상관없이 모든 클라이언트를 합해 세고(layout.ReadyLimitBurst), 넘으면 묻지 않고 429로 응답한다.
 //
 // Settings.KratosHook을 정하면 layout.KratosHookListenHost:KratosHookListenPort에 훅 리스너를 둔다(hooklistener.go). Kratos가
 // 보낸 훅 요청을 애플리케이션으로 전달하며 Authorization 헤더를 hook-client(layout.HookClientHost:HookClientPort)가 준 훅
@@ -145,7 +146,7 @@ func listener(s Settings) *listenerv3.Listener {
 		// policy 서비스가 본문을 검사하며 붙인 식별자 키로 센다
 		filters = append(filters, httpfilter.IdentifierLimit(rl.PerIdentifier, rl.Window))
 	}
-	filters = append(filters, httpfilter.ReadyKratos(readyTimeout(s)), httpfilter.Router())
+	filters = append(filters, httpfilter.ReadyLimit(), httpfilter.ReadyKratos(readyTimeout(s)), httpfilter.Router())
 	manager := &hcmv3.HttpConnectionManager{
 		StatPrefix:     ingressName,
 		NormalizePath:  wrapperspb.Bool(true),
@@ -157,9 +158,7 @@ func listener(s Settings) *listenerv3.Listener {
 		// "1.1.1.1, 203.0.113.7"이면 203.0.113.7). 항목이 N개보다 적거나 그 항목이 IP가 아니면 연결한 쪽 주소다
 		UseRemoteAddress:  wrapperspb.Bool(true),
 		XffNumTrustedHops: s.TrustedProxyHops,
-	}
-	if s.RateLimit != nil {
-		manager.LocalReplyConfig = httpfilter.RateLimitedReply()
+		LocalReplyConfig:  httpfilter.RateLimitedReply(),
 	}
 	return httpListener(ingressName, cluster.SocketAddress(layout.ListenHost, layout.ListenPort), manager)
 }
