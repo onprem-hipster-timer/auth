@@ -109,4 +109,4 @@ URL client_id 클라이언트의 `scope`에는 사용자가 쓰기 권한을 켜
 | 토큰을 받지 못해 훅 요청에 401을 응답함 | `훅 요청 토큰을 받지 못해 401로 응답함: <원인>` |
 | `KRATOS_HOOK_URL`을 설정하지 않아 연결을 받지 않음 | `훅 클라이언트 파일이 비어 있어(KRATOS_HOOK_URL 미설정) hook-client를 실행하지 않음` |
 
-`<원인>`에는 실패한 단계(등록, 토큰 요청)와 Hydra의 응답 상태나 연결 오류가 들어갑니다. 응답별로 원인을 찾는 순서는 [hook-client](../contribute/hook-client.md#응답으로-원인-찾기)에 있습니다.
+`<원인>`에는 실패한 단계(등록, 토큰 요청)와 Hydra의 응답 상태나 연결 오류가 들어갑니다. 응답별로 원인을 찾는 순서는 [hook-client](../contribute/hook-client.md#응답별-원인)에 있습니다.
