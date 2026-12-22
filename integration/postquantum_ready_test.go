@@ -124,4 +124,11 @@ func TestPostQuantumReady(t *testing.T) {
 			waitForReady(t, 200)
 		})
 	}
+	t.Run("RATE_LIMIT_ENABLED가 false이면 같은 주소의 로그인 제출은 429로 답하지 않지만 /health/ready는 5번을 넘는 요청에 429로 답한다", func(t *testing.T) {
+		for range addressLimit + 10 {
+			resp := do(t, "POST", "/identity/self-service/login/api", "", "")
+			require.NotEqual(t, 429, resp.status, "로그인 제출 응답 %+v", resp)
+		}
+		requireReadyLimited(t)
+	})
 }
