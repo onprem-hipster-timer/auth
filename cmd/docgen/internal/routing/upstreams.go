@@ -112,9 +112,16 @@ func Outbound() [][]string {
 			"연결 " + seconds(clientid.ConnectTimeout) + ", 전체 " + seconds(clientid.FetchTimeout),
 			"요청을 전달하지 않고 503 또는 400 " + code("invalid_client") + "로 응답"},
 		{code("POST <"+envvar.ClientIDMetadataResolver.Name+">") + "(DNS over HTTPS, A와 AAAA 질의 하나씩)",
-			code("GET <client_id>") + "를 보내기 전" + whenSet(envvar.ClientIDMetadataResolver),
+			code("GET <client_id>") + "를 보내기 전과 받은 문서의 " + code("jwks_uri") + " 호스트를 확인할 때" +
+				whenSet(envvar.ClientIDMetadataResolver),
 			"질의 둘을 합쳐 " + seconds(clientid.ConnectTimeout),
 			"요청을 전달하지 않고 503 또는 400 " + code("invalid_client") + "로 응답"},
+		{"Hydra의 " + code("GET <jwks_uri>") + "(" + docformat.EnvoyName + " 키 리스너와 " +
+			code(envvar.ClientIDMetadataProxy.Name) + "의 프록시를 거침)",
+			code("private_key_jwt") + "를 쓰는 URL " + code("client_id") + " 클라이언트의 토큰 요청에서 Hydra가 기억한 키가 없거나 맞는 키가 없을 때" +
+				whenSet(envvar.ClientIDMetadataEnabled),
+			"연결을 포함한 요청 하나 " + seconds(layout.ClientKeysTimeout),
+			"Hydra가 두 번 더 요청한 뒤 토큰 요청에 500으로 응답"},
 		{code(upstreams.HydraAdmin+"/admin/clients") + "(조회, 생성, 수정)",
 			"문서를 새로 받았고 마지막으로 맞춘 Hydra 클라이언트와 다를 때" + whenSet(envvar.ClientIDMetadataEnabled),
 			"연결 " + seconds(oauthflow.HydraConnectTimeout) + ", 응답 " + seconds(oauthflow.HydraResponseTimeout),

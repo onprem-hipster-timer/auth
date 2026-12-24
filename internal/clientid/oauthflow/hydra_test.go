@@ -12,7 +12,11 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
 )
 
-const keysURL = "https://" + keysHost + "/jwks.json"
+const (
+	keysURL = "https://" + keysHost + "/jwks.json"
+	// hydraKeysURL은 문서의 jwks_uri가 keysURL일 때 Hydra 클라이언트에 등록하는 Envoy 키 리스너의 주소다.
+	hydraKeysURL = "http://127.0.0.1:8083/" + keysHost + "/jwks.json"
+)
 
 // keyDocument는 none과 private_key_jwt를 지원하고 키가 keysURI에 있는 문서다.
 func keyDocument(keysURI string) string {
@@ -61,14 +65,14 @@ func TestAuthorizePostLogoutRedirectURIs(t *testing.T) {
 }
 
 func TestAuthorizePrivateKeyJWT(t *testing.T) {
-	t.Run("private_key_jwt를 지원하는 문서는 Hydra에 문서의 jwks_uri와 서명 알고리즘을 담은 private_key_jwt 클라이언트를 만든다", func(t *testing.T) {
+	t.Run("private_key_jwt를 지원하는 문서는 Hydra에 문서의 jwks_uri를 요청하는 키 리스너 주소와 서명 알고리즘을 담은 private_key_jwt 클라이언트를 만든다", func(t *testing.T) {
 		e := newKeyEnv(t)
 		_, err := e.service.Authorize(t.Context(), keyPath)
 		require.NoError(t, err)
 		stored := e.hydra.stored()
 		assert.Equal(t, "private_key_jwt", stored["token_endpoint_auth_method"])
 		assert.Equal(t, "ES256", stored["token_endpoint_auth_signing_alg"])
-		assert.Equal(t, keysURL, stored["jwks_uri"])
+		assert.Equal(t, hydraKeysURL, stored["jwks_uri"])
 		assert.Equal(t, 1, e.doc.count(), "문서만 가져온다")
 	})
 	t.Run("문서가 같으면 다시 시작한 Service는 Hydra 클라이언트를 바꾸지 않는다", func(t *testing.T) {
@@ -87,7 +91,18 @@ func TestAuthorizePrivateKeyJWT(t *testing.T) {
 		e.doc.set(200, keyDocument(keysURL+"2"), "max-age=300")
 		_, err = restarted(t, e).Authorize(t.Context(), keyPath)
 		require.NoError(t, err)
-		assert.Equal(t, keysURL+"2", e.hydra.stored()["jwks_uri"])
+		assert.Equal(t, hydraKeysURL+"2", e.hydra.stored()["jwks_uri"])
+	})
+	t.Run("Hydra 클라이언트의 jwks_uri가 키 리스너의 주소가 아니면 키 리스너의 주소로 바꾼다", func(t *testing.T) {
+		e := newKeyEnv(t)
+		_, err := e.service.Authorize(t.Context(), keyPath)
+		require.NoError(t, err)
+		e.hydra.stored()["jwks_uri"] = keysURL
+		e.hydra.took()
+		_, err = restarted(t, e).Authorize(t.Context(), keyPath)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"GET " + docURL, "PUT " + docURL}, e.hydra.took())
+		assert.Equal(t, hydraKeysURL, e.hydra.stored()["jwks_uri"])
 	})
 	t.Run("none으로 만든 클라이언트의 문서가 private_key_jwt를 지원하게 되면 Hydra 클라이언트를 private_key_jwt로 바꾼다", func(t *testing.T) {
 		e := newEnv(t, callback)

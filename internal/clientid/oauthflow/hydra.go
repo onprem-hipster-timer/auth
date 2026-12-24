@@ -2,11 +2,14 @@ package oauthflow
 
 import (
 	"encoding/json/v2"
+	"net"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/onprem-hipster-timer/auth/internal/clientid"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 	"github.com/onprem-hipster-timer/auth/internal/ory/hydraapi"
 )
 
@@ -14,7 +17,8 @@ import (
 // 루프백 redirect URI만 포트를 가리지 않고 받는다.
 const hydraLoopback = "127.0.0.1"
 
-// hydraClient는 c와 같은 Hydra 클라이언트다. private_key_jwt의 키는 Hydra가 jwks_uri에서 가져온다. 루프백 redirect URI는 포트 없이
+// hydraClient는 c와 같은 Hydra 클라이언트다. private_key_jwt의 키는 Hydra가 Envoy 키 리스너를
+// 거쳐 가져온다(listenerKeysURI). 루프백 redirect URI는 포트 없이
 // 127.0.0.1 표기로 한 번씩 등록한다. scope는 settings.Scope다. Hydra는 클라이언트의 scope에 없는 scope를 요청한 인가 요청을 받지
 // 않는다. audience는 settings.Resources다. metadata의 MetadataNewDomain은 newDomain이다.
 func hydraClient(c clientid.Client, settings clientconfig.Settings, newDomain string) hydraapi.OAuth2Client {
@@ -38,11 +42,34 @@ func hydraClient(c clientid.Client, settings clientconfig.Settings, newDomain st
 		ResponseTypes:               &[]string{"code"},
 		TokenEndpointAuthMethod:     &c.Auth.Method,
 		TokenEndpointAuthSigningAlg: optional(c.Auth.SigningAlg),
-		JwksUri:                     optional(c.Auth.KeysURI),
+		JwksUri:                     optional(listenerKeysURI(c.Auth.KeysURI)),
 		Scope:                       ptr(strings.Join(settings.Scope(), " ")),
 		Audience:                    ptr(append([]string{}, settings.Resources...)),
 		Metadata:                    ptr[any](map[string]any{MetadataNewDomain: newDomain}),
 	}
+}
+
+// keysListener는 Hydra가 클라이언트의 키를 요청하는 Envoy 키 리스너(internal/config/envoyconfig)의 주소다.
+var keysListener = "http://" +
+	net.JoinHostPort(layout.ClientKeysListenHost, strconv.Itoa(layout.ClientKeysListenPort)) + "/"
+
+// listenerKeysURI는 문서의 jwks_uri(https://<호스트>[:포트]<경로>?<쿼리>)를 요청하는 키 리스너의 주소
+// (keysListener<호스트>[:포트]<경로>?<쿼리>)다. 호스트는 소문자로 바꾸고 빈 경로는 /로 적으며, 그 밖은 글자 그대로다. uri가 비어 있으면 빈
+// 문자열이다.
+func listenerKeysURI(uri string) string {
+	rest, ok := strings.CutPrefix(uri, "https://")
+	if !ok {
+		return ""
+	}
+	end := strings.IndexAny(rest, "/?")
+	if end < 0 {
+		end = len(rest)
+	}
+	host, target := strings.ToLower(rest[:end]), rest[end:]
+	if !strings.HasPrefix(target, "/") {
+		target = "/" + target
+	}
+	return keysListener + host + target
 }
 
 // NewDomainOf는 Hydra 클라이언트의 metadata에 적은 MetadataNewDomain 값이다. 없으면 NewDomainUnknown이다.

@@ -47,9 +47,6 @@ var refreshHookURL = "http://" + net.JoinHostPort(layout.ConsentHost, strconv.It
 // kratosAdminURL은 Hydra가 로그아웃을 마칠 때 Kratos 세션을 끝내는 Kratos 관리 API의 주소다.
 var kratosAdminURL = "http://" + net.JoinHostPort(layout.KratosAdminHost, strconv.Itoa(layout.KratosAdminPort))
 
-// internalURLs는 Hydra가 요청하는 같은 네트워크 네임스페이스의 주소다. *는 경로 세그먼트 하나다.
-var internalURLs = []string{refreshHookURL, kratosAdminURL + "/admin/sessions/*"}
-
 // tlsKey와 tlsOff는 리스너의 TLS 설정 키와 TLS를 끈 값이다.
 const tlsKey = "tls"
 
@@ -57,7 +54,6 @@ var tlsOff = map[string]any{"enabled": false}
 
 // Render는 Hydra 추가 설정(JSON)이다. claims는 액세스 토큰의 최상위에 넣도록 허용하는 클레임 이름이며 순서대로 적는다.
 // scopes는 discovery 문서의 scopes_supported에 더할 scope다. Hydra는 이 목록 앞에 offline_access, offline, openid를 더한다.
-// scopes가 있으면(client_id가 https 주소인 클라이언트를 받으면) Hydra가 사설 주소로 요청하지 않게 하며 internalURLs만 예외로 둔다.
 func Render(claims, scopes []string) ([]byte, error) {
 	if scopes == nil {
 		scopes = []string{}
@@ -89,12 +85,6 @@ func Render(claims, scopes []string) ([]byte, error) {
 			// 공개 클라이언트(token_endpoint_auth_method none)의 인가 요청은 PKCE가 있어야 받는다
 			"pkce": map[string]any{"enforced_for_public_clients": true},
 		},
-	}
-	if len(scopes) > 0 {
-		// Hydra는 private_key_jwt 클라이언트의 키를 클라이언트가 정한 jwks_uri에서 가져온다
-		config["clients"] = map[string]any{"http": map[string]any{
-			"disallow_private_ip_ranges": true, "private_ip_exception_urls": internalURLs,
-		}}
 	}
 	out, err := json.MarshalIndent(config, "", "  ")
 	if err != nil {

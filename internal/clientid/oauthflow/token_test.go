@@ -88,7 +88,7 @@ func TestTokenBodyRefresh(t *testing.T) {
 			e := registeredEnv(t)
 			e.doc.set(200, keyDocument(keysURL+"2"), "max-age=300")
 			assert.Equal(t, body, string(e.service.TokenBody(t.Context(), []byte(body))))
-			assert.Equal(t, keysURL+"2", e.hydra.stored()["jwks_uri"])
+			assert.Equal(t, hydraKeysURL+"2", e.hydra.stored()["jwks_uri"])
 		})
 	}
 	t.Run("문서를 기억하는 동안의 토큰 요청은 문서를 다시 가져오지 않고 Hydra도 부르지 않는다", func(t *testing.T) {
@@ -121,7 +121,7 @@ func TestTokenBodyRefresh(t *testing.T) {
 			}
 			e.doc.set(status, body, "")
 			assert.Equal(t, refreshBody(), string(e.service.TokenBody(t.Context(), []byte(refreshBody()))))
-			assert.Equal(t, keysURL, e.hydra.stored()["jwks_uri"])
+			assert.Equal(t, hydraKeysURL, e.hydra.stored()["jwks_uri"])
 		})
 	}
 }
@@ -194,6 +194,6 @@ func TestTokenBodyFailureAge(t *testing.T) {
 		e.doc.set(200, keyDocument(keysURL+"2"), "max-age=300")
 		_, err := e.service.Authorize(t.Context(), keyPath)
 		require.NoError(t, err)
-		assert.Equal(t, keysURL+"2", e.hydra.stored()["jwks_uri"])
+		assert.Equal(t, hydraKeysURL+"2", e.hydra.stored()["jwks_uri"])
 	})
 }
