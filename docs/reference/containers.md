@@ -245,5 +245,6 @@ policy 서비스, 인가 서비스, `hook-client`, Smokescreen, Kratos, Hydra는
 | Envoy → 관리 토큰의 JWKS | `ADMIN_JWT_JWKS_URI` | `https://` 주소 |
 | Smokescreen → Client ID Metadata Document 주소 | 없음 | 설정할 것이 없습니다. 문서 주소는 언제나 `https://`이고, Envoy가 Smokescreen의 터널 위에서 TLS로 연결합니다 |
 | Smokescreen → `private_key_jwt` 클라이언트의 `jwks_uri` 주소 | 없음 | 설정할 것이 없습니다. `jwks_uri`는 언제나 `https://`이고, Envoy가 Smokescreen의 터널 위에서 TLS로 연결합니다 |
+| Envoy → DNS over HTTPS resolver | `CLIENT_ID_METADATA_RESOLVER`, `CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER` | 권장 값이 따로 없습니다. 두 값은 `https://` 주소만 받습니다 |
 
 구간별 키 교환은 [양자내성](post-quantum.md)에 정리되어 있습니다.

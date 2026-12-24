@@ -6,8 +6,8 @@ auth는 아래 표의 컨테이너로 구성됩니다. 모든 컨테이너는 �
 
 | 컨테이너 | 이미지 | 역할 |
 | --- | --- | --- |
-| Envoy | 공식 이미지 `envoyproxy/envoy` | 모든 요청을 받아 Kratos, Hydra, 인가 서비스로 전달합니다. Kratos로 가는 요청 중 검사가 필요한 요청은 policy 서비스의 검사를 거칩니다. Hydra의 인가 응답과 discovery 문서는 policy 서비스가 값을 추가한 뒤 반환합니다. `CLIENT_ID_METADATA_ENABLED`를 켰을 때 클라이언트 정보 문서와 `private_key_jwt` 클라이언트의 키를 Smokescreen을 거쳐 받아 옵니다 |
-| policy 서비스 | 이 저장소의 `cmd/policy`를 ko로 빌드한 이미지 | Envoy의 ext_proc 호출을 받아 Kratos로 가는 요청을 검사하고, Hydra의 인가 응답과 discovery 문서에 값을 추가합니다. `CLIENT_ID_METADATA_RESOLVER`를 설정했을 때 Smokescreen의 DNS 질의를 그 주소로 전달합니다 |
+| Envoy | 공식 이미지 `envoyproxy/envoy` | 모든 요청을 받아 Kratos, Hydra, 인가 서비스로 전달합니다. Kratos로 가는 요청 중 검사가 필요한 요청은 policy 서비스의 검사를 거칩니다. Hydra의 인가 응답과 discovery 문서는 policy 서비스가 값을 추가한 뒤 반환합니다. `CLIENT_ID_METADATA_ENABLED`를 켰을 때 클라이언트 정보 문서와 `private_key_jwt` 클라이언트의 키를 Smokescreen을 거쳐 받아 옵니다. `CLIENT_ID_METADATA_RESOLVER`나 `CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER`를 설정했을 때 policy 서비스의 DNS over HTTPS 질의를 그 주소로 전달합니다 |
+| policy 서비스 | 이 저장소의 `cmd/policy`를 ko로 빌드한 이미지 | Envoy의 ext_proc 호출을 받아 Kratos로 가는 요청을 검사하고, Hydra의 인가 응답과 discovery 문서에 값을 추가합니다. `CLIENT_ID_METADATA_RESOLVER`를 설정했을 때 Smokescreen의 DNS 질의를 받아 Envoy의 DNS over HTTPS 리스너로 보냅니다 |
 | 인가 서비스 | policy 서비스와 같은 이미지(`consent` 명령) | Hydra의 인가 요청을 처리합니다([인가](../features/consent.md)) |
 | Kratos | `oryd/kratos` | 회원 가입, 로그인, 이메일 인증, 계정 복구, 설정 변경, 세션을 처리합니다 |
 | Hydra | `oryd/hydra` | OAuth 2.0과 OpenID Connect를 처리합니다 |
@@ -74,7 +74,7 @@ flowchart LR
 
 점선은 게스트 기능이나 URL `client_id`를 켰거나 `MAIL_SUBMIT_HOOK_URL`을 설정했을 때만 발생하는 호출입니다([외부 호출](../reference/outbound.md)).
 
-`CLIENT_ID_METADATA_RESOLVER`를 설정하면 Smokescreen은 호스트 이름을 policy 서비스를 거쳐 그 주소에 묻습니다([문서 주소의 이름 풀이](../features/client-id-metadata.md#문서-주소의-이름-풀이)).
+`CLIENT_ID_METADATA_RESOLVER`를 설정하면 Smokescreen은 호스트 이름을 policy 서비스와 Envoy를 거쳐 그 주소에 묻습니다([문서 주소의 이름 풀이](../features/client-id-metadata.md#문서-주소의-이름-풀이)).
 
 ## 서비스 사이의 호출
 
@@ -123,6 +123,8 @@ flowchart LR
 | Kratos → Envoy 훅 리스너 | 없음. 훅 리스너는 네임스페이스 안에서만 접근할 수 있습니다 |
 | policy 서비스, Hydra → Envoy 클라이언트 정보 리스너 | 없음. 클라이언트 정보 리스너는 네임스페이스 안에서만 접근할 수 있습니다 |
 | Smokescreen → policy 서비스(DNS 질의) | 없음. DNS 질의를 받는 주소는 네임스페이스 안에서만 접근할 수 있습니다 |
+| policy 서비스 → Envoy DNS over HTTPS 리스너 | 없음. DNS over HTTPS 리스너는 네임스페이스 안에서만 접근할 수 있습니다 |
+| Envoy DNS over HTTPS 리스너 → DNS over HTTPS resolver | 없음. 서버 인증서를 resolver 주소의 호스트 이름으로 확인합니다 |
 | Envoy 클라이언트 정보 리스너 → `client_id` 주소 | 없음. 서버 인증서를 `client_id`의 호스트 이름으로 확인합니다 |
 | Envoy 클라이언트 정보 리스너 → `jwks_uri` 주소 | 없음. 서버 인증서를 `jwks_uri`의 호스트 이름으로 확인합니다 |
 | Envoy 훅 리스너 → `hook-client` | 없음. `hook-client`는 네임스페이스 안에서만 접근할 수 있습니다 |

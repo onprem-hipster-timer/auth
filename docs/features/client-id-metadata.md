@@ -28,7 +28,7 @@
 CLIENT_ID_METADATA_RESOLVER=https://dns.quad9.net/dns-query
 ```
 
-Smokescreen은 DNS 질의를 policy 서비스로 보내고, policy 서비스는 그 질의를 resolver에 그대로 전달합니다.
+Smokescreen은 DNS 질의를 policy 서비스로 보내고, policy 서비스는 그 질의를 Envoy의 DNS over HTTPS 리스너를 거쳐 resolver에 그대로 전달합니다.
 
 `smokescreen` 컨테이너의 `/etc/hosts`에 있는 이름은 resolver에 묻지 않고 그 파일의 주소를 씁니다.
 
@@ -36,7 +36,13 @@ Smokescreen은 DNS 질의를 policy 서비스로 보내고, policy 서비스는 
 
 resolver가 이름이 없다고 답하거나(NXDOMAIN), 주소 없이 답하거나, `0.0.0.0`이나 `::`로 답한 문서 주소는 503으로 응답합니다. resolver의 오류 응답과 시간 초과도 같습니다.
 
-resolver 주소의 호스트 이름은 policy 서비스가 시스템의 이름 풀이로 풉니다. resolver에는 Smokescreen을 거치지 않고 바로 연결하므로, 내부 네트워크의 resolver도 지정할 수 있습니다.
+resolver 주소의 호스트 이름은 `envoy` 컨테이너의 시스템 이름 풀이로 풉니다.
+
+Envoy는 Smokescreen을 거치지 않고 resolver에 바로 연결하므로, 내부 네트워크의 resolver도 지정할 수 있습니다.
+
+resolver의 인증서는 `envoy` 컨테이너의 CA 묶음(`/etc/ssl/certs/ca-certificates.crt`)으로 확인합니다. 사설 CA가 서명한 인증서를 쓰는 resolver라면 이 파일에 그 CA가 있어야 합니다.
+
+resolver의 리다이렉트 응답은 따라가지 않습니다. 3초 안에 끝나지 않은 응답과 본문이 4 KiB를 넘는 응답은 오류로 다룹니다.
 
 값은 사용자 정보와 프래그먼트가 없는 `https://` 주소여야 합니다. 다른 값이면 policy 서비스와 `config`가 실행되지 않습니다.
 
@@ -294,7 +300,9 @@ CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER=https://dns.example.net/dns-query
 
 결과는 기억한 문서를 다시 쓰는 동안 그대로 씁니다. 묻는 수는 [새로 받는 문서 수의 상한](#새로-받는-문서-수의-상한)에 세지 않습니다.
 
-resolver 주소의 호스트 이름은 시스템의 이름 풀이로 풀고, 요청은 Smokescreen을 거치지 않습니다. 값은 `CLIENT_ID_METADATA_RESOLVER`와 같이 사용자 정보와 프래그먼트가 없는 `https://` 주소여야 합니다.
+이 resolver에도 `CLIENT_ID_METADATA_RESOLVER`의 resolver와 같은 방법으로 Envoy가 연결합니다([문서 주소의 이름 풀이](#문서-주소의-이름-풀이)).
+
+값은 `CLIENT_ID_METADATA_RESOLVER`와 같이 사용자 정보와 프래그먼트가 없는 `https://` 주소여야 합니다.
 
 ### 승인 철회
 
