@@ -76,7 +76,7 @@ func main() {
 	kratosURL := "http://" + net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort))
 	settings.Rules.Sessions = whoami.New(kratosURL)
 	if settings.ClientIDs != nil && envvar.ClientIDMetadataResolver.Value() != "" {
-		if _, err := smokescreen.ListenResolver(context.Background(), nil); err != nil {
+		if _, err := smokescreen.ListenResolver(context.Background()); err != nil {
 			log.Fatal(err)
 		}
 	}

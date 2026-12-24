@@ -39,7 +39,7 @@ func hydraClient(c clientid.Client, settings clientconfig.Settings, newDomain st
 		ResponseTypes:               &[]string{"code"},
 		TokenEndpointAuthMethod:     &c.Auth.Method,
 		TokenEndpointAuthSigningAlg: optional(c.Auth.SigningAlg),
-		JwksUri:                     optional(clientid.ListenerURL(clientid.Listener, c.Auth.KeysURI)),
+		JwksUri:                     optional(clientid.ListenerURL(clientid.Listener(), c.Auth.KeysURI)),
 		Scope:                       ptr(strings.Join(settings.Scope(), " ")),
 		Audience:                    ptr(append([]string{}, settings.Resources...)),
 		Metadata:                    ptr[any](map[string]any{MetadataNewDomain: newDomain}),

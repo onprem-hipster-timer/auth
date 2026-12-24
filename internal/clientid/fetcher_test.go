@@ -68,9 +68,6 @@ func jsonHandler(body string) http.HandlerFunc {
 	}
 }
 
-// options는 문서를 s에 요청하는 설정이다.
-func options(s *docServer) clientid.Options { return clientid.Options{Listener: s.URL} }
-
 // requireFailure는 err가 reason과 transient의 *clientid.Error인지 확인한다.
 func requireFailure(t *testing.T, err error, reason clientid.Reason, transient bool) {
 	t.Helper()
@@ -87,14 +84,14 @@ func TestFetch(t *testing.T) {
 			w.Header().Set("Cache-Control", "public, max-age=300")
 			jsonHandler(docBody)(w, nil)
 		})
-		doc, err := clientid.New(options(s)).Fetch(t.Context(), docURL)
+		doc, err := clientid.New(s.URL).Fetch(t.Context(), docURL)
 		require.NoError(t, err)
 		assert.Equal(t, docBody, string(doc.Body))
 		assert.Equal(t, int64(300), int64(doc.MaxAge.Seconds()))
 	})
 	t.Run("요청은 문서 주소의 호스트와 경로를 담은 GET이고 Accept, User-Agent 외의 헤더와 본문이 없다", func(t *testing.T) {
 		s := serve(t, nil)
-		_, err := clientid.New(options(s)).Fetch(t.Context(), docURL)
+		_, err := clientid.New(s.URL).Fetch(t.Context(), docURL)
 		require.NoError(t, err)
 		requests, _ := s.seen()
 		require.Len(t, requests, 1)
@@ -110,7 +107,7 @@ func TestFetch(t *testing.T) {
 			http.SetCookie(w, &http.Cookie{Name: "session", Value: "1", Path: "/"})
 			jsonHandler(docBody)(w, nil)
 		})
-		fetcher := clientid.New(options(s))
+		fetcher := clientid.New(s.URL)
 		for range 2 {
 			_, err := fetcher.Fetch(t.Context(), docURL)
 			require.NoError(t, err)
@@ -126,11 +123,11 @@ func TestFetchConnectionFailures(t *testing.T) {
 	t.Run("리스너에 연결할 수 없으면 다시 시도할 수 있는 연결 오류다", func(t *testing.T) {
 		s := serve(t, nil)
 		s.Close()
-		_, err := clientid.New(options(s)).Fetch(t.Context(), docURL)
+		_, err := clientid.New(s.URL).Fetch(t.Context(), docURL)
 		requireFailure(t, err, clientid.ReasonUnreachable, true)
 	})
-	t.Run("리스너를 정하지 않으면 Envoy의 클라이언트 정보 리스너 주소로 요청한다", func(t *testing.T) {
-		assert.Equal(t, "http://127.0.0.1:8083", clientid.Listener)
+	t.Run("Envoy의 클라이언트 정보 리스너 주소는 루프백의 8083 포트다", func(t *testing.T) {
+		assert.Equal(t, "http://127.0.0.1:8083", clientid.Listener())
 	})
 }
 
@@ -142,7 +139,7 @@ func TestFetchIgnoresProxyEnvironment(t *testing.T) {
 		}
 		t.Setenv("NO_PROXY", "")
 		s := serve(t, nil)
-		_, err := clientid.New(options(s)).Fetch(t.Context(), docURL)
+		_, err := clientid.New(s.URL).Fetch(t.Context(), docURL)
 		require.NoError(t, err)
 		requests, _ := s.seen()
 		assert.Len(t, requests, 1)

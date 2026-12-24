@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
-	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
@@ -58,14 +57,13 @@ func CheckURL(raw string) error {
 	return nil
 }
 
-// New는 endpoint에 묻는 Client다. 질의 하나(연결, TLS, 응답)는 timeout까지 기다린다. 서버 인증서는 roots로 확인하고(nil이면
-// 시스템의 루트 인증서), endpoint의 호스트 이름은 시스템의 이름 풀이로 푼다. endpoint가 CheckURL을
-// 통과하지 못하면 모든 질의가 실패한다.
-func New(endpoint string, roots *x509.CertPool, timeout time.Duration) *Client {
+// New는 endpoint에 묻는 Client다. 질의 하나(연결, TLS, 응답)는 timeout까지 기다린다. 서버 인증서는 시스템의 루트
+// 인증서로 확인하고, endpoint의 호스트 이름은 시스템의 이름 풀이로 푼다. endpoint가 CheckURL을 통과하지 못하면 모든 질의가 실패한다.
+func New(endpoint string, timeout time.Duration) *Client {
 	transport := &http.Transport{
 		Proxy:                  nil,
 		DialContext:            (&net.Dialer{Timeout: timeout}).DialContext,
-		TLSClientConfig:        &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: roots},
+		TLSClientConfig:        &tls.Config{MinVersion: tls.VersionTLS12},
 		TLSHandshakeTimeout:    timeout,
 		ResponseHeaderTimeout:  timeout,
 		IdleConnTimeout:        idleTimeout,

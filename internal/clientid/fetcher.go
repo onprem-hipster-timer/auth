@@ -4,7 +4,6 @@ package clientid
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -54,11 +53,11 @@ type Fetcher struct {
 	limit    *cache.Limit
 }
 
-// New는 opts로 문서를 가져오는 Fetcher다. 리스너에는 요청마다 새로 연결하고, 프록시 환경 변수를 따르지 않으며, 응답 압축을 요청하지
-// 않는다.
-func New(opts Options) *Fetcher {
+// New는 문서를 listener(Envoy 클라이언트 정보 리스너의 주소, Listener)로 가져오는 Fetcher다. 리스너에는 요청마다
+// 새로 연결하고, 프록시 환경 변수를 따르지 않으며, 응답 압축을 요청하지 않는다.
+func New(listener string) *Fetcher {
 	return &Fetcher{
-		listener: cmp.Or(opts.Listener, Listener),
+		listener: listener,
 		http: &http.Client{
 			Transport: &http.Transport{
 				DisableKeepAlives: true, DisableCompression: true, MaxResponseHeaderBytes: MaxResponseHeaderBytes,

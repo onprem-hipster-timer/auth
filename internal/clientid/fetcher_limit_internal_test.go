@@ -59,7 +59,7 @@ func TestFetchLimit(t *testing.T) {
 
 func TestFetchLimitRealDocuments(t *testing.T) {
 	t.Run("testdata의 실제 문서 주소는 모두 등록 가능 도메인이 있고 연달아 와도 상한에 닿지 않는다", func(t *testing.T) {
-		f := New(Options{})
+		f := New(Listener())
 		files, err := filepath.Glob(filepath.Join("testdata", "*.json"))
 		require.NoError(t, err)
 		require.NotEmpty(t, files)

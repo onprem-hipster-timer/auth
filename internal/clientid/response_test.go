@@ -17,7 +17,7 @@ import (
 func fetchFrom(t *testing.T, handler http.HandlerFunc) (clientid.Document, int, error) {
 	t.Helper()
 	s := serve(t, handler)
-	doc, err := clientid.New(options(s)).Fetch(t.Context(), docURL)
+	doc, err := clientid.New(s.URL).Fetch(t.Context(), docURL)
 	requests, _ := s.seen()
 	return doc, len(requests), err
 }

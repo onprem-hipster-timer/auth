@@ -16,7 +16,7 @@ func offline(t *testing.T) *Fetcher {
 	t.Helper()
 	s := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("요청을 보냄") }))
 	t.Cleanup(s.Close)
-	return New(Options{Listener: s.URL})
+	return New(s.URL)
 }
 
 func TestFetchInvalidURLWithoutNetwork(t *testing.T) {

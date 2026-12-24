@@ -80,16 +80,17 @@ type Service struct {
 	group  singleflight.Group
 }
 
-// New는 opts로 문서를 가져오고 hydraAdminURL(예: http://127.0.0.1:4445)의 Hydra 관리 API로 클라이언트를 맞추는 Service다.
+// New는 문서를 listener로 가져오고(clientid.New) hydraAdminURL(예: http://127.0.0.1:4445)의 Hydra 관리 API로 클라이언트를 맞추는
+// Service다.
 // settings의 믿는 클라이언트는 문서를 모두 합친 상한에 세지 않고(clientid.Fetcher.Trusted), Hydra 클라이언트의 scope는
 // settings.Scope다.
-func New(opts clientid.Options, hydraAdminURL string, settings clientconfig.Settings) *Service {
-	fetcher := clientid.New(opts)
+func New(listener, hydraAdminURL string, settings clientconfig.Settings) *Service {
+	fetcher := clientid.New(listener)
 	fetcher.Trusted = settings.IsTrusted
 	return &Service{
 		settings:   settings,
 		fetcher:    fetcher,
-		newDomains: newDomainClient(opts),
+		newDomains: newDomainClient(),
 		hydra:      hydraclient.New(hydraAdminURL, outbound.NewClient(HydraConnectTimeout, HydraResponseTimeout)),
 		clients:    cache.New[clientid.Client](MaxCachedClients, time.Now),
 		synced:     cache.New[string](MaxCachedClients, time.Now),
@@ -112,11 +113,11 @@ func FromEnv(issuer string) (*Service, error) {
 	return NewLocal(settings), nil
 }
 
-// NewLocal은 운영 설정(빈 clientid.Options)과 settings로 문서를 가져오고 같은 네트워크 네임스페이스의 Hydra 관리 API
-// (layout.HydraAdminHost:layout.HydraAdminPort)로 클라이언트를 맞추는 Service다.
+// NewLocal은 문서를 Envoy의 클라이언트 정보 리스너(clientid.Listener)로 가져오고 같은 네트워크 네임스페이스의 Hydra 관리 API
+// (layout.HydraAdminHost:layout.HydraAdminPort)로 settings에 따라 클라이언트를 맞추는 Service다.
 func NewLocal(settings clientconfig.Settings) *Service {
 	hydraAdmin := net.JoinHostPort(layout.HydraAdminHost, strconv.Itoa(layout.HydraAdminPort))
-	return New(clientid.Options{}, "http://"+hydraAdmin, settings) // NOSONAR go:S5332 같은 네트워크 네임스페이스의 루프백 주소다.
+	return New(clientid.Listener(), "http://"+hydraAdmin, settings) // NOSONAR go:S5332 같은 네트워크 네임스페이스의 루프백 주소다.
 }
 
 // Status는 Authorize, AuthorizeForm이 돌려준 err에 답할 HTTP 상태다. 다시 시도하면 넘길 수도 있는 실패는 503, 그 밖에는 400이다.

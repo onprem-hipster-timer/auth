@@ -150,7 +150,7 @@ flowchart TB
 
         `clientconfig`는 믿는 클라이언트 목록, 읽기·쓰기·선택 scope, 지정할 수 있는 resource 설정(`CLIENT_ID_METADATA_TRUSTED_CLIENTS`, `CLIENT_ID_METADATA_READ_SCOPE`, `CLIENT_ID_METADATA_WRITE_SCOPE`, `CLIENT_ID_METADATA_OPT_IN_SCOPES`, `CLIENT_ID_METADATA_RESOURCES`)을 읽습니다. `oauthflow`, `extproc`, policy 이미지의 `config`가 씁니다.
 
-        `clientidtest`는 테스트가 루프백 주소의 문서 서버에서 문서를 가져오게 하는 설정과 DNS over HTTPS 서버 자리이며 테스트에서만 씁니다.
+        `clientidtest`는 테스트가 루프백 주소의 문서 서버에서 문서를 가져오게 하는 클라이언트 정보 리스너 자리와 DNS over HTTPS 서버 자리이며 테스트에서만 씁니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/clientid:start -->" end="<!-- packages:internal/clientid:end -->" %}
 

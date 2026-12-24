@@ -22,7 +22,7 @@ func TestFetchPerMinuteLimit(t *testing.T) {
 			hosts = append(hosts, limitHost(i))
 		}
 		s := serve(t, nil)
-		f := clientid.New(options(s))
+		f := clientid.New(s.URL)
 		for i := range clientid.MaxFetchesPerMinute {
 			_, err := f.Fetch(t.Context(), "https://"+hosts[i]+"/c")
 			require.NoError(t, err, "%d번째", i+1)
@@ -42,7 +42,7 @@ func TestFetchPerDomainLimit(t *testing.T) {
 		}
 		hosts = append(hosts, "c.example1.com")
 		s := serve(t, nil)
-		f := clientid.New(options(s))
+		f := clientid.New(s.URL)
 		for i := range clientid.MaxFetchesPerDomainPerMinute {
 			_, err := f.Fetch(t.Context(), "https://"+hosts[i]+"/c")
 			require.NoError(t, err, "%d번째", i+1)
@@ -65,7 +65,7 @@ func TestFetchTrustedLimit(t *testing.T) {
 		trusted, other := "trusted.example9.com", "other.example9.com"
 		hosts = append(hosts, trusted, other)
 		s := serve(t, nil)
-		f := clientid.New(options(s))
+		f := clientid.New(s.URL)
 		f.Trusted = func(id string) bool { return id == "https://"+trusted+"/c" }
 		for i := range clientid.MaxFetchesPerMinute {
 			_, err := f.Fetch(t.Context(), "https://"+hosts[i]+"/c")
@@ -83,7 +83,7 @@ func TestFetchTrustedLimit(t *testing.T) {
 		for i := range clientid.MaxFetchesPerDomainPerMinute + 1 {
 			hosts = append(hosts, fmt.Sprintf("c%d.example0.com", i))
 		}
-		f := clientid.New(options(serve(t, nil)))
+		f := clientid.New(serve(t, nil).URL)
 		f.Trusted = func(string) bool { return true }
 		for i := range clientid.MaxFetchesPerDomainPerMinute {
 			_, err := f.Fetch(t.Context(), "https://"+hosts[i]+"/c")

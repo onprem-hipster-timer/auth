@@ -38,7 +38,7 @@ var keyPath = authPath(callback, "code_challenge", "challenge", "code_challenge_
 // restarted는 e의 문서 서버와 Hydra를 쓰는, 문서를 기억하지 않는 새 Service다.
 func restarted(t *testing.T, e *env) *oauthflow.Service {
 	t.Helper()
-	return oauthflow.New(clientidtest.Options(t, e.doc.Server, docHost), e.admin, clientconfig.Default())
+	return oauthflow.New(clientidtest.Listener(t, e.doc.Server, docHost), e.admin, clientconfig.Default())
 }
 
 func TestAuthorizePostLogoutRedirectURIs(t *testing.T) {

@@ -34,7 +34,7 @@ func requireClientRefused(t *testing.T, id string, status int) time.Duration {
 func TestEnvoyWithFeaturesHydraClientIDMetadataDocument(t *testing.T) {
 	site := startKeysServer(t)
 	proxy := startRealSmokescreen(t)
-	startClientIDPolicyWith(t, clientid.Options{})
+	startClientIDPolicyWith(t, clientid.Listener())
 	_, subject := newNamedMember(t, "회원")
 
 	t.Run("policy 서비스는 Envoy 리스너와 프록시를 거친 연결 하나로 문서를 받고 그 클라이언트는 토큰을 받는다", func(t *testing.T) {
@@ -78,7 +78,7 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataDocument(t *testing.T) {
 func TestEnvoyWithFeaturesHydraClientIDMetadataListener(t *testing.T) {
 	site := startKeysServer(t)
 	startRealSmokescreen(t)
-	startClientIDPolicyWith(t, clientid.Options{})
+	startClientIDPolicyWith(t, clientid.Listener())
 	site.handle("/x", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	for name, c := range map[string]struct {
 		method, target, agent string
@@ -93,7 +93,7 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataListener(t *testing.T) {
 	} {
 		t.Run("클라이언트 정보 리스너는 "+name, func(t *testing.T) {
 			site.took()
-			req, err := http.NewRequestWithContext(t.Context(), c.method, clientid.Listener+c.target, http.NoBody)
+			req, err := http.NewRequestWithContext(t.Context(), c.method, clientid.Listener()+c.target, http.NoBody)
 			require.NoError(t, err)
 			req.Header.Set("User-Agent", c.agent)
 			resp, err := client.Do(req)
@@ -112,13 +112,11 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataResolver(t *testing.T) {
 	endpoint, asked := clientidtest.DoH(t, map[string]string{resolverOnlyHost: relays[0], otherKeysHost: "0.0.0.0"}, http.StatusOK)
 	t.Setenv(envvar.ClientIDMetadataResolver.Name, endpoint)
 	site := startKeysServer(t)
-	// clientidtest의 서버는 모두 같은 테스트 인증서를 쓴다
-	opts := clientid.Options{RootCAs: clientidtest.Options(t, newMetadataClient(t, resolverOnlyHost).server).RootCAs}
-	resolver, err := smokescreen.ListenResolver(t.Context(), opts.RootCAs)
+	resolver, err := smokescreen.ListenResolver(t.Context())
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = resolver.Close() })
 	proxy := startRealSmokescreen(t)
-	startClientIDPolicyWith(t, opts)
+	startClientIDPolicyWith(t, clientid.Listener())
 	_, subject := newNamedMember(t, "회원")
 
 	t.Run("문서와 키의 호스트를 CLIENT_ID_METADATA_RESOLVER에만 묻고 답한 주소에 연결해 토큰을 준다", func(t *testing.T) {

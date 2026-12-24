@@ -16,7 +16,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/adapter/mailhook"
-	"github.com/onprem-hipster-timer/auth/internal/clientid"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientidtest"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
@@ -26,7 +25,7 @@ import (
 )
 
 // metadataClient는 테스트 안의 TLS 서버가 client_id 주소의 문서로 답하는 클라이언트다. 문서 서버는 루프백 주소에서 받고,
-// 클라이언트 정보 리스너 자리(clientidtest.Options)가 host의 요청을 전달한다.
+// 클라이언트 정보 리스너 자리(clientidtest.Listener)가 host의 요청을 전달한다.
 type metadataClient struct {
 	id string
 	// extra는 문서에 더하는 JSON 필드다. 앞에 쉼표가 있다
@@ -65,12 +64,12 @@ func newMetadataClient(t *testing.T, host string, redirectURIs ...string) *metad
 // 테스트가 끝나면 멈춘다.
 func startClientIDPolicy(t *testing.T, c *metadataClient) {
 	t.Helper()
-	startClientIDPolicyWith(t, clientidtest.Options(t, c.server, c.host))
+	startClientIDPolicyWith(t, clientidtest.Listener(t, c.server, c.host))
 }
 
-// startClientIDPolicyWith는 startClientIDPolicy와 같고 문서를 opts로 가져온다. 빈 opts는 운영처럼 Envoy의 클라이언트 정보 리스너로
-// 가져온다.
-func startClientIDPolicyWith(t *testing.T, opts clientid.Options) {
+// startClientIDPolicyWith는 startClientIDPolicy와 같고 문서를 listener로 가져온다. clientid.Listener()는 Envoy의 클라이언트 정보
+// 리스너다.
+func startClientIDPolicyWith(t *testing.T, listener string) {
 	t.Helper()
 	startConsent(t)
 	_, verifyURL := newSiteverify(t)
@@ -81,7 +80,7 @@ func startClientIDPolicyWith(t *testing.T, opts clientid.Options) {
 	settings.Issuer = testIssuer
 	server := extproc.NewGRPCServer(&extproc.Server{
 		Courier: &mailhook.Hook{}, Rules: policyRules(verifyURL), Issuer: testIssuer,
-		ClientIDs: oauthflow.New(opts, hydraAdmin, settings),
+		ClientIDs: oauthflow.New(listener, hydraAdmin, settings),
 	})
 	lis := listen(t, layout.PolicyPort)
 	go func() { _ = server.Serve(lis) }()

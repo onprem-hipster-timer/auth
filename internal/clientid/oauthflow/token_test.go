@@ -16,7 +16,7 @@ import (
 )
 
 func TestTokenBody(t *testing.T) {
-	service := oauthflow.New(clientid.Options{}, "http://127.0.0.1:1", clientconfig.Default())
+	service := oauthflow.New(clientid.Listener(), "http://127.0.0.1:1", clientconfig.Default())
 	form := func(pairs ...string) string {
 		v := url.Values{}
 		for i := 0; i+1 < len(pairs); i += 2 {
