@@ -121,7 +121,7 @@ func Outbound() [][]string {
 			code("private_key_jwt") + "를 쓰는 URL " + code("client_id") + " 클라이언트의 토큰 요청에서 Hydra가 기억한 키가 없거나 맞는 키가 없을 때" +
 				whenSet(envvar.ClientIDMetadataEnabled),
 			"연결을 포함한 요청 하나 " + seconds(layout.ClientKeysTimeout),
-			"Hydra가 두 번 더 요청한 뒤 토큰 요청에 500으로 응답"},
+			"토큰 요청에 500 " + code("server_error") + "로 응답(응답을 받지 못했거나 5xx이면 Hydra가 두 번 더 요청한 뒤)"},
 		{code(upstreams.HydraAdmin+"/admin/clients") + "(조회, 생성, 수정)",
 			"문서를 새로 받았고 마지막으로 맞춘 Hydra 클라이언트와 다를 때" + whenSet(envvar.ClientIDMetadataEnabled),
 			"연결 " + seconds(oauthflow.HydraConnectTimeout) + ", 응답 " + seconds(oauthflow.HydraResponseTimeout),
