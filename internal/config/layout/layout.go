@@ -53,6 +53,12 @@ const (
 	ClientMetadataListenHost = "127.0.0.1"
 	ClientMetadataListenPort = 8083
 
+	// DoHListenHost와 DoHListenPort는 policy 서비스가 DNS over HTTPS 질의를 보내는 Envoy DNS over HTTPS 리스너
+	// (CLIENT_ID_METADATA_RESOLVER나 CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER를 설정했을 때)의 주소다. 루프백 주소라 같은 네트워크
+	// 네임스페이스의 프로세스만 연결할 수 있다.
+	DoHListenHost = "127.0.0.1"
+	DoHListenPort = 8084
+
 	// ProxyHost와 ProxyPort는 Client ID Metadata Document와 클라이언트의 키를 가져오는 연결이 거치는 Smokescreen(HTTP CONNECT
 	// 프록시)이 받는 주소다.
 	ProxyHost = "127.0.0.1"
@@ -195,6 +201,21 @@ const (
 	ClientDocumentTimeout        = 5 * time.Second
 	ClientKeysTimeout            = 2 * time.Second
 	ClientKeysMaxBytes           = 32 << 10
+)
+
+// DNS over HTTPS 리스너가 CLIENT_ID_METADATA_RESOLVER와 CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER에 전달하는 요청의 경로다.
+const (
+	DoHResolverPath          = "/resolver"
+	DoHNewDomainResolverPath = "/new-domain-resolver"
+)
+
+// DNS over HTTPS 질의의 상한. DoHTimeout은 policy 서비스가 질의 하나의 답을 기다리는 시간이고, Envoy가 resolver의 이름을 푸는 시간, 연결하는
+// 시간, 응답이 끝날 때까지 기다리는 시간 각각의 상한이다. Envoy는 DoHIdleTimeout 동안 질의가 없으면 연결을 닫고 풀어 둔 주소를 버린다.
+// DoHMaxResponseBytes는 받는 응답 본문의 크기다. 주소 질의 하나의 답에 넉넉하고 DNS 메시지 상한(65535바이트)보다 훨씬 작다.
+const (
+	DoHTimeout          = 3 * time.Second
+	DoHIdleTimeout      = 10 * time.Second
+	DoHMaxResponseBytes = 4096
 )
 
 // ClientDocumentUserAgent는 policy 서비스가 보내는 문서 요청의 User-Agent다. 클라이언트 정보 리스너가 이 값으로 문서 요청과 키 요청을

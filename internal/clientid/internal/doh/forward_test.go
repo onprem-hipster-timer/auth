@@ -75,7 +75,7 @@ func TestForward(t *testing.T) {
 		require.ErrorAs(t, err, &failure)
 		assert.True(t, failure.IsNotFound)
 	})
-	t.Run("DNS over HTTPS 서버가 503으로 답하면 바로 SERVFAIL로 답하고 다음 질의도 받는다", func(t *testing.T) {
+	t.Run("Envoy 리스너가 503으로 답하면 바로 SERVFAIL로 답하고 다음 질의도 받는다", func(t *testing.T) {
 		resolver, _ := forwarder(t, serveHTTP(t, func(w http.ResponseWriter, _ dnsmessage.Header, _ dnsmessage.Question) {
 			w.WriteHeader(http.StatusServiceUnavailable)
 		}))

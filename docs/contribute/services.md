@@ -77,7 +77,8 @@ flowchart TD
 | --- | --- | --- | --- |
 | 로그인·설정 제출 검사 결과가 예상과 다름 | policy 서비스 로그와 검사 단계 | `internal/policy/check.go` | `internal/extproc/extproctest` |
 | 클라이언트 승인이나 토큰 클레임이 예상과 다름 | 인가 서비스 응답과 계정 조회 결과 | `internal/consent/handler.go`, `internal/consent/service.go` | `internal/consent/handler_decide_test.go` |
-| URL client_id의 문서 조회 실패 | policy 서비스 로그, 접근 로그의 `client_metadata` 줄, Smokescreen 로그, 문서 주소 | `internal/clientid/fetcher.go`, `internal/clientid/oauthflow`, `internal/config/envoyconfig/clientmetadatalistener.go` | `internal/clientid`, `integration/features_clientid_listener_test.go` |
+| URL client_id의 문서 조회 실패 | policy 서비스 로그, 접근 로그의 `client_metadata` 줄, Smokescreen 로그, 문서 주소 | `internal/clientid/fetcher.go`, `internal/clientid/oauthflow`, `internal/config/envoyconfig/internal/outboundlistener/outboundlistener.go` | `internal/clientid`, `integration/features_clientid_listener_test.go` |
+| `CLIENT_ID_METADATA_RESOLVER`를 설정했을 때 문서 주소의 이름 풀이 실패 | policy 서비스 로그, 접근 로그의 `doh` 줄 | `internal/clientid/smokescreen/resolver.go`, `internal/clientid/internal/doh/doh.go`, `internal/config/envoyconfig/internal/route/doh.go` | `internal/clientid/internal/doh`, `integration/features_clientid_resolver_test.go` |
 | 훅이 애플리케이션에 도착하지 않고 401 | hook-client 로그의 등록·토큰 요청 실패 | `internal/extproc/hooktoken/hydra.go`, `internal/extproc/hooktoken/hooktoken.go` | `internal/extproc/hooktoken/hooktoken_failure_internal_test.go`, `integration/features_hook_token_test.go` |
 | 훅 리스너가 500 또는 504 응답 | hook-client 실행 여부, 연결과 응답 제한 시간 | `cmd/policy/hookclient.go`, `internal/config/envoyconfig/hooklistener.go` | `integration/features_hook_token_test.go` |
 | 토큰을 너무 자주 받거나 갱신하지 않음 | 토큰 재사용 시점과 `invalid_client` 재등록 로그 | `internal/extproc/hooktoken/hooktoken.go` | `internal/extproc/hooktoken/hooktoken_internal_test.go`, `integration/hooks_token_ttl_test.go` |

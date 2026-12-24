@@ -69,10 +69,10 @@ func refuse(err error) *Error { return &Error{err: err} }
 // 시간 동안 다시 쓰고(cacheAge), 가져오지 못했거나 받지 않는 문서는 기억하지 않는다. Hydra 클라이언트는 문서를 새로 읽었을 때만 맞추고, 마지막으로 맞춘
 // 값과 같으면 Hydra를 부르지 않는다.
 type Service struct {
-	settings clientconfig.Settings
-	fetcher  *clientid.Fetcher
-	// newDomains는 client_id 주소의 등록 가능 도메인을 묻는 Client다(newDomain). nil이면 묻지 않는다
-	newDomains *doh.Client
+	// NewDomains는 client_id 주소의 호스트가 최근 등록한 도메인인지 묻는 Client다(newDomain). nil이면 묻지 않는다
+	NewDomains *doh.Client
+	settings   clientconfig.Settings
+	fetcher    *clientid.Fetcher
 	hydra      *hydraclient.Client
 	clients    *cache.Cache[clientid.Client]
 	synced     *cache.Cache[string]
@@ -91,13 +91,12 @@ func New(listener, hydraAdminURL string, settings clientconfig.Settings) *Servic
 	fetcher := clientid.New(listener)
 	fetcher.Trusted = settings.IsTrusted
 	return &Service{
-		settings:   settings,
-		fetcher:    fetcher,
-		newDomains: newDomainClient(),
-		hydra:      hydraclient.New(hydraAdminURL, outbound.NewClient(HydraConnectTimeout, HydraResponseTimeout)),
-		clients:    cache.New[clientid.Client](MaxCachedClients, time.Now),
-		synced:     cache.New[string](MaxCachedClients, time.Now),
-		failed:     cache.New[struct{}](MaxCachedClients, time.Now),
+		settings: settings,
+		fetcher:  fetcher,
+		hydra:    hydraclient.New(hydraAdminURL, outbound.NewClient(HydraConnectTimeout, HydraResponseTimeout)),
+		clients:  cache.New[clientid.Client](MaxCachedClients, time.Now),
+		synced:   cache.New[string](MaxCachedClients, time.Now),
+		failed:   cache.New[struct{}](MaxCachedClients, time.Now),
 	}
 }
 
@@ -118,9 +117,12 @@ func FromEnv(issuer string) (*Service, error) {
 
 // NewLocal은 문서를 Envoy의 클라이언트 정보 리스너(clientid.Listener)로 가져오고 같은 네트워크 네임스페이스의 Hydra 관리 API
 // (layout.HydraAdminHost:layout.HydraAdminPort)로 settings에 따라 클라이언트를 맞추는 Service다.
+// CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER를 설정했으면 NewDomains도 정한다.
 func NewLocal(settings clientconfig.Settings) *Service {
 	hydraAdmin := net.JoinHostPort(layout.HydraAdminHost, strconv.Itoa(layout.HydraAdminPort))
-	return New(clientid.Listener(), "http://"+hydraAdmin, settings) // NOSONAR go:S5332 같은 네트워크 네임스페이스의 루프백 주소다.
+	s := New(clientid.Listener(), "http://"+hydraAdmin, settings) // NOSONAR go:S5332 같은 네트워크 네임스페이스의 루프백 주소다.
+	s.NewDomains = newDomainClient()
+	return s
 }
 
 // Status는 Authorize, AuthorizeForm이 돌려준 err에 답할 HTTP 상태다. 다시 시도하면 넘길 수도 있는 실패는 503, 그 밖에는 400이다.

@@ -60,6 +60,7 @@
 | `internal/config/envoyconfig/internal/adminlistener` |
 | `internal/config/envoyconfig/internal/cluster` |
 | `internal/config/envoyconfig/internal/httpfilter` |
+| `internal/config/envoyconfig/internal/outboundlistener` |
 | `internal/config/envoyconfig/internal/route` |
 | `internal/config/envoyconfig/internal/typedconfig` |
 | `internal/config/envvar` |

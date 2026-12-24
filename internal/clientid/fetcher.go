@@ -17,8 +17,8 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
-// 문서 하나를 가져오는 시간과 크기의 상한. ConnectTimeout은 Envoy가 프록시를 거쳐 문서 주소에 TLS로 연결하는 시간과 DNS over HTTPS
-// 질의 하나의 시간, FetchTimeout은 요청할 자리를 기다리는 시간을 포함한 전체다.
+// 문서 하나를 가져오는 시간과 크기의 상한. ConnectTimeout은 Envoy가 프록시를 거쳐 문서 주소에 TLS로 연결하는 시간,
+// FetchTimeout은 요청할 자리를 기다리는 시간을 포함한 전체다.
 const (
 	ConnectTimeout         = layout.ClientMetadataConnectTimeout
 	FetchTimeout           = layout.ClientDocumentTimeout
