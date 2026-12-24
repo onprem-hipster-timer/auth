@@ -35,6 +35,8 @@ type docServer struct {
 	status             int
 	body, cacheControl string
 	requests           int
+	// hold가 있으면 요청을 받아 arrived에 알리고 hold가 닫힐 때까지 답하지 않는다. 서버가 요청을 받기 전에 정한다
+	arrived, hold chan struct{}
 }
 
 func (d *docServer) set(status int, body, cacheControl string) {
@@ -50,6 +52,10 @@ func (d *docServer) count() int {
 }
 
 func (d *docServer) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
+	if d.hold != nil {
+		d.arrived <- struct{}{}
+		<-d.hold
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.requests++

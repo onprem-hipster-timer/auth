@@ -30,6 +30,8 @@ const (
 	MaxCacheAge = 10 * time.Minute
 	// MinCacheAge는 읽은 문서를 다시 쓰는 시간의 하한이다. 응답에 max-age가 없거나 no-store, no-cache가 있어도 이 시간 동안 쓴다.
 	MinCacheAge = time.Minute
+	// FailureAge는 문서로 클라이언트를 맞추지 못한 뒤 토큰 요청에서 다시 해 보지 않는 시간이다. 인가 요청은 언제나 다시 해 본다.
+	FailureAge = time.Minute
 	// MaxCachedClients는 기억하는 문서와 Hydra 클라이언트 수의 상한이다.
 	MaxCachedClients = 1000
 )
@@ -73,7 +75,9 @@ type Service struct {
 	hydra      *hydraclient.Client
 	clients    *cache.Cache[clientid.Client]
 	synced     *cache.Cache[string]
-	group      singleflight.Group
+	// failed는 문서로 맞추지 못한 클라이언트다. 토큰 요청만 본다(refresh)
+	failed *cache.Cache[struct{}]
+	group  singleflight.Group
 }
 
 // New는 opts로 문서를 가져오고 hydraAdminURL(예: http://127.0.0.1:4445)의 Hydra 관리 API로 클라이언트를 맞추는 Service다.
@@ -89,6 +93,7 @@ func New(opts clientid.Options, hydraAdminURL string, settings clientconfig.Sett
 		hydra:      hydraclient.New(hydraAdminURL, outbound.NewClient(HydraConnectTimeout, HydraResponseTimeout)),
 		clients:    cache.New[clientid.Client](MaxCachedClients, time.Now),
 		synced:     cache.New[string](MaxCachedClients, time.Now),
+		failed:     cache.New[struct{}](MaxCachedClients, time.Now),
 	}
 }
 

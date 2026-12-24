@@ -14,30 +14,39 @@ import (
 // tokenSyncTimeout은 토큰 요청 하나가 문서를 다시 읽고 Hydra 클라이언트를 맞추기를 기다리는 시간이다.
 const tokenSyncTimeout = 10 * time.Second
 
-// client는 id의 문서를 읽은 클라이언트다. 기억한 문서가 없으면 가져와 읽고, 등록 가능 도메인을 물은 결과(newDomain)와 함께
-// Hydra 클라이언트를 맞춘 뒤 기억한다. 같은 id를
-// 동시에 다루면 한 번만 한다.
+// client는 id의 문서를 읽은 클라이언트다. 기억한 문서가 없으면 가져와 맞춘다(load). 같은 id를 동시에 다루면 한 번만 한다. ctx가 끝나면
+// 기다리기를 그만두고 Transient인 *Error다. 함께 기다리는 다른 호출의 작업은 이어진다.
 func (s *Service) client(ctx context.Context, id string) (clientid.Client, error) {
 	if c, ok := s.clients.Get(id); ok {
 		return c, nil
 	}
-	v, err, _ := s.group.Do(id, func() (any, error) {
-		doc, err := s.fetcher.Fetch(ctx, id)
-		if err == nil {
-			var c clientid.Client
-			if c, err = clientid.Parse(id, doc.Body); err == nil {
-				if err = s.sync(ctx, c, s.newDomain(ctx, id)); err == nil {
-					s.clients.Put(id, c, cacheAge(doc.MaxAge))
-					return c, nil
-				}
+	result := s.group.DoChan(id, func() (any, error) { return s.load(context.WithoutCancel(ctx), id) })
+	select {
+	case r := <-result:
+		if r.Err != nil {
+			return clientid.Client{}, r.Err
+		}
+		return r.Val.(clientid.Client), nil
+	case <-ctx.Done():
+		return clientid.Client{}, documentError(id, &Error{Transient: true, err: ctx.Err()})
+	}
+}
+
+// load는 id의 문서를 가져와 읽고, 등록 가능 도메인을 물은 결과(newDomain)와 함께 Hydra 클라이언트를 맞춘 뒤 기억한다. 실패하면
+// 실패한 것을 FailureAge 동안 기억한다.
+func (s *Service) load(ctx context.Context, id string) (clientid.Client, error) {
+	doc, err := s.fetcher.Fetch(ctx, id)
+	if err == nil {
+		var c clientid.Client
+		if c, err = clientid.Parse(id, doc.Body); err == nil {
+			if err = s.sync(ctx, c, s.newDomain(ctx, id)); err == nil {
+				s.clients.Put(id, c, cacheAge(doc.MaxAge))
+				return c, nil
 			}
 		}
-		return nil, documentError(id, err)
-	})
-	if err != nil {
-		return clientid.Client{}, err
 	}
-	return v.(clientid.Client), nil
+	s.failed.Put(id, struct{}{}, FailureAge)
+	return clientid.Client{}, documentError(id, err)
 }
 
 // cacheAge는 max-age가 maxAge인 문서를 다시 쓰는 시간이다. MinCacheAge에서 MaxCacheAge 사이로 맞춘다.
@@ -47,8 +56,12 @@ func cacheAge(maxAge time.Duration) time.Duration {
 
 // refresh는 기억한 문서가 없는 id(isURL)가 이 패키지가 Hydra에 만든 클라이언트이면 문서를 다시 읽어 맞춘다(client). 인가 요청 없이
 // 리프레시 토큰만 쓰는 클라이언트의 jwks_uri, 서명 알고리즘도 이때 바뀐다. 맞추지 못하면 까닭을 기록하고 Hydra 클라이언트를 그대로 둔다.
+// 맞추지 못한 뒤 FailureAge 동안은 다시 해 보지 않는다.
 func (s *Service) refresh(ctx context.Context, id string) {
 	if _, ok := s.clients.Get(id); ok {
+		return
+	}
+	if _, failed := s.failed.Get(id); failed {
 		return
 	}
 	ctx, cancel := context.WithTimeout(ctx, tokenSyncTimeout)
