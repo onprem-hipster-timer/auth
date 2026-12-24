@@ -1,9 +1,15 @@
 # 선택 기능을 켠 통합 테스트가 deploy/compose.yaml에 덧씌우는 것: 운영자의 kratos.env, hydra.env처럼 테스트용 설정 파일을 더하고,
 # client_id 주소의 문서와 private_key_jwt 클라이언트의 키를 주는 호스트를 둔다. keys-relay가 keys.example.com, other-keys.example.com의 443, 8443 포트로 받은 연결을
-# 테스트 프로세스의 키 서버(envoy의 네임스페이스, 9443 포트)로 잇고, refused-keys.example.com은 envoy 자신의 주소다. 키 서버의 인증서와
-# CA는 keys-certs가 볼륨에 없을 때 만들고 Envoy만 그 CA를 믿는다.
+# 테스트 프로세스의 키 서버(envoy의 네임스페이스, 9443 포트)로 잇고, refused-keys.example.com은 envoy 자신의 주소다. resolver.example.com도 envoy 자신의 주소이고
+# 테스트 프로세스의 DNS over HTTPS 서버(9444 포트)가 받는다. 두 서버의 인증서와 CA는 keys-certs가 볼륨에 없을 때 만들고 Envoy만 그 CA를 믿는다.
 # 상대 경로는 deploy/compose.yaml의 디렉터리 기준이다
 services:
+  # Envoy의 DNS over HTTPS 리스너가 전달하는 주소(clientid_resolver_helpers_test.go의 resolverTarget, newDomainResolverTarget)
+  config:
+    environment:
+      CLIENT_ID_METADATA_RESOLVER: https://resolver.example.com:9444/dns-query?profile=a%2Fb
+      CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER: https://resolver.example.com:9444/new-domains
+
   keys-certs:
     # openssl이 있는 이미지. 인증서를 만드는 데만 쓴다
     image: envoyproxy/envoy:v1.40.2@sha256:8de97e654644827d62afdbf7e1d3dc9fee01a8690d410dd1c63a30dc6b6cecbb
@@ -19,7 +25,7 @@ services:
           -keyout ca.key -out ca-certificates.crt 2>/dev/null
         openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj /CN=integration-keys \
           -keyout server.key -out server.csr 2>/dev/null
-        printf 'subjectAltName=DNS:keys.example.com,DNS:other-keys.example.com,DNS:refused-keys.example.com,DNS:resolver-only.example.com\nextendedKeyUsage=serverAuth\n' |
+        printf 'subjectAltName=DNS:keys.example.com,DNS:other-keys.example.com,DNS:refused-keys.example.com,DNS:resolver-only.example.com,DNS:resolver.example.com\nextendedKeyUsage=serverAuth\n' |
           openssl x509 -req -in server.csr -CA ca-certificates.crt -CAkey ca.key -days 30 -extfile /dev/stdin -out server.crt 2>/dev/null
         rm ca.key server.csr
     volumes:
@@ -42,9 +48,9 @@ services:
         condition: service_completed_successfully
     networks:
       default:
-        aliases: [refused-keys.example.com]
+        aliases: [refused-keys.example.com, resolver.example.com]
     volumes:
-      # 키 클러스터가 인증서를 확인하는 CA 묶음(internal/config/envoyconfig/internal/cluster의 systemCAFile)
+      # 외부로 전달하는 클러스터가 인증서를 확인하는 CA 묶음(internal/config/envoyconfig/internal/cluster의 systemCAFile)
       - keys-certs:/etc/ssl/certs:ro
   kratos:
     env_file:

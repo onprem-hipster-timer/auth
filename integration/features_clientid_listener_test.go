@@ -4,7 +4,6 @@ package integration
 
 import (
 	"bufio"
-	"crypto/rand"
 	"net"
 	"net/http"
 	"net/netip"
@@ -15,7 +14,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/clientid"
-	"github.com/onprem-hipster-timer/auth/internal/clientid/clientidtest"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/smokescreen"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
@@ -104,53 +102,6 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataListener(t *testing.T) {
 			require.Equal(t, c.status == 204, conns == 1)
 		})
 	}
-}
-
-func TestEnvoyWithFeaturesHydraClientIDMetadataResolver(t *testing.T) {
-	relays, err := net.DefaultResolver.LookupHost(t.Context(), keysHost)
-	require.NoError(t, err)
-	endpoint, asked := clientidtest.DoH(t, map[string]string{resolverOnlyHost: relays[0], otherKeysHost: "0.0.0.0"}, http.StatusOK)
-	t.Setenv(envvar.ClientIDMetadataResolver.Name, endpoint)
-	site := startKeysServer(t)
-	resolver, err := smokescreen.ListenResolver(t.Context())
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = resolver.Close() })
-	proxy := startRealSmokescreen(t)
-	startClientIDPolicyWith(t, clientid.Listener())
-	_, subject := newNamedMember(t, "회원")
-
-	t.Run("문서와 키의 호스트를 CLIENT_ID_METADATA_RESOLVER에만 묻고 답한 주소에 연결해 토큰을 준다", func(t *testing.T) {
-		_, err := net.DefaultResolver.LookupHost(t.Context(), resolverOnlyHost)
-		require.Error(t, err, "시스템의 이름 풀이는 이 이름을 모른다")
-		key := newSigner(t, rand.Text())
-		site.publish(t, "/jwks.json", key, 0)
-		c := site.document(resolverOnlyHost, "/client.json", keysField("https://"+resolverOnlyHost+"/jwks.json"))
-		resp := c.redeem(t, subject, key)
-		require.Equal(t, 200, resp.status, "토큰 응답: %s", resp.body)
-		conns, requests := site.took()
-		require.Equal(t, 2, conns)
-		require.Equal(t, []string{resolverOnlyHost + " GET /client.json", resolverOnlyHost + " GET /jwks.json"}, requests)
-		target := "CONNECT " + resolverOnlyHost + ".:443"
-		require.Equal(t, []string{target, target}, proxy.took())
-		require.NotEmpty(t, asked())
-		for _, name := range asked() {
-			require.Equal(t, resolverOnlyHost+".", name)
-		}
-	})
-	for name, host := range map[string]string{"이름이 없다고 답하면": keysHost, "0.0.0.0으로 답하면": otherKeysHost} {
-		t.Run("CLIENT_ID_METADATA_RESOLVER가 "+name+" 시스템의 이름 풀이가 아는 이름이어도 연결하지 않고 503으로 답한다", func(t *testing.T) {
-			require.Less(t, requireClientRefused(t, "https://"+host+"/client.json", 503), layout.ClientMetadataConnectTimeout)
-			require.Contains(t, asked(), host+".")
-			conns, _ := site.took()
-			require.Zero(t, conns)
-		})
-	}
-	t.Run("policy 서비스가 질의를 받지 않으면 시스템의 이름 풀이가 아는 이름이어도 연결하지 않고 503으로 답한다", func(t *testing.T) {
-		require.NoError(t, resolver.Close())
-		requireClientRefused(t, "https://"+keysHost+"/other.json", 503)
-		conns, _ := site.took()
-		require.Zero(t, conns)
-	})
 }
 
 // lastAddr는 p의 마지막 주소다.
