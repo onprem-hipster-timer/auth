@@ -163,4 +163,23 @@ func TestAuthorizeFailures(t *testing.T) {
 		_, err := e.service.Authorize(t.Context(), authPath(callback))
 		requireRefused(t, err, false)
 	})
+	t.Run("Hydra가 새 클라이언트를 400으로 받지 않으면 다시 시도할 수 없는 실패다", func(t *testing.T) {
+		e := newEnv(t, callback)
+		e.hydra.rejectWrites = true
+		_, err := e.service.Authorize(t.Context(), authPath(callback))
+		requireRefused(t, err, false)
+		assert.Equal(t, []string{"GET " + docURL, "POST " + docURL}, e.hydra.took())
+	})
+	t.Run("Hydra가 바뀐 클라이언트를 400으로 받지 않으면 다시 시도할 수 없는 실패이고 Hydra 클라이언트는 그대로다", func(t *testing.T) {
+		e := newEnv(t, callback)
+		_, err := e.service.Authorize(t.Context(), authPath(callback))
+		require.NoError(t, err)
+		e.hydra.took()
+		e.hydra.rejectWrites = true
+		e.doc.set(200, document(callback, "https://app.example.com/new"), "max-age=300")
+		_, err = restarted(t, e).Authorize(t.Context(), authPath(callback))
+		requireRefused(t, err, false)
+		assert.Equal(t, []string{"GET " + docURL, "PUT " + docURL}, e.hydra.took())
+		assert.Equal(t, []any{callback}, e.hydra.stored()["redirect_uris"])
+	})
 }

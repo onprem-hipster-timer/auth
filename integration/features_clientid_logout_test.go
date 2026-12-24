@@ -4,6 +4,7 @@ package integration
 
 import (
 	"encoding/json"
+	"net/http"
 	"net/url"
 	"strings"
 	"testing"
@@ -148,4 +149,34 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataLogout(t *testing.T) {
 		waitKratosSignedOut(t, l.b)
 		require.Equal(t, false, l.remembered(t))
 	})
+}
+
+// hydraClientStatus는 Hydra 관리 API가 id의 클라이언트를 읽는 요청에 답한 상태다. 클라이언트가 없으면 404다.
+func hydraClientStatus(t *testing.T, id string) int {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), "GET", hydraClients+"/"+url.PathEscape(id), nil)
+	require.NoError(t, err)
+	resp, err := client.Do(req)
+	require.NoError(t, err)
+	_ = resp.Body.Close()
+	return resp.StatusCode
+}
+
+func TestEnvoyWithFeaturesHydraClientIDMetadataLogoutAddresses(t *testing.T) {
+	for _, c := range []struct{ name, host, uri string }{
+		{"redirect URI와 호스트가 다르면", "logout-host.example.com", "https://other.example.com/bye"},
+		{"redirect URI와 포트가 다르면", "logout-port.example.com", "https://app.example.com:8443/bye"},
+		{"루프백 주소이면", "logout-loopback.example.com", "http://127.0.0.1/bye"},
+	} {
+		t.Run("문서의 로그아웃 후 주소가 "+c.name+" 인가 요청은 400 invalid_client로 답하고 Hydra에 클라이언트를 만들지 않는다", func(t *testing.T) {
+			app := newMetadataClient(t, c.host, metadataCallback, "http://127.0.0.1/callback")
+			app.extra = `,"post_logout_redirect_uris":["` + metadataBye + `","` + c.uri + `"]`
+			startClientIDPolicy(t, app)
+			resp := newBrowser(t).do(t, "GET", newMetadataAuthorization(t, app.id, metadataCallback).url(), nil, "")
+			require.Equal(t, 400, resp.status, "응답: %s", resp.body)
+			require.Equal(t, clientIDRefused(400), resp.body)
+			require.Empty(t, resp.header.Get("Location"))
+			require.Equal(t, 404, hydraClientStatus(t, app.id))
+		})
+	}
 }

@@ -74,6 +74,8 @@ type hydraAdmin struct {
 	clients  map[string]map[string]any
 	calls    []string
 	failWith int
+	// rejectWrites이면 클라이언트를 만들거나 바꾸는 요청에 400으로 답한다
+	rejectWrites bool
 }
 
 func (h *hydraAdmin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -90,6 +92,8 @@ func (h *hydraAdmin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case h.failWith != 0:
 		w.WriteHeader(h.failWith)
+	case h.rejectWrites && r.Method != http.MethodGet:
+		w.WriteHeader(http.StatusBadRequest)
 	case r.Method == http.MethodGet && exists:
 		_ = json.NewEncoder(w).Encode(h.clients[id])
 	case r.Method == http.MethodPost && !exists, r.Method == http.MethodPut && exists:
