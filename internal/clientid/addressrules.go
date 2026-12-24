@@ -14,7 +14,7 @@ const (
 	MaxHostLength  = urlshape.MaxHostLength
 	MaxLabelLength = urlshape.MaxLabelLen
 	MaxHostLabels  = urlshape.MaxLabels
-	// Port는 문서를 가져올 때 연결하는 포트다.
+	// Port는 주소에 포트가 없을 때 연결하는 포트다. client_id 주소에는 포트가 없다.
 	Port = address.Port
 	// MaxAddresses는 이름 하나에서 연결을 시도하는 주소 수의 상한이다.
 	MaxAddresses = proxy.MaxAddresses

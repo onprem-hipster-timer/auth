@@ -4,7 +4,6 @@ import (
 	"crypto/x509"
 	"net"
 
-	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/address"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 )
 
@@ -12,7 +11,7 @@ import (
 type Options struct {
 	// AllowLoopback이면 루프백 주소에도 연결한다.
 	AllowLoopback bool
-	// Port는 연결하는 포트다. 0이면 443이다.
+	// Port는 연결하는 포트다. 0이면 주소에 적은 포트이고, 주소에 포트가 없으면 443이다.
 	Port uint16
 	// RootCAs는 서버 인증서를 확인할 루트 인증서다. nil이면 시스템의 루트 인증서다.
 	RootCAs *x509.CertPool
@@ -28,17 +27,14 @@ type Options struct {
 	Proxy string
 }
 
-// withDefaults는 비어 있는 Proxy를 CLIENT_ID_METADATA_PROXY로, ResolverURL을 CLIENT_ID_METADATA_RESOLVER로, 0인 Port를
-// address.Port로 채운 설정이다.
+// withDefaults는 비어 있는 Proxy를 CLIENT_ID_METADATA_PROXY로, ResolverURL을 CLIENT_ID_METADATA_RESOLVER로 채운
+// 설정이다.
 func (o Options) withDefaults() Options {
 	if o.Proxy == "" {
 		o.Proxy = envvar.ClientIDMetadataProxy.Value()
 	}
 	if o.ResolverURL == "" {
 		o.ResolverURL = envvar.ClientIDMetadataResolver.Value()
-	}
-	if o.Port == 0 {
-		o.Port = address.Port
 	}
 	return o
 }

@@ -9,7 +9,7 @@ import (
 // Options는 Fetcher의 설정이다(proxy.Options). 운영에서는 빈 값을 쓴다. 필드는 테스트에서만 정한다.
 type Options = proxy.Options
 
-// Document는 가져온 문서다. Body는 응답 본문 그대로이고, MaxAge는 응답 Cache-Control의 max-age다
+// Document는 가져온 문서나 키 집합이다. Body는 응답 본문 그대로이고, MaxAge는 응답 Cache-Control의 max-age다
 // (no-store, no-cache가 있거나 max-age가 없으면 0).
 type Document struct {
 	Body   []byte
