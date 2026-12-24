@@ -31,14 +31,25 @@ func TestTokenBody(t *testing.T) {
 				"redirect_uri": {"http://127.0.0.1:5000/cb"}, "code_verifier": {"v"}}, got)
 		})
 	}
+	for _, host := range []string{"localhost", "[::1]"} {
+		t.Run("client_id 없이 client_assertion만 담은 요청도 "+host+" 표기의 redirect_uri를 127.0.0.1 표기로 바꾼다", func(t *testing.T) {
+			assertion := assertionFor(`{"sub":"` + docURL + `"}`)
+			body := form("code", "c", "client_assertion", assertion, "redirect_uri", "http://"+host+":5000/cb")
+			got, _ := url.ParseQuery(string(service.TokenBody(t.Context(), []byte(body))))
+			assert.Equal(t, url.Values{"code": {"c"}, "client_assertion": {assertion}, "redirect_uri": {"http://127.0.0.1:5000/cb"}}, got)
+		})
+	}
 	for name, body := range map[string]string{
-		"127.0.0.1 표기의 redirect_uri": form("client_id", docURL, "redirect_uri", "http://127.0.0.1:5000/cb"),
-		"https redirect_uri":         form("client_id", docURL, "redirect_uri", "https://app.example.com/cb"),
-		"https 주소가 아닌 client_id":     form("client_id", "c1", "redirect_uri", "http://localhost:5000/cb"),
-		"client_id가 둘인 본문":           form("client_id", docURL, "client_id", docURL, "redirect_uri", "http://localhost:5000/cb"),
-		"redirect_uri가 둘인 본문":        form("client_id", docURL, "redirect_uri", "http://localhost:5000/cb", "redirect_uri", "http://localhost:5000/cb"),
-		"redirect_uri가 없는 갱신 요청":     form("grant_type", "refresh_token", "client_id", docURL, "refresh_token", "r"),
-		"읽을 수 없는 본문":                 "client_id=" + url.QueryEscape(docURL) + "&redirect_uri=http%3A%2F%2Flocalhost%2Fcb&%zz",
+		"client_id가 둘이고 client_assertion도 있는 본문": form("client_id", docURL, "client_id", docURL,
+			"client_assertion", assertionFor(`{"sub":"`+docURL+`"}`), "redirect_uri", "http://localhost:5000/cb"),
+		"sub가 https 주소가 아닌 client_assertion": form("client_assertion", assertionFor(`{"sub":"c1"}`), "redirect_uri", "http://localhost:5000/cb"),
+		"127.0.0.1 표기의 redirect_uri":         form("client_id", docURL, "redirect_uri", "http://127.0.0.1:5000/cb"),
+		"https redirect_uri":                 form("client_id", docURL, "redirect_uri", "https://app.example.com/cb"),
+		"https 주소가 아닌 client_id":             form("client_id", "c1", "redirect_uri", "http://localhost:5000/cb"),
+		"client_id가 둘인 본문":                   form("client_id", docURL, "client_id", docURL, "redirect_uri", "http://localhost:5000/cb"),
+		"redirect_uri가 둘인 본문":                form("client_id", docURL, "redirect_uri", "http://localhost:5000/cb", "redirect_uri", "http://localhost:5000/cb"),
+		"redirect_uri가 없는 갱신 요청":             form("grant_type", "refresh_token", "client_id", docURL, "refresh_token", "r"),
+		"읽을 수 없는 본문":                         "client_id=" + url.QueryEscape(docURL) + "&redirect_uri=http%3A%2F%2Flocalhost%2Fcb&%zz",
 	} {
 		t.Run(name+"는 바꾸지 않는다", func(t *testing.T) {
 			assert.Equal(t, body, string(service.TokenBody(t.Context(), []byte(body))))

@@ -45,12 +45,9 @@ func cacheAge(maxAge time.Duration) time.Duration {
 	return min(max(maxAge, MinCacheAge), MaxCacheAge)
 }
 
-// refresh는 기억한 문서가 없는 https 주소의 id가 이 패키지가 Hydra에 만든 클라이언트이면 문서를 다시 읽어 맞춘다(client). 인가 요청 없이
+// refresh는 기억한 문서가 없는 id(isURL)가 이 패키지가 Hydra에 만든 클라이언트이면 문서를 다시 읽어 맞춘다(client). 인가 요청 없이
 // 리프레시 토큰만 쓰는 클라이언트의 jwks_uri, 서명 알고리즘도 이때 바뀐다. 맞추지 못하면 까닭을 기록하고 Hydra 클라이언트를 그대로 둔다.
 func (s *Service) refresh(ctx context.Context, id string) {
-	if !isURL(id) {
-		return
-	}
 	if _, ok := s.clients.Get(id); ok {
 		return
 	}
