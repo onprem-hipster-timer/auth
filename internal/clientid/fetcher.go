@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"time"
@@ -98,8 +99,17 @@ func (f *Fetcher) Fetch(ctx context.Context, clientID string) (Document, error) 
 	if err := urlshape.Check(clientID); err != nil {
 		return Document{}, fail(ReasonInvalidURL, false, err)
 	}
-	result := f.group.DoChan(clientID, func() (any, error) {
-		return f.fetch(context.WithoutCancel(ctx), clientID)
+	return f.get(ctx, target{url: clientID, maxBytes: MaxBodyBytes, counted: f.counted(clientID)})
+}
+
+// counted는 clientID의 클라이언트를 위해 가져오는 것을 모두 합친 상한에 세는지다(Trusted).
+func (f *Fetcher) counted(clientID string) bool { return f.Trusted == nil || !f.Trusted(clientID) }
+
+// get은 t를 가져온다. 같은 t를 이미 가져오는 중이면 그 결과를 함께 받는다. ctx가 끝나면 기다리기를 그만두고 Transient인
+// ReasonUnreachable이다.
+func (f *Fetcher) get(ctx context.Context, t target) (Document, error) {
+	result := f.group.DoChan(fmt.Sprintf("%d %t %s", t.maxBytes, t.counted, t.url), func() (any, error) {
+		return f.fetch(context.WithoutCancel(ctx), t)
 	})
 	select {
 	case r := <-result:
@@ -114,10 +124,10 @@ func (f *Fetcher) Fetch(ctx context.Context, clientID string) (Document, error) 
 	}
 }
 
-// fetch는 clientID의 문서를 한 번 요청한다. 요청할 자리를 기다리는 시간을 포함해 FetchTimeout까지 기다리고, 그 안에
+// fetch는 t를 한 번 요청한다. 요청할 자리를 기다리는 시간을 포함해 FetchTimeout까지 기다리고, 그 안에
 // 자리가 나지 않으면 Transient인 ReasonUnreachable이다.
-func (f *Fetcher) fetch(ctx context.Context, clientID string) (Document, error) {
-	if err := f.limit.Take(clientID, f.Trusted == nil || !f.Trusted(clientID)); err != nil {
+func (f *Fetcher) fetch(ctx context.Context, t target) (Document, error) {
+	if err := f.limit.Take(t.url, t.counted); err != nil {
 		return Document{}, fail(ReasonUnreachable, errors.Is(err, cache.ErrLimit), err)
 	}
 	ctx, cancel := context.WithTimeout(ctx, FetchTimeout)
@@ -128,7 +138,7 @@ func (f *Fetcher) fetch(ctx context.Context, clientID string) (Document, error) 
 	case <-ctx.Done():
 		return Document{}, fail(ReasonUnreachable, true, ctx.Err())
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, clientID, http.NoBody)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, t.url, http.NoBody)
 	if err != nil {
 		return Document{}, fail(ReasonInvalidURL, false, err)
 	}
@@ -141,5 +151,5 @@ func (f *Fetcher) fetch(ctx context.Context, clientID string) (Document, error) 
 		return Document{}, fail(ReasonUnreachable, !errors.Is(err, address.ErrRefused), err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	return readResponse(resp)
+	return readResponse(resp, t.maxBytes)
 }
