@@ -24,15 +24,20 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
 )
 
+// keysPath는 metadataClient가 키 집합을 게시하는 경로다.
+const keysPath = "/oauth/jwks.json"
+
 // metadataClient는 테스트 안의 TLS 서버가 client_id 주소의 문서로 답하는 클라이언트다. 문서 서버는 이름 풀이가 host를
 // 127.0.0.1로 푸는 루프백 주소에서 받는다.
 type metadataClient struct {
 	id string
 	// extra는 문서에 더하는 JSON 필드다. 앞에 쉼표가 있다
-	extra    string
-	server   *httptest.Server
-	host     string
-	requests atomic.Int64
+	extra string
+	// keys가 있으면 keysPath에서 답하는 키 집합이다
+	keys                   atomic.Pointer[[]byte]
+	server                 *httptest.Server
+	host                   string
+	requests, keysRequests atomic.Int64
 }
 
 // newMetadataClient는 host의 /oauth/client.json을 client_id로 하고 redirectURIs를 담은 문서(max-age 300)로 답하는 문서 서버를
@@ -45,6 +50,12 @@ func newMetadataClient(t *testing.T, host string, redirectURIs ...string) *metad
 	doc := `{"client_id":"` + c.id + `","client_name":"통합 테스트 앱","grant_types":["authorization_code","refresh_token"],` +
 		`"redirect_uris":` + string(uris)
 	c.server = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if keys := c.keys.Load(); keys != nil && r.URL.Path == keysPath {
+			c.keysRequests.Add(1)
+			w.Header().Set("Content-Type", "application/jwk-set+json")
+			_, _ = w.Write(*keys)
+			return
+		}
 		c.requests.Add(1)
 		if r.URL.Path != "/oauth/client.json" {
 			http.NotFound(w, r)
