@@ -35,7 +35,7 @@ var unusedStrings = []string{"logo_uri", "client_uri", "policy_uri", "tos_uri"}
 //     담는다(없으면 code 하나로 본다).
 //   - client_name은 없거나 받는 이름이다(members.name).
 //   - redirect_uris는 1~MaxRedirectURIs개이고 겹치지 않으며, 항목마다 urlshape.CheckRedirectURI를 통과한다.
-//   - post_logout_redirect_uris는 없거나 문자열 배열이다. 쓸 수 없는 항목은 버린다(members.postLogoutRedirectURIs).
+//   - post_logout_redirect_uris는 없거나 문자열 배열이다(members.postLogoutRedirectURIs).
 func Parse(clientID string, body []byte) (Client, error) {
 	var m members
 	if err := json.Unmarshal(body, &m); err != nil || m == nil {
@@ -80,7 +80,7 @@ func (m members) client() (Client, error) {
 	if err != nil {
 		return Client{}, err
 	}
-	logoutURIs, err := m.postLogoutRedirectURIs(uris)
+	logoutURIs, err := m.postLogoutRedirectURIs()
 	if err != nil {
 		return Client{}, err
 	}
@@ -171,19 +171,9 @@ func (m members) redirectURIs() ([]RedirectURI, error) {
 	return uris, nil
 }
 
-// postLogoutRedirectURIs는 post_logout_redirect_uris 중 redirects에 대해 받는 주소(urlshape.AllowsLogoutURI)다. 그 밖의 항목이
-// 있어도 로그인은 할 수 있도록 문서를 거부하지 않고 항목만 버린다.
-func (m members) postLogoutRedirectURIs(redirects []RedirectURI) ([]string, error) {
-	declared, _, err := m.list("post_logout_redirect_uris")
-	if err != nil {
-		return nil, err
-	}
-	var out []string
-	for _, uri := range declared {
-		allowed := slices.ContainsFunc(redirects, func(r RedirectURI) bool { return urlshape.AllowsLogoutURI(r.URI, uri) })
-		if allowed && !slices.Contains(out, uri) {
-			out = append(out, uri)
-		}
-	}
-	return out, nil
+// postLogoutRedirectURIs는 문서에 적은 그대로의 post_logout_redirect_uris다. 받는 주소인지는 Hydra가 클라이언트를 등록할 때 확인한다
+// (스킴, 호스트, 포트가 등록한 redirect URI 중 하나와 같음).
+func (m members) postLogoutRedirectURIs() ([]string, error) {
+	uris, _, err := m.list("post_logout_redirect_uris")
+	return uris, err
 }

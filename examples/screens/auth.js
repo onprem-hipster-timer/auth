@@ -136,18 +136,20 @@ const ERRORS = {
   // 인가 서비스
   consent_forbidden: "요청한 계정으로 로그인되어 있지 않습니다. 앱에서 다시 로그인하세요.",
   invalid_consent_challenge: "요청이 만료되었습니다. 앱에서 다시 시작하세요.",
+  invalid_logout_challenge: "로그아웃 요청이 끝났습니다. 앱에서 다시 로그아웃해 주세요.",
 };
 
 // docs:errors:start
-// 플로우 본문이 아닌 응답(요청 제한, policy 서비스의 거절, Kratos의 오류)을 알림 영역에 보인다
-export function showError(res) {
+// 플로우 본문이 아닌 응답(요청 제한, policy 서비스의 거절, Kratos의 오류)을 알림 영역에 보인다. texts는 이 화면에서만 다르게
+// 보일 오류 id별 문구다
+export function showError(res, texts = {}) {
   if (res.status === 429) {
     const seconds = res.retryAfter ?? res.body.retry_after;
     show(`요청이 너무 많습니다. ${seconds}초 뒤에 다시 시도하세요.`, "error");
   } else if (res.status === 0 || res.status >= 500) {
     show("지금은 연결할 수 없습니다. 잠시 뒤에 다시 시도하세요.", "error");
   } else {
-    show(ERRORS[res.body.error?.id] ?? "요청을 처리하지 못했습니다. 화면을 새로 고친 뒤 다시 시도하세요.", "error");
+    show(texts[res.body.error?.id] ?? ERRORS[res.body.error?.id] ?? "요청을 처리하지 못했습니다. 화면을 새로 고친 뒤 다시 시도하세요.", "error");
   }
 }
 // docs:errors:end

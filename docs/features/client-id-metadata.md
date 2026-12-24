@@ -122,9 +122,11 @@ resolver의 리다이렉트 응답은 따라가지 않습니다. 3초 안에 끝
 }
 ```
 
-`https` 주소이고 호스트와 포트가 `redirect_uris`의 `https` 주소 중 하나와 같아야 합니다. 조건에 맞지 않는 주소는 등록하지 않으며, 나머지 문서는 그대로 씁니다.
+스킴, 호스트, 포트가 `redirect_uris`의 주소 중 하나와 같아야 합니다.
 
-루프백 주소는 등록하지 않습니다.
+루프백 `redirect_uris`는 포트 없는 `127.0.0.1` 주소로 비교합니다. `redirect_uris`에 `http://localhost:3118/callback`이 있으면 `http://127.0.0.1/signed-out`은 받고, `http://localhost:3118/signed-out`은 받지 않습니다.
+
+조건에 맞지 않는 주소가 하나라도 있는 문서의 인가 요청은 400으로 응답합니다([확인하지 못한 인가 요청](#확인하지-못한-인가-요청)).
 
 로그아웃 요청의 `post_logout_redirect_uri`는 적은 주소와 글자 하나까지 같아야 합니다([로그아웃](clients.md#로그아웃)).
 
@@ -310,7 +312,7 @@ CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER=https://dns.example.net/dns-query
 
 ## 확인하지 못한 인가 요청
 
-문서를 받지 못했거나, 받지 않는 문서이거나, `redirect_uri`가 문서에 없거나, `private_key_jwt` 클라이언트의 인가 요청에 `code_challenge`가 없으면 auth가 클라이언트의 `redirect_uri`로 보내지 않고 바로 응답합니다. 본문은 까닭과 상관없이 같습니다.
+문서를 받지 못했거나, 받지 않는 문서이거나, Hydra가 문서의 값을 클라이언트로 등록하지 않거나, `redirect_uri`가 문서에 없거나, `private_key_jwt` 클라이언트의 인가 요청에 `code_challenge`가 없으면 auth가 클라이언트의 `redirect_uri`로 보내지 않고 바로 응답합니다. 본문은 까닭과 상관없이 같습니다.
 
 | 상태 | 본문 | 경우 |
 | --- | --- | --- |

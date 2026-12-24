@@ -112,8 +112,6 @@
 | 403 `consent_forbidden` | 세션이 없거나 로그아웃 요청의 사용자와 다른 계정 | 로그아웃할 수 없다고 알립니다 |
 | `invalid_logout_challenge` | 로그아웃 요청이 없거나 이미 처리됨 | 클라이언트에서 로그아웃을 다시 시작하게 합니다 |
 
-예시 화면(`examples/screens/consent.html`)은 `consent_challenge`만 처리합니다.
-
 ## 화면 전환
 
 | 조건 | 이동 |

@@ -30,7 +30,8 @@ const (
 	MaxCacheAge = 10 * time.Minute
 	// MinCacheAge는 읽은 문서를 다시 쓰는 시간의 하한이다. 응답에 max-age가 없거나 no-store, no-cache가 있어도 이 시간 동안 쓴다.
 	MinCacheAge = time.Minute
-	// FailureAge는 문서로 클라이언트를 맞추지 못한 뒤 토큰 요청에서 다시 해 보지 않는 시간이다. 인가 요청은 언제나 다시 해 본다.
+	// FailureAge는 문서로 클라이언트를 맞추지 못했거나 이 패키지가 만든 클라이언트로 확인하지 못한 뒤 토큰 요청에서 다시 해 보지 않는
+	// 시간이다. 인가 요청은 언제나 다시 해 본다.
 	FailureAge = time.Minute
 	// MaxCachedClients는 기억하는 문서와 Hydra 클라이언트 수의 상한이다.
 	MaxCachedClients = 1000
@@ -75,9 +76,11 @@ type Service struct {
 	hydra      *hydraclient.Client
 	clients    *cache.Cache[clientid.Client]
 	synced     *cache.Cache[string]
-	// failed는 문서로 맞추지 못한 클라이언트다. 토큰 요청만 본다(refresh)
+	// failed는 문서로 맞추지 못했거나 이 패키지가 Hydra에 만든 클라이언트로 확인하지 못한 id다. 토큰 요청만 본다(refreshOwned)
 	failed *cache.Cache[struct{}]
 	group  singleflight.Group
+	// refreshes는 토큰 요청에서 하는 일이다(refresh). 인가 요청은 함께 기다리지 않는다
+	refreshes singleflight.Group
 }
 
 // New는 문서를 listener로 가져오고(clientid.New) hydraAdminURL(예: http://127.0.0.1:4445)의 Hydra 관리 API로 클라이언트를 맞추는

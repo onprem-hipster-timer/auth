@@ -80,6 +80,8 @@ func TestConsentRequests(t *testing.T) {
 	for _, want := range []string{
 		"`${AUTH_URL}" + layout.ConsentPath + "/request?consent_challenge=",
 		"`${AUTH_URL}" + layout.ConsentPath + "`, { method: \"POST\"",
+		"`${AUTH_URL}" + layout.LogoutPath + "/request?logout_challenge=",
+		"`${AUTH_URL}" + layout.LogoutPath + "`, { method: \"POST\"",
 	} {
 		assert.Contains(t, src, want, "consent.js에 %s가 없다", want)
 	}
@@ -93,6 +95,18 @@ func TestConsentRequests(t *testing.T) {
 	metadata := jsonTags(reflect.TypeFor[consent.MetadataClient]())
 	for _, m := range regexp.MustCompile(`\bmeta\.([a-z_]+)`).FindAllStringSubmatch(src, -1) {
 		assert.Contains(t, metadata, m[1], "consent.js가 읽는 client_id_metadata의 %s가 없다", m[1])
+	}
+}
+
+func TestLogoutReadsDescription(t *testing.T) {
+	_, logout, found := strings.Cut(readScreen(t, "consent.js"), "async function startLogout()")
+	require.True(t, found, "consent.js에 startLogout이 없다")
+	logout, _, _ = strings.Cut(logout, "\n}\n")
+	tags := jsonTags(reflect.TypeFor[consent.LogoutDescription]())
+	read := regexp.MustCompile(`res\.body\.([a-z_]+)`).FindAllStringSubmatch(logout, -1)
+	require.NotEmpty(t, read)
+	for _, m := range read {
+		assert.Contains(t, tags, m[1], "consent.js가 읽는 로그아웃 요청의 %s가 없다", m[1])
 	}
 }
 
@@ -111,6 +125,7 @@ func TestRefusalsHaveText(t *testing.T) {
 	for _, e := range []apierror.Error{
 		apierror.InvalidIdentifier, apierror.AddressNotAccepted, apierror.SettingsRequireEmailRecovery,
 		apierror.ConsentForbidden, apierror.InvalidConsentChallenge(http.StatusNotFound),
+		apierror.InvalidLogoutChallenge(http.StatusNotFound),
 	} {
 		assert.Contains(t, auth, "\n  "+e.ID+": ", "auth.js의 ERRORS에 %s의 문구가 없다", e.ID)
 	}
