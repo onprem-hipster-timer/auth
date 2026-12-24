@@ -1,12 +1,14 @@
 # 컨테이너와 이미지
 
-policy 이미지와 Smokescreen 이미지는 ko로 빌드합니다. 두 이미지의 기본 이미지는 `.ko.yaml`에 digest로 고정되어 있습니다.
-
-두 이미지의 컨테이너는 사용자 `65532`로 실행됩니다.
+policy 이미지는 이 저장소가 빌드하고, 나머지는 각 프로젝트의 공식 이미지를 사용합니다.
 
 ## policy 이미지
 
 policy 서비스 이미지는 `ghcr.io/onprem-hipster-timer/auth/policy`에 게시되어 있습니다. `.github/workflows/image.yml`이 main 브랜치의 커밋마다 ko로 빌드해 커밋 해시와 `latest` 태그로 게시합니다.
+
+기본 이미지는 `.ko.yaml`에 digest로 고정되어 있습니다.
+
+컨테이너는 사용자 `65532`로 실행됩니다.
 
 직접 빌드하려면 저장소 루트에서 다음 명령을 실행합니다.
 
@@ -48,17 +50,11 @@ go run github.com/google/ko@v0.19.1 build --local --base-import-paths ./cmd/poli
 
 ## Smokescreen 이미지
 
-Smokescreen은 Client ID Metadata Document와 `private_key_jwt` 클라이언트의 키를 가져오는 연결이 거치는 HTTP CONNECT 프록시입니다. 이미지는 `ghcr.io/onprem-hipster-timer/auth/smokescreen`에 게시되어 있습니다. `.github/workflows/image.yml`이 policy 이미지와 같은 태그로 게시합니다.
+Smokescreen은 Client ID Metadata Document와 `private_key_jwt` 클라이언트의 키를 가져오는 연결이 거치는 HTTP CONNECT 프록시입니다. [Smokescreen](https://github.com/stripe/smokescreen) 프로젝트의 공식 이미지 `ghcr.io/stripe/smokescreen`을 사용합니다.
 
-Smokescreen의 버전은 `go.mod`의 `tool` 지시문에 있습니다.
+버전은 `deploy/compose.yaml`과 `deploy/kubernetes/deployment.yaml`의 `image:` 항목에 태그와 digest로 고정되어 있습니다.
 
-직접 빌드하려면 저장소 루트에서 다음 명령을 실행합니다.
-
-```bash
-go run github.com/google/ko@v0.19.1 build --local --base-import-paths github.com/stripe/smokescreen
-```
-
-`--local` 옵션을 사용하면 이미지가 로컬 Docker에 `ko.local/smokescreen:<digest>`와 `ko.local/smokescreen:latest`로 등록됩니다.
+컨테이너는 사용자 `65532`로 실행됩니다.
 
 Smokescreen은 `config`가 쓴 설정 파일(`/config/smokescreen.json`)을 읽고 `127.0.0.1`에서만 연결을 받습니다.
 
@@ -93,7 +89,7 @@ Smokescreen은 연결하는 포트를 제한하지 않습니다. 배포 환경�
 | `policy` | policy 이미지 | Envoy의 ext_proc 호출을 받아 요청을 검사합니다 | 계속 실행 |
 | `consent` | policy 이미지(`consent` 명령) | Hydra의 인가 요청을 처리합니다 | 계속 실행 |
 | `hook-client` | policy 이미지(`hook-client` 명령) | Envoy 훅 리스너가 훅 요청에 넣을 토큰을 줍니다. `hook-client` 볼륨의 훅 클라이언트 파일을 읽습니다 | 계속 실행. `KRATOS_HOOK_URL`을 설정하지 않았으면 연결을 받지 않고 대기 |
-| `smokescreen` | Smokescreen 이미지 | Client ID Metadata Document와 `private_key_jwt` 클라이언트의 키를 가져오는 연결을 중계합니다 | 계속 실행 |
+| `smokescreen` | `ghcr.io/stripe/smokescreen` | Client ID Metadata Document와 `private_key_jwt` 클라이언트의 키를 가져오는 연결을 중계합니다 | 계속 실행 |
 | `kratos-migrate`, `hydra-migrate` | `oryd/kratos`, `oryd/hydra` | 데이터베이스 스키마를 이미지 버전에 맞춥니다 | `kratos`, `hydra`보다 먼저 한 번 실행하고 종료 |
 | `kratos` | `oryd/kratos` | 계정, 로그인, 세션을 처리하고 대기열의 메일을 발송합니다(`--watch-courier`) | 계속 실행 |
 | `hydra` | `oryd/hydra` | OAuth 2.0과 OpenID Connect를 처리합니다 | 계속 실행 |
@@ -181,7 +177,7 @@ Secret과 ConfigMap의 이름 끝에는 내용의 해시가 붙습니다. 설정
 
 | 항목 | Kubernetes |
 | --- | --- |
-| `AUTH_LISTEN`, `POLICY_IMAGE`, `SMOKESCREEN_IMAGE`, `AUTH_ADMIN_LISTEN` | 사용하지 않습니다. 요청은 Service가 받고, policy 이미지와 Smokescreen 이미지는 `kustomization.yaml`의 `images`에 지정합니다 |
+| `AUTH_LISTEN`, `POLICY_IMAGE`, `AUTH_ADMIN_LISTEN` | 사용하지 않습니다. 요청은 Service가 받고, policy 이미지는 `kustomization.yaml`의 `images`에 지정합니다 |
 | `kratos.env`, `hydra.env` | 바꿀 설정이 없어도 파일이 있어야 합니다 |
 | 설정 파일의 값 | 따옴표와 `${...}`를 쓰지 않습니다. 따옴표도 값의 일부로 전달됩니다 |
 | 값의 사전 확인 | `run --rm config`에 해당하는 명령이 없습니다. 새 Pod의 `config`가 검사합니다 |
