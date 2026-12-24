@@ -11,7 +11,7 @@ auth는 아래 표의 컨테이너로 구성됩니다. 모든 컨테이너는 �
 | 인가 서비스 | policy 서비스와 같은 이미지(`consent` 명령) | Hydra의 인가 요청을 처리합니다([인가](../features/consent.md)) |
 | Kratos | `oryd/kratos` | 회원 가입, 로그인, 이메일 인증, 계정 복구, 설정 변경, 세션을 처리합니다 |
 | Hydra | `oryd/hydra` | OAuth 2.0과 OpenID Connect를 처리합니다 |
-| Smokescreen | 이 저장소가 빌드한 `github.com/stripe/smokescreen` 이미지 | `CLIENT_ID_METADATA_ENABLED`를 켰을 때 policy 서비스가 클라이언트 정보 문서를 받는 연결을 중계합니다([URL client_id](../features/client-id-metadata.md)) |
+| Smokescreen | 이 저장소가 빌드한 `github.com/stripe/smokescreen` 이미지 | `CLIENT_ID_METADATA_ENABLED`를 켰을 때 policy 서비스가 클라이언트 정보 문서와 클라이언트의 공개 키를 받는 연결을 중계합니다([URL client_id](../features/client-id-metadata.md)) |
 | `hook-client` | policy 서비스와 같은 이미지(`hook-client` 명령) | `KRATOS_HOOK_URL`을 설정했을 때 Envoy 훅 리스너가 훅 요청에 넣을 토큰을 줍니다. 첫 훅 요청에서 훅 클라이언트를 Hydra에 등록하고 토큰을 받습니다([훅 요청 토큰](../features/guest.md#훅-요청-토큰)) |
 
 이미지 버전은 [Compose 서비스](../reference/containers.md#compose-서비스)에서 확인할 수 있습니다.
@@ -29,7 +29,7 @@ flowchart TB
         hookclient["<b>hook-client</b><br/>훅 요청 토큰<br/>선택"]
     end
     subgraph external["외부 서비스"]
-        document{{"<b>client_id 주소</b><br/>선택"}}
+        document{{"<b>client_id 주소, jwks_uri</b><br/>선택"}}
         turnstile{{"<b>Turnstile</b><br/>선택"}}
         hook{{"<b>메일 제출 훅</b><br/>선택"}}
         apphook{{"<b>애플리케이션 훅</b><br/>선택"}}

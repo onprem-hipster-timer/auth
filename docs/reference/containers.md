@@ -48,7 +48,7 @@ go run github.com/google/ko@v0.19.1 build --local --base-import-paths ./cmd/poli
 
 ## Smokescreen 이미지
 
-Smokescreen은 Client ID Metadata Document를 가져오는 연결이 거치는 HTTP CONNECT 프록시입니다. 이미지는 `ghcr.io/onprem-hipster-timer/auth/smokescreen`에 게시되어 있습니다. `.github/workflows/image.yml`이 policy 이미지와 같은 태그로 게시합니다.
+Smokescreen은 Client ID Metadata Document와 그 `jwks_uri`의 공개 키를 가져오는 연결이 거치는 HTTP CONNECT 프록시입니다. 이미지는 `ghcr.io/onprem-hipster-timer/auth/smokescreen`에 게시되어 있습니다. `.github/workflows/image.yml`이 policy 이미지와 같은 태그로 게시합니다.
 
 Smokescreen의 버전은 `go.mod`의 `tool` 지시문에 있습니다.
 
@@ -62,7 +62,7 @@ go run github.com/google/ko@v0.19.1 build --local --base-import-paths github.com
 
 Smokescreen은 `config`가 쓴 설정 파일(`/config/smokescreen.json`)을 읽고 `127.0.0.1`에서만 연결을 받습니다.
 
-연결 시간 제한과 동시에 여는 CONNECT 터널의 수는 policy 서비스가 문서를 가져올 때의 상한과 같습니다.
+연결 시간 제한과 동시에 여는 CONNECT 터널의 수는 policy 서비스가 문서와 공개 키를 가져올 때의 상한과 같습니다.
 
 policy 서비스가 연결하지 않는 대역은 Smokescreen도 연결하지 않습니다. policy 서비스는 이름 풀이로 확인한 IP 주소로 CONNECT를 요청하고, Smokescreen은 그 주소를 다시 확인합니다.
 
@@ -76,7 +76,7 @@ Smokescreen은 `smokescreen.json`의 `deny_ranges`와 상관없이 아래 주소
 
 `config`가 쓰는 `smokescreen.json`에는 `allow_ranges`와 `most_specific_ip_rules`가 없어, 이 주소로 가는 연결을 허용하는 예외가 없습니다.
 
-Smokescreen은 연결하는 포트를 제한하지 않습니다. 배포 환경의 네트워크 설정(Kubernetes NetworkPolicy, 호스트 방화벽)에서 인터넷으로 나가는 연결을 TCP 443으로 제한하세요. 데이터베이스, SMTP 서버처럼 정해진 곳으로 가는 연결은 그 주소와 포트만 따로 허용합니다.
+Smokescreen은 연결하는 포트를 제한하지 않습니다. 배포 환경의 네트워크 설정(Kubernetes NetworkPolicy, 호스트 방화벽)에서 인터넷으로 나가는 연결을 TCP 443으로 제한하세요. 이렇게 제한하면 `jwks_uri`에 다른 포트를 적은 클라이언트의 키는 받지 못합니다. 데이터베이스, SMTP 서버처럼 정해진 곳으로 가는 연결은 그 주소와 포트만 따로 허용합니다.
 
 ## Compose 서비스
 
@@ -89,7 +89,7 @@ Smokescreen은 연결하는 포트를 제한하지 않습니다. 배포 환경�
 | `policy` | policy 이미지 | Envoy의 ext_proc 호출을 받아 요청을 검사합니다 | 계속 실행 |
 | `consent` | policy 이미지(`consent` 명령) | Hydra의 인가 요청을 처리합니다 | 계속 실행 |
 | `hook-client` | policy 이미지(`hook-client` 명령) | Envoy 훅 리스너가 훅 요청에 넣을 토큰을 줍니다. `hook-client` 볼륨의 훅 클라이언트 파일을 읽습니다 | 계속 실행. `KRATOS_HOOK_URL`을 설정하지 않았으면 연결을 받지 않고 대기 |
-| `smokescreen` | Smokescreen 이미지 | Client ID Metadata Document를 가져오는 연결을 중계합니다 | 계속 실행 |
+| `smokescreen` | Smokescreen 이미지 | Client ID Metadata Document와 그 `jwks_uri`의 공개 키를 가져오는 연결을 중계합니다 | 계속 실행 |
 | `kratos-migrate`, `hydra-migrate` | `oryd/kratos`, `oryd/hydra` | 데이터베이스 스키마를 이미지 버전에 맞춥니다 | `kratos`, `hydra`보다 먼저 한 번 실행하고 종료 |
 | `kratos` | `oryd/kratos` | 계정, 로그인, 세션을 처리하고 대기열의 메일을 발송합니다(`--watch-courier`) | 계속 실행 |
 | `hydra` | `oryd/hydra` | OAuth 2.0과 OpenID Connect를 처리합니다 | 계속 실행 |
@@ -239,6 +239,6 @@ policy 서비스, 인가 서비스, `hook-client`, Smokescreen, Kratos, Hydra는
 | Envoy → 애플리케이션 훅 | `KRATOS_HOOK_URL` | `https://` 주소 |
 | policy 서비스 → 메일 제출 훅 | `MAIL_SUBMIT_HOOK_URL` | `https://` 주소 |
 | Envoy → 관리 토큰의 JWKS | `ADMIN_JWT_JWKS_URI` | `https://` 주소 |
-| Smokescreen → Client ID Metadata Document 주소 | 없음 | 설정할 것이 없습니다. 문서 주소는 언제나 `https://`이고, policy 서비스가 Smokescreen의 터널 위에서 TLS로 연결합니다 |
+| Smokescreen → Client ID Metadata Document 주소, `jwks_uri` | 없음 | 설정할 것이 없습니다. 두 주소는 언제나 `https://`이고, policy 서비스가 Smokescreen의 터널 위에서 TLS로 연결합니다 |
 
 구간별 키 교환은 [양자내성](post-quantum.md)에 정리되어 있습니다.

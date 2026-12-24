@@ -65,7 +65,7 @@ func (e *Error) Unwrap() error { return e.err }
 func refuse(err error) *Error { return &Error{err: err} }
 
 // Service는 client_id가 https 주소인 요청을 다룬다. 읽은 문서는 응답의 max-age를 MinCacheAge와 MaxCacheAge 사이로 맞춘
-// 시간 동안 다시 쓰고(cacheAge), 가져오지 못했거나 받지 않는 문서는 기억하지 않는다. Hydra 클라이언트는 문서를 새로 읽었을 때만 맞추고, 마지막으로 맞춘
+// 시간 동안 다시 쓰고(cacheAge), 가져오지 못했거나 받지 않는 문서와 키 집합은 기억하지 않는다. Hydra 클라이언트는 문서를 새로 읽었을 때만 맞추고, 마지막으로 맞춘
 // 값과 같으면 Hydra를 부르지 않는다.
 type Service struct {
 	settings clientconfig.Settings

@@ -91,7 +91,8 @@ func Render(claims, scopes []string) ([]byte, error) {
 		},
 	}
 	if len(scopes) > 0 {
-		// Hydra는 private_key_jwt 클라이언트의 키를 클라이언트가 정한 jwks_uri에서 가져온다
+		// client_id가 https 주소인 클라이언트의 키는 policy 서비스가 가져와 Hydra에 넣는다. 이 제한은 Hydra가 직접
+		// 요청하는 주소(직접 등록한 클라이언트의 jwks_uri와 백채널 로그아웃 주소 등)에 적용된다
 		config["clients"] = map[string]any{"http": map[string]any{
 			"disallow_private_ip_ranges": true, "private_ip_exception_urls": internalURLs,
 		}}

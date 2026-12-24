@@ -84,11 +84,11 @@ func TestTokenBodyRefresh(t *testing.T) {
 	assertion := url.Values{"grant_type": {"refresh_token"}, "refresh_token": {"r"},
 		"client_assertion": {assertionFor(`{"iss":"` + docURL + `","sub":"` + docURL + `"}`)}}.Encode()
 	for name, body := range map[string]string{"client_id를 담은": refreshBody(), "client_assertion만 담은": assertion} {
-		t.Run(name+" 갱신 요청은 바뀐 문서의 jwks_uri로 Hydra 클라이언트를 바꾸고 본문을 그대로 넘긴다", func(t *testing.T) {
+		t.Run(name+" 갱신 요청은 jwks_uri에 새로 게시한 키로 Hydra 클라이언트를 바꾸고 본문을 그대로 넘긴다", func(t *testing.T) {
 			e := registeredEnv(t)
-			e.doc.set(200, keyDocument(keysURL+"2"), "max-age=300")
+			e.doc.setKeys(200, keySet("k2"), "max-age=300")
 			assert.Equal(t, body, string(e.service.TokenBody(t.Context(), []byte(body))))
-			assert.Equal(t, keysURL+"2", e.hydra.stored()["jwks_uri"])
+			requireKeys(t, e, "k2")
 		})
 	}
 	t.Run("문서를 기억하는 동안의 토큰 요청은 문서를 다시 가져오지 않고 Hydra도 부르지 않는다", func(t *testing.T) {
@@ -121,7 +121,7 @@ func TestTokenBodyRefresh(t *testing.T) {
 			}
 			e.doc.set(status, body, "")
 			assert.Equal(t, refreshBody(), string(e.service.TokenBody(t.Context(), []byte(refreshBody()))))
-			assert.Equal(t, keysURL, e.hydra.stored()["jwks_uri"])
+			requireKeys(t, e, "k1")
 		})
 	}
 }
@@ -191,9 +191,10 @@ func TestTokenBodyFailureAge(t *testing.T) {
 		assert.Equal(t, before+1, e.doc.count())
 	})
 	t.Run("문서를 받지 못한 뒤에도 인가 요청은 문서를 다시 가져오고 그 뒤 토큰 요청은 새 문서를 쓴다", func(t *testing.T) {
-		e.doc.set(200, keyDocument(keysURL+"2"), "max-age=300")
+		e.doc.set(200, keyDocument(keysURL), "max-age=300")
+		e.doc.setKeys(200, keySet("k2"), "max-age=300")
 		_, err := e.service.Authorize(t.Context(), keyPath)
 		require.NoError(t, err)
-		assert.Equal(t, keysURL+"2", e.hydra.stored()["jwks_uri"])
+		requireKeys(t, e, "k2")
 	})
 }
