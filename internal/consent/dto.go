@@ -14,7 +14,8 @@ type Description struct {
 	ClientID          string   `json:"client_id"`
 	ClientName        string   `json:"client_name"`
 	RequestedAudience []string `json:"requested_access_token_audience"`
-	RequestedScope    []string `json:"requested_scope"`
+	// RequestedScope는 요청한 scope를 표준 이름으로 바꾼 값(hydranames.StandardScopes)이라 offline은 offline_access로 적는다
+	RequestedScope []string `json:"requested_scope"`
 	// MetadataClient는 client_id가 https 주소인 클라이언트(Client ID Metadata Document)일 때만 있다
 	MetadataClient *MetadataClient `json:"client_id_metadata,omitzero"`
 }

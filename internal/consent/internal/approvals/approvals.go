@@ -9,11 +9,12 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/consent/internal/urlclient"
 	"github.com/onprem-hipster-timer/auth/internal/ory/hydraapi"
+	"github.com/onprem-hipster-timer/auth/internal/ory/hydranames"
 )
 
 // List는 한 사용자의 인가 세션 sessions를 클라이언트마다 하나로 묶은 목록이고, 마지막으로 승인한 시각이 늦은 순서다. 승인한
-// scope는 그 클라이언트의 승인 전부를 합친 것이고, 이름과 Metadata는 마지막 승인의 인가 요청으로 정한다. skip_consent인
-// 클라이언트는 인가 화면 없이 수락하므로 넣지 않는다. 인가 요청을 읽을 수 없으면(urlclient.Describe) err다.
+// scope는 그 클라이언트의 승인 전부를 합쳐 표준 이름으로 바꾼 것(hydranames.StandardScopes)이고, 이름과 Metadata는 마지막 승인의
+// 인가 요청으로 정한다. skip_consent인 클라이언트는 인가 화면 없이 수락하므로 넣지 않는다. 인가 요청을 읽을 수 없으면(urlclient.Describe) err다.
 func List(sessions []hydraapi.OAuth2ConsentSession, settings clientconfig.Settings) ([]Approval, error) {
 	latest := map[string]hydraapi.OAuth2ConsentSession{}
 	scopes := map[string][]string{}
@@ -24,18 +25,14 @@ func List(sessions []hydraapi.OAuth2ConsentSession, settings clientconfig.Settin
 		if id == "" || value(client.SkipConsent) && !urlclient.Is(&req) {
 			continue
 		}
-		for _, scope := range value(c.GrantScope) {
-			if !slices.Contains(scopes[id], scope) {
-				scopes[id] = append(scopes[id], scope)
-			}
-		}
+		scopes[id] = append(scopes[id], value(c.GrantScope)...)
 		if prev, ok := latest[id]; !ok || value(c.HandledAt).After(value(prev.HandledAt)) {
 			latest[id] = c
 		}
 	}
 	out := []Approval{}
 	for id, c := range latest {
-		a, err := approval(c, append([]string{}, scopes[id]...), settings)
+		a, err := approval(c, scopes[id], settings)
 		if err != nil {
 			return nil, err
 		}
@@ -53,7 +50,7 @@ func approval(c hydraapi.OAuth2ConsentSession, granted []string, settings client
 	client := value(req.Client)
 	out := Approval{
 		ClientID: value(client.ClientId), ClientName: value(client.ClientName),
-		GrantedScope: granted, HandledAt: value(c.HandledAt),
+		GrantedScope: hydranames.StandardScopes(granted), HandledAt: value(c.HandledAt),
 	}
 	if !urlclient.Is(&req) {
 		return out, nil

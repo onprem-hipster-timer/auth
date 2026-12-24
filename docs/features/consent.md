@@ -129,6 +129,8 @@ flowchart TD
 
 `requested_access_token_audience`는 수락하면 액세스 토큰에 들어갈 [audience](#액세스-토큰의-audience)입니다. 인가 요청의 `resource`도 여기에 들어 있습니다.
 
+`requested_scope`는 클라이언트가 요청한 scope입니다. Hydra는 `offline`도 `offline_access`와 같이 리프레시 토큰을 요청하는 scope로 받으며, 응답에는 두 이름 모두 `offline_access`로 들어갑니다. 수락하면 클라이언트가 요청한 이름으로 허용됩니다.
+
 `accept`가 `false`이면 인가 요청을 거부하며, 클라이언트는 `redirect_uri`에서 `error=access_denied`를 받습니다.
 
 `accept`가 `true`이면 요청한 scope를 모두 허용합니다. `client_id`가 `https://` 주소인 클라이언트는 다릅니다. 쓰기 scope는 `write`가 `true`일 때만, 선택 scope는 `opt_in`에 있을 때만 허용하고, 나머지는 요청한 대로 허용합니다.
@@ -226,7 +228,7 @@ flowchart TD
 | --- | --- |
 | `client_id` | 클라이언트의 `client_id` |
 | `client_name` | 클라이언트 이름. `client_id_metadata`의 `trusted`가 `false`이면 빈 문자열입니다 |
-| `granted_scope` | 이 클라이언트에 준 scope. 여러 번 승인했으면 모두 합친 값입니다 |
+| `granted_scope` | 이 클라이언트에 준 scope. 여러 번 승인했으면 모두 합친 값입니다. `offline`은 `offline_access`로 들어갑니다 |
 | `handled_at` | 마지막으로 승인한 시각(RFC 3339, UTC) |
 | `client_id_metadata` | `client_id`가 `https://` 주소인 클라이언트에만 있습니다 |
 

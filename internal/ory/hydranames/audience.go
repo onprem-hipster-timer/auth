@@ -1,5 +1,6 @@
 // Package hydranames는 Hydra가 표준과 다른 이름으로 받거나 내보내는 값을 표준 이름과 잇는다. 인가 요청의 resource(RFC 8707)를
-// Hydra의 audience로 바꾸고(Audience), 리프레시 토큰을 요청하는 scope의 이름(RefreshScopes)을 정한다.
+// Hydra의 audience로 바꾸고(Audience), 리프레시 토큰을 요청하는 scope의 이름(RefreshScopes)을 정하고 표준 이름으로
+// 바꾼다(StandardScopes).
 package hydranames
 
 import (

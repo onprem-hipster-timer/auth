@@ -14,6 +14,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/consent/internal/identityclaims"
 	"github.com/onprem-hipster-timer/auth/internal/consent/internal/urlclient"
 	"github.com/onprem-hipster-timer/auth/internal/ory/hydraapi"
+	"github.com/onprem-hipster-timer/auth/internal/ory/hydranames"
 	"github.com/onprem-hipster-timer/auth/internal/ory/kratosapi"
 )
 
@@ -144,7 +145,8 @@ func (s *Service) Decide(ctx context.Context, session Session, challenge string,
 	return s.accept(ctx, session, req, scope)
 }
 
-// Describe는 인가 화면이 보여 줄 challenge의 인가 요청 값이다. audience는 수락할 때 줄 값(audience)이다. client_id가 https
+// Describe는 인가 화면이 보여 줄 challenge의 인가 요청 값이다. audience는 수락할 때 줄 값(audience)이고, scope는 표준
+// 이름으로 바꾼 값(hydranames.StandardScopes)이다. 수락할 때는 클라이언트가 요청한 이름 그대로 준다. client_id가 https
 // 주소인 클라이언트는 MetadataClient를 더하고, 이름을 보여 주지 않는 클라이언트의 ClientName은 비운다. session이 인가 요청의
 // subject가 아니면 apierror.ConsentForbidden이다(authorized). client_id가 https 주소인 클라이언트는 session이 2단계 인증을
 // 거친 세션이 아니면(urlclient.SecondFactorDone) apierror.SecondFactorRequired다. 회원이 아닌(urlclient.Member) 세션이면 인가 요청을
@@ -170,7 +172,7 @@ func (s *Service) Describe(ctx context.Context, session Session, challenge strin
 		ClientID:          value(value(req.Client).ClientId),
 		ClientName:        value(value(req.Client).ClientName),
 		RequestedAudience: nonNil(granted),
-		RequestedScope:    nonNil(value(req.RequestedScope)),
+		RequestedScope:    hydranames.StandardScopes(value(req.RequestedScope)),
 	}
 	if urlclient.Is(req) {
 		if out.MetadataClient, err = urlclient.Describe(req, s.ClientIDs); err != nil {
