@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/adapter/mailhook"
+	"github.com/onprem-hipster-timer/auth/internal/clientid"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientidtest"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
@@ -61,11 +62,18 @@ func newMetadataClient(t *testing.T, host string, redirectURIs ...string) *metad
 // startClientIDPolicy는 문서를 c의 서버에서 가져오는 ClientIDs를 둔 policy 서비스(규칙은 policyRules)와 인가 서비스(startConsent)를
 // 띄우고 Envoy가 policy 서비스를 거쳐 답할 때까지 기다린다. KRATOS_HOOK_URL이 있으면 hook-client(startHookClient),
 // CLIENT_ID_METADATA_ENABLED이면 Smokescreen 자리(startSmokescreen)도 띄운다.
-// 기록용 siteverify를 돌려준다. 테스트가 끝나면 멈춘다.
-func startClientIDPolicy(t *testing.T, c *metadataClient) *siteverify {
+// 테스트가 끝나면 멈춘다.
+func startClientIDPolicy(t *testing.T, c *metadataClient) {
+	t.Helper()
+	startClientIDPolicyWith(t, clientidtest.Options(t, c.server, c.host))
+}
+
+// startClientIDPolicyWith는 startClientIDPolicy와 같고 문서를 opts로 가져온다. 빈 opts는 운영처럼 Envoy의 클라이언트 정보 리스너로
+// 가져온다.
+func startClientIDPolicyWith(t *testing.T, opts clientid.Options) {
 	t.Helper()
 	startConsent(t)
-	turnstile, verifyURL := newSiteverify(t)
+	_, verifyURL := newSiteverify(t)
 	hydraAdmin := "http://127.0.0.1:" + strconv.Itoa(layout.HydraAdminPort)
 	settings, err := clientconfig.FromEnv()
 	require.NoError(t, err)
@@ -73,7 +81,7 @@ func startClientIDPolicy(t *testing.T, c *metadataClient) *siteverify {
 	settings.Issuer = testIssuer
 	server := extproc.NewGRPCServer(&extproc.Server{
 		Courier: &mailhook.Hook{}, Rules: policyRules(verifyURL), Issuer: testIssuer,
-		ClientIDs: oauthflow.New(clientidtest.Options(t, c.server, c.host), hydraAdmin, settings),
+		ClientIDs: oauthflow.New(opts, hydraAdmin, settings),
 	})
 	lis := listen(t, layout.PolicyPort)
 	go func() { _ = server.Serve(lis) }()
@@ -84,7 +92,6 @@ func startClientIDPolicy(t *testing.T, c *metadataClient) *siteverify {
 	startSmokescreen(t)
 	waitForHydra(t)
 	waitForEnvoy(t, "/identity/health/ready")
-	return turnstile
 }
 
 // metadataAuthorization은 c의 인가 코드 + PKCE 요청 하나다. scope는 공백으로 구분한 요청 scope, resources는 요청 resource다.

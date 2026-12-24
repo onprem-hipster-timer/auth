@@ -18,19 +18,22 @@ import (
 )
 
 // 키 서버의 이름과 포트(compose.features.override.yaml). keysHost, otherKeysHost는 keys-relay를 거쳐 오고, refusedKeysHost는
-// Smokescreen이 연결하지 않는 주소로 풀린다.
+// Smokescreen이 연결하지 않는 주소로 풀린다. resolverOnlyHost는 네트워크의 이름 풀이에 없고 인증서에만 있다.
 const (
 	keysHost        = "keys.example.com"
 	otherKeysHost   = "other-keys.example.com"
 	refusedKeysHost = "refused-keys.example.com"
 	keysPort        = 9443
+
+	resolverOnlyHost = "resolver-only.example.com"
 )
 
-// keysServer는 private_key_jwt 클라이언트의 키를 주는 https 서버다. 받은 TCP 연결 수와 열려 있는 수, 요청("호스트 메서드 주소")을 센다.
+// keysServer는 client_id 주소의 문서와 private_key_jwt 클라이언트의 키를 주는 https 서버다. 받은 TCP 연결 수와 열려 있는 수, 요청("호스트 메서드 주소")을 센다.
 type keysServer struct {
 	mu          sync.Mutex
 	conns, open int
 	requests    []string
+	header      http.Header // 마지막 요청의 헤더
 	handlers    map[string]http.HandlerFunc
 }
 
@@ -61,6 +64,7 @@ func startKeysServer(t *testing.T) *keysServer {
 func (s *keysServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	s.requests = append(s.requests, r.Host+" "+r.Method+" "+r.RequestURI)
+	s.header = r.Header.Clone()
 	handler := s.handlers[r.URL.Path]
 	s.mu.Unlock()
 	if handler == nil {
@@ -75,6 +79,24 @@ func (s *keysServer) handle(path string, handler http.HandlerFunc) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.handlers[path] = handler
+}
+
+// delay는 path의 요청에 d를 기다린 뒤 지금의 응답으로 답하게 한다.
+func (s *keysServer) delay(path string, d time.Duration) {
+	s.mu.Lock()
+	next := s.handlers[path]
+	s.mu.Unlock()
+	s.handle(path, func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(d)
+		next(w, r)
+	})
+}
+
+// lastHeader는 마지막 요청의 헤더다.
+func (s *keysServer) lastHeader() http.Header {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.header
 }
 
 // publish는 path의 요청에 key의 공개 키와 padding바이트를 채운 필드를 담은 키 집합으로 답하게 한다.
@@ -107,13 +129,31 @@ func (s *keysServer) opened() int {
 	return s.open
 }
 
+// document는 path의 요청에 host의 그 경로를 client_id로 하는 문서로 답하게 하고 그 클라이언트를 돌려준다. extra는 문서에 더하는 JSON
+// 필드이고 앞에 쉼표가 있다.
+func (s *keysServer) document(host, path, extra string) *metadataClient {
+	c := &metadataClient{id: "https://" + host + path, host: host, extra: extra}
+	s.handle(path, func(w http.ResponseWriter, _ *http.Request) {
+		c.requests.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"client_id":"` + c.id + `","grant_types":["authorization_code","refresh_token"],"redirect_uris":["` +
+			metadataCallback + `"]` + extra + "}"))
+	})
+	return c
+}
+
 // newKeysClient는 jwks_uri가 https://<host><target>인 private_key_jwt 클라이언트의 문서 서버와, 그 문서를 읽는 policy 서비스를 띄운다.
 func newKeysClient(t *testing.T, name, host, target string) *metadataClient {
 	t.Helper()
 	c := newMetadataClient(t, name+".example.com", metadataCallback)
-	c.extra = `,"token_endpoint_auth_method":"private_key_jwt","token_endpoint_auth_signing_alg":"ES256","jwks_uri":"https://` + host + target + `"`
+	c.extra = keysField("https://" + host + target)
 	startClientIDPolicy(t, c)
 	return c
+}
+
+// keysField는 키를 jwksURI에 둔 private_key_jwt 문서의 필드다.
+func keysField(jwksURI string) string {
+	return `,"token_endpoint_auth_method":"private_key_jwt","token_endpoint_auth_signing_alg":"ES256","jwks_uri":"` + jwksURI + `"`
 }
 
 // signed는 form에 key로 서명한 c의 client_assertion을 더한다.
