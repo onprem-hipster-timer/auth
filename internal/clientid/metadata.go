@@ -46,6 +46,7 @@ var unusedStrings = []string{"jwks_uri", "logo_uri", "client_uri", "policy_uri",
 //     담는다(없으면 code 하나로 본다).
 //   - client_name은 없거나 받는 이름이다(members.name).
 //   - redirect_uris는 1~MaxRedirectURIs개이고 겹치지 않으며, 항목마다 urlshape.CheckRedirectURI를 통과한다.
+//   - post_logout_redirect_uris는 없거나 문자열 배열이다. 쓸 수 없는 항목은 버린다(members.postLogoutRedirectURIs).
 func Parse(clientID string, body []byte) (Client, error) {
 	var m members
 	if err := json.Unmarshal(body, &m); err != nil || m == nil {
@@ -90,7 +91,11 @@ func (m members) client() (Client, error) {
 	if err != nil {
 		return Client{}, err
 	}
-	return Client{Name: name, GrantTypes: grants, RedirectURIs: uris, Auth: auth}, nil
+	logoutURIs, err := m.postLogoutRedirectURIs(uris)
+	if err != nil {
+		return Client{}, err
+	}
+	return Client{Name: name, GrantTypes: grants, RedirectURIs: uris, PostLogoutRedirectURIs: logoutURIs, Auth: auth}, nil
 }
 
 // checkUnused는 쓰지 않는 필드의 JSON 타입과 함께 쓸 수 없는 필드를 확인한다.

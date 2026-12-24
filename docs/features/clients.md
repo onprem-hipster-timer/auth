@@ -117,13 +117,13 @@ Hydra는 로그인 세션을 지운 뒤 브라우저를 `post_logout_redirect_ur
 
 [URL client_id](client-id-metadata.md) 클라이언트의 로그아웃은 사용자가 인가 화면에서 허용해야 진행됩니다([로그아웃 확인](consent.md#로그아웃-확인)). 허용하지 않으면 두 세션은 남고, 브라우저는 클라이언트로 돌아가지 않습니다.
 
-URL client_id 클라이언트에는 등록된 로그아웃 후 주소가 없습니다. `post_logout_redirect_uri` 없이 `id_token_hint`만 보냅니다.
+URL client_id 클라이언트의 로그아웃 후 주소는 문서의 `post_logout_redirect_uris`에 적습니다([로그아웃 후 주소](client-id-metadata.md#로그아웃-후-주소)).
 
 Kratos 세션은 Hydra가 로그아웃을 마칠 때 Kratos 관리 API로 끝냅니다. 이 호출은 브라우저 이동을 기다리게 하지 않으며, Kratos에 연결하지 못해도 로그아웃은 끝나고 Kratos 세션만 남습니다.
 
 로그아웃은 발급된 토큰을 폐기하지 않습니다. 폐기하지 않은 리프레시 토큰은 로그아웃 뒤에도 갱신됩니다.
 
-`post_logout_redirect_uri`는 등록할 때 `--post-logout-callback`으로 지정한 주소와 글자 하나까지 같아야 합니다([등록 옵션](../integrate/registration.md#등록-옵션)). 등록하지 않은 주소는 Hydra가 거부합니다.
+직접 등록한 클라이언트의 `post_logout_redirect_uri`는 등록할 때 `--post-logout-callback`으로 지정한 주소와 글자 하나까지 같아야 합니다([등록 옵션](../integrate/registration.md#등록-옵션)). 등록하지 않은 주소는 Hydra가 거부합니다.
 
 `post_logout_redirect_uri`를 보내지 않으면 브라우저는 `AUTH_PUBLIC_URL` 뒤에 `/`를 붙인 주소로 돌아갑니다. 이때는 `state`도 보내지 않습니다.
 

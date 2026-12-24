@@ -37,6 +37,28 @@ func restarted(t *testing.T, e *env) *oauthflow.Service {
 	return oauthflow.New(clientidtest.Options(t, e.doc.Server, docHost), e.admin, clientconfig.Default())
 }
 
+func TestAuthorizePostLogoutRedirectURIs(t *testing.T) {
+	const bye = "https://app.example.com/bye"
+	logoutDocument := `{"client_id":"` + docURL + `","redirect_uris":["` + callback + `"],"post_logout_redirect_uris":["` + bye + `"]}`
+	e := newEnv(t, callback)
+	_, err := e.service.Authorize(t.Context(), authPath(callback))
+	require.NoError(t, err)
+	require.NotContains(t, e.hydra.stored(), "post_logout_redirect_uris")
+
+	t.Run("문서에 로그아웃 후 주소가 생기면 Hydra 클라이언트에 그 주소를 등록한다", func(t *testing.T) {
+		e.doc.set(200, logoutDocument, "max-age=300")
+		_, err := restarted(t, e).Authorize(t.Context(), authPath(callback))
+		require.NoError(t, err)
+		assert.Equal(t, []any{bye}, e.hydra.stored()["post_logout_redirect_uris"])
+	})
+	t.Run("문서에서 로그아웃 후 주소가 빠지면 Hydra 클라이언트에서도 뺀다", func(t *testing.T) {
+		e.doc.set(200, document(callback), "max-age=300")
+		_, err := restarted(t, e).Authorize(t.Context(), authPath(callback))
+		require.NoError(t, err)
+		assert.NotContains(t, e.hydra.stored(), "post_logout_redirect_uris")
+	})
+}
+
 func TestAuthorizePrivateKeyJWT(t *testing.T) {
 	t.Run("private_key_jwt를 지원하는 문서는 Hydra에 문서의 jwks_uri와 서명 알고리즘을 담은 private_key_jwt 클라이언트를 만든다", func(t *testing.T) {
 		e := newKeyEnv(t)

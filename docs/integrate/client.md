@@ -185,4 +185,4 @@ flowchart LR
 - ID 토큰은 `openid`를 요청했을 때만 받습니다. 계정의 이메일 주소와 이름은 들어 있지 않습니다.
 - 문서의 인증 방식이 `none`이면 토큰 요청과 갱신은 3번, 5번과 같습니다.
 - 문서의 인증 방식이 `private_key_jwt`이면 토큰 요청, 갱신, 폐기에 `client_assertion_type`과 `client_assertion`을 더합니다([private_key_jwt 문서](../features/client-id-metadata.md#private_key_jwt-문서)).
-- 로그아웃은 6번과 같되 `id_token_hint`만 보냅니다. 사용자가 인가 화면에서 허용해야 로그아웃됩니다([로그아웃](../features/clients.md#로그아웃)).
+- 로그아웃은 6번과 같습니다. `post_logout_redirect_uri`는 문서의 [`post_logout_redirect_uris`](../features/client-id-metadata.md#로그아웃-후-주소)에 있는 주소입니다. 사용자가 인가 화면에서 허용해야 로그아웃됩니다([로그아웃](../features/clients.md#로그아웃)).

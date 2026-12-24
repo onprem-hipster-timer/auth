@@ -23,7 +23,9 @@ type Client struct {
 	Name         string
 	GrantTypes   []string
 	RedirectURIs []RedirectURI
-	Auth         Auth
+	// PostLogoutRedirectURIs는 로그아웃을 마친 브라우저가 돌아갈 수 있는 https 주소다
+	PostLogoutRedirectURIs []string
+	Auth                   Auth
 }
 
 // Auth는 클라이언트가 토큰 엔드포인트에서 자신을 인증하는 방식이다. Method는 AuthNone이나 AuthPrivateKeyJWT다. KeysURI(jwks_uri)와

@@ -13,18 +13,27 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
+// metadataBye는 startURLLogin의 클라이언트 문서에 있는 로그아웃 후 주소다.
+var metadataBye = strings.TrimSuffix(metadataCallback, "/callback") + "/bye"
+
 // logoutScreen은 b로 id_token_hint가 idToken인 로그아웃을 시작했을 때 인가 서비스가 이동시키는 인가 화면 주소의 logout_challenge다.
-func logoutScreen(t *testing.T, b *browser, idToken string) string {
+// extra는 로그아웃 요청에 더할 쿼리 매개변수의 이름, 값 쌍이다.
+func logoutScreen(t *testing.T, b *browser, idToken string, extra ...string) string {
 	t.Helper()
-	screen := redirected(t, b, logoutAtConsent(t, b, idToken))
+	screen := redirected(t, b, logoutAtConsent(t, b, idToken, extra...))
 	require.True(t, strings.HasPrefix(screen, metadataScreen+"?logout_challenge="), "Location %q", screen)
 	return locationQuery(t, screen).Get("logout_challenge")
 }
 
 // logoutAtConsent는 b로 id_token_hint가 idToken인 로그아웃을 시작했을 때 Hydra가 이동시키는 인가 서비스 주소다.
-func logoutAtConsent(t *testing.T, b *browser, idToken string) string {
+// extra는 logoutScreen과 같다.
+func logoutAtConsent(t *testing.T, b *browser, idToken string, extra ...string) string {
 	t.Helper()
-	address := redirected(t, b, envoyURL+"/oauth2/sessions/logout?"+url.Values{"id_token_hint": {idToken}}.Encode())
+	q := url.Values{"id_token_hint": {idToken}}
+	for i := 0; i+1 < len(extra); i += 2 {
+		q.Set(extra[i], extra[i+1])
+	}
+	address := redirected(t, b, envoyURL+"/oauth2/sessions/logout?"+q.Encode())
 	require.True(t, strings.HasPrefix(address, envoyURL+layout.LogoutPath+"?logout_challenge="), "Location %q", address)
 	return address
 }
@@ -47,6 +56,7 @@ type urlLogin struct {
 func startURLLogin(t *testing.T, host string) urlLogin {
 	t.Helper()
 	c := newMetadataClient(t, host, metadataCallback)
+	c.extra = `,"post_logout_redirect_uris":["` + metadataBye + `"]`
 	startHooks(t)
 	startClientIDPolicy(t, c)
 	consentServer.use(metadataScreen)
@@ -126,14 +136,15 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataLogout(t *testing.T) {
 			}
 		}
 	})
-	t.Run("사용자가 허용하고 redirect_to로 가면 Hydra와 Kratos의 로그인이 모두 끝난다", func(t *testing.T) {
-		accepted := decideLogout(t, l.b, logoutScreen(t, l.b, l.idToken), true)
+	t.Run("사용자가 허용하고 redirect_to로 가면 Hydra와 Kratos의 로그인이 모두 끝나고 브라우저는 문서의 로그아웃 후 주소로 돌아간다", func(t *testing.T) {
+		accepted := decideLogout(t, l.b, logoutScreen(t, l.b, l.idToken,
+			"post_logout_redirect_uri", metadataBye, "state", "bye-state"), true)
 		require.Equal(t, 200, accepted.status, "응답 %s", accepted.body)
 		var out struct {
 			RedirectTo string `json:"redirect_to"`
 		}
 		require.NoError(t, json.Unmarshal([]byte(accepted.body), &out))
-		t.Logf("로그아웃 뒤 브라우저가 가는 주소 %s", redirected(t, l.b, out.RedirectTo))
+		require.Equal(t, metadataBye+"?state=bye-state", redirected(t, l.b, out.RedirectTo))
 		waitKratosSignedOut(t, l.b)
 		require.Equal(t, false, l.remembered(t))
 	})

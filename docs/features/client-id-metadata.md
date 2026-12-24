@@ -40,7 +40,7 @@ resolver 주소의 호스트 이름은 시스템의 이름 풀이로 풉니다. 
 
 ## 클라이언트가 준비할 문서
 
-클라이언트는 `client_id` 주소에서 `application/json`으로 다음 문서를 응답합니다.
+클라이언트는 `client_id` 주소에서 `application/json`으로 다음 문서를 응답합니다. 문서의 크기와 받는 시간의 상한은 아래 [값](#값)에 있습니다.
 
 ```json
 {
@@ -99,7 +99,22 @@ resolver 주소의 호스트 이름은 시스템의 이름 풀이로 풉니다. 
 
 `redirect_uris`에는 `https` 주소와 루프백 `http` 주소(`127.0.0.1`, `[::1]`, `localhost`)를 적을 수 있습니다.
 
-문서의 크기와 받는 시간의 상한은 아래 [값](#값)에 있습니다.
+### 로그아웃 후 주소
+
+로그아웃을 마친 브라우저가 클라이언트로 돌아오게 하려면 `post_logout_redirect_uris`에 주소를 적습니다.
+
+```json
+{
+  "redirect_uris": ["https://app.example.com/callback"],
+  "post_logout_redirect_uris": ["https://app.example.com/signed-out"]
+}
+```
+
+`https` 주소이고 호스트와 포트가 `redirect_uris`의 `https` 주소 중 하나와 같아야 합니다. 조건에 맞지 않는 주소는 등록하지 않으며, 나머지 문서는 그대로 씁니다.
+
+루프백 주소는 등록하지 않습니다.
+
+로그아웃 요청의 `post_logout_redirect_uri`는 적은 주소와 글자 하나까지 같아야 합니다([로그아웃](clients.md#로그아웃)).
 
 ## 문서 주소의 모양
 

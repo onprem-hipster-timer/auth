@@ -27,7 +27,9 @@ import (
 // metadataClient는 테스트 안의 TLS 서버가 client_id 주소의 문서로 답하는 클라이언트다. 문서 서버는 이름 풀이가 host를
 // 127.0.0.1로 푸는 루프백 주소에서 받는다.
 type metadataClient struct {
-	id       string
+	id string
+	// extra는 문서에 더하는 JSON 필드다. 앞에 쉼표가 있다
+	extra    string
 	server   *httptest.Server
 	host     string
 	requests atomic.Int64
@@ -41,7 +43,7 @@ func newMetadataClient(t *testing.T, host string, redirectURIs ...string) *metad
 	uris, err := json.Marshal(redirectURIs)
 	require.NoError(t, err)
 	doc := `{"client_id":"` + c.id + `","client_name":"통합 테스트 앱","grant_types":["authorization_code","refresh_token"],` +
-		`"redirect_uris":` + string(uris) + `}`
+		`"redirect_uris":` + string(uris)
 	c.server = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c.requests.Add(1)
 		if r.URL.Path != "/oauth/client.json" {
@@ -50,7 +52,7 @@ func newMetadataClient(t *testing.T, host string, redirectURIs ...string) *metad
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "max-age=300")
-		_, _ = io.WriteString(w, doc)
+		_, _ = io.WriteString(w, doc+c.extra+"}")
 	}))
 	t.Cleanup(c.server.Close)
 	return c

@@ -37,6 +37,7 @@ func hydraClient(c clientid.Client, settings clientconfig.Settings, newDomain st
 		ClientName:                  &c.Name,
 		Owner:                       ptr(Owner),
 		RedirectUris:                &uris,
+		PostLogoutRedirectUris:      optionalList(c.PostLogoutRedirectURIs),
 		GrantTypes:                  ptr(slices.Clone(c.GrantTypes)),
 		ResponseTypes:               &[]string{"code"},
 		TokenEndpointAuthMethod:     &c.Auth.Method,
@@ -66,6 +67,14 @@ func optional(s string) *string {
 	return &s
 }
 
+// optionalList는 list의 주소다. list가 비어 있으면 nil이다.
+func optionalList(list []string) *[]string {
+	if len(list) == 0 {
+		return nil
+	}
+	return &list
+}
+
 func ptr[T any](v T) *T { return &v }
 
 // value는 p가 가리키는 값이다. p가 nil이면 빈 값이다.
@@ -83,7 +92,8 @@ func fingerprint(h hydraapi.OAuth2Client) string {
 		ClientId: h.ClientId, ClientName: h.ClientName, Owner: h.Owner, RedirectUris: h.RedirectUris,
 		GrantTypes: h.GrantTypes, ResponseTypes: h.ResponseTypes, TokenEndpointAuthMethod: h.TokenEndpointAuthMethod,
 		TokenEndpointAuthSigningAlg: optional(value(h.TokenEndpointAuthSigningAlg)), JwksUri: optional(value(h.JwksUri)),
-		Scope: h.Scope, Audience: ptr(append([]string{}, value(h.Audience)...)),
+		PostLogoutRedirectUris: optionalList(value(h.PostLogoutRedirectUris)),
+		Scope:                  h.Scope, Audience: ptr(append([]string{}, value(h.Audience)...)),
 		Metadata: ptr[any](map[string]any{MetadataNewDomain: NewDomainOf(value(h.Metadata))}),
 	})
 	return string(out)

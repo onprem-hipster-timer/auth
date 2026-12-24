@@ -119,7 +119,7 @@
 | 조건 | 이동 |
 | --- | --- |
 | 인가의 허용 또는 거부 | `redirect_to`(Hydra). 클라이언트의 `redirect_uri`로 이어집니다 |
-| 로그아웃의 허용 | `redirect_to`(Hydra). `AUTH_PUBLIC_URL` 뒤에 `/`를 붙인 주소로 이어집니다 |
+| 로그아웃의 허용 | `redirect_to`(Hydra). 클라이언트가 보낸 `post_logout_redirect_uri`로 이어지고, 보내지 않았으면 `AUTH_PUBLIC_URL` 뒤에 `/`를 붙인 주소로 이어집니다 |
 | 로그아웃의 거부 | 없음 |
 
 ## 세션
