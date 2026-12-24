@@ -102,6 +102,7 @@
 | 패키지 |
 | --- |
 | `internal/ory/hydraapi` |
+| `internal/ory/hydranames` |
 | `internal/ory/kratosapi` |
 | `internal/ory/whoami` |
 

@@ -13,14 +13,11 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/doh"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/urlshape"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
+	"github.com/onprem-hipster-timer/auth/internal/ory/hydranames"
 )
 
-// OfflineScope는 client_id가 https 주소인 클라이언트가 리프레시 토큰을 받으려고 요청하는 scope다. Hydra는 허용한 scope에
-// offline_access나 offline이 있을 때만 리프레시 토큰을 발급한다.
-const OfflineScope = "offline_access"
-
 // ReservedScopes는 ReadScope, WriteScope, OptInScopes로 쓸 수 없는 scope다. Hydra가 따로 다루는 scope다.
-var ReservedScopes = []string{OfflineScope, "offline", "openid"}
+var ReservedScopes = slices.Concat(hydranames.RefreshScopes, []string{"openid"})
 
 // Settings는 client_id가 https 주소인 클라이언트에 적용하는 운영자 설정이다. policy 서비스와 인가 서비스가 함께 읽는다.
 type Settings struct {

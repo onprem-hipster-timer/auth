@@ -1,6 +1,6 @@
 # 저장소 구조
 
-<!-- structure-reviewed: 063d732f0492 -->
+<!-- structure-reviewed: f9e07980466d -->
 
 ## 서비스 구조
 
@@ -51,7 +51,7 @@ flowchart TB
     subgraph shared["공용 패키지 | 위의 묶음이 모두 사용"]
         direction LR
         apierror["<b>apierror</b><br/>거절 응답 목록"]
-        ory["<b>ory/</b><br/>Kratos, Hydra 타입과<br/>세션 조회"]
+        ory["<b>ory/</b><br/>Kratos, Hydra 타입과<br/>세션 조회, 표준 이름"]
         adapter["<b>adapter/</b><br/>외부 호출"]
         config["<b>config/</b><br/>설정 값"]
         apierror ~~~ ory ~~~ adapter ~~~ config
@@ -129,7 +129,7 @@ flowchart TB
 
     ??? note "consent | 인가 서비스"
 
-        Hydra가 로그인 뒤 브라우저를 보내는 인가 요청을 처리하고, 토큰에 넣을 클레임을 만듭니다. 요청 읽기는 `handler.go`, 인가 요청의 판정은 `service.go`, 로그아웃 요청의 판정은 `logout.go`, 주고받는 값은 `dto.go`에 있습니다. 안쪽의 `hydra`, `kratosadmin`은 Hydra와 Kratos의 관리 API를 호출합니다. 안쪽의 `urlclient`는 `client_id`가 `https://` 주소인 클라이언트의 인가 요청에서 인가 화면이 보여 줄 값과 수락할 때 줄 scope, 세션이 최근 2단계 인증을 마쳤는지를 정하고, 모든 인가 요청의 `resource`를 audience로 바꾸며, `clientid`의 `oauthflow`, `clientconfig`를 씁니다. 안쪽의 `approvals`는 사용자가 승인한 클라이언트의 목록과 철회 요청(`/consent/approvals`)을 처리하고, `accessrecord`는 승인과 철회마다 계정 접근 기록 줄을 쓰고, `reply`는 JSON 요청 본문을 읽고 인가 서비스의 JSON 응답과 오류 응답을 씁니다. 안쪽의 `identityclaims`는 Kratos identity로 토큰에 넣을 계정 클레임을 만들고, `refreshhook`은 Hydra의 리프레시 토큰 훅 요청을 읽고 응답합니다.
+        Hydra가 로그인 뒤 브라우저를 보내는 인가 요청을 처리하고, 토큰에 넣을 클레임을 만듭니다. 요청 읽기는 `handler.go`, 인가 요청의 판정은 `service.go`, 로그아웃 요청의 판정은 `logout.go`, 주고받는 값은 `dto.go`에 있습니다. 안쪽의 `hydra`, `kratosadmin`은 Hydra와 Kratos의 관리 API를 호출합니다. 안쪽의 `urlclient`는 `client_id`가 `https://` 주소인 클라이언트의 인가 요청에서 인가 화면이 보여 줄 값과 수락할 때 줄 scope, 세션이 최근 2단계 인증을 마쳤는지를 정하며, `clientid`의 `oauthflow`, `clientconfig`를 씁니다. 안쪽의 `approvals`는 사용자가 승인한 클라이언트의 목록과 철회 요청(`/consent/approvals`)을 처리하고, `accessrecord`는 승인과 철회마다 계정 접근 기록 줄을 쓰고, `reply`는 JSON 요청 본문을 읽고 인가 서비스의 JSON 응답과 오류 응답을 씁니다. 안쪽의 `identityclaims`는 Kratos identity로 토큰에 넣을 계정 클레임을 만들고, `refreshhook`은 Hydra의 리프레시 토큰 훅 요청을 읽고 응답합니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/consent:start -->" end="<!-- packages:internal/consent:end -->" %}
 
@@ -153,7 +153,7 @@ flowchart TB
 
     ??? note "ory/ | Kratos, Hydra와 주고받는 값"
 
-        `kratosapi`와 `hydraapi`는 OpenAPI 명세에서 생성한 API 타입이고, `whoami`는 Kratos 공개 API로 세션을 조회합니다.
+        `kratosapi`와 `hydraapi`는 OpenAPI 명세에서 생성한 API 타입이고, `whoami`는 Kratos 공개 API로 세션을 조회합니다. `hydranames`는 Hydra가 표준과 다른 이름으로 받거나 내보내는 값을 표준 이름에 맞춥니다. Hydra 설정으로 맞출 수 있는 이름은 `config/hydraconfig`에 두고, 여기에는 설정으로 맞출 수 없는 것만 둡니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/ory:start -->" end="<!-- packages:internal/ory:end -->" %}
 

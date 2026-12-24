@@ -88,7 +88,7 @@ func (s *Service) Start(ctx context.Context, session Session, challenge string) 
 	if err != nil {
 		return "", err
 	}
-	_, registered, err := urlclient.Audience(req)
+	_, registered, err := audience(req)
 	if err != nil {
 		return "", err
 	}
@@ -144,7 +144,7 @@ func (s *Service) Decide(ctx context.Context, session Session, challenge string,
 	return s.accept(ctx, session, req, scope)
 }
 
-// Describe는 인가 화면이 보여 줄 challenge의 인가 요청 값이다. audience는 수락할 때 줄 값(urlclient.Audience)이다. client_id가 https
+// Describe는 인가 화면이 보여 줄 challenge의 인가 요청 값이다. audience는 수락할 때 줄 값(audience)이다. client_id가 https
 // 주소인 클라이언트는 MetadataClient를 더하고, 이름을 보여 주지 않는 클라이언트의 ClientName은 비운다. session이 인가 요청의
 // subject가 아니면 apierror.ConsentForbidden이다(authorized). client_id가 https 주소인 클라이언트는 session이 2단계 인증을
 // 거친 세션이 아니면(urlclient.SecondFactorDone) apierror.SecondFactorRequired다. 회원이 아닌(urlclient.Member) 세션이면 인가 요청을
@@ -162,7 +162,7 @@ func (s *Service) Describe(ctx context.Context, session Session, challenge strin
 	case urlclient.Is(req) && !urlclient.SecondFactorDone(found):
 		return Description{}, apierror.SecondFactorRequired
 	}
-	granted, _, err := urlclient.Audience(req)
+	granted, _, err := audience(req)
 	if err != nil {
 		return Description{}, err
 	}
@@ -199,13 +199,13 @@ func (s *Service) Refresh(ctx context.Context, subject string) (map[string]any, 
 	return identityclaims.Of(identity), nil
 }
 
-// accept는 req를 scope, audience(urlclient.Audience), subject identity의 클레임으로 수락하고 redirect_to를 반환한다. Hydra가
+// accept는 req를 scope, audience(audience), subject identity의 클레임으로 수락하고 redirect_to를 반환한다. Hydra가
 // 수락하면 session의 클라이언트 주소로 계정 접근 기록(accessrecord.Approved)을 쓴다. 클라이언트에 등록되지 않은 resource가 있으면
 // invalid_target으로, subject identity가 없거나(Kratos 404) state가 active가 아니면 access_denied로 거부한다(reject).
 func (s *Service) accept(
 	ctx context.Context, session Session, req *hydraapi.OAuth2ConsentRequest, scope []string,
 ) (string, error) {
-	granted, registered, err := urlclient.Audience(req)
+	granted, registered, err := audience(req)
 	switch {
 	case err != nil:
 		return "", err
