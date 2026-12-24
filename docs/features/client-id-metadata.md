@@ -46,6 +46,8 @@ resolver의 리다이렉트 응답은 따라가지 않습니다. 3초 안에 끝
 
 값은 사용자 정보와 프래그먼트가 없는 `https://` 주소여야 합니다. 다른 값이면 policy 서비스와 `config`가 실행되지 않습니다.
 
+값을 바꾸면 `config`가 Envoy 설정을 새로 만들고 `envoy`가 다시 시작해야 적용됩니다. Docker Compose에서는 배포 디렉터리에서 `docker compose up -d`를 다시 실행합니다.
+
 이름을 걸러 내는 DNS over HTTPS resolver의 예는 Quad9(`https://dns.quad9.net/dns-query`), DNS4EU의 Protective Resolution(`https://protective.joindns4.eu/dns-query`), Control D의 Malware 필터(`https://freedns.controld.com/p1`)입니다. 걸러 내는 기준은 각 서비스의 문서에 있습니다.
 
 ## 클라이언트가 준비할 문서
