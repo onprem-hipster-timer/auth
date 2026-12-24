@@ -1,0 +1,112 @@
+package oauthflow
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"time"
+
+	"github.com/onprem-hipster-timer/auth/internal/clientid"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/hydraclient"
+)
+
+// tokenSyncTimeout은 토큰 요청 하나가 문서를 다시 읽고 Hydra 클라이언트를 맞추기를 기다리는 시간이다.
+const tokenSyncTimeout = 10 * time.Second
+
+// client는 id의 문서를 읽은 클라이언트다. 기억한 문서가 없으면 가져와 읽고, 등록 가능 도메인을 물은 결과(newDomain)와 함께
+// Hydra 클라이언트를 맞춘 뒤 기억한다. 같은 id를
+// 동시에 다루면 한 번만 한다.
+func (s *Service) client(ctx context.Context, id string) (clientid.Client, error) {
+	if c, ok := s.clients.Get(id); ok {
+		return c, nil
+	}
+	v, err, _ := s.group.Do(id, func() (any, error) {
+		doc, err := s.fetcher.Fetch(ctx, id)
+		if err == nil {
+			var c clientid.Client
+			if c, err = clientid.Parse(id, doc.Body); err == nil {
+				if err = s.sync(ctx, c, s.newDomain(ctx, id)); err == nil {
+					s.clients.Put(id, c, cacheAge(doc.MaxAge))
+					return c, nil
+				}
+			}
+		}
+		return nil, documentError(id, err)
+	})
+	if err != nil {
+		return clientid.Client{}, err
+	}
+	return v.(clientid.Client), nil
+}
+
+// cacheAge는 max-age가 maxAge인 문서를 다시 쓰는 시간이다. MinCacheAge에서 MaxCacheAge 사이로 맞춘다.
+func cacheAge(maxAge time.Duration) time.Duration {
+	return min(max(maxAge, MinCacheAge), MaxCacheAge)
+}
+
+// refresh는 기억한 문서가 없는 https 주소의 id가 이 패키지가 Hydra에 만든 클라이언트이면 문서를 다시 읽어 맞춘다(client). 인가 요청 없이
+// 리프레시 토큰만 쓰는 클라이언트의 jwks_uri, 서명 알고리즘도 이때 바뀐다. 맞추지 못하면 까닭을 기록하고 Hydra 클라이언트를 그대로 둔다.
+func (s *Service) refresh(ctx context.Context, id string) {
+	if !isURL(id) {
+		return
+	}
+	if _, ok := s.clients.Get(id); ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, tokenSyncTimeout)
+	defer cancel()
+	// Hydra에 없는 클라이언트는 토큰을 받을 수 없으므로 문서를 가져오지 않는다
+	if got, err := s.hydra.Get(ctx, id); err != nil || value(got.Owner) != Owner {
+		return
+	}
+	if _, err := s.client(ctx, id); err != nil {
+		log.Printf("토큰 요청에서 문서로 맞추지 못한 클라이언트: %v", err)
+	}
+}
+
+// sync는 Hydra에 c와 같고 metadata에 newDomain을 적은 클라이언트가 있게 한다. 마지막으로 맞춘 값과 같으면 부르지 않는다. 없으면 만들고, 다르면 바꾼다.
+// 같은 id의 클라이언트의 owner가 Owner가 아니면 바꾸지 않고 오류다.
+func (s *Service) sync(ctx context.Context, c clientid.Client, newDomain string) error {
+	want := hydraClient(c, s.settings, newDomain)
+	key := fingerprint(want)
+	if last, ok := s.synced.Get(c.ID); ok && last == key {
+		return nil
+	}
+	got, err := s.hydra.Get(ctx, c.ID)
+	switch {
+	case errors.Is(err, hydraclient.ErrNotFound):
+		err = s.hydra.Create(ctx, want)
+	case err != nil:
+	case got.Owner == nil || *got.Owner != Owner:
+		return refuse(errors.New("같은 id의 클라이언트가 Hydra에 있고 owner가 다름"))
+	case fingerprint(got) != key:
+		err = s.hydra.Update(ctx, c.ID, want)
+	}
+	if err != nil {
+		return hydraError(err)
+	}
+	s.synced.Put(c.ID, key, MaxCacheAge)
+	return nil
+}
+
+// documentError는 id의 문서를 가져오거나 읽거나 Hydra 클라이언트를 맞추지 못한 오류 err의 Error다.
+func documentError(id string, err error) error {
+	var e *Error
+	if errors.As(err, &e) {
+		return &Error{Transient: e.Transient, err: fmt.Errorf("client_id %q: %w", id, e.err)}
+	}
+	var docErr *clientid.Error
+	if errors.As(err, &docErr) {
+		return &Error{Transient: docErr.Transient, err: fmt.Errorf("client_id %q: %w: %w", id, err, errors.Unwrap(docErr))}
+	}
+	return &Error{err: fmt.Errorf("client_id %q: %w", id, err)}
+}
+
+// hydraError는 Hydra 클라이언트를 맞추지 못한 오류다. 5xx가 아닌 응답만 Transient가 아니다. 409(동시에 만든 다른 요청)도
+// Transient다.
+func hydraError(err error) *Error {
+	var status *hydraclient.StatusError
+	transient := !errors.As(err, &status) || status.Status >= 500
+	return &Error{Transient: transient, err: fmt.Errorf("클라이언트를 Hydra에 맞추지 못함: %w", err)}
+}

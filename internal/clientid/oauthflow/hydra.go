@@ -1,16 +1,12 @@
 package oauthflow
 
 import (
-	"context"
 	"encoding/json/v2"
-	"errors"
-	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/onprem-hipster-timer/auth/internal/clientid"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
-	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/hydraclient"
 	"github.com/onprem-hipster-timer/auth/internal/ory/hydraapi"
 )
 
@@ -97,37 +93,4 @@ func fingerprint(h hydraapi.OAuth2Client) string {
 		Metadata: ptr[any](map[string]any{MetadataNewDomain: NewDomainOf(value(h.Metadata))}),
 	})
 	return string(out)
-}
-
-// sync는 Hydra에 c와 같고 metadata에 newDomain을 적은 클라이언트가 있게 한다. 마지막으로 맞춘 값과 같으면 부르지 않는다. 없으면 만들고, 다르면 바꾼다.
-// 같은 id의 클라이언트의 owner가 Owner가 아니면 바꾸지 않고 오류다.
-func (s *Service) sync(ctx context.Context, c clientid.Client, newDomain string) error {
-	want := hydraClient(c, s.settings, newDomain)
-	key := fingerprint(want)
-	if last, ok := s.synced.Get(c.ID); ok && last == key {
-		return nil
-	}
-	got, err := s.hydra.Get(ctx, c.ID)
-	switch {
-	case errors.Is(err, hydraclient.ErrNotFound):
-		err = s.hydra.Create(ctx, want)
-	case err != nil:
-	case got.Owner == nil || *got.Owner != Owner:
-		return refuse(errors.New("같은 id의 클라이언트가 Hydra에 있고 owner가 다름"))
-	case fingerprint(got) != key:
-		err = s.hydra.Update(ctx, c.ID, want)
-	}
-	if err != nil {
-		return hydraError(err)
-	}
-	s.synced.Put(c.ID, key, MaxCacheAge)
-	return nil
-}
-
-// hydraError는 Hydra 클라이언트를 맞추지 못한 오류다. 5xx가 아닌 응답만 Transient가 아니다. 409(동시에 만든 다른 요청)도
-// Transient다.
-func hydraError(err error) *Error {
-	var status *hydraclient.StatusError
-	transient := !errors.As(err, &status) || status.Status >= 500
-	return &Error{Transient: transient, err: fmt.Errorf("클라이언트를 Hydra에 맞추지 못함: %w", err)}
 }

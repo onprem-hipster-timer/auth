@@ -4,7 +4,6 @@
 package oauthflow
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"net"
@@ -125,47 +124,3 @@ func Status(err error) int {
 
 // isURL은 id가 문서 주소로 다룰 client_id인지다.
 func isURL(id string) bool { return strings.HasPrefix(id, "https://") }
-
-// client는 id의 문서를 읽은 클라이언트다. 기억한 문서가 없으면 가져와 읽고, 등록 가능 도메인을 물은 결과(newDomain)와 함께
-// Hydra 클라이언트를 맞춘 뒤 기억한다. 같은 id를
-// 동시에 다루면 한 번만 한다.
-func (s *Service) client(ctx context.Context, id string) (clientid.Client, error) {
-	if c, ok := s.clients.Get(id); ok {
-		return c, nil
-	}
-	v, err, _ := s.group.Do(id, func() (any, error) {
-		doc, err := s.fetcher.Fetch(ctx, id)
-		if err == nil {
-			var c clientid.Client
-			if c, err = clientid.Parse(id, doc.Body); err == nil {
-				if err = s.sync(ctx, c, s.newDomain(ctx, id)); err == nil {
-					s.clients.Put(id, c, cacheAge(doc.MaxAge))
-					return c, nil
-				}
-			}
-		}
-		return nil, documentError(id, err)
-	})
-	if err != nil {
-		return clientid.Client{}, err
-	}
-	return v.(clientid.Client), nil
-}
-
-// cacheAge는 max-age가 maxAge인 문서를 다시 쓰는 시간이다. MinCacheAge에서 MaxCacheAge 사이로 맞춘다.
-func cacheAge(maxAge time.Duration) time.Duration {
-	return min(max(maxAge, MinCacheAge), MaxCacheAge)
-}
-
-// documentError는 id의 문서를 가져오거나 읽거나 Hydra 클라이언트를 맞추지 못한 오류 err의 Error다.
-func documentError(id string, err error) error {
-	var e *Error
-	if errors.As(err, &e) {
-		return &Error{Transient: e.Transient, err: fmt.Errorf("client_id %q: %w", id, e.err)}
-	}
-	var docErr *clientid.Error
-	if errors.As(err, &docErr) {
-		return &Error{Transient: docErr.Transient, err: fmt.Errorf("client_id %q: %w: %w", id, err, errors.Unwrap(docErr))}
-	}
-	return &Error{err: fmt.Errorf("client_id %q: %w", id, err)}
-}
