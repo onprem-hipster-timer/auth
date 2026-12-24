@@ -4,13 +4,9 @@ package integration
 
 import (
 	"bufio"
-	"encoding/json"
 	"io"
 	"net"
 	"net/http"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"strconv"
 	"sync"
 	"testing"
@@ -18,7 +14,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/onprem-hipster-timer/auth/internal/clientid/smokescreen"
+	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
@@ -63,28 +59,21 @@ func (p *recordingProxy) relay(conn net.Conn, upstream string) {
 	_, _ = io.Copy(conn, out)
 }
 
-// startRealSmokescreen은 go.mod의 Smokescreen을 config가 쓰는 설정으로 띄우고, 그 앞에 recordingProxy를 둔다. 설정은 포트와
-// keys-relay의 주소(allow_ranges)만 바꾼다. 테스트가 끝나면 모두 멈춘다. 도는 동안 startSmokescreen은 자리를 새로 열지 않는다.
+// deploy/compose.yaml의 Smokescreen 이미지를 실행하는 두 서비스의 포트(compose.features.override.yaml).
+const (
+	smokescreenPort         = 4751
+	smokescreenResolverPort = 4752
+)
+
+// startRealSmokescreen은 실제 Smokescreen 앞에 recordingProxy를 두고 테스트가 끝나면 멈춘다. CLIENT_ID_METADATA_RESOLVER를 설정했으면
+// smokescreen-resolver로, 아니면 smokescreen으로 잇는다. 도는 동안 startSmokescreen은 자리를 새로 열지 않는다.
 func startRealSmokescreen(t *testing.T) *recordingProxy {
 	t.Helper()
-	const upstreamPort = layout.ProxyPort + 1
-	relays, err := net.DefaultResolver.LookupHost(t.Context(), keysHost)
-	require.NoError(t, err)
-	var config map[string]any
-	require.NoError(t, json.Unmarshal(smokescreen.Config(), &config))
-	config["port"] = upstreamPort
-	config["allow_ranges"] = []string{relays[0] + "/32"}
-	out, err := json.Marshal(config)
-	require.NoError(t, err)
-	dir := t.TempDir()
-	file, binary := filepath.Join(dir, "smokescreen.json"), filepath.Join(dir, "smokescreen")
-	require.NoError(t, os.WriteFile(file, out, 0o600))
-	built, err := exec.CommandContext(t.Context(), "go", "build", "-o", binary, "github.com/stripe/smokescreen").CombinedOutput()
-	require.NoError(t, err, "%s", built)
-	cmd := exec.CommandContext(t.Context(), binary, "--config-file", file)
-	require.NoError(t, cmd.Start())
-	t.Cleanup(func() { _ = cmd.Wait() })
-	upstream := net.JoinHostPort(layout.ProxyHost, strconv.Itoa(upstreamPort))
+	port := smokescreenPort
+	if envvar.ClientIDMetadataResolver.Value() != "" {
+		port = smokescreenResolverPort
+	}
+	upstream := net.JoinHostPort(layout.ProxyHost, strconv.Itoa(port))
 	require.Eventually(t, func() bool {
 		var d net.Dialer
 		conn, err := d.DialContext(t.Context(), "tcp", upstream)
