@@ -6,51 +6,56 @@ auth는 아래 표의 컨테이너로 구성됩니다. 모든 컨테이너는 �
 
 | 컨테이너 | 이미지 | 역할 |
 | --- | --- | --- |
-| Envoy | 공식 이미지 `envoyproxy/envoy` | 모든 요청을 받아 Kratos, Hydra, 인가 서비스로 전달합니다. Kratos로 가는 요청 중 검사가 필요한 요청은 policy 서비스의 검사를 거칩니다. Hydra의 인가 응답과 discovery 문서는 policy 서비스가 값을 추가한 뒤 반환합니다 |
-| policy 서비스 | 이 저장소의 `cmd/policy`를 ko로 빌드한 이미지 | Envoy의 ext_proc 호출을 받아 Kratos로 가는 요청을 검사하고, Hydra의 인가 응답과 discovery 문서에 값을 추가합니다 |
+| Envoy | 공식 이미지 `envoyproxy/envoy` | 모든 요청을 받아 Kratos, Hydra, 인가 서비스로 전달합니다. Kratos로 가는 요청 중 검사가 필요한 요청은 policy 서비스의 검사를 거칩니다. Hydra의 인가 응답과 discovery 문서는 policy 서비스가 값을 추가한 뒤 반환합니다. `CLIENT_ID_METADATA_ENABLED`를 켰을 때 클라이언트 정보 문서와 `private_key_jwt` 클라이언트의 키를 Smokescreen을 거쳐 받아 옵니다 |
+| policy 서비스 | 이 저장소의 `cmd/policy`를 ko로 빌드한 이미지 | Envoy의 ext_proc 호출을 받아 Kratos로 가는 요청을 검사하고, Hydra의 인가 응답과 discovery 문서에 값을 추가합니다. `CLIENT_ID_METADATA_RESOLVER`를 설정했을 때 Smokescreen의 DNS 질의를 그 주소로 전달합니다 |
 | 인가 서비스 | policy 서비스와 같은 이미지(`consent` 명령) | Hydra의 인가 요청을 처리합니다([인가](../features/consent.md)) |
 | Kratos | `oryd/kratos` | 회원 가입, 로그인, 이메일 인증, 계정 복구, 설정 변경, 세션을 처리합니다 |
 | Hydra | `oryd/hydra` | OAuth 2.0과 OpenID Connect를 처리합니다 |
-| Smokescreen | 이 저장소가 빌드한 `github.com/stripe/smokescreen` 이미지 | `CLIENT_ID_METADATA_ENABLED`를 켰을 때 policy 서비스가 클라이언트 정보 문서를 받는 연결을 중계합니다([URL client_id](../features/client-id-metadata.md)) |
+| Smokescreen | 이 저장소가 빌드한 `github.com/stripe/smokescreen` 이미지 | `CLIENT_ID_METADATA_ENABLED`를 켰을 때 Envoy가 클라이언트 정보 문서와 `private_key_jwt` 클라이언트의 키를 받는 연결을 중계합니다([URL client_id](../features/client-id-metadata.md)) |
 | `hook-client` | policy 서비스와 같은 이미지(`hook-client` 명령) | `KRATOS_HOOK_URL`을 설정했을 때 Envoy 훅 리스너가 훅 요청에 넣을 토큰을 줍니다. 첫 훅 요청에서 훅 클라이언트를 Hydra에 등록하고 토큰을 받습니다([훅 요청 토큰](../features/guest.md#훅-요청-토큰)) |
 
 이미지 버전은 [Compose 서비스](../reference/containers.md#compose-서비스)에서 확인할 수 있습니다.
 
 ```mermaid
-flowchart TB
+%%{init: {"flowchart": {"curve": "monotoneX"}}}%%
+flowchart LR
     client(["클라이언트"])
     subgraph ns["네트워크 네임스페이스"]
-        envoy["<b>Envoy</b><br/>요청 수신과 전달<br/>요청 제한 · 접근 로그"]
-        kratos["<b>Kratos</b><br/>계정 · 로그인 · 세션"]
-        consent["<b>인가 서비스</b><br/>인가 요청 처리 · 토큰 클레임"]
-        policy["<b>policy 서비스</b><br/>Kratos 요청 검사<br/>Hydra 응답에 값 추가"]
-        hydra["<b>Hydra</b><br/>OAuth 2.0 · 토큰"]
+        envoy["<b>Envoy</b><br/>요청 수신과 전달<br/>요청 제한<br/>접근 로그"]
         smokescreen["<b>Smokescreen</b><br/>선택"]
+        policy["<b>policy 서비스</b><br/>Kratos 요청 검사<br/>Hydra 응답에 값 추가"]
+        consent["<b>인가 서비스</b><br/>인가 요청 처리<br/>토큰 클레임"]
+        hydra["<b>Hydra</b><br/>OAuth 2.0 · 토큰"]
+        kratos["<b>Kratos</b><br/>계정 · 로그인 · 세션"]
         hookclient["<b>hook-client</b><br/>훅 요청 토큰<br/>선택"]
     end
     subgraph external["외부 서비스"]
         document{{"<b>client_id 주소</b><br/>선택"}}
+        keys{{"<b>jwks_uri 주소</b><br/>선택"}}
         turnstile{{"<b>Turnstile</b><br/>선택"}}
         hook{{"<b>메일 제출 훅</b><br/>선택"}}
-        apphook{{"<b>애플리케이션 훅</b><br/>선택"}}
         db[("<b>데이터베이스</b>")]
         smtp[/"<b>SMTP 서버</b>"/]
+        apphook{{"<b>애플리케이션 훅</b><br/>선택"}}
     end
 
     client --> envoy
-    kratos --> smtp
-    envoy -->|"/consent"| consent
-    policy -.-> hook
-    hydra --> db
-    policy -.-> turnstile
-    policy -.-> smokescreen
+    envoy -.->|"문서와 키 요청"| smokescreen
     smokescreen -.-> document
-    kratos --> db
-    envoy -->|"/identity/"| kratos
+    smokescreen -.-> keys
+    policy -.->|"문서 요청"| envoy
+    envoy <-->|"검사"| policy
+    policy -.-> turnstile
+    policy -.-> hook
+    envoy -->|"/consent"| consent
+    hydra -.->|"키 요청"| envoy
     envoy -->|"나머지 경로"| hydra
-    envoy <-->|"검사<br/>ext_proc"| policy
-    envoy <-.->|"토큰<br/>ext_proc"| hookclient
+    hydra --> db
+    envoy -->|"/identity/"| kratos
     kratos -.->|"훅 요청"| envoy
+    kratos --> db
+    kratos --> smtp
+    envoy <-.->|"토큰"| hookclient
     envoy -.->|"Kratos의 훅 요청"| apphook
 
     classDef proxy fill:transparent,stroke:#AC6199,stroke-width:2px
@@ -62,30 +67,33 @@ flowchart TB
     class policy,consent go
     class kratos,hydra ory
     class db,smtp infra
-    class turnstile,hook,smokescreen,document,hookclient,apphook opt
+    class turnstile,hook,smokescreen,document,keys,hookclient,apphook opt
     style ns fill:transparent,stroke:#2496ED,stroke-width:2px,stroke-dasharray:6 4
     style external fill:transparent,stroke:#B0BEC5,stroke-width:1px,stroke-dasharray:3 3
 ```
 
 점선은 게스트 기능이나 URL `client_id`를 켰거나 `MAIL_SUBMIT_HOOK_URL`을 설정했을 때만 발생하는 호출입니다([외부 호출](../reference/outbound.md)).
 
+`CLIENT_ID_METADATA_RESOLVER`를 설정하면 Smokescreen은 호스트 이름을 policy 서비스를 거쳐 그 주소에 묻습니다([문서 주소의 이름 풀이](../features/client-id-metadata.md#문서-주소의-이름-풀이)).
+
 ## 서비스 사이의 호출
 
 ```mermaid
-flowchart TB
-    kratos["<b>Kratos</b>"]
-    policy["<b>policy 서비스</b>"]
-    hydra["<b>Hydra</b>"]
+%%{init: {"flowchart": {"curve": "monotoneX"}}}%%
+flowchart LR
     consent["<b>인가 서비스</b>"]
+    policy["<b>policy 서비스</b>"]
+    kratos["<b>Kratos</b>"]
     hookclient["<b>hook-client</b>"]
+    hydra["<b>Hydra</b>"]
 
+    hydra -->|"토큰 갱신 훅"| consent
     consent -->|"인가 요청 조회, 수락, 거부<br/>관리 API"| hydra
+    consent -->|"세션 조회 · 공개 API<br/>계정 조회 · 관리 API"| kratos
     policy -->|"세션 조회<br/>공개 API"| kratos
     kratos -->|"로그인 요청 조회, 수락<br/>관리 API"| hydra
-    hydra -->|"토큰 갱신 훅"| consent
-    consent -->|"세션 조회 · 공개 API<br/>계정 조회 · 관리 API"| kratos
     policy -.->|"URL client_id 클라이언트<br/>조회, 생성, 수정 · 관리 API"| hydra
-    hookclient -.->|"클라이언트 등록 · 관리 API<br/>토큰 발급 · 공개 API"| hydra
+    hookclient -.->|"등록 · 관리 API<br/>토큰 · 공개 API"| hydra
 
     classDef proxy fill:transparent,stroke:#AC6199,stroke-width:2px
     classDef go fill:transparent,stroke:#00ADD8,stroke-width:2px
@@ -113,6 +121,10 @@ flowchart TB
 | Kratos → Hydra 관리 API | 없음. 관리 API는 네임스페이스 안에서만 접근할 수 있습니다 |
 | Hydra → 인가 서비스(토큰 갱신 훅) | 없음. 훅 경로는 네임스페이스 안에서만 접근할 수 있습니다 |
 | Kratos → Envoy 훅 리스너 | 없음. 훅 리스너는 네임스페이스 안에서만 접근할 수 있습니다 |
+| policy 서비스, Hydra → Envoy 클라이언트 정보 리스너 | 없음. 클라이언트 정보 리스너는 네임스페이스 안에서만 접근할 수 있습니다 |
+| Smokescreen → policy 서비스(DNS 질의) | 없음. DNS 질의를 받는 주소는 네임스페이스 안에서만 접근할 수 있습니다 |
+| Envoy 클라이언트 정보 리스너 → `client_id` 주소 | 없음. 서버 인증서를 `client_id`의 호스트 이름으로 확인합니다 |
+| Envoy 클라이언트 정보 리스너 → `jwks_uri` 주소 | 없음. 서버 인증서를 `jwks_uri`의 호스트 이름으로 확인합니다 |
 | Envoy 훅 리스너 → `hook-client` | 없음. `hook-client`는 네임스페이스 안에서만 접근할 수 있습니다 |
 | `hook-client` → Hydra 관리 API(`/admin/clients`) | 없음. 관리 API는 네임스페이스 안에서만 접근할 수 있습니다 |
 | `hook-client` → Hydra(`/oauth2/token`) | 훅 클라이언트의 id와 비밀 값(`client_secret_post`) |
@@ -218,6 +230,8 @@ discovery 문서와 `response_mode=form_post`의 인가 응답은 `Content-Lengt
 | 하나라도 비정상 | 503 `{"status":"unavailable"}` |
 
 본문의 `Content-Type`은 `application/json`입니다. 경로가 정확히 `/health/alive`인 요청에는 메서드, 쿼리 문자열과 상관없이 같은 상태로 답합니다. `HEAD` 응답에는 본문이 없습니다. policy 서비스의 검사와 요청 제한, 앞단 프록시 확인은 적용되지 않습니다.
+
+Smokescreen이 중단되면 클라이언트 정보 문서를 새로 받아야 하는 인가 요청은 503으로, 키를 새로 받아야 하는 `private_key_jwt` 클라이언트의 토큰 요청은 500으로 실패합니다. 나머지 요청은 그대로 처리합니다.
 
 Envoy는 각 서비스의 상태를 다음과 같이 주기적으로 확인합니다.
 

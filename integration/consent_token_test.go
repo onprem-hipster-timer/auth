@@ -54,3 +54,30 @@ func TestEnvoyWithHydraTokenLifetime(t *testing.T) {
 		require.Equal(t, want, id, "ID 토큰(액세스 토큰 %v)과 ACCESS_TOKEN_TTL", access)
 	})
 }
+
+// assertScope는 액세스 토큰의 클레임 claims에서 scope가 granted(공백으로 이은 scope)이고 scp가 같은 scope의 목록인지 검사한다.
+func assertScope(t *testing.T, claims map[string]any, granted string) {
+	t.Helper()
+	require.Equal(t, granted, claims["scope"], "클레임 %v", claims)
+	scp := []any{}
+	for _, scope := range strings.Fields(granted) {
+		scp = append(scp, scope)
+	}
+	require.Equal(t, scp, claims["scp"], "클레임 %v", claims)
+}
+
+func TestEnvoyWithHydraTokenScope(t *testing.T) {
+	startKratosPolicy(t)
+	waitForHydra(t)
+	_, keys := discovery(t)
+	a := newAuthorization(t, true)
+	email, _ := newNamedMember(t, "회원")
+	t.Run("로그인으로 받은 액세스 토큰과 갱신한 액세스 토큰의 scope는 허용한 scope를 공백으로 이은 값이고 scp는 같은 목록이다", func(t *testing.T) {
+		issued := a.exchange(t, a.code(t, email, nil))
+		for _, token := range []string{issued.AccessToken, a.refreshed(t, issued.RefreshToken).AccessToken} {
+			var claims map[string]any
+			require.NoError(t, verifyRS256(token, keys, &claims))
+			assertScope(t, claims, "openid offline_access")
+		}
+	})
+}

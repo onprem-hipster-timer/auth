@@ -3,7 +3,8 @@ package clientid
 // Reason은 문서를 가져오거나 읽지 못한 까닭이다. 밖으로 보여도 되는 고정 문구이고 바탕 오류의 내용을 담지 않는다.
 type Reason string
 
-// 문서를 가져오지 못한 까닭. 주소 거절, 이름 풀이 실패, 연결 실패, TLS 실패, 시간 초과는 모두 ReasonUnreachable이다.
+// 문서를 가져오지 못한 까닭. Envoy가 문서 주소에 연결하지 못하고 503이나 504로 응답한 경우는 ReasonStatus, 시간 초과와 Envoy에 연결하지
+// 못한 경우는 ReasonUnreachable이다.
 const (
 	ReasonInvalidURL  Reason = "client_id가 문서 주소로 쓸 수 없는 모양임"
 	ReasonUnreachable Reason = "문서 주소에 연결할 수 없음"

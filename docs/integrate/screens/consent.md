@@ -11,6 +11,7 @@
 | 진입 경로 | 주소에 붙는 값 |
 | --- | --- |
 | 인가 서비스가 인가 화면이 필요한 클라이언트의 인가 요청에서 보냄 | `consent_challenge` |
+| 인가 서비스가 URL `client_id` 클라이언트의 로그아웃 요청에서 보냄([로그아웃 확인](#로그아웃-확인)) | `logout_challenge` |
 
 ## 화면 요소
 
@@ -41,7 +42,7 @@
 | 허용 버튼 | `accept: true`와 `write`, `opt_in`으로 제출. `read_requested`가 `false`이면 쓰기 권한이나 선택 권한을 하나 이상 켰을 때만 누를 수 있음 |
 | 거부 버튼 | `accept: false`로 제출 |
 
-이 클라이언트가 요청할 수 있는 scope는 읽기, 쓰기, 선택 scope, `offline_access`뿐입니다([요청할 수 있는 scope](../../features/client-id-metadata.md#요청할-수-있는-scope)). 읽기와 쓰기의 scope 이름은 운영자가 정하므로 화면은 `read_requested`, `write_requested`로 판단합니다.
+이 클라이언트가 요청할 수 있는 scope는 읽기, 쓰기, 선택 scope와 `openid`, `offline_access`, `offline`뿐입니다([요청할 수 있는 scope](../../features/client-id-metadata.md#요청할-수-있는-scope)). 읽기와 쓰기의 scope 이름은 운영자가 정하므로 화면은 `read_requested`, `write_requested`로 판단합니다. 클라이언트가 `offline`을 요청해도 `requested_scope`에는 `offline_access`로 옵니다.
 
 선택 scope는 `opt_in_requested`에 이름으로만 옵니다. 선택 권한의 설명은 화면이 scope 이름마다 정하고, 설명을 정하지 않은 scope는 이름을 그대로 표시합니다.
 
@@ -85,15 +86,43 @@
 
 `return_to`로 쓸 인가 화면 주소는 Kratos의 `selfservice.allowed_return_urls`에 있어야 합니다([운영자가 정할 설정](../../features/second-factor.md#운영자가-정할-설정)).
 
+## 로그아웃 확인
+
+주소에 `logout_challenge`가 있으면 URL `client_id` 클라이언트가 시작한 로그아웃을 사용자에게 확인합니다([로그아웃 확인](../../features/consent.md#로그아웃-확인)).
+
+| 요소 | 요구 사항 |
+| --- | --- |
+| 클라이언트 이름 | `trusted`가 `true`이면 `client_name`, 아니면 `client_id_host` |
+| 확인되지 않은 앱 안내 | `trusted`가 `false`일 때. `declared_name`이 있으면 앱이 밝힌 이름으로 함께 표시 |
+| 끝나는 로그인 | 허용하면 이 브라우저의 로그인이 끝난다는 안내 |
+| 허용 버튼 | `accept: true`로 제출 |
+| 거부 버튼 | `accept: false`로 제출 |
+| 알림 영역 | 오류와 결과를 표시 |
+
+| 용도 | 요청 |
+| --- | --- |
+| 로그아웃 요청 읽기 | `GET /consent/logout/request?logout_challenge=<값>` |
+| 결정 제출 | `POST /consent/logout` `{"logout_challenge":"<값>","accept":true}` |
+
+| 응답 | 의미 | 처리 |
+| --- | --- | --- |
+| `GET /consent/logout/request` 200 | 로그아웃 요청의 내용(`client_id`, `client_name`, `client_id_metadata`) | 표시합니다 |
+| `POST /consent/logout` 200 | 허용이 전달됨 | `redirect_to`로 이동합니다 |
+| `POST /consent/logout` 204 | 거부가 전달됨 | 로그인을 유지했다고 알립니다. 이동할 주소가 없습니다 |
+| 403 `consent_forbidden` | 세션이 없거나 로그아웃 요청의 사용자와 다른 계정 | 로그아웃할 수 없다고 알립니다 |
+| `invalid_logout_challenge` | 로그아웃 요청이 없거나 이미 처리됨 | 클라이언트에서 로그아웃을 다시 시작하게 합니다 |
+
 ## 화면 전환
 
 | 조건 | 이동 |
 | --- | --- |
-| 허용 또는 거부 | `redirect_to`(Hydra). 클라이언트의 `redirect_uri`로 이어집니다 |
+| 인가의 허용 또는 거부 | `redirect_to`(Hydra). 클라이언트의 `redirect_uri`로 이어집니다 |
+| 로그아웃의 허용 | `redirect_to`(Hydra). 클라이언트가 보낸 `post_logout_redirect_uri`로 이어지고, 보내지 않았으면 `AUTH_PUBLIC_URL` 뒤에 `/`를 붙인 주소로 이어집니다 |
+| 로그아웃의 거부 | 없음 |
 
 ## 세션
 
-두 요청 모두 로그인 화면에서 만든 Kratos 세션 쿠키가 필요합니다. `csrf_token`은 사용하지 않습니다.
+모든 요청에 로그인 화면에서 만든 Kratos 세션 쿠키가 필요합니다. `csrf_token`은 사용하지 않습니다.
 
 클라이언트는 요청한 scope와 관계없이 토큰에서 계정의 이메일 주소와 이름을 받습니다. `client_id`가 `https://` 주소인 클라이언트는 받지 않습니다([토큰 클레임](../../features/clients.md#토큰-클레임)).
 

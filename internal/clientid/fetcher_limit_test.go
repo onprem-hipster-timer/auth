@@ -1,16 +1,8 @@
 package clientid_test
 
 import (
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
-	"crypto/tls"
-	"crypto/x509"
 	"fmt"
-	"math/big"
-	"net/http"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -18,36 +10,9 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/clientid"
 )
 
-// limitDomains는 상한 테스트가 쓰는 등록 가능 도메인 수다. 모두 합친 상한을 도메인의 상한에 닿지 않고 채운다.
-const limitDomains = (clientid.MaxFetchesPerMinute + clientid.MaxFetchesPerDomainPerMinute - 1) / clientid.MaxFetchesPerDomainPerMinute
-
 // limitHost는 i번째 문서 호스트다. 도메인 하나에 MaxFetchesPerDomainPerMinute개씩 둔다.
 func limitHost(i int) string {
 	return fmt.Sprintf("c%d.example%d.com", i, i/clientid.MaxFetchesPerDomainPerMinute)
-}
-
-// serveDomains는 handler로 답하고(serve) *.example<n>.com(n < domains)의 인증서를 쓰는 TLS 서버와, hosts를 127.0.0.1로
-// 푸는 설정이다.
-func serveDomains(t *testing.T, handler http.HandlerFunc, domains int, hosts []string) (*docServer, clientid.Options) {
-	t.Helper()
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	require.NoError(t, err)
-	template := &x509.Certificate{
-		SerialNumber: big.NewInt(1), NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
-		IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign | x509.KeyUsageDigitalSignature,
-		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
-	}
-	for n := range domains {
-		template.DNSNames = append(template.DNSNames, fmt.Sprintf("*.example%d.com", n))
-	}
-	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
-	require.NoError(t, err)
-	s := serveWith(t, handler, &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}})
-	names := map[string][]string{}
-	for _, host := range hosts {
-		names[host] = []string{"127.0.0.1"}
-	}
-	return s, options(t, s, names)
 }
 
 func TestFetchPerMinuteLimit(t *testing.T) {
@@ -56,8 +21,8 @@ func TestFetchPerMinuteLimit(t *testing.T) {
 		for i := range clientid.MaxFetchesPerMinute + 1 {
 			hosts = append(hosts, limitHost(i))
 		}
-		s, opts := serveDomains(t, nil, limitDomains+1, hosts)
-		f := clientid.New(opts)
+		s := serve(t, nil)
+		f := clientid.New(s.URL)
 		for i := range clientid.MaxFetchesPerMinute {
 			_, err := f.Fetch(t.Context(), "https://"+hosts[i]+"/c")
 			require.NoError(t, err, "%d번째", i+1)
@@ -76,8 +41,8 @@ func TestFetchPerDomainLimit(t *testing.T) {
 			hosts = append(hosts, fmt.Sprintf("c%d.example0.com", i))
 		}
 		hosts = append(hosts, "c.example1.com")
-		s, opts := serveDomains(t, nil, 2, hosts)
-		f := clientid.New(opts)
+		s := serve(t, nil)
+		f := clientid.New(s.URL)
 		for i := range clientid.MaxFetchesPerDomainPerMinute {
 			_, err := f.Fetch(t.Context(), "https://"+hosts[i]+"/c")
 			require.NoError(t, err, "%d번째", i+1)
@@ -99,8 +64,8 @@ func TestFetchTrustedLimit(t *testing.T) {
 		}
 		trusted, other := "trusted.example9.com", "other.example9.com"
 		hosts = append(hosts, trusted, other)
-		s, opts := serveDomains(t, nil, limitDomains+10, hosts)
-		f := clientid.New(opts)
+		s := serve(t, nil)
+		f := clientid.New(s.URL)
 		f.Trusted = func(id string) bool { return id == "https://"+trusted+"/c" }
 		for i := range clientid.MaxFetchesPerMinute {
 			_, err := f.Fetch(t.Context(), "https://"+hosts[i]+"/c")
@@ -118,8 +83,7 @@ func TestFetchTrustedLimit(t *testing.T) {
 		for i := range clientid.MaxFetchesPerDomainPerMinute + 1 {
 			hosts = append(hosts, fmt.Sprintf("c%d.example0.com", i))
 		}
-		_, opts := serveDomains(t, nil, 1, hosts)
-		f := clientid.New(opts)
+		f := clientid.New(serve(t, nil).URL)
 		f.Trusted = func(string) bool { return true }
 		for i := range clientid.MaxFetchesPerDomainPerMinute {
 			_, err := f.Fetch(t.Context(), "https://"+hosts[i]+"/c")

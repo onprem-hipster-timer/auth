@@ -20,8 +20,8 @@ type ClientIDs interface {
 	Authorize(ctx context.Context, path string) (oauthflow.Authorization, error)
 	// AuthorizeForm은 본문이 있는 인가 요청의 :path, Content-Type, 본문을 보고, 받지 않는 요청이면 *oauthflow.Error다
 	AuthorizeForm(path, contentType string, body []byte) error
-	// TokenBody는 토큰 요청 본문을 Hydra로 넘길 본문으로 바꾼다
-	TokenBody(body []byte) []byte
+	// TokenBody는 요청한 클라이언트를 지금 문서에 맞추고 토큰 요청 본문을 Hydra로 넘길 본문으로 바꾼다
+	TokenBody(ctx context.Context, body []byte) []byte
 }
 
 // onClientIDRequestHeaders는 ClientIDs가 있을 때 인가 요청과 토큰 요청의 헤더를 본다. 받지 않는 요청이면 refusal로 답한다.
@@ -55,12 +55,12 @@ func (s *Server) onClientIDRequestHeaders(
 }
 
 // onClientIDRequestBody는 onClientIDRequestHeaders가 받기로 한 본문에 답한다.
-func (s *Server) onClientIDRequestBody(r *request, body []byte) *extprocv3.ProcessingResponse {
+func (s *Server) onClientIDRequestBody(ctx context.Context, r *request, body []byte) *extprocv3.ProcessingResponse {
 	if r.hydra == authorizationResponse {
 		if refusal := clientIDRefusal(s.ClientIDs.AuthorizeForm(r.Path, r.ContentType, body)); refusal != nil {
 			return refusal
 		}
-	} else if out := s.ClientIDs.TokenBody(body); !bytes.Equal(out, body) {
+	} else if out := s.ClientIDs.TokenBody(ctx, body); !bytes.Equal(out, body) {
 		return continueRequestBody(replacingBody(out))
 	}
 	return continueRequestBody(&extprocv3.CommonResponse{})

@@ -1,6 +1,6 @@
 # 저장소 구조
 
-<!-- structure-reviewed: ef003c934b39 -->
+<!-- structure-reviewed: b75e7de8627d -->
 
 ## 서비스 구조
 
@@ -28,7 +28,7 @@ flowchart TB
         consent["<b>consent</b><br/>인가 서비스"]
         admin["<b>hydra, kratosadmin</b><br/>관리 API 호출"]
         urlclient["<b>urlclient</b><br/>URL client_id의<br/>인가 화면 값, scope,<br/>2단계 인증 확인"]
-        approvals["<b>approvals, accessrecord,<br/>reply, identityclaims</b><br/>승인 목록과 철회,<br/>계정 접근 기록,<br/>응답 쓰기, 계정 클레임"]
+        approvals["<b>approvals, accessrecord,<br/>reply, identityclaims,<br/>refreshhook</b><br/>승인 목록과 철회,<br/>계정 접근 기록,<br/>응답 쓰기, 계정 클레임,<br/>리프레시 토큰 훅"]
         consent --> admin
         consent --> urlclient
         consent --> approvals
@@ -40,18 +40,21 @@ flowchart TB
         clientconfig["<b>clientconfig</b><br/>믿는 클라이언트와<br/>scope 설정"]
         clientid["<b>clientid</b><br/>문서 가져오기, 읽기"]
         hydraclient["<b>cache, hydraclient</b><br/>문서 캐시와 가져오기 상한,<br/>Hydra 클라이언트 등록"]
-        urlshape["<b>urlshape, address,<br/>proxy, doh</b><br/>주소 모양, 연결 주소,<br/>프록시, DNS over HTTPS"]
+        urlshape["<b>urlshape, doh</b><br/>주소 모양,<br/>DNS over HTTPS"]
+        smokescreen["<b>smokescreen</b><br/>Smokescreen 설정,<br/>DNS 질의 전달"]
         oauthflow --> clientconfig
         oauthflow --> clientid
         oauthflow --> hydraclient
         clientid --> hydraclient
         clientid --> urlshape
+        smokescreen --> clientid
+        smokescreen --> urlshape
     end
 
     subgraph shared["공용 패키지 | 위의 묶음이 모두 사용"]
         direction LR
         apierror["<b>apierror</b><br/>거절 응답 목록"]
-        ory["<b>ory/</b><br/>Kratos, Hydra 타입과<br/>세션 조회"]
+        ory["<b>ory/</b><br/>Kratos, Hydra 타입과<br/>세션 조회, 표준 이름"]
         adapter["<b>adapter/</b><br/>외부 호출"]
         config["<b>config/</b><br/>설정 값"]
         apierror ~~~ ory ~~~ adapter ~~~ config
@@ -72,7 +75,7 @@ flowchart TB
     class cmd entry
     class extproc,policy,consent,hooktoken service
     class clientid service
-    class oauthflow,clientconfig service
+    class oauthflow,clientconfig,smokescreen service
     class submission,inspect,admin,urlclient,approvals,urlshape,hydraclient inner
     class apierror,ory,adapter,config common
     style check fill:#f4fbfa,stroke:#b2dfdb,color:#004d40
@@ -129,7 +132,7 @@ flowchart TB
 
     ??? note "consent | 인가 서비스"
 
-        Hydra가 로그인 뒤 브라우저를 보내는 인가 요청을 처리하고, 토큰에 넣을 클레임을 만듭니다. 요청 읽기는 `handler.go`, 판정은 `service.go`, 주고받는 값은 `dto.go`에 있습니다. 안쪽의 `hydra`, `kratosadmin`은 Hydra와 Kratos의 관리 API를 호출합니다. 안쪽의 `urlclient`는 `client_id`가 `https://` 주소인 클라이언트의 인가 요청에서 인가 화면이 보여 줄 값과 수락할 때 줄 scope, 세션이 최근 2단계 인증을 마쳤는지를 정하고, 모든 인가 요청의 `resource`를 audience로 바꾸며, `clientid`의 `oauthflow`, `clientconfig`를 씁니다. 안쪽의 `approvals`는 사용자가 승인한 클라이언트의 목록과 철회 요청(`/consent/approvals`)을 처리하고, `accessrecord`는 승인과 철회마다 계정 접근 기록 줄을 쓰고, `reply`는 인가 서비스의 JSON 응답과 오류 응답을 씁니다. 안쪽의 `identityclaims`는 Kratos identity로 토큰에 넣을 계정 클레임을 만듭니다.
+        Hydra가 로그인 뒤 브라우저를 보내는 인가 요청을 처리하고, 토큰에 넣을 클레임을 만듭니다. 요청 읽기는 `handler.go`, 인가 요청의 판정은 `service.go`, 로그아웃 요청의 판정은 `logout.go`, 주고받는 값은 `dto.go`에 있습니다. 안쪽의 `hydra`, `kratosadmin`은 Hydra와 Kratos의 관리 API를 호출합니다. 안쪽의 `urlclient`는 `client_id`가 `https://` 주소인 클라이언트의 인가 요청에서 인가 화면이 보여 줄 값과 수락할 때 줄 scope, 세션이 최근 2단계 인증을 마쳤는지를 정하며, `clientid`의 `oauthflow`, `clientconfig`를 씁니다. 안쪽의 `approvals`는 사용자가 승인한 클라이언트의 목록과 철회 요청(`/consent/approvals`)을 처리하고, `accessrecord`는 승인과 철회마다 계정 접근 기록 줄을 쓰고, `reply`는 JSON 요청 본문을 읽고 인가 서비스의 JSON 응답과 오류 응답을 씁니다. 안쪽의 `identityclaims`는 Kratos identity로 토큰에 넣을 계정 클레임을 만들고, `refreshhook`은 Hydra의 리프레시 토큰 훅 요청을 읽고 응답합니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/consent:start -->" end="<!-- packages:internal/consent:end -->" %}
 
@@ -141,19 +144,19 @@ flowchart TB
 
     ??? note "clientid | URL client_id의 Client ID Metadata Document"
 
-        URL 모양의 `client_id`가 가리키는 Client ID Metadata Document를 가져오고(`fetcher.go`), 문서의 필드를 확인해 클라이언트로 읽고(`metadata.go`), 인가 요청의 `redirect_uri`를 문서의 redirect URI와 맞춰 봅니다(`redirect.go`). 안쪽의 `urlshape`는 `client_id`가 문서를 가져올 수 있는 주소 모양인지, `address`는 연결하는 IP 주소와 포트를 받는지 확인하고, `proxy`는 문서 주소로 가는 연결을 HTTP CONNECT 프록시(Smokescreen)를 거쳐 맺고 Smokescreen 설정 파일을 만듭니다. `CLIENT_ID_METADATA_RESOLVER`를 설정하면 `proxy`는 문서 주소의 호스트 이름을 안쪽 `doh`로 그 DNS over HTTPS 주소에만 묻습니다. policy 이미지의 `config`가 이 설정 파일(`ProxyConfig`)을 씁니다. 1분 동안 새로 가져오는 문서 수는 등록 가능 도메인마다, 그리고 모두 합쳐 안쪽 `cache`의 `Limit`으로 셉니다.
+        URL 모양의 `client_id`가 가리키는 Client ID Metadata Document를 Envoy의 클라이언트 정보 리스너로 가져오고(`fetcher.go`, `listener.go`), 문서의 필드를 확인해 클라이언트로 읽고(`metadata.go`), 인가 요청의 `redirect_uri`를 문서의 redirect URI와 맞춰 봅니다(`redirect.go`). 문서와 키에 연결하는 Smokescreen의 설정 파일은 `smokescreen`이 만들고 policy 이미지의 `config`가 씁니다. `CLIENT_ID_METADATA_RESOLVER`를 설정하면 `smokescreen`이 Smokescreen의 DNS 질의를 받아 안쪽 `doh`로 그 DNS over HTTPS 주소에 넘깁니다. 안쪽의 `urlshape`는 `client_id`가 문서를 가져올 수 있는 주소 모양인지와 문서의 redirect URI가 받는 모양인지 확인합니다. Smokescreen이 연결하지 않는 대역의 목록은 `smokescreen`의 `ranges.go`에 있습니다. 1분 동안 새로 가져오는 문서 수는 등록 가능 도메인마다, 그리고 모두 합쳐 안쪽 `cache`의 `Limit`으로 셉니다.
 
-        `oauthflow`는 `client_id`가 `https://` 주소인 인가 요청과 토큰 요청을 Hydra로 넘기기 전에 다룹니다. 문서를 읽은 클라이언트로 `redirect_uri`를 확인하고, 같은 공개 클라이언트를 Hydra 관리 API로 만들거나 바꾸며(안쪽의 `hydraclient`), 읽은 문서를 정한 시간 동안 기억합니다(안쪽의 `cache`). `extproc`가 `CLIENT_ID_METADATA_ENABLED`를 켰을 때 부릅니다.
+        `oauthflow`는 `client_id`가 `https://` 주소인 인가 요청과 토큰 요청을 Hydra로 넘기기 전에 다룹니다. 문서를 읽은 클라이언트로 `redirect_uri`를 확인하고, 같은 클라이언트를 Hydra 관리 API로 만들거나 바꾸며(안쪽의 `hydraclient`), 읽은 문서를 정한 시간 동안 기억합니다(안쪽의 `cache`). `extproc`가 `CLIENT_ID_METADATA_ENABLED`를 켰을 때 부릅니다.
 
         `clientconfig`는 믿는 클라이언트 목록, 읽기·쓰기·선택 scope, 지정할 수 있는 resource 설정(`CLIENT_ID_METADATA_TRUSTED_CLIENTS`, `CLIENT_ID_METADATA_READ_SCOPE`, `CLIENT_ID_METADATA_WRITE_SCOPE`, `CLIENT_ID_METADATA_OPT_IN_SCOPES`, `CLIENT_ID_METADATA_RESOURCES`)을 읽습니다. `oauthflow`, `extproc`, policy 이미지의 `config`가 씁니다.
 
-        `clientidtest`는 테스트가 루프백 주소의 문서 서버에서 문서를 가져오게 하는 설정이며 테스트에서만 씁니다.
+        `clientidtest`는 테스트가 루프백 주소의 문서 서버에서 문서를 가져오게 하는 클라이언트 정보 리스너 자리와 DNS over HTTPS 서버 자리이며 테스트에서만 씁니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/clientid:start -->" end="<!-- packages:internal/clientid:end -->" %}
 
     ??? note "ory/ | Kratos, Hydra와 주고받는 값"
 
-        `kratosapi`와 `hydraapi`는 OpenAPI 명세에서 생성한 API 타입이고, `whoami`는 Kratos 공개 API로 세션을 조회합니다.
+        `kratosapi`와 `hydraapi`는 OpenAPI 명세에서 생성한 API 타입이고, `whoami`는 Kratos 공개 API로 세션을 조회합니다. `hydranames`는 Hydra가 표준과 다른 이름으로 받거나 내보내는 값을 표준 이름에 맞춥니다. Hydra 설정으로 맞출 수 있는 이름은 `config/hydraconfig`에 두고, 여기에는 설정으로 맞출 수 없는 것만 둡니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/ory:start -->" end="<!-- packages:internal/ory:end -->" %}
 

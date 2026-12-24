@@ -10,7 +10,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/onprem-hipster-timer/auth/internal/clientid"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientidtest"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
@@ -19,6 +18,8 @@ import (
 const (
 	docHost = "client.example.com"
 	docURL  = "https://" + docHost + "/oauth/client.json"
+	// keysHost는 문서의 jwks_uri가 가리키는 호스트다.
+	keysHost = "keys.example.com"
 )
 
 // document는 redirectURIs를 담은 문서다.
@@ -35,6 +36,8 @@ type docServer struct {
 	status             int
 	body, cacheControl string
 	requests           int
+	// hold가 있으면 요청을 받아 arrived에 알리고 hold가 닫힐 때까지 답하지 않는다. 서버가 요청을 받기 전에 정한다
+	arrived, hold chan struct{}
 }
 
 func (d *docServer) set(status int, body, cacheControl string) {
@@ -50,6 +53,10 @@ func (d *docServer) count() int {
 }
 
 func (d *docServer) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
+	if d.hold != nil {
+		d.arrived <- struct{}{}
+		<-d.hold
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.requests++
@@ -67,9 +74,17 @@ type hydraAdmin struct {
 	clients  map[string]map[string]any
 	calls    []string
 	failWith int
+	// rejectWrites이면 클라이언트를 만들거나 바꾸는 요청에 400으로 답한다
+	rejectWrites bool
+	// hold가 있으면 요청을 받아 arrived에 알리고 hold가 닫힐 때까지 답하지 않는다. 서버가 요청을 받기 전에 정한다
+	arrived, hold chan struct{}
 }
 
 func (h *hydraAdmin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if h.hold != nil {
+		h.arrived <- struct{}{}
+		<-h.hold
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	id, _ := url.PathUnescape(strings.TrimPrefix(r.URL.EscapedPath(), "/admin/clients/"))
@@ -83,6 +98,8 @@ func (h *hydraAdmin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case h.failWith != 0:
 		w.WriteHeader(h.failWith)
+	case h.rejectWrites && r.Method != http.MethodGet:
+		w.WriteHeader(http.StatusBadRequest)
 	case r.Method == http.MethodGet && exists:
 		_ = json.NewEncoder(w).Encode(h.clients[id])
 	case r.Method == http.MethodPost && !exists, r.Method == http.MethodPut && exists:
@@ -115,16 +132,17 @@ type env struct {
 	doc     *docServer
 	hydra   *hydraAdmin
 	service *oauthflow.Service
+	admin   string // hydra의 주소
 }
 
 // newEnv는 redirectURIs를 담은 문서를 max-age 300으로 답하는 문서 서버와 빈 Hydra로 Service를 띄운다.
 func newEnv(t *testing.T, redirectURIs ...string) *env {
 	t.Helper()
-	return newEnvWith(t, nil, clientconfig.Default(), redirectURIs...)
+	return newEnvWith(t, clientconfig.Default(), redirectURIs...)
 }
 
-// newEnvWith는 newEnv와 같되 Service의 문서 설정을 edit로 고치고 설정은 settings다. edit가 nil이면 고치지 않는다.
-func newEnvWith(t *testing.T, edit func(*clientid.Options), settings clientconfig.Settings, redirectURIs ...string) *env {
+// newEnvWith는 newEnv와 같되 Service의 설정이 settings다.
+func newEnvWith(t *testing.T, settings clientconfig.Settings, redirectURIs ...string) *env {
 	t.Helper()
 	e := &env{doc: &docServer{}, hydra: &hydraAdmin{clients: map[string]map[string]any{}}}
 	e.doc.set(200, document(redirectURIs...), "max-age=300")
@@ -132,11 +150,8 @@ func newEnvWith(t *testing.T, edit func(*clientid.Options), settings clientconfi
 	t.Cleanup(e.doc.Close)
 	admin := httptest.NewServer(e.hydra)
 	t.Cleanup(admin.Close)
-	opts := clientidtest.Options(t, e.doc.Server, docHost)
-	if edit != nil {
-		edit(&opts)
-	}
-	e.service = oauthflow.New(opts, admin.URL, settings)
+	e.admin = admin.URL
+	e.service = oauthflow.New(clientidtest.Listener(t, e.doc.Server, docHost), admin.URL, settings)
 	return e
 }
 

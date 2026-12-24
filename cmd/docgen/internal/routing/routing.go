@@ -30,7 +30,14 @@ func Ports() [][]string {
 			"Kratos의 애플리케이션 훅 요청(" + code(envvar.KratosHookURL.Name) + " 설정 시)"},
 		{docformat.HookClientName, address(layout.HookClientHost, layout.HookClientPort),
 			"Envoy 훅 리스너의 ext_proc gRPC(HTTP/2, " + code(envvar.KratosHookURL.Name) + " 설정 시)"},
-		{"Smokescreen", address(layout.ProxyHost, layout.ProxyPort), "Client ID Metadata Document를 가져오는 연결의 HTTP CONNECT 요청"},
+		{docformat.EnvoyName + " 클라이언트 정보 리스너", address(layout.ClientMetadataListenHost, layout.ClientMetadataListenPort),
+			"policy 서비스가 Client ID Metadata Document를, Hydra가 클라이언트의 키(" + code("jwks_uri") + ")를 가져오는 " +
+				code("GET /<호스트>[:포트]/<경로>") + "(" +
+				code(envvar.ClientIDMetadataEnabled.Name) + " 설정 시)"},
+		{"Smokescreen", address(layout.ProxyHost, layout.ProxyPort),
+			"Client ID Metadata Document와 클라이언트의 키를 가져오는 연결의 HTTP CONNECT 요청"},
+		{"policy 서비스의 DNS 질의 받기", address(layout.ResolverHost, layout.ResolverPort) + "(UDP)",
+			"Smokescreen의 이름 풀이(" + code(envvar.ClientIDMetadataResolver.Name) + " 설정 시)"},
 	}
 }
 
@@ -101,7 +108,8 @@ func Admin() [][]string {
 // AccessLog는 Envoy 접근 로그의 필드 표다.
 func AccessLog() [][]string {
 	rows := [][]string{{"필드", "값", "Envoy 형식"}}
-	listener := "리스너 이름(공개 리스너 " + code("ingress") + ", 관리 리스너 " + code("admin") + ", 훅 리스너 " + code("kratos_hook") + ")"
+	listener := "리스너 이름(공개 리스너 " + code("ingress") + ", 관리 리스너 " + code("admin") + ", 훅 리스너 " + code("kratos_hook") +
+		", 클라이언트 정보 리스너 " + code("client_metadata") + ")"
 	rows = append(rows, []string{code("listener"), listener, "고정 값"})
 	for _, f := range envoyconfig.AccessLogFields {
 		rows = append(rows, []string{code(f.Name), f.Description, code(f.Format)})

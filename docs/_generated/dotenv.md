@@ -27,7 +27,7 @@
 | `KRATOS_RECOVERY_UI_URL` | 아니요 | 없음 | 계정 복구 화면 주소. 비워 두면 AUTH_PUBLIC_URL/을 사용한다 |
 | `KRATOS_SETTINGS_UI_URL` | 아니요 | 없음 | 설정 변경 화면 주소. 비워 두면 AUTH_PUBLIC_URL/을 사용한다 |
 | `KRATOS_ERROR_UI_URL` | 아니요 | 없음 | 오류 화면 주소. 비워 두면 AUTH_PUBLIC_URL/을 사용한다 |
-| `CONSENT_UI_URL` | 아니요 | 없음 | 인가 화면이 필요한 클라이언트의 인가 화면 주소. 비워 두면 그런 클라이언트의 인가 요청은 거부된다 |
+| `CONSENT_UI_URL` | 아니요 | 없음 | 인가 화면이 필요한 클라이언트의 인가 화면 주소. 비워 두면 그런 클라이언트의 인가 요청은 거부된다. client_id가 https 주소인 클라이언트의 로그아웃도 이 화면에서 확인한다 |
 | `HEALTH_READY_TIMEOUT` | 아니요 | `5s` | /health/ready에서 Envoy가 Kratos와 Hydra 각각의 응답을 기다리는 시간(예: 5s, 1500ms). 요청 하나는 이 값의 두 배까지 걸릴 수 있다. 0보다 길고 30초 이하여야 한다 |
 | `TRUSTED_PROXY_HOPS` | 아니요 | `0` | Envoy 앞에서 X-Forwarded-For에 연결한 상대의 주소를 덧붙이는 프록시의 수(0부터 10까지). X-Forwarded-For를 오른쪽부터 세어 1이면 맨 오른쪽 항목, 2이면 그 왼쪽 항목을 클라이언트 주소로 사용한다(요청 제한, 접근 로그). 0이면 Envoy에 연결한 상대의 주소를 사용한다 |
 | `RATE_LIMIT_ENABLED` | 아니요 | `true` | 요청 제한 사용 여부 |
@@ -35,8 +35,8 @@
 | `RATE_LIMIT_PER_IDENTIFIER` | 아니요 | `5` | Envoy가 세는 제출 경로, 식별자별 요청 제한의 허용 횟수(클라이언트 IP와 상관없이 센다) |
 | `RATE_LIMIT_WINDOW_SECONDS` | 아니요 | `60` | 요청 제한의 집계 기간(초). 두 요청 제한에 함께 적용한다 |
 | `CLIENT_ID_METADATA_ENABLED` | 아니요 | `false` | client_id가 https 주소인 클라이언트를 그 주소의 Client ID Metadata Document로 받을지 여부 |
-| `CLIENT_ID_METADATA_PROXY` | 아니요 | `127.0.0.1:4750` | Client ID Metadata Document를 가져올 때 거치는 HTTP CONNECT 프록시의 호스트:포트. 기본값은 smokescreen 서비스가 받는 주소다 |
-| `CLIENT_ID_METADATA_RESOLVER` | 아니요 | 없음 | Client ID Metadata Document 주소의 호스트 이름을 푸는 DNS over HTTPS 주소(https). 비워 두면 시스템의 이름 풀이를 사용한다 |
+| `CLIENT_ID_METADATA_PROXY` | 아니요 | `127.0.0.1:4750` | Client ID Metadata Document와 클라이언트의 키(jwks_uri)를 가져올 때 거치는 HTTP CONNECT 프록시의 IP 주소:포트. 기본값은 smokescreen 서비스가 받는 주소다 |
+| `CLIENT_ID_METADATA_RESOLVER` | 아니요 | 없음 | Client ID Metadata Document 주소와 그 문서의 jwks_uri 주소의 호스트 이름을 푸는 DNS over HTTPS 주소(https). 비워 두면 시스템의 이름 풀이를 사용한다 |
 | `CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER` | 아니요 | 없음 | 최근 등록한 도메인에는 주소로 답하지 않는 DNS over HTTPS resolver의 주소(https). 설정하면 인가 화면에 client_id의 도메인이 최근 등록한 도메인인지 알린다. 비워 두면 묻지 않는다 |
 | `CLIENT_ID_METADATA_TRUSTED_CLIENTS` | 아니요 | 없음 | 인가 화면이 클라이언트 이름을 보여 주는 client_id 주소(쉼표로 구분). 비워 두면 모든 클라이언트를 확인되지 않은 앱으로 보여 준다 |
 | `CLIENT_ID_METADATA_READ_SCOPE` | 아니요 | `mcp:read` | client_id가 https 주소인 클라이언트가 요청할 수 있는 읽기 scope |

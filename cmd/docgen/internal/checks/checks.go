@@ -10,6 +10,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
 	"github.com/onprem-hipster-timer/auth/internal/clientid"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/smokescreen"
 	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
@@ -147,7 +148,7 @@ func Responses() [][]string {
 	return append(rows, []string{strconv.Itoa(limited.Status), code(body)})
 }
 
-// ClientIDMetadataValues는 URL client_id의 문서를 받아 확인할 때의 상한 표다.
+// ClientIDMetadataValues는 URL client_id의 문서와 키를 받아 확인할 때의 상한 표다.
 func ClientIDMetadataValues() [][]string {
 	return [][]string{
 		{"항목", "값"},
@@ -156,15 +157,16 @@ func ClientIDMetadataValues() [][]string {
 			count(clientid.MaxHostLabels) + "개"},
 		{"라벨 하나의 최대 길이", count(clientid.MaxLabelLength) + "자"},
 		{"받지 않는 호스트 접미사", codes(clientid.RefusedHostSuffixes())},
-		{"문서 주소에 연결하는 포트", strconv.Itoa(clientid.Port)},
-		{"이름 하나에서 연결을 시도하는 주소의 최대 개수", count(clientid.MaxAddresses) + "개"},
-		{"문서 하나를 받는 시간", "연결 " + seconds(clientid.ConnectTimeout) + ", TLS " + seconds(clientid.TLSHandshakeTimeout) +
-			", 응답 헤더 " + seconds(clientid.ResponseHeaderTimeout) + ", 기다리는 시간을 포함한 전체 " + seconds(clientid.FetchTimeout)},
+		{"문서 주소에 연결하는 포트", "443"},
+		{"문서 하나를 받는 시간", "프록시와 TLS 연결 " + seconds(clientid.ConnectTimeout) + ", 기다리는 시간을 포함한 전체 " +
+			seconds(clientid.FetchTimeout)},
 		{"문서 본문의 최대 크기", count(clientid.MaxBodyBytes) + "바이트"},
 		{"동시에 받는 문서의 최대 개수", count(clientid.MaxConcurrentFetches) + "개"},
 		{"1분 동안 새로 받는 문서의 최대 개수(모든 클라이언트 합계)", count(clientid.MaxFetchesPerMinute) + "개"},
 		{"1분 동안 새로 받는 문서의 최대 개수(등록 가능 도메인마다, 하위 도메인 합계)", count(clientid.MaxFetchesPerDomainPerMinute) + "개"},
 		{"도메인마다 센 수를 기억하는 도메인의 최대 개수(초과 시 가장 오래전에 쓴 것부터 삭제)", count(clientid.MaxTrackedDomains) + "개"},
+		{"`jwks_uri`의 키 집합 하나를 받는 시간(프록시와 TLS 연결 포함)", seconds(layout.ClientKeysTimeout)},
+		{"키 집합 응답 본문의 최대 크기", count(layout.ClientKeysMaxBytes) + "바이트"},
 		{"`redirect_uris`의 최대 개수와 항목의 최대 길이", count(clientid.MaxRedirectURIs) + "개, " +
 			count(clientid.MaxRedirectURILength) + "바이트"},
 		{"`client_name`의 최대 길이", count(clientid.MaxClientNameLength) + "자"},
@@ -175,11 +177,11 @@ func ClientIDMetadataValues() [][]string {
 	}
 }
 
-// ClientIDRefusedRanges는 URL client_id의 문서를 받을 때 연결하지 않는 대역 표다. IPv4를 담은 IPv6 대역(::ffff:0:0/96)은
+// ClientIDRefusedRanges는 URL client_id의 문서와 키를 받을 때 연결하지 않는 대역 표다. IPv4를 담은 IPv6 대역(::ffff:0:0/96)은
 // 그 IPv4 주소로 확인하므로 싣지 않는다.
 func ClientIDRefusedRanges() [][]string {
 	var v4, v6 []string
-	for _, p := range clientid.RefusedRanges() {
+	for _, p := range smokescreen.RefusedRanges() {
 		switch {
 		case p.Addr().Is4():
 			v4 = append(v4, p.String())

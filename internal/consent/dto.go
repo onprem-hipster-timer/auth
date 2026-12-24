@@ -14,7 +14,8 @@ type Description struct {
 	ClientID          string   `json:"client_id"`
 	ClientName        string   `json:"client_name"`
 	RequestedAudience []string `json:"requested_access_token_audience"`
-	RequestedScope    []string `json:"requested_scope"`
+	// RequestedScope는 요청한 scope를 표준 이름으로 바꾼 값(hydranames.StandardScopes)이라 offline은 offline_access로 적는다
+	RequestedScope []string `json:"requested_scope"`
 	// MetadataClient는 client_id가 https 주소인 클라이언트(Client ID Metadata Document)일 때만 있다
 	MetadataClient *MetadataClient `json:"client_id_metadata,omitzero"`
 }
@@ -32,35 +33,23 @@ type decideRequest struct {
 	Choice
 }
 
-// redirectResponse는 POST ConsentPath의 응답 본문이다.
+// LogoutDescription은 인가 화면이 보여 줄 로그아웃 요청 값이고 GET layout.LogoutPath/request의 응답 본문이다. ClientName은 이름을
+// 보여 주는 클라이언트(MetadataClient.Trusted)에만 있다.
+type LogoutDescription struct {
+	ClientID       string           `json:"client_id"`
+	ClientName     string           `json:"client_name"`
+	MetadataClient urlclient.Client `json:"client_id_metadata"`
+}
+
+// decideLogoutRequest는 POST layout.LogoutPath의 본문이다.
+type decideLogoutRequest struct {
+	Challenge string `json:"logout_challenge"`
+	Accept    *bool  `json:"accept"`
+}
+
+// redirectResponse는 POST ConsentPath와 수락한 POST layout.LogoutPath의 응답 본문이다.
 type redirectResponse struct {
 	RedirectTo string `json:"redirect_to"`
-}
-
-// refreshRequest는 POST layout.RefreshHookPath 본문 중 읽는 값이다. SID는 갱신 전 ID 토큰의 추가 클레임
-// (session.id_token.id_token_claims.ext) 중 sid 값이고, 형식은 idTokenClaims가 확인한다.
-type refreshRequest struct {
-	Subject string `json:"subject"`
-	Session struct {
-		// Extra는 인가 때 액세스 토큰에 넣은 클레임이다
-		Extra   map[string]any `json:"extra"`
-		IDToken struct {
-			Claims struct {
-				Extra struct {
-					SID any `json:"sid"`
-				} `json:"ext"`
-			} `json:"id_token_claims"`
-		} `json:"id_token"`
-	} `json:"session"`
-}
-
-// refreshResponse는 POST layout.RefreshHookPath의 응답 본문이다. Hydra는 이 값으로 액세스 토큰과 ID 토큰의 추가 클레임을
-// 바꾼다.
-type refreshResponse struct {
-	Session struct {
-		AccessToken map[string]any `json:"access_token"`
-		IDToken     map[string]any `json:"id_token"`
-	} `json:"session"`
 }
 
 // Upstreams는 Service가 호출하는 주소다.

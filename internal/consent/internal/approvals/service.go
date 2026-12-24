@@ -61,12 +61,7 @@ func (s Service) List(w http.ResponseWriter, r *http.Request) {
 		reply.Error(w, err)
 		return
 	}
-	out, err := json.Marshal(listResponse{Approvals: list}, json.Deterministic(true))
-	if err != nil {
-		reply.Error(w, err)
-		return
-	}
-	reply.JSON(w, http.StatusOK, string(out))
+	reply.Value(w, r, listResponse{Approvals: list})
 }
 
 // Withdraw는 DELETE 요청이다. 본문(JSON {"client_id"})의 클라이언트에 준 승인을 모두 철회하고 204로 답한다. Hydra는 그 승인으로

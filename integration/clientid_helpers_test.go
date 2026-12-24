@@ -24,10 +24,12 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
 )
 
-// metadataClient는 테스트 안의 TLS 서버가 client_id 주소의 문서로 답하는 클라이언트다. 문서 서버는 이름 풀이가 host를
-// 127.0.0.1로 푸는 루프백 주소에서 받는다.
+// metadataClient는 테스트 안의 TLS 서버가 client_id 주소의 문서로 답하는 클라이언트다. 문서 서버는 루프백 주소에서 받고,
+// 클라이언트 정보 리스너 자리(clientidtest.Listener)가 host의 요청을 전달한다.
 type metadataClient struct {
-	id       string
+	id string
+	// extra는 문서에 더하는 JSON 필드다. 앞에 쉼표가 있다
+	extra    string
 	server   *httptest.Server
 	host     string
 	requests atomic.Int64
@@ -41,7 +43,7 @@ func newMetadataClient(t *testing.T, host string, redirectURIs ...string) *metad
 	uris, err := json.Marshal(redirectURIs)
 	require.NoError(t, err)
 	doc := `{"client_id":"` + c.id + `","client_name":"통합 테스트 앱","grant_types":["authorization_code","refresh_token"],` +
-		`"redirect_uris":` + string(uris) + `}`
+		`"redirect_uris":` + string(uris)
 	c.server = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c.requests.Add(1)
 		if r.URL.Path != "/oauth/client.json" {
@@ -50,7 +52,7 @@ func newMetadataClient(t *testing.T, host string, redirectURIs ...string) *metad
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "max-age=300")
-		_, _ = io.WriteString(w, doc)
+		_, _ = io.WriteString(w, doc+c.extra+"}")
 	}))
 	t.Cleanup(c.server.Close)
 	return c
@@ -59,11 +61,18 @@ func newMetadataClient(t *testing.T, host string, redirectURIs ...string) *metad
 // startClientIDPolicy는 문서를 c의 서버에서 가져오는 ClientIDs를 둔 policy 서비스(규칙은 policyRules)와 인가 서비스(startConsent)를
 // 띄우고 Envoy가 policy 서비스를 거쳐 답할 때까지 기다린다. KRATOS_HOOK_URL이 있으면 hook-client(startHookClient),
 // CLIENT_ID_METADATA_ENABLED이면 Smokescreen 자리(startSmokescreen)도 띄운다.
-// 기록용 siteverify를 돌려준다. 테스트가 끝나면 멈춘다.
-func startClientIDPolicy(t *testing.T, c *metadataClient) *siteverify {
+// 테스트가 끝나면 멈춘다.
+func startClientIDPolicy(t *testing.T, c *metadataClient) {
+	t.Helper()
+	startClientIDPolicyWith(t, clientidtest.Listener(t, c.server, c.host))
+}
+
+// startClientIDPolicyWith는 startClientIDPolicy와 같고 문서를 listener로 가져온다. clientid.Listener()는 Envoy의 클라이언트 정보
+// 리스너다.
+func startClientIDPolicyWith(t *testing.T, listener string) {
 	t.Helper()
 	startConsent(t)
-	turnstile, verifyURL := newSiteverify(t)
+	_, verifyURL := newSiteverify(t)
 	hydraAdmin := "http://127.0.0.1:" + strconv.Itoa(layout.HydraAdminPort)
 	settings, err := clientconfig.FromEnv()
 	require.NoError(t, err)
@@ -71,7 +80,7 @@ func startClientIDPolicy(t *testing.T, c *metadataClient) *siteverify {
 	settings.Issuer = testIssuer
 	server := extproc.NewGRPCServer(&extproc.Server{
 		Courier: &mailhook.Hook{}, Rules: policyRules(verifyURL), Issuer: testIssuer,
-		ClientIDs: oauthflow.New(clientidtest.Options(t, c.server, c.host), hydraAdmin, settings),
+		ClientIDs: oauthflow.New(listener, hydraAdmin, settings),
 	})
 	lis := listen(t, layout.PolicyPort)
 	go func() { _ = server.Serve(lis) }()
@@ -82,7 +91,6 @@ func startClientIDPolicy(t *testing.T, c *metadataClient) *siteverify {
 	startSmokescreen(t)
 	waitForHydra(t)
 	waitForEnvoy(t, "/identity/health/ready")
-	return turnstile
 }
 
 // metadataAuthorization은 c의 인가 코드 + PKCE 요청 하나다. scope는 공백으로 구분한 요청 scope, resources는 요청 resource다.

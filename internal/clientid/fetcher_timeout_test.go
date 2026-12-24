@@ -21,18 +21,6 @@ func waitOrDone(r *http.Request, d time.Duration) {
 }
 
 func TestFetchTimeouts(t *testing.T) {
-	t.Run("응답 헤더가 3초 안에 오지 않으면 다시 시도할 수 있는 연결 오류다", func(t *testing.T) {
-		t.Parallel()
-		start := time.Now()
-		_, _, err := fetchFrom(t, func(w http.ResponseWriter, r *http.Request) {
-			waitOrDone(r, clientid.ResponseHeaderTimeout+time.Second)
-			jsonHandler(docBody)(w, r)
-		})
-		requireFailure(t, err, clientid.ReasonUnreachable, true)
-		elapsed := time.Since(start)
-		assert.GreaterOrEqual(t, elapsed, clientid.ResponseHeaderTimeout)
-		assert.Less(t, elapsed, clientid.FetchTimeout)
-	})
 	t.Run("본문이 가져오기 시작부터 5초 안에 끝나지 않으면 다시 시도할 수 있는 연결 오류다", func(t *testing.T) {
 		t.Parallel()
 		start := time.Now()

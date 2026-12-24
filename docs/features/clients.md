@@ -59,13 +59,14 @@ discovery 문서는 `authorization_response_iss_parameter_supported`가 `true`�
 | `sub` | 계정의 identity id |
 | `aud` | 인가 요청에 지정한 `audience`와 `resource`의 배열 |
 | `client_id` | 토큰을 받은 클라이언트의 id |
-| `scp` | 허용된 scope의 배열 |
+| `scope` | 허용된 scope를 공백으로 이은 문자열([RFC 9068](https://www.rfc-editor.org/rfc/rfc9068)) |
+| `scp` | 허용된 scope의 배열. `scope`와 같은 scope가 들어갑니다 |
 | `schema_id` | 계정의 identity schema id(게스트는 `KRATOS_GUEST_SCHEMA_ID`) |
 | `email`, `email_verified`, `name` | 계정 정보. `email`과 `name`은 계정에 값이 있을 때만 포함됩니다. 게스트 토큰에는 `email`이 없고 `email_verified`는 `false`입니다. [URL client_id](client-id-metadata.md) 클라이언트의 토큰에는 들어가지 않습니다 |
 | `exp`, `iat`, `nbf`, `jti` | 만료 시각, 발급 시각, 토큰 id |
 | `sid` | ID 토큰에만 들어가는 Hydra의 로그인 세션 id. 갱신한 ID 토큰에도 같은 값이 들어갑니다 |
 
-URL client_id 클라이언트의 액세스 토큰에는 계정 클레임 중 `schema_id`만 들어갑니다. 리프레시 토큰으로 갱신한 액세스 토큰도 같습니다. 이 클라이언트는 `openid`를 요청할 수 없으므로 ID 토큰을 받지 않습니다.
+URL client_id 클라이언트의 액세스 토큰에는 계정 클레임 중 `schema_id`만 들어갑니다. 리프레시 토큰으로 갱신한 액세스 토큰도 같습니다. 이 클라이언트가 `openid`를 요청해 받은 ID 토큰의 계정 클레임도 `schema_id`뿐입니다.
 
 계정 클레임은 [인가 서비스](consent.md)가 인가 요청을 수락할 때와 토큰을 갱신할 때 Kratos의 계정 정보로 정합니다. 발급된 토큰의 값은 계정 정보가 바뀌어도 만료될 때까지 그대로이고, 다음 갱신에서 반영됩니다.
 
@@ -112,13 +113,17 @@ URL client_id 클라이언트의 액세스 토큰에는 계정 클레임 중 `sc
 | `post_logout_redirect_uri` | 클라이언트에 등록한 로그아웃 후 주소 중 하나 |
 | `state` | 클라이언트가 생성한 임의의 값. 돌아온 값과 일치하는지 확인합니다 |
 
-Hydra는 로그인 세션을 지운 뒤 브라우저를 `post_logout_redirect_uri`로 보내며, 주소에 `state`가 붙습니다. 별도의 로그아웃 화면은 없습니다.
+Hydra는 로그인 세션을 지운 뒤 브라우저를 `post_logout_redirect_uri`로 보내며, 주소에 `state`가 붙습니다. 등록한 클라이언트의 로그아웃에는 확인 화면이 없습니다.
+
+[URL client_id](client-id-metadata.md) 클라이언트의 로그아웃은 사용자가 인가 화면에서 허용해야 진행됩니다([로그아웃 확인](consent.md#로그아웃-확인)). 허용하지 않으면 두 세션은 남고, 브라우저는 클라이언트로 돌아가지 않습니다.
+
+URL client_id 클라이언트의 로그아웃 후 주소는 문서의 `post_logout_redirect_uris`에 적습니다([로그아웃 후 주소](client-id-metadata.md#로그아웃-후-주소)).
 
 Kratos 세션은 Hydra가 로그아웃을 마칠 때 Kratos 관리 API로 끝냅니다. 이 호출은 브라우저 이동을 기다리게 하지 않으며, Kratos에 연결하지 못해도 로그아웃은 끝나고 Kratos 세션만 남습니다.
 
 로그아웃은 발급된 토큰을 폐기하지 않습니다. 폐기하지 않은 리프레시 토큰은 로그아웃 뒤에도 갱신됩니다.
 
-`post_logout_redirect_uri`는 등록할 때 `--post-logout-callback`으로 지정한 주소와 글자 하나까지 같아야 합니다([등록 옵션](../integrate/registration.md#등록-옵션)). 등록하지 않은 주소는 Hydra가 거부합니다.
+직접 등록한 클라이언트의 `post_logout_redirect_uri`는 등록할 때 `--post-logout-callback`으로 지정한 주소와 글자 하나까지 같아야 합니다([등록 옵션](../integrate/registration.md#등록-옵션)). 등록하지 않은 주소는 Hydra가 거부합니다.
 
 `post_logout_redirect_uri`를 보내지 않으면 브라우저는 `AUTH_PUBLIC_URL` 뒤에 `/`를 붙인 주소로 돌아갑니다. 이때는 `state`도 보내지 않습니다.
 

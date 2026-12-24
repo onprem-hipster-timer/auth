@@ -79,13 +79,13 @@ func TestCatalog(t *testing.T) {
 
 func TestLogoutCatalog(t *testing.T) {
 	tests := []struct {
-		name string
-		got  apierror.Response
-		want apierror.Response
+		name      string
+		got, want apierror.Response
 	}{
 		{"IDTokenHintRequired", apierror.IDTokenHintRequired.Response(), apierror.Response{http.StatusBadRequest,
-			`{"error":{"id":"id_token_hint_required","code":400,"status":"Bad Request",` +
-				`"reason":"로그아웃 요청에 id_token_hint가 필요합니다."}}`}},
+			`{"error":{"id":"id_token_hint_required","code":400,"status":"Bad Request","reason":"로그아웃 요청에 id_token_hint가 필요합니다."}}`}},
+		{"LogoutNotAllowed", apierror.LogoutNotAllowed.Response(), apierror.Response{http.StatusForbidden,
+			`{"error":{"id":"logout_not_allowed","code":403,"status":"Forbidden","reason":"이 클라이언트는 로그아웃을 시작할 수 없습니다."}}`}},
 		{"InvalidLogoutChallenge 400", apierror.InvalidLogoutChallenge(http.StatusBadRequest).Response(), apierror.Response{
 			http.StatusBadRequest, `{"error":{"id":"invalid_logout_challenge","code":400,"status":"Bad Request",` +
 				`"reason":"로그아웃 요청을 찾을 수 없습니다."}}`}},

@@ -1,7 +1,6 @@
 package doh_test
 
 import (
-	"crypto/x509"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"golang.org/x/net/dns/dnsmessage"
 
+	"github.com/onprem-hipster-timer/auth/internal/clientid/clientidtest"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/doh"
 )
 
@@ -70,6 +70,7 @@ func (s *dohServer) seen() ([]*http.Request, [][]byte, []dnsmessage.Question) {
 // serveHTTP는 요청을 기록하고 handler로 답하는 DNS over HTTPS 서버다.
 func serveHTTP(t *testing.T, handler func(w http.ResponseWriter, h dnsmessage.Header, q dnsmessage.Question)) *dohServer {
 	t.Helper()
+	clientidtest.TrustTestServers(t)
 	s := &dohServer{}
 	s.Server = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		body, _ := io.ReadAll(req.Body)
@@ -112,9 +113,7 @@ func serveDNS(t *testing.T, r reply) *dohServer {
 
 // client는 s에 묻는 Client다.
 func client(s *httptest.Server) *doh.Client {
-	roots := x509.NewCertPool()
-	roots.AddCert(s.Certificate())
-	return doh.New(s.URL+"/dns-query", roots, nil, time.Second)
+	return doh.New(s.URL+"/dns-query", time.Second)
 }
 
 // lookup은 s에 host를 묻는다.

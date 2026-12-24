@@ -12,7 +12,7 @@
 
 ## 접근 로그
 
-Envoy는 공개 리스너와 관리 리스너의 요청마다 표준 출력에 JSON 한 줄을 남깁니다. `/health/alive` 요청은 남기지 않습니다.
+Envoy는 모든 리스너의 요청마다 표준 출력에 JSON 한 줄을 남깁니다. `/health/alive` 요청은 남기지 않습니다.
 
 ```json
 {"client":"203.0.113.70","duration_ms":183,"listener":"ingress","method":"POST","path":"/identity/self-service/login","request_id":"18d244d2-0e4c-495d-b208-fe43e180b0f6","response_flags":"-","status":200,"time":"2026-12-01T02:11:35.556Z","upstream_cluster":"kratos"}

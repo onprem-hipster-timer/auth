@@ -1,11 +1,11 @@
-// Package doh는 Client ID Metadata Document 주소의 호스트 이름을 정한 DNS over HTTPS(RFC 8484) 주소로만 푼다.
+// Package doh는 호스트 이름을 정한 DNS over HTTPS(RFC 8484) 주소에 묻고(LookupNetIP), UDP로 받은 DNS 질의를 그 주소로
+// 넘긴다(Forward).
 package doh
 
 import (
 	"bytes"
 	"context"
 	"crypto/tls"
-	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
@@ -28,6 +28,9 @@ const MediaType = "application/dns-message"
 
 // MaxResponseBytes는 읽는 응답 본문의 상한이다. 주소 질의 하나의 답에 넉넉하고 DNS 메시지 상한(65535바이트)보다 훨씬 작다.
 const MaxResponseBytes = 4096
+
+// idleTimeout은 질의가 없는 연결을 열어 두는 시간이다. 지나면 닫아 묻는 이름이 없는 동안 통신하지 않는다.
+const idleTimeout = 10 * time.Second
 
 // MaxResponseHeaderBytes는 읽는 응답 헤더의 상한이다.
 const MaxResponseHeaderBytes = 16 << 10
@@ -54,16 +57,16 @@ func CheckURL(raw string) error {
 	return nil
 }
 
-// New는 endpoint에 묻는 Client다. 질의 하나(연결, TLS, 응답)는 timeout까지 기다린다. 서버 인증서는 roots로 확인하고(nil이면
-// 시스템의 루트 인증서), endpoint의 호스트 이름은 resolver로 푼다(nil이면 net.DefaultResolver). endpoint가 CheckURL을
-// 통과하지 못하면 모든 질의가 실패한다.
-func New(endpoint string, roots *x509.CertPool, resolver *net.Resolver, timeout time.Duration) *Client {
+// New는 endpoint에 묻는 Client다. 질의 하나(연결, TLS, 응답)는 timeout까지 기다린다. 서버 인증서는 시스템의 루트
+// 인증서로 확인하고, endpoint의 호스트 이름은 시스템의 이름 풀이로 푼다. endpoint가 CheckURL을 통과하지 못하면 모든 질의가 실패한다.
+func New(endpoint string, timeout time.Duration) *Client {
 	transport := &http.Transport{
 		Proxy:                  nil,
-		DialContext:            (&net.Dialer{Timeout: timeout, Resolver: resolver}).DialContext,
-		TLSClientConfig:        &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: roots},
+		DialContext:            (&net.Dialer{Timeout: timeout}).DialContext,
+		TLSClientConfig:        &tls.Config{MinVersion: tls.VersionTLS12},
 		TLSHandshakeTimeout:    timeout,
 		ResponseHeaderTimeout:  timeout,
+		IdleConnTimeout:        idleTimeout,
 		MaxResponseHeaderBytes: MaxResponseHeaderBytes,
 		DisableCompression:     true,
 		ForceAttemptHTTP2:      true,
@@ -77,9 +80,6 @@ func New(endpoint string, roots *x509.CertPool, resolver *net.Resolver, timeout 
 // LookupNetIP는 host(끝 점 없음)를 끝에 점을 붙인 이름 그대로 A와 AAAA로 묻고 답의 주소를 A, AAAA 순서로 돌려준다. 두 질의는
 // 함께 timeout까지 기다린다. 어느 한 질의라도 실패하면(NXDOMAIN 제외) 오류이고, 두 질의 모두 주소가 없으면 ErrNoAddress를 담은 오류다.
 func (c *Client) LookupNetIP(ctx context.Context, host string) ([]netip.Addr, error) {
-	if c.err != nil {
-		return nil, c.err
-	}
 	ctx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
 	types := []dnsmessage.Type{dnsmessage.TypeA, dnsmessage.TypeAAAA}
@@ -107,11 +107,23 @@ func (c *Client) LookupNetIP(ctx context.Context, host string) ([]netip.Addr, er
 	return addrs, nil
 }
 
-// query는 host의 qtype 질의 하나를 POST로 보내고 답의 주소를 돌려준다. POST는 질의를 요청 주소에 담지 않는다.
+// query는 host의 qtype 질의 하나를 보내고 답의 주소를 돌려준다.
 func (c *Client) query(ctx context.Context, host string, qtype dnsmessage.Type) ([]netip.Addr, error) {
 	q, msg, err := build(host, qtype)
 	if err != nil {
 		return nil, err
+	}
+	body, err := c.exchange(ctx, msg)
+	if err != nil {
+		return nil, err
+	}
+	return parse(body, q)
+}
+
+// exchange는 DNS 메시지 msg를 POST로 보내고 답의 DNS 메시지를 돌려준다. POST는 질의를 요청 주소에 담지 않는다.
+func (c *Client) exchange(ctx context.Context, msg []byte) ([]byte, error) {
+	if c.err != nil {
+		return nil, c.err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(msg))
 	if err != nil {
@@ -136,5 +148,5 @@ func (c *Client) query(ctx context.Context, host string, qtype dnsmessage.Type) 
 	if len(body) > MaxResponseBytes {
 		return nil, errors.New("DNS over HTTPS 응답이 너무 큼")
 	}
-	return parse(body, q)
+	return body, nil
 }

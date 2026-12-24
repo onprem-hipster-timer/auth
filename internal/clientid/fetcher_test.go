@@ -2,20 +2,16 @@ package clientid_test
 
 import (
 	"context"
-	"crypto/tls"
-	"crypto/x509"
-	"encoding/binary"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"net/netip"
+	"strconv"
 	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"golang.org/x/net/dns/dnsmessage"
 
 	"github.com/onprem-hipster-timer/auth/internal/clientid"
 )
@@ -26,7 +22,7 @@ const (
 	docBody = `{"client_id":"` + docURL + `"}`
 )
 
-// docServer는 테스트용 TLS 서버다. 받은 요청과 새 연결 수를 기록한다.
+// docServer는 Envoy의 클라이언트 정보 리스너 자리다. 문서 주소의 호스트를 경로의 첫 세그먼트로 받는다. 받은 요청과 새 연결 수를 기록한다.
 type docServer struct {
 	*httptest.Server
 	mu       sync.Mutex
@@ -40,14 +36,8 @@ func (s *docServer) seen() (requests []*http.Request, conns int) {
 	return append([]*http.Request(nil), s.requests...), s.conns
 }
 
-// serve는 handler로 답하는 TLS 서버다. handler가 nil이면 docBody를 application/json으로 답한다.
+// serve는 handler로 답하는 서버다. handler가 nil이면 docBody를 application/json으로 답한다.
 func serve(t *testing.T, handler http.HandlerFunc) *docServer {
-	t.Helper()
-	return serveWith(t, handler, nil)
-}
-
-// serveWith는 serve와 같고, config가 있으면 그 TLS 설정을 쓴다.
-func serveWith(t *testing.T, handler http.HandlerFunc, config *tls.Config) *docServer {
 	t.Helper()
 	if handler == nil {
 		handler = jsonHandler(docBody)
@@ -66,8 +56,7 @@ func serveWith(t *testing.T, handler http.HandlerFunc, config *tls.Config) *docS
 			s.mu.Unlock()
 		}
 	}
-	s.TLS = config
-	s.StartTLS()
+	s.Start()
 	t.Cleanup(s.Close)
 	return s
 }
@@ -77,98 +66,6 @@ func jsonHandler(body string) http.HandlerFunc {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, body)
 	}
-}
-
-// options는 테스트용 프록시를 거쳐 s에 연결하는 테스트용 설정이다. 이름 풀이는 names(없으면 docHost → 127.0.0.1)를 쓴다.
-func options(t *testing.T, s *docServer, names map[string][]string) clientid.Options {
-	t.Helper()
-	if names == nil {
-		names = map[string][]string{docHost: {"127.0.0.1"}}
-	}
-	roots := x509.NewCertPool()
-	roots.AddCert(s.Certificate())
-	return clientid.Options{
-		AllowLoopback: true,
-		Port:          uint16(s.Listener.Addr().(*net.TCPAddr).Port),
-		RootCAs:       roots,
-		Resolver:      resolverFor(t, names),
-		Proxy:         startProxy(t, nil).Addr().String(),
-	}
-}
-
-// resolverFor는 names의 이름을 그 주소로 푸는 resolver다. 없는 이름에는 NXDOMAIN으로 답한다.
-func resolverFor(t *testing.T, names map[string][]string) *net.Resolver {
-	t.Helper()
-	return recordingResolver(t, names, func(string) {})
-}
-
-// recordingResolver는 resolverFor와 같고, 질의받은 이름마다 asked를 부른다.
-func recordingResolver(t *testing.T, names map[string][]string, asked func(name string)) *net.Resolver {
-	t.Helper()
-	return &net.Resolver{PreferGo: true, Dial: func(context.Context, string, string) (net.Conn, error) {
-		client, server := net.Pipe()
-		go serveDNS(t, server, names, asked)
-		return client, nil
-	}}
-}
-
-// serveDNS는 conn으로 받는 TCP 형식의 DNS 질의에 names로 답한다.
-func serveDNS(t *testing.T, conn net.Conn, names map[string][]string, asked func(name string)) {
-	defer func() { _ = conn.Close() }()
-	for {
-		var size [2]byte
-		if _, err := io.ReadFull(conn, size[:]); err != nil {
-			return
-		}
-		query := make([]byte, binary.BigEndian.Uint16(size[:]))
-		if _, err := io.ReadFull(conn, query); err != nil {
-			return
-		}
-		answer, err := dnsAnswer(query, names, asked)
-		if !assert.NoError(t, err) {
-			return
-		}
-		if _, err := conn.Write(binary.BigEndian.AppendUint16(nil, uint16(len(answer)))); err != nil {
-			return
-		}
-		if _, err := conn.Write(answer); err != nil {
-			return
-		}
-	}
-}
-
-func dnsAnswer(query []byte, names map[string][]string, asked func(name string)) ([]byte, error) {
-	var p dnsmessage.Parser
-	header, err := p.Start(query)
-	if err != nil {
-		return nil, err
-	}
-	q, err := p.Question()
-	if err != nil {
-		return nil, err
-	}
-	name := q.Name.String()
-	asked(name)
-	addrs, ok := names[name[:len(name)-1]]
-	rcode := dnsmessage.RCodeSuccess
-	if !ok {
-		rcode = dnsmessage.RCodeNameError
-	}
-	b := dnsmessage.NewBuilder(nil, dnsmessage.Header{ID: header.ID, Response: true, Authoritative: true, RCode: rcode})
-	_ = b.StartQuestions()
-	_ = b.Question(q)
-	_ = b.StartAnswers()
-	rh := dnsmessage.ResourceHeader{Name: q.Name, Class: dnsmessage.ClassINET, TTL: 60}
-	for _, a := range addrs {
-		addr := netip.MustParseAddr(a)
-		switch {
-		case addr.Is4() && q.Type == dnsmessage.TypeA:
-			_ = b.AResource(rh, dnsmessage.AResource{A: addr.As4()})
-		case addr.Is6() && q.Type == dnsmessage.TypeAAAA:
-			_ = b.AAAAResource(rh, dnsmessage.AAAAResource{AAAA: addr.As16()})
-		}
-	}
-	return b.Finish()
 }
 
 // requireFailure는 err가 reason과 transient의 *clientid.Error인지 확인한다.
@@ -187,22 +84,21 @@ func TestFetch(t *testing.T) {
 			w.Header().Set("Cache-Control", "public, max-age=300")
 			jsonHandler(docBody)(w, nil)
 		})
-		doc, err := clientid.New(options(t, s, nil)).Fetch(t.Context(), docURL)
+		doc, err := clientid.New(s.URL).Fetch(t.Context(), docURL)
 		require.NoError(t, err)
 		assert.Equal(t, docBody, string(doc.Body))
 		assert.Equal(t, int64(300), int64(doc.MaxAge.Seconds()))
 	})
-	t.Run("요청은 client_id 경로로 보내는 GET이고 Accept, User-Agent 외의 헤더와 본문이 없다", func(t *testing.T) {
+	t.Run("요청은 문서 주소의 호스트와 경로를 담은 GET이고 Accept, User-Agent 외의 헤더와 본문이 없다", func(t *testing.T) {
 		s := serve(t, nil)
-		_, err := clientid.New(options(t, s, nil)).Fetch(t.Context(), docURL)
+		_, err := clientid.New(s.URL).Fetch(t.Context(), docURL)
 		require.NoError(t, err)
 		requests, _ := s.seen()
 		require.Len(t, requests, 1)
 		r := requests[0]
 		assert.Equal(t, http.MethodGet, r.Method)
-		assert.Equal(t, "/oauth/client.json", r.URL.RequestURI())
-		assert.Equal(t, docHost, r.Host)
-		assert.Equal(t, http.Header{"Accept": {"application/json"}, "User-Agent": {clientid.UserAgent}}, r.Header)
+		assert.Equal(t, "/"+docHost+"/oauth/client.json", r.URL.RequestURI())
+		assert.Equal(t, http.Header{"Accept": {"application/json"}, "User-Agent": {clientid.UserAgent}, "Connection": {"close"}}, r.Header)
 		assert.Equal(t, int64(0), r.ContentLength)
 		assert.Empty(t, r.TransferEncoding)
 	})
@@ -211,7 +107,7 @@ func TestFetch(t *testing.T) {
 			http.SetCookie(w, &http.Cookie{Name: "session", Value: "1", Path: "/"})
 			jsonHandler(docBody)(w, nil)
 		})
-		fetcher := clientid.New(options(t, s, nil))
+		fetcher := clientid.New(s.URL)
 		for range 2 {
 			_, err := fetcher.Fetch(t.Context(), docURL)
 			require.NoError(t, err)
@@ -221,4 +117,46 @@ func TestFetch(t *testing.T) {
 		assert.Empty(t, requests[1].Header.Values("Cookie"))
 		assert.Equal(t, 2, conns)
 	})
+}
+
+func TestFetchConnectionFailures(t *testing.T) {
+	t.Run("리스너에 연결할 수 없으면 다시 시도할 수 있는 연결 오류다", func(t *testing.T) {
+		s := serve(t, nil)
+		s.Close()
+		_, err := clientid.New(s.URL).Fetch(t.Context(), docURL)
+		requireFailure(t, err, clientid.ReasonUnreachable, true)
+	})
+	t.Run("Envoy의 클라이언트 정보 리스너 주소는 루프백의 8083 포트다", func(t *testing.T) {
+		assert.Equal(t, "http://127.0.0.1:8083", clientid.Listener())
+	})
+}
+
+func TestFetchIgnoresProxyEnvironment(t *testing.T) {
+	t.Run("HTTP_PROXY와 HTTPS_PROXY가 있어도 리스너에 직접 요청한다", func(t *testing.T) {
+		proxy := serve(t, nil)
+		for _, name := range []string{"HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY"} {
+			t.Setenv(name, proxy.URL)
+		}
+		t.Setenv("NO_PROXY", "")
+		s := serve(t, nil)
+		_, err := clientid.New(s.URL).Fetch(t.Context(), docURL)
+		require.NoError(t, err)
+		requests, _ := s.seen()
+		assert.Len(t, requests, 1)
+		proxied, _ := proxy.seen()
+		assert.Empty(t, proxied)
+	})
+}
+
+func TestListenerURL(t *testing.T) {
+	for uri, want := range map[string]string{
+		"": "", docURL: "http://listener/" + docHost + "/oauth/client.json",
+		"https://Keys.Example.COM:8443/A/../b%2f?u=https://z/": "http://listener/keys.example.com:8443/A/../b%2f?u=https://z/",
+		"https://keys.example.com":                             "http://listener/keys.example.com/",
+		"https://keys.example.com?a=/b":                        "http://listener/keys.example.com/?a=/b",
+	} {
+		t.Run(strconv.Quote(uri)+"을 요청하는 리스너의 주소는 "+strconv.Quote(want)+"다", func(t *testing.T) {
+			assert.Equal(t, want, clientid.ListenerURL("http://listener", uri))
+		})
+	}
 }

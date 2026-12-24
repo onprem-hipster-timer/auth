@@ -1,8 +1,11 @@
-// 인가 화면(CONSENT_UI_URL). 인가 서비스가 ?consent_challenge=를 붙여 보낸다. 로그인 화면에서 만든 Kratos 세션 쿠키로 요청한다
+// 인가 화면(CONSENT_UI_URL). 인가 서비스가 인가 요청이면 ?consent_challenge=, client_id가 https 주소인 클라이언트의 로그아웃
+// 요청이면 ?logout_challenge=를 붙여 보낸다. 로그인 화면에서 만든 Kratos 세션 쿠키로 요청한다
 import { AUTH_URL } from "./config.js";
-import { call, go, showError } from "./auth.js";
+import { call, go, show, showError } from "./auth.js";
 
-const challenge = new URLSearchParams(location.search).get("consent_challenge");
+const query = new URLSearchParams(location.search);
+const challenge = query.get("consent_challenge");
+const logoutChallenge = query.get("logout_challenge");
 const request = document.getElementById("request");
 const write = document.getElementById("write");
 const optInOptions = document.getElementById("opt-in-options");
@@ -34,6 +37,12 @@ const DECLARED_NAME = (name) => ` 앱이 밝힌 이름은 ‘${name}’입니다
 const LOOPBACK = "이 기기에서 실행 중인 앱이 로그인 결과를 받습니다. 직접 실행한 앱이 아니면 취소하세요.";
 const NEW_DOMAIN = "최근 등록된 도메인의 앱입니다.";
 
+// 로그아웃 확인의 문구
+const LOGOUT = "로그아웃";
+const LOGOUT_ENDS = "로그아웃하면 이 브라우저의 로그인이 끝납니다.";
+const LOGOUT_DENIED = "로그인을 유지했습니다.";
+const LOGOUT_ERRORS = { consent_forbidden: "로그아웃할 수 없습니다. 로그인한 계정을 확인해 주세요." };
+
 const item = (...nodes) => {
   const li = document.createElement("li");
   li.append(...nodes);
@@ -48,10 +57,16 @@ function subject(name) {
   return code % 28 ? `${name}이` : `${name}가`;
 }
 
-// client_id가 https 주소인 클라이언트의 안내, 권한, 이동할 주소를 보인다. 이름을 보여 주지 않는 클라이언트는 client_id의 호스트로 부른다
+// client_id가 https 주소인 클라이언트를 부르는 이름. 이름을 보여 주지 않는 클라이언트는 client_id의 호스트로 부른다
+const metadataName = (body, meta) => (meta.trusted ? body.client_name : meta.client_id_host);
+
+// 이름을 보여 주지 않는 클라이언트의 확인되지 않은 앱 안내. 이름을 보여 주는 클라이언트면 빈 목록이다
+const unverified = (meta) =>
+  meta.trusted ? [] : [item(strong(UNVERIFIED), meta.declared_name ? DECLARED_NAME(meta.declared_name) : "")];
+
+// client_id가 https 주소인 클라이언트의 안내, 권한, 이동할 주소를 보인다
 function showMetadataClient(body, meta) {
-  const warnings = [];
-  if (!meta.trusted) warnings.push(item(strong(UNVERIFIED), meta.declared_name ? DECLARED_NAME(meta.declared_name) : ""));
+  const warnings = unverified(meta);
   if (meta.loopback_redirect) warnings.push(item(LOOPBACK));
   if (meta.new_domain === "yes") warnings.push(item(NEW_DOMAIN));
   document.getElementById("warnings").replaceChildren(...warnings);
@@ -76,7 +91,7 @@ function showMetadataClient(body, meta) {
   write.addEventListener("change", updateAccept);
   optInOptions.addEventListener("change", updateAccept);
   updateAccept();
-  return meta.trusted ? body.client_name : meta.client_id_host;
+  return metadataName(body, meta);
 }
 
 async function start() {
@@ -110,7 +125,33 @@ async function decide(accept) {
 }
 // docs:consent:end
 
-accept.addEventListener("click", () => decide(true));
-document.getElementById("deny").addEventListener("click", () => decide(false));
+// 로그아웃을 시작한 클라이언트와 끝나는 로그인을 보인다
+async function startLogout() {
+  document.title = LOGOUT;
+  document.getElementById("title").textContent = LOGOUT;
+  const res = await call(`${AUTH_URL}/consent/logout/request?logout_challenge=${encodeURIComponent(logoutChallenge)}`);
+  if (res.status !== 200) return showError(res, LOGOUT_ERRORS);
+  const meta = res.body.client_id_metadata;
+  document.getElementById("warnings").replaceChildren(...unverified(meta));
+  document.getElementById("title").textContent = `${metadataName(res.body, meta)}에서 로그아웃`;
+  document.getElementById("description").textContent = LOGOUT_ENDS;
+  accept.textContent = LOGOUT;
+  request.hidden = false;
+  accept.focus();
+}
 
-start();
+// 허용(로그아웃) 또는 거부(취소)를 보낸다. 허용하면 응답의 redirect_to로 브라우저를 보내고, 거부하면 이동할 주소가 없어 결과를 알린다
+async function decideLogout(accept) {
+  const body = { logout_challenge: logoutChallenge, accept };
+  const res = await call(`${AUTH_URL}/consent/logout`, { method: "POST", body });
+  if (res.status === 200) return go(res.body.redirect_to);
+  if (res.status !== 204) return showError(res, LOGOUT_ERRORS);
+  request.hidden = true;
+  show(LOGOUT_DENIED);
+}
+
+const submitDecision = logoutChallenge ? decideLogout : decide;
+accept.addEventListener("click", () => submitDecision(true));
+document.getElementById("deny").addEventListener("click", () => submitDecision(false));
+
+await (logoutChallenge ? startLogout() : start());

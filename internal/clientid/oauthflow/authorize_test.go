@@ -52,7 +52,7 @@ func TestAuthorizeUntouched(t *testing.T) {
 			"client_id": docURL, "client_name": "예시 앱", "owner": oauthflow.Owner,
 			"redirect_uris":  []any{"https://app.example.com/cb", "http://127.0.0.1/callback"},
 			"grant_types":    []any{"authorization_code", "refresh_token"},
-			"response_types": []any{"code"}, "token_endpoint_auth_method": "none", "scope": "mcp:read mcp:write offline_access",
+			"response_types": []any{"code"}, "token_endpoint_auth_method": "none", "scope": "mcp:read mcp:write offline_access offline openid",
 			"metadata": map[string]any{oauthflow.MetadataNewDomain: oauthflow.NewDomainUnknown},
 		}, e.hydra.stored())
 	})

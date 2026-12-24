@@ -44,6 +44,9 @@ var refusals = []refusal{
 	{"IDTokenHintRequired", "id_token_hint 없이 시작한 로그아웃 요청", func(t *testing.T) result {
 		return logout(t, &fakeLogouts{requests: map[string]string{"l1": logoutRequestJSON(false)}}, "?logout_challenge=l1")
 	}, 400, idTokenHintRequiredJSON},
+	{"LogoutNotAllowed", "인가 화면 주소가 없을 때 client_id가 https 주소인 클라이언트가 시작한 로그아웃 요청", func(t *testing.T) result {
+		return logout(t, urlClientLogouts(), "?logout_challenge=l1")
+	}, 403, logoutNotAllowedJSON},
 	{"IdentityNotFound", "identity가 없는 subject의 리프레시 토큰 갱신", func(t *testing.T) result {
 		server := httptest.NewServer(&fakeKratos{})
 		t.Cleanup(server.Close)

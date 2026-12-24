@@ -160,7 +160,7 @@ sequenceDiagram
 | --- | --- | --- |
 | Hydra의 클라이언트 | 운영자가 등록 | auth가 `client_id` 주소의 문서를 확인해 생성 |
 | 인가 요청의 `resource` | 선택 | 필수 |
-| 요청할 수 있는 scope | 등록한 scope | 읽기, 쓰기, 선택 scope, `offline_access` |
+| 요청할 수 있는 scope | 등록한 scope | 읽기, 쓰기, 선택 scope, `offline_access`, `offline`, `openid` |
 | 사용자 | 회원과 게스트 | 2단계 인증을 거친 회원 |
 | 인가 화면 | 등록 옵션과 이전 허용에 따라 생략 | 언제나 표시 |
 | 토큰의 계정 클레임 | `email`, `email_verified`, `name`, `schema_id` | `schema_id` |
@@ -174,7 +174,7 @@ sequenceDiagram
     participant D as client_id 주소
     participant H as Hydra
     B->>P: GET /oauth2/auth<br/>(client_id, redirect_uri, resource)
-    P->>D: GET client_id<br/>(Smokescreen을 거침)
+    P->>D: GET client_id<br/>(Envoy와 Smokescreen을 거침)
     D-->>P: 클라이언트 정보 문서
     Note over P: 문서와 redirect_uri 확인
     P->>H: 클라이언트 생성 또는 수정<br/>(관리 API)

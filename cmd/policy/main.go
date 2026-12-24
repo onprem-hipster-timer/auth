@@ -1,7 +1,8 @@
 // policy는 Envoy가 ext_proc로 묻는 gRPC 서버다. layout.PolicyHost:PolicyPort에서 받는다. 같은 주소에서 표준 gRPC 상태 확인
 // (grpc.health.v1)에도 응답한다.
 //
-// 읽는 환경 변수는 envvar.Policy다.
+// 읽는 환경 변수는 envvar.Policy다. CLIENT_ID_METADATA_ENABLED를 켜고 CLIENT_ID_METADATA_RESOLVER를 설정했으면 Smokescreen의 DNS
+// 질의도 layout.ResolverHost:ResolverPort의 UDP에서 받아 그 주소로 넘긴다(smokescreen.ListenResolver).
 //
 // 설정 제출의 세션은 같은 인스턴스의 Kratos 공개 API(layout.KratosHost:KratosPort)의 /sessions/whoami로 찾는다.
 //
@@ -13,7 +14,7 @@
 // layout.HookClientFile)을 읽는다. 파일을 사용할 수 없으면 종료 코드 1로 종료한다.
 //
 // policy config는 서버를 실행하지 않고 환경 변수로 읽은 Envoy 설정과 Kratos, Hydra 추가 설정을 configDir/envoy.json,
-// configDir/kratos.json, configDir/hydra.json에, Smokescreen 설정(clientid.ProxyConfig)을 configDir/smokescreen.json에
+// configDir/kratos.json, configDir/hydra.json에, Smokescreen 설정(smokescreen.Config)을 configDir/smokescreen.json에
 // 쓰고 종료한다. --kratos-environment, --hydra-environment에 경로를 주면 그 경로에
 // Kratos, Hydra 환경 파일(environment.go)과 훅 클라이언트 파일(envoyconfig.HookClientFile, KRATOS_HOOK_URL을 설정하지 않았으면 빈
 // 파일)도 쓴다. 쓰기 전에 envvar.Policy를 서버 시작과 같은 함수(extproc.ServerFromEnv)로 검사하고,
@@ -30,8 +31,8 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/onprem-hipster-timer/auth/internal/clientid"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/smokescreen"
 	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/config/hydraconfig"
@@ -74,6 +75,11 @@ func main() {
 	}
 	kratosURL := "http://" + net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort))
 	settings.Rules.Sessions = whoami.New(kratosURL)
+	if settings.ClientIDs != nil && envvar.ClientIDMetadataResolver.Value() != "" {
+		if _, err := smokescreen.ListenResolver(context.Background()); err != nil {
+			log.Fatal(err)
+		}
+	}
 	server := extproc.NewGRPCServer(settings)
 	log.Fatal(server.Serve(lis))
 }
@@ -132,7 +138,7 @@ func writeConfig(dir string, out environmentPaths) error {
 		perm os.FileMode
 	}{
 		{filepath.Join(dir, "envoy.json"), envoy, 0o644}, {filepath.Join(dir, "kratos.json"), kratos, 0o644},
-		{filepath.Join(dir, "hydra.json"), hydra, 0o644}, {dir + "/smokescreen.json", clientid.ProxyConfig(), 0o644},
+		{filepath.Join(dir, "hydra.json"), hydra, 0o644}, {dir + "/smokescreen.json", smokescreen.Config(), 0o644},
 		{out.kratos, kratosEnvironment, environmentPerm}, {out.hydra, hydraEnvironment, environmentPerm},
 		{out.hookClientFile(layout.HookClientFile), hookClient, 0o644},
 	} {
