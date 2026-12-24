@@ -27,10 +27,10 @@
 | [설정 변경](settings.md) | `KRATOS_SETTINGS_UI_URL` | 계정 복구 코드를 제출한 뒤 | `flow` |
 | [2단계 인증](second-factor.md) | 로그인 화면, 설정 변경 화면과 같은 주소 | 2단계 인증을 등록한 회원의 1단계 인증 뒤(`SECOND_FACTOR_ENABLED`) | `flow` |
 | [오류](error.md) | `KRATOS_ERROR_UI_URL` | Kratos가 플로우를 진행할 수 없을 때 | `id` |
-| [인가](consent.md) | `CONSENT_UI_URL` | 인가 화면이 필요한 클라이언트의 인가 요청 | `consent_challenge` |
+| [인가](consent.md) | `CONSENT_UI_URL` | 인가 화면이 필요한 클라이언트의 인가 요청, URL `client_id` 클라이언트의 로그아웃 요청 | `consent_challenge`, `logout_challenge` |
 
 - 비워 둔 Kratos 화면 주소는 `AUTH_PUBLIC_URL/`이 됩니다. 그 주소에는 화면이 없으므로 브라우저는 404를 받습니다.
-- `CONSENT_UI_URL`을 비워 두면 인가 화면이 필요한 클라이언트의 인가 요청이 거부됩니다([인가 화면](../../features/consent.md#인가-화면)).
+- `CONSENT_UI_URL`을 비워 두면 인가 화면이 필요한 클라이언트의 인가 요청과 URL `client_id` 클라이언트의 로그아웃 요청이 거부됩니다([인가 화면](../../features/consent.md#인가-화면)).
 - 한 페이지가 여러 화면을 맡아도 됩니다. 그 경우 여러 설정에 같은 주소를 지정하고 페이지가 쿼리 문자열로 구분합니다.
 
 ## 화면 전환

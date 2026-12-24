@@ -112,7 +112,11 @@ URL client_id 클라이언트의 액세스 토큰에는 계정 클레임 중 `sc
 | `post_logout_redirect_uri` | 클라이언트에 등록한 로그아웃 후 주소 중 하나 |
 | `state` | 클라이언트가 생성한 임의의 값. 돌아온 값과 일치하는지 확인합니다 |
 
-Hydra는 로그인 세션을 지운 뒤 브라우저를 `post_logout_redirect_uri`로 보내며, 주소에 `state`가 붙습니다. 별도의 로그아웃 화면은 없습니다.
+Hydra는 로그인 세션을 지운 뒤 브라우저를 `post_logout_redirect_uri`로 보내며, 주소에 `state`가 붙습니다. 등록한 클라이언트의 로그아웃에는 확인 화면이 없습니다.
+
+[URL client_id](client-id-metadata.md) 클라이언트의 로그아웃은 사용자가 인가 화면에서 허용해야 진행됩니다([로그아웃 확인](consent.md#로그아웃-확인)). 허용하지 않으면 두 세션은 남고, 브라우저는 클라이언트로 돌아가지 않습니다.
+
+URL client_id 클라이언트에는 등록된 로그아웃 후 주소가 없습니다. `post_logout_redirect_uri` 없이 `id_token_hint`만 보냅니다.
 
 Kratos 세션은 Hydra가 로그아웃을 마칠 때 Kratos 관리 API로 끝냅니다. 이 호출은 브라우저 이동을 기다리게 하지 않으며, Kratos에 연결하지 못해도 로그아웃은 끝나고 Kratos 세션만 남습니다.
 

@@ -96,11 +96,11 @@ func TestConsentRequests(t *testing.T) {
 	}
 }
 
-// jsonTags는 구조체 typ의 필드마다 JSON 이름이다.
+// jsonTags는 구조체 typ의 필드(구조체에 넣은 구조체의 필드 포함)마다 JSON 이름이다.
 func jsonTags(typ reflect.Type) []string {
 	var tags []string
-	for i := range typ.NumField() {
-		tag, _, _ := strings.Cut(typ.Field(i).Tag.Get("json"), ",")
+	for _, field := range reflect.VisibleFields(typ) {
+		tag, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 		tags = append(tags, tag)
 	}
 	return tags

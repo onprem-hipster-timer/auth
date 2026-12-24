@@ -63,7 +63,7 @@ func InvalidFieldTypeTemplate() Response {
 
 // 인가 서비스가 답하는 오류.
 var (
-	// ConsentForbidden은 인가 요청의 subject가 아닌 세션이다.
+	// ConsentForbidden은 인가 요청이나 로그아웃 요청의 subject가 아닌 세션이다.
 	ConsentForbidden = Error{"consent_forbidden", http.StatusForbidden, "이 세션으로는 인가 요청을 처리할 수 없습니다."}
 	// IdentityNotFound는 토큰을 갱신할 subject identity가 없을 때다.
 	IdentityNotFound = Error{"identity_not_found", http.StatusForbidden, "토큰의 subject인 identity가 없습니다."}
@@ -73,6 +73,8 @@ var (
 	SecondFactorRequired = Error{"second_factor_required", http.StatusForbidden, "2단계 인증을 마친 뒤 다시 시도하세요."}
 	// IDTokenHintRequired는 id_token_hint 없이 시작한 로그아웃 요청이다.
 	IDTokenHintRequired = Error{"id_token_hint_required", http.StatusBadRequest, "로그아웃 요청에 id_token_hint가 필요합니다."}
+	// LogoutNotAllowed는 인가 화면이 없을 때 client_id가 https 주소인 클라이언트가 시작한 로그아웃 요청이다.
+	LogoutNotAllowed = Error{"logout_not_allowed", http.StatusForbidden, "이 클라이언트는 로그아웃을 시작할 수 없습니다."}
 )
 
 // InvalidConsentChallenge는 status로 답하는, 찾을 수 없는 인가 요청이다.
@@ -97,6 +99,7 @@ var (
 	Envoy   = []string{"RateLimited"}
 	Consent = []string{
 		"InvalidRequestBody", "Unavailable", "ConsentForbidden", "IdentityNotFound", "IdentityInactive",
-		"InvalidConsentChallenge", "InvalidLogoutChallenge", "IDTokenHintRequired", "SecondFactorRequired",
+		"InvalidConsentChallenge", "InvalidLogoutChallenge", "IDTokenHintRequired", "LogoutNotAllowed",
+		"SecondFactorRequired",
 	}
 )

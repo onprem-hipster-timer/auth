@@ -110,7 +110,7 @@ func (s *Service) Start(ctx context.Context, session Session, challenge string) 
 	case !urlclient.Is(req) && (value(req.Skip) || value(value(req.Client).SkipConsent)):
 		return s.accept(ctx, session, req, urlclient.GrantScope(req, s.ClientIDs, urlclient.Choice{}))
 	case s.UIURL != "":
-		return withChallenge(s.UIURL, challenge)
+		return withChallenge(s.UIURL, "consent_challenge", challenge)
 	default:
 		return s.reject(ctx, challenge, rejection)
 	}

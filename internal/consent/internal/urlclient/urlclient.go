@@ -16,19 +16,16 @@ import (
 )
 
 // Is는 req의 클라이언트가 client_id가 https 주소여서 policy 서비스가 문서로 Hydra에 만든 클라이언트인지다.
-func Is(req *hydraapi.OAuth2ConsentRequest) bool {
-	return value(value(req.Client).Owner) == oauthflow.Owner
+func Is(req *hydraapi.OAuth2ConsentRequest) bool { return Owns(req.Client) }
+
+// Owns는 client가 client_id가 https 주소여서 policy 서비스가 문서로 Hydra에 만든 클라이언트인지다.
+func Owns(client *hydraapi.OAuth2Client) bool {
+	return value(value(client).Owner) == oauthflow.Owner
 }
 
 // Describe는 Is인 req의 인가 화면 값이다. redirect URI는 인가 요청 주소(request_url)에서 클라이언트가 보낸 표기로
 // 읽는다(oauthflow.ClientRedirectURI). 읽을 수 없으면 err다.
 func Describe(req *hydraapi.OAuth2ConsentRequest, settings clientconfig.Settings) (*Description, error) {
-	client := value(req.Client)
-	id := value(client.ClientId)
-	clientURL, err := url.Parse(id)
-	if err != nil {
-		return nil, err
-	}
 	redirect, ok := oauthflow.ClientRedirectURI(value(req.RequestUrl))
 	if !ok {
 		return nil, errors.New("인가 요청 주소의 redirect_uri를 읽을 수 없음")
@@ -38,17 +35,42 @@ func Describe(req *hydraapi.OAuth2ConsentRequest, settings clientconfig.Settings
 		return nil, err
 	}
 	_, _, loopback := clientid.LoopbackParts(redirect)
+	client, err := describeClient(req.Client, settings, loopback)
+	if err != nil {
+		return nil, err
+	}
 	requested := value(req.RequestedScope)
 	return &Description{
-		Trusted:          settings.IsTrusted(id) && !loopback,
-		ClientIDHost:     clientURL.Hostname(),
-		DeclaredName:     value(client.ClientName),
+		Client:           client,
 		RedirectHost:     redirectURL.Hostname(),
 		LoopbackRedirect: loopback,
-		NewDomain:        oauthflow.NewDomainOf(value(client.Metadata)),
+		NewDomain:        oauthflow.NewDomainOf(value(value(req.Client).Metadata)),
 		ReadRequested:    slices.Contains(requested, settings.ReadScope),
 		WriteRequested:   slices.Contains(requested, settings.WriteScope),
 		OptInRequested:   Among(settings.OptInScopes, requested),
+	}, nil
+}
+
+// DescribeLogout은 Owns인 client가 시작한 로그아웃 요청의 화면 값이다. 로그아웃 요청에는 redirect URI가 없으므로 client에 등록된
+// redirect URI 중 하나라도 루프백 주소이면 Trusted가 false다.
+func DescribeLogout(client *hydraapi.OAuth2Client, settings clientconfig.Settings) (Client, error) {
+	return describeClient(client, settings, slices.ContainsFunc(value(value(client).RedirectUris), func(uri string) bool {
+		_, _, loopback := clientid.LoopbackParts(uri)
+		return loopback
+	}))
+}
+
+// describeClient는 client를 알리는 값이다. loopback은 redirect URI가 루프백 주소인지다. client_id를 읽을 수 없으면 err다.
+func describeClient(client *hydraapi.OAuth2Client, settings clientconfig.Settings, loopback bool) (Client, error) {
+	id := value(value(client).ClientId)
+	u, err := url.Parse(id)
+	if err != nil {
+		return Client{}, err
+	}
+	return Client{
+		Trusted:      settings.IsTrusted(id) && !loopback,
+		ClientIDHost: u.Hostname(),
+		DeclaredName: value(value(client).ClientName),
 	}, nil
 }
 

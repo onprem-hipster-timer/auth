@@ -2,13 +2,11 @@ package consent
 
 import (
 	"context"
-	"encoding/json/v2"
-	"io"
-	"mime"
 	"net/http"
 	"time"
 
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
+	"github.com/onprem-hipster-timer/auth/internal/consent/internal/identityclaims"
 	"github.com/onprem-hipster-timer/auth/internal/consent/internal/reply"
 	"github.com/onprem-hipster-timer/auth/internal/consent/internal/urlclient"
 )
@@ -23,9 +21,7 @@ func (h *handler) refresh(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), RefreshTimeout)
 	defer cancel()
 	var body refreshRequest
-	media, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBodyBytes))
-	if media != "application/json" || err != nil || json.Unmarshal(data, &body) != nil || body.Subject == "" {
+	if !reply.ReadJSON(w, r, &body) || body.Subject == "" {
 		reply.Refusal(w, apierror.InvalidRequestBody.Response())
 		return
 	}
@@ -36,11 +32,7 @@ func (h *handler) refresh(w http.ResponseWriter, r *http.Request) {
 	}
 	claims = urlclient.RefreshedClaims(body.Session.Extra, claims)
 	var out refreshResponse
-	out.Session.AccessToken, out.Session.IDToken = claims, idTokenClaims(claims, body.Session.IDToken.Claims.Extra.SID)
-	resp, err := json.Marshal(out, json.Deterministic(true))
-	if err != nil {
-		reply.Error(w, err)
-		return
-	}
-	reply.JSON(w, http.StatusOK, string(resp))
+	out.Session.AccessToken = claims
+	out.Session.IDToken = identityclaims.WithSID(claims, body.Session.IDToken.Claims.Extra.SID)
+	reply.Value(w, r, out)
 }
