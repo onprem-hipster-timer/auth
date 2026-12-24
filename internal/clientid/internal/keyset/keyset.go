@@ -32,7 +32,7 @@ var curves = map[string]elliptic.Curve{"P-256": elliptic.P256(), "P-384": ellipt
 // Parse는 키 집합 body의 항목 중 Hydra가 client_assertion의 서명을 확인할 수 있는 공개 키를 body의 순서대로 읽는다. 키는 읽은
 // 값으로 새로 만들고, 종류(kty)마다 정한 공개 값과 kid, use, alg 밖의 멤버는 버린다.
 //
-// 등록하는 키는 use가 sig이고(Hydra는 다른 키를 쓰지 않는다), 모듈러스가 MinRSABits~MaxRSABits비트인 RSA 키나 curves의 EC 키다. 그 밖의
+// 등록하는 키는 use가 sig이고(Hydra는 다른 키를 쓰지 않는다), 모듈러스가 MinRSABits~MaxRSABits비트의 홀수인 RSA 키나 curves의 EC 키다. 그 밖의
 // 항목은 건너뛰어 다른 종류의 키를 함께 게시한 클라이언트도 받는다(RFC 7517 5절).
 //
 // 항목이 없거나 MaxKeys개를 넘거나, 비밀 값을 담은 항목이 하나라도 있거나, 등록할 키가 없으면 오류다.
@@ -90,7 +90,8 @@ func (k jwk) public() (hydraapi.JsonWebKey, error) {
 	return key, err
 }
 
-// rsa는 RSA 키의 모듈러스와 공개 지수다. 앞의 0 바이트를 빼고 다시 적는다. 지수는 maxExponentBits비트까지의 3 이상인 홀수여야 한다.
+// rsa는 RSA 키의 모듈러스와 공개 지수다. 앞의 0 바이트를 빼고 다시 적는다. 모듈러스는 홀수여야 하고, 지수는
+// maxExponentBits비트까지의 3 이상인 홀수여야 한다.
 func (k jwk) rsa() (n, e *string, err error) {
 	modulus, nErr := decode(k.N)
 	exponent, eErr := decode(k.E)
@@ -100,6 +101,9 @@ func (k jwk) rsa() (n, e *string, err error) {
 	modulusInt, exponentInt := new(big.Int).SetBytes(modulus), new(big.Int).SetBytes(exponent)
 	if bits := modulusInt.BitLen(); bits < MinRSABits || bits > MaxRSABits {
 		return nil, nil, fmt.Errorf("RSA 모듈러스가 %d비트임", bits)
+	}
+	if modulusInt.Bit(0) == 0 {
+		return nil, nil, errors.New("RSA 모듈러스가 짝수임")
 	}
 	if value := exponentInt.Int64(); exponentInt.BitLen() > maxExponentBits || value < 3 || value%2 == 0 {
 		return nil, nil, errors.New("받지 않는 RSA 공개 지수")

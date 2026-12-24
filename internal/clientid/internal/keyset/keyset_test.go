@@ -143,14 +143,14 @@ func TestParseSkipsUnusableKeys(t *testing.T) {
 		"kty를 소문자로 적은": with(ec, "kty", "ec"), "곡선이 secp256k1인": with(ec, "crv", "secp256k1"),
 		"use가 없는": with(ec, "use", nil), "use가 enc인": with(ec, "use", "enc"),
 		"2047비트 RSA": rsaKey("skip", keyset.MinRSABits-1), "4097비트 RSA": rsaKey("skip", keyset.MaxRSABits+1),
-		"모듈러스가 없는": with(rsaKey("skip", 2048), "n", nil), "공개 지수가 없는": with(rsaKey("skip", 2048), "e", nil),
+		"모듈러스가 짝수인": with(rsaKey("skip", 2048), "n", b64(new(big.Int).Lsh(big.NewInt(1), 2047).Bytes())),
+		"모듈러스가 없는":  with(rsaKey("skip", 2048), "n", nil), "공개 지수가 없는": with(rsaKey("skip", 2048), "e", nil),
 		"공개 지수가 1인": with(rsaKey("skip", 2048), "e", "AQ"), "공개 지수가 짝수인": with(rsaKey("skip", 2048), "e", "AQAA"),
 		"공개 지수가 2^31보다 큰": with(rsaKey("skip", 2048), "e", "gAAAAQ"),
 		"공개 지수가 아주 긴":     with(rsaKey("skip", 2048), "e", strings.Repeat("_", 1000)),
 		"x가 한 바이트 짧은":     with(ec, "x", short), "y가 한 바이트 긴": with(ec, "y", b64(make([]byte, 33))),
-		"x가 없는": with(ec, "x", nil), "점이 곡선 위에 없는": with(ec, "x", other["x"]),
+		"x가 없는": with(ec, "x", nil), "점이 곡선 위에 없는": with(ec, "x", other["x"]), "base64url이 아닌": with(ec, "x", "+/=="),
 		"좌표가 다른 곡선의 것인": with(ecKey(t, "skip", "P-384", elliptic.P384()), "crv", "P-256"),
-		"base64url이 아닌": with(ec, "x", "+/=="),
 	} {
 		t.Run(name+" 키는 건너뛰고 함께 게시한 다른 키를 읽는다", func(t *testing.T) {
 			keys, err := parse(t, key, good)
