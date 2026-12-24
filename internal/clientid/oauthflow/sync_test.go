@@ -163,6 +163,9 @@ func TestAuthorizeFailures(t *testing.T) {
 		_, err := e.service.Authorize(t.Context(), authPath(callback))
 		requireRefused(t, err, false)
 	})
+}
+
+func TestAuthorizeRejectedClient(t *testing.T) {
 	t.Run("Hydra가 새 클라이언트를 400으로 받지 않으면 다시 시도할 수 없는 실패다", func(t *testing.T) {
 		e := newEnv(t, callback)
 		e.hydra.rejectWrites = true
