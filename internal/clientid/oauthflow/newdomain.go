@@ -34,7 +34,7 @@ func newDomainClient(opts clientid.Options) *doh.Client {
 	if endpoint == "" {
 		return nil
 	}
-	return doh.New(endpoint, opts.RootCAs, opts.Resolver, clientid.ConnectTimeout)
+	return doh.New(endpoint, opts.RootCAs, clientid.ConnectTimeout)
 }
 
 // newDomain은 client_id id 주소의 호스트를 newDomains에 A, AAAA로 물은 결과다. 문서를 받을 때 주소를 얻은 이름이므로, 등록 가능

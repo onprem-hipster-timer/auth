@@ -9,16 +9,15 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
-// ClientIDMetadataProxy는 policy 서비스가 Client ID Metadata Document를, Envoy가 클라이언트의 키(jwks_uri)를 가져올 때 거치는 프록시의 주소다.
-// Envoy 설정 생성과 policy 서비스가 함께 읽는다. 기본값은 배포 구성의
-// Smokescreen이 받는 주소(layout.ProxyHost:layout.ProxyPort)다.
+// ClientIDMetadataProxy는 Envoy가 Client ID Metadata Document와 클라이언트의 키(jwks_uri)를 가져올 때 거치는 프록시의 주소다. 기본값은
+// 배포 구성의 Smokescreen이 받는 주소(layout.ProxyHost:layout.ProxyPort)다.
 var ClientIDMetadataProxy = Var{
 	Name:    "CLIENT_ID_METADATA_PROXY",
 	Default: net.JoinHostPort(layout.ProxyHost, strconv.Itoa(layout.ProxyPort)),
-	Effect: "Client ID Metadata Document와 클라이언트의 키(`jwks_uri`)를 가져올 때 거치는 HTTP CONNECT 프록시의 `IP 주소:포트`. " +
-		"기본값은 배포 구성의 Smokescreen이 받는 주소다. 문서와 키는 언제나 이 프록시를 거쳐 가져온다. " +
-		"`CLIENT_ID_METADATA_ENABLED`를 켰을 때 IP 주소와 포트가 아니면 실행되지 않는다. 연결할 수 없는 주소이면 문서와 키를 " +
-		"가져오지 못한다",
+	Effect: "Envoy가 Client ID Metadata Document와 클라이언트의 키(`jwks_uri`)를 가져올 때 거치는 HTTP CONNECT 프록시의 " +
+		"`IP 주소:포트`. 기본값은 배포 구성의 Smokescreen이 받는 주소다. 문서와 키는 언제나 이 프록시를 거쳐 가져오고, 호스트 이름은 " +
+		"이 프록시가 푼다. `CLIENT_ID_METADATA_ENABLED`를 켰을 때 IP 주소와 포트가 아니면 실행되지 않는다. 연결할 수 없는 " +
+		"주소이면 문서와 키를 가져오지 못한다",
 }
 
 // ProxyAddress는 CLIENT_ID_METADATA_PROXY를 IP 주소와 포트로 읽는다. Envoy는 프록시의 이름을 풀지 않으므로 이름은 받지 않는다.
@@ -30,15 +29,15 @@ func ProxyAddress() (string, error) {
 	return proxy.String(), nil
 }
 
-// ClientIDMetadataResolver는 policy 서비스가 Client ID Metadata Document 주소와 jwks_uri 주소의 호스트 이름을 푸는 DNS over HTTPS 주소다.
+// ClientIDMetadataResolver는 Smokescreen이 Client ID Metadata Document 주소와 jwks_uri 주소의 호스트 이름을 푸는 DNS over HTTPS
+// 주소다. policy 서비스와 Smokescreen 설정 생성이 함께 읽는다.
 var ClientIDMetadataResolver = Var{
 	Name: "CLIENT_ID_METADATA_RESOLVER",
 	Effect: "Client ID Metadata Document 주소와 그 문서의 `jwks_uri` 주소의 호스트 이름을 푸는 DNS over HTTPS(RFC 8484) 주소(예: " +
-		"`https://dns.example.net/dns-query`). 설정하면 policy 서비스가 두 호스트 이름을 이 주소에만 A, AAAA로 묻고, 사용할 수 " +
-		"있는 주소로 답하지 않은 이름이면 클라이언트를 받지 않는다. 키를 가져오는 연결에서는 프록시가 `jwks_uri`의 호스트 이름을 " +
-		"다시 푼다. 이 주소의 호스트 이름은 시스템의 이름 풀이로 풀고, 요청은 " +
-		"Smokescreen을 거치지 않는다. 설정하지 않으면 시스템의 이름 풀이를 쓴다. 사용자 정보, 프래그먼트가 없는 https 주소가 " +
-		"아니면 실행되지 않는다",
+		"`https://dns.example.net/dns-query`). 설정하면 배포 구성의 Smokescreen이 두 호스트 이름을 policy 서비스를 거쳐 이 주소에 " +
+		"묻고 답한 주소로만 연결한다. 주소로 답하지 않은 이름에는 연결하지 않는다. 이 주소의 호스트 이름은 시스템의 이름 풀이로 풀고, " +
+		"요청은 Smokescreen을 거치지 않는다. 설정하지 않으면 Smokescreen이 시스템의 이름 풀이를 쓴다. 사용자 정보, 프래그먼트가 " +
+		"없는 https 주소가 아니면 실행되지 않는다",
 }
 
 // ClientIDMetadataNewDomainResolver는 policy 서비스가 client_id 주소의 호스트를 묻는 DNS over HTTPS 주소다.

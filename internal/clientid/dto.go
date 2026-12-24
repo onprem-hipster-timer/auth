@@ -1,13 +1,22 @@
 package clientid
 
 import (
+	"crypto/x509"
 	"time"
-
-	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/proxy"
 )
 
-// Options는 Fetcher의 설정이다(proxy.Options). 운영에서는 빈 값을 쓴다. 필드는 테스트에서만 정한다.
-type Options = proxy.Options
+// Options는 Fetcher와 DNS over HTTPS 질의의 설정이다. 운영에서는 빈 값을 쓴다. 필드는 테스트에서만 정한다.
+type Options struct {
+	// Listener는 문서를 요청하는 리스너의 주소다. 비어 있으면 Listener 변수의 주소다.
+	Listener string
+	// ResolverURL은 ListenResolver가 질의를 넘기는 DNS over HTTPS 주소다. 비어 있으면 CLIENT_ID_METADATA_RESOLVER다.
+	ResolverURL string
+	// NewDomainResolverURL은 client_id 주소의 호스트를 묻는 DNS over HTTPS 주소다(oauthflow). 비어 있으면
+	// CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER이고, 그것도 비어 있으면 묻지 않는다.
+	NewDomainResolverURL string
+	// RootCAs는 DNS over HTTPS 서버의 인증서를 확인할 루트 인증서다. nil이면 시스템의 루트 인증서다.
+	RootCAs *x509.CertPool
+}
 
 // Document는 가져온 문서다. Body는 응답 본문 그대로이고, MaxAge는 응답 Cache-Control의 max-age다
 // (no-store, no-cache가 있거나 max-age가 없으면 0).

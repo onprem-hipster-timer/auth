@@ -155,7 +155,7 @@ func TestLookupEnvironmentAndShape(t *testing.T) {
 	} {
 		t.Run(endpoint+"는 DNS over HTTPS 주소로 쓰지 않고 묻지도 않는다", func(t *testing.T) {
 			require.Error(t, doh.CheckURL(endpoint))
-			_, err := doh.New(endpoint, nil, nil, time.Second).LookupNetIP(t.Context(), host)
+			_, err := doh.New(endpoint, nil, time.Second).LookupNetIP(t.Context(), host)
 			requireFailed(t, err)
 		})
 	}

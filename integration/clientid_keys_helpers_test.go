@@ -111,10 +111,7 @@ func (s *keysServer) opened() int {
 func newKeysClient(t *testing.T, name, host, target string) *metadataClient {
 	t.Helper()
 	c := newMetadataClient(t, name+".example.com", metadataCallback)
-	uri, err := url.Parse("https://" + host + target)
-	require.NoError(t, err)
-	c.keysHost = uri.Hostname()
-	c.extra = `,"token_endpoint_auth_method":"private_key_jwt","token_endpoint_auth_signing_alg":"ES256","jwks_uri":"` + uri.String() + `"`
+	c.extra = `,"token_endpoint_auth_method":"private_key_jwt","token_endpoint_auth_signing_alg":"ES256","jwks_uri":"https://` + host + target + `"`
 	startClientIDPolicy(t, c)
 	return c
 }

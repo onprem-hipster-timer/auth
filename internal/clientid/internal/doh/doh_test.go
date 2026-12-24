@@ -114,7 +114,7 @@ func serveDNS(t *testing.T, r reply) *dohServer {
 func client(s *httptest.Server) *doh.Client {
 	roots := x509.NewCertPool()
 	roots.AddCert(s.Certificate())
-	return doh.New(s.URL+"/dns-query", roots, nil, time.Second)
+	return doh.New(s.URL+"/dns-query", roots, time.Second)
 }
 
 // lookup은 s에 host를 묻는다.

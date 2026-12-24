@@ -29,6 +29,7 @@ func Envoy() [][]string {
 		{"훅 리스너의 애플리케이션 연결 시간", seconds(layout.KratosHookConnectTimeout), "503"},
 		{"훅 리스너의 애플리케이션 응답 시간", seconds(layout.KratosHookResponseTimeout), "504"},
 		{"hook-client의 응답 시간", seconds(layout.HookTokenMessageTimeout), "504(요청을 전달하지 않음)"},
+		{"클라이언트 정보 리스너의 문서 응답 시간(프록시 연결과 TLS 연결 포함)", seconds(layout.ClientDocumentTimeout), "503 또는 504"},
 		{"클라이언트 정보 리스너의 " + code("jwks_uri") + " 응답 시간(프록시 연결과 TLS 연결 포함)", seconds(layout.ClientKeysTimeout), "503 또는 504"},
 		{"클라이언트 정보 리스너의 " + code("jwks_uri") + " 응답 본문 크기", count(layout.ClientKeysMaxBytes) + "바이트", "500"},
 		{code(layout.ReadyPath) + " 요청에서 Kratos의 응답 시간", ready, "503(Hydra로 전달하지 않음)"},
@@ -106,16 +107,17 @@ func Outbound() [][]string {
 			"(본문 `{}`, " + code(envvar.MailSubmitHookHeader.Name) + " 헤더 포함)",
 			"메일 발송이 필요한 POST 요청에 Kratos가 200 또는 303으로 응답했을 때" + whenSet(envvar.MailSubmitHookURL),
 			seconds(mailhook.Timeout), "로그를 남기고 응답은 그대로 전달"},
-		{code("GET <client_id>") + "(Client ID Metadata Document, " + code(envvar.ClientIDMetadataProxy.Name) + "의 프록시를 거침)",
+		{code("GET <client_id>") + "(Client ID Metadata Document, " + docformat.EnvoyName + " 클라이언트 정보 리스너와 " +
+			code(envvar.ClientIDMetadataProxy.Name) + "의 프록시를 거침)",
 			code("client_id") + "가 " + code("https://") + " 주소인 인가 요청 중 기억한 문서가 없을 때" +
 				whenSet(envvar.ClientIDMetadataEnabled),
 			"연결 " + seconds(clientid.ConnectTimeout) + ", 전체 " + seconds(clientid.FetchTimeout),
 			"요청을 전달하지 않고 503 또는 400 " + code("invalid_client") + "로 응답"},
-		{code("POST <"+envvar.ClientIDMetadataResolver.Name+">") + "(DNS over HTTPS, A와 AAAA 질의 하나씩)",
-			code("GET <client_id>") + "를 보내기 전과 받은 문서의 " + code("jwks_uri") + " 호스트를 확인할 때" +
+		{code("POST <"+envvar.ClientIDMetadataResolver.Name+">") + "(DNS over HTTPS, Smokescreen의 A와 AAAA 질의)",
+			"Smokescreen이 " + code("client_id") + "나 " + code("jwks_uri") + "의 호스트에 연결할 때" +
 				whenSet(envvar.ClientIDMetadataResolver),
-			"질의 둘을 합쳐 " + seconds(clientid.ConnectTimeout),
-			"요청을 전달하지 않고 503 또는 400 " + code("invalid_client") + "로 응답"},
+			"질의 하나마다 " + seconds(clientid.ConnectTimeout),
+			"Smokescreen에 SERVFAIL로 답하고, Smokescreen은 연결하지 않음"},
 		{"Hydra의 " + code("GET <jwks_uri>") + "(" + docformat.EnvoyName + " 클라이언트 정보 리스너와 " +
 			code(envvar.ClientIDMetadataProxy.Name) + "의 프록시를 거침)",
 			code("private_key_jwt") + "를 쓰는 URL " + code("client_id") + " 클라이언트의 토큰 요청에서 Hydra가 기억한 키가 없거나 맞는 키가 없을 때" +

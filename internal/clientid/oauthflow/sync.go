@@ -46,16 +46,13 @@ func (s *Service) load(ctx context.Context, id string) (clientid.Client, error) 
 	return clientid.Client{}, documentError(id, err)
 }
 
-// read는 id의 문서를 가져와 읽은 클라이언트와 문서의 max-age다. jwks_uri가 있으면 그 호스트에 받는 주소가 있는지 확인한다.
+// read는 id의 문서를 가져와 읽은 클라이언트와 문서의 max-age다.
 func (s *Service) read(ctx context.Context, id string) (clientid.Client, time.Duration, error) {
 	doc, err := s.fetcher.Fetch(ctx, id)
 	if err != nil {
 		return clientid.Client{}, 0, err
 	}
 	c, err := clientid.Parse(id, doc.Body)
-	if err == nil && c.Auth.KeysURI != "" {
-		err = s.fetcher.CheckKeysHost(ctx, c.Auth.KeysURI)
-	}
 	return c, doc.MaxAge, err
 }
 

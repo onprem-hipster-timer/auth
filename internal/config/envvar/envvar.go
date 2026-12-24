@@ -164,7 +164,7 @@ var Policy = []Var{
 	TurnstileSecretKey,
 	TurnstileVerifyURL,
 	AuthPublicURL,
-	ClientIDMetadataEnabled, ClientIDMetadataProxy, ClientIDMetadataResolver, ClientIDMetadataNewDomainResolver,
+	ClientIDMetadataEnabled, ClientIDMetadataResolver, ClientIDMetadataNewDomainResolver,
 	ClientIDMetadataTrustedClients, ClientIDMetadataReadScope, ClientIDMetadataWriteScope, ClientIDMetadataOptInScopes,
 	ClientIDMetadataResources,
 }

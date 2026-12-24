@@ -44,7 +44,7 @@ func TestFetchSharesSameURL(t *testing.T) {
 	t.Run("같은 주소를 동시에 가져오면 요청은 한 번이고 모두 같은 문서를 받는다", func(t *testing.T) {
 		arrived, release := make(chan string, 10), make(chan struct{})
 		s := serve(t, blockingHandler(arrived, release))
-		f := clientid.New(options(t, s, nil))
+		f := clientid.New(options(s))
 		first := fetchAll(t.Context(), f, docURL)
 		<-arrived
 		rest := fetchAll(t.Context(), f, docURL, docURL, docURL, docURL, docURL, docURL, docURL, docURL, docURL)
@@ -60,7 +60,7 @@ func TestFetchSharesSameURL(t *testing.T) {
 	t.Run("함께 기다리던 호출 하나가 그만두어도 다른 호출은 문서를 받는다", func(t *testing.T) {
 		arrived, release := make(chan string, 10), make(chan struct{})
 		s := serve(t, blockingHandler(arrived, release))
-		f := clientid.New(options(t, s, nil))
+		f := clientid.New(options(s))
 		ctx, cancel := context.WithCancel(t.Context())
 		first := fetchAll(ctx, f, docURL)
 		<-arrived
@@ -75,7 +75,7 @@ func TestFetchSharesSameURL(t *testing.T) {
 	t.Run("다른 주소는 동시에 가져와도 따로 요청한다", func(t *testing.T) {
 		arrived, release := make(chan string, 10), make(chan struct{})
 		s := serve(t, blockingHandler(arrived, release))
-		results := fetchAll(t.Context(), clientid.New(options(t, s, nil)), docURL, docURL+"2")
+		results := fetchAll(t.Context(), clientid.New(options(s)), docURL, docURL+"2")
 		<-arrived
 		<-arrived
 		close(release)
@@ -91,8 +91,8 @@ func TestFetchConcurrencyLimit(t *testing.T) {
 		for i := range clientid.MaxConcurrentFetches + 2 {
 			hosts = append(hosts, limitHost(i))
 		}
-		s, opts := serveDomains(t, blockingHandler(arrived, release), limitDomains, hosts)
-		f := clientid.New(opts)
+		s := serve(t, blockingHandler(arrived, release))
+		f := clientid.New(options(s))
 		var ids []string
 		for _, host := range hosts[:clientid.MaxConcurrentFetches] {
 			ids = append(ids, "https://"+host+"/c")

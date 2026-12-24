@@ -24,14 +24,12 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/extproc"
 )
 
-// metadataClient는 테스트 안의 TLS 서버가 client_id 주소의 문서로 답하는 클라이언트다. 문서 서버는 이름 풀이가 host를
-// 127.0.0.1로 푸는 루프백 주소에서 받는다.
+// metadataClient는 테스트 안의 TLS 서버가 client_id 주소의 문서로 답하는 클라이언트다. 문서 서버는 루프백 주소에서 받고,
+// 클라이언트 정보 리스너 자리(clientidtest.Options)가 host의 요청을 전달한다.
 type metadataClient struct {
 	id string
 	// extra는 문서에 더하는 JSON 필드다. 앞에 쉼표가 있다
-	extra string
-	// keysHost는 문서의 jwks_uri가 가리키는 호스트다. 없으면 비어 있다
-	keysHost string
+	extra    string
 	server   *httptest.Server
 	host     string
 	requests atomic.Int64
@@ -75,7 +73,7 @@ func startClientIDPolicy(t *testing.T, c *metadataClient) *siteverify {
 	settings.Issuer = testIssuer
 	server := extproc.NewGRPCServer(&extproc.Server{
 		Courier: &mailhook.Hook{}, Rules: policyRules(verifyURL), Issuer: testIssuer,
-		ClientIDs: oauthflow.New(clientidtest.Options(t, c.server, c.host, c.keysHost), hydraAdmin, settings),
+		ClientIDs: oauthflow.New(clientidtest.Options(t, c.server, c.host), hydraAdmin, settings),
 	})
 	lis := listen(t, layout.PolicyPort)
 	go func() { _ = server.Serve(lis) }()

@@ -142,7 +142,7 @@ func newEnvWith(t *testing.T, edit func(*clientid.Options), settings clientconfi
 	admin := httptest.NewServer(e.hydra)
 	t.Cleanup(admin.Close)
 	e.admin = admin.URL
-	opts := clientidtest.Options(t, e.doc.Server, docHost, keysHost)
+	opts := clientidtest.Options(t, e.doc.Server, docHost)
 	if edit != nil {
 		edit(&opts)
 	}

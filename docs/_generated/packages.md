@@ -46,7 +46,6 @@
 | `internal/clientid/internal/cache` |
 | `internal/clientid/internal/doh` |
 | `internal/clientid/internal/hydraclient` |
-| `internal/clientid/internal/proxy` |
 | `internal/clientid/internal/urlshape` |
 | `internal/clientid/oauthflow` |
 

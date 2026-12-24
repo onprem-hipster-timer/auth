@@ -31,7 +31,8 @@ func Ports() [][]string {
 		{docformat.HookClientName, address(layout.HookClientHost, layout.HookClientPort),
 			"Envoy 훅 리스너의 ext_proc gRPC(HTTP/2, " + code(envvar.KratosHookURL.Name) + " 설정 시)"},
 		{docformat.EnvoyName + " 클라이언트 정보 리스너", address(layout.ClientMetadataListenHost, layout.ClientMetadataListenPort),
-			"Hydra가 클라이언트의 키(" + code("jwks_uri") + ")를 가져오는 " + code("GET /<호스트>[:포트]/<경로>") + "(" +
+			"policy 서비스가 Client ID Metadata Document를, Hydra가 클라이언트의 키(" + code("jwks_uri") + ")를 가져오는 " +
+				code("GET /<호스트>[:포트]/<경로>") + "(" +
 				code(envvar.ClientIDMetadataEnabled.Name) + " 설정 시)"},
 		{"Smokescreen", address(layout.ProxyHost, layout.ProxyPort),
 			"Client ID Metadata Document와 클라이언트의 키를 가져오는 연결의 HTTP CONNECT 요청"},

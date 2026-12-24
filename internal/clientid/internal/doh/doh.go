@@ -59,12 +59,12 @@ func CheckURL(raw string) error {
 }
 
 // New는 endpoint에 묻는 Client다. 질의 하나(연결, TLS, 응답)는 timeout까지 기다린다. 서버 인증서는 roots로 확인하고(nil이면
-// 시스템의 루트 인증서), endpoint의 호스트 이름은 resolver로 푼다(nil이면 net.DefaultResolver). endpoint가 CheckURL을
+// 시스템의 루트 인증서), endpoint의 호스트 이름은 시스템의 이름 풀이로 푼다. endpoint가 CheckURL을
 // 통과하지 못하면 모든 질의가 실패한다.
-func New(endpoint string, roots *x509.CertPool, resolver *net.Resolver, timeout time.Duration) *Client {
+func New(endpoint string, roots *x509.CertPool, timeout time.Duration) *Client {
 	transport := &http.Transport{
 		Proxy:                  nil,
-		DialContext:            (&net.Dialer{Timeout: timeout, Resolver: resolver}).DialContext,
+		DialContext:            (&net.Dialer{Timeout: timeout}).DialContext,
 		TLSClientConfig:        &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: roots},
 		TLSHandshakeTimeout:    timeout,
 		ResponseHeaderTimeout:  timeout,

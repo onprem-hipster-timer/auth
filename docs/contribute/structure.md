@@ -1,6 +1,6 @@
 # 저장소 구조
 
-<!-- structure-reviewed: f9e07980466d -->
+<!-- structure-reviewed: c6f87973031b -->
 
 ## 서비스 구조
 
@@ -40,7 +40,7 @@ flowchart TB
         clientconfig["<b>clientconfig</b><br/>믿는 클라이언트와<br/>scope 설정"]
         clientid["<b>clientid</b><br/>문서 가져오기, 읽기"]
         hydraclient["<b>cache, hydraclient</b><br/>문서 캐시와 가져오기 상한,<br/>Hydra 클라이언트 등록"]
-        urlshape["<b>urlshape, address,<br/>proxy, doh</b><br/>주소 모양, 연결 주소,<br/>프록시, DNS over HTTPS"]
+        urlshape["<b>urlshape, address,<br/>doh</b><br/>주소 모양,<br/>연결하지 않는 대역,<br/>DNS over HTTPS"]
         oauthflow --> clientconfig
         oauthflow --> clientid
         oauthflow --> hydraclient
@@ -141,13 +141,13 @@ flowchart TB
 
     ??? note "clientid | URL client_id의 Client ID Metadata Document"
 
-        URL 모양의 `client_id`가 가리키는 Client ID Metadata Document를 가져오고(`fetcher.go`), 문서의 필드를 확인해 클라이언트로 읽고(`metadata.go`), 인가 요청의 `redirect_uri`를 문서의 redirect URI와 맞춰 봅니다(`redirect.go`). 안쪽의 `urlshape`는 `client_id`가 문서를 가져올 수 있는 주소 모양인지와 문서의 redirect URI가 받는 모양인지, `address`는 연결하는 IP 주소와 포트를 받는지 확인하고, `proxy`는 문서 주소로 가는 연결을 HTTP CONNECT 프록시(Smokescreen)를 거쳐 맺고 Smokescreen 설정 파일을 만듭니다. `CLIENT_ID_METADATA_RESOLVER`를 설정하면 `proxy`는 문서 주소의 호스트 이름을 안쪽 `doh`로 그 DNS over HTTPS 주소에만 묻습니다. policy 이미지의 `config`가 이 설정 파일(`ProxyConfig`)을 씁니다. 1분 동안 새로 가져오는 문서 수는 등록 가능 도메인마다, 그리고 모두 합쳐 안쪽 `cache`의 `Limit`으로 셉니다.
+        URL 모양의 `client_id`가 가리키는 Client ID Metadata Document를 Envoy의 클라이언트 정보 리스너로 가져오고(`fetcher.go`, `listener.go`), 문서의 필드를 확인해 클라이언트로 읽고(`metadata.go`), 인가 요청의 `redirect_uri`를 문서의 redirect URI와 맞춰 봅니다(`redirect.go`). 문서와 키에 연결하는 Smokescreen의 설정 파일은 `proxyconfig.go`가 만들고 policy 이미지의 `config`가 씁니다. `CLIENT_ID_METADATA_RESOLVER`를 설정하면 `resolver.go`가 Smokescreen의 DNS 질의를 받아 안쪽 `doh`로 그 DNS over HTTPS 주소에 넘깁니다. 안쪽의 `urlshape`는 `client_id`가 문서를 가져올 수 있는 주소 모양인지와 문서의 redirect URI가 받는 모양인지 확인하고, `address`는 Smokescreen이 연결하지 않는 대역의 목록입니다. 1분 동안 새로 가져오는 문서 수는 등록 가능 도메인마다, 그리고 모두 합쳐 안쪽 `cache`의 `Limit`으로 셉니다.
 
         `oauthflow`는 `client_id`가 `https://` 주소인 인가 요청과 토큰 요청을 Hydra로 넘기기 전에 다룹니다. 문서를 읽은 클라이언트로 `redirect_uri`를 확인하고, 같은 클라이언트를 Hydra 관리 API로 만들거나 바꾸며(안쪽의 `hydraclient`), 읽은 문서를 정한 시간 동안 기억합니다(안쪽의 `cache`). `extproc`가 `CLIENT_ID_METADATA_ENABLED`를 켰을 때 부릅니다.
 
         `clientconfig`는 믿는 클라이언트 목록, 읽기·쓰기·선택 scope, 지정할 수 있는 resource 설정(`CLIENT_ID_METADATA_TRUSTED_CLIENTS`, `CLIENT_ID_METADATA_READ_SCOPE`, `CLIENT_ID_METADATA_WRITE_SCOPE`, `CLIENT_ID_METADATA_OPT_IN_SCOPES`, `CLIENT_ID_METADATA_RESOURCES`)을 읽습니다. `oauthflow`, `extproc`, policy 이미지의 `config`가 씁니다.
 
-        `clientidtest`는 테스트가 루프백 주소의 문서 서버에서 문서를 가져오게 하는 설정이며 테스트에서만 씁니다.
+        `clientidtest`는 테스트가 루프백 주소의 문서 서버에서 문서를 가져오게 하는 설정과 DNS over HTTPS 서버 자리이며 테스트에서만 씁니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/clientid:start -->" end="<!-- packages:internal/clientid:end -->" %}
 
