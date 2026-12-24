@@ -30,7 +30,7 @@ func (f *fakeClientIDs) AuthorizeForm(path, contentType string, body []byte) err
 	return f.err
 }
 
-func (f *fakeClientIDs) TokenBody(body []byte) []byte {
+func (f *fakeClientIDs) TokenBody(_ context.Context, body []byte) []byte {
 	if f.tokenBody != "" {
 		return []byte(f.tokenBody)
 	}

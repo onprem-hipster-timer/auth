@@ -1,0 +1,127 @@
+package oauthflow_test
+
+import (
+	"encoding/base64"
+	"net/url"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/onprem-hipster-timer/auth/internal/clientid"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
+)
+
+func TestTokenBody(t *testing.T) {
+	service := oauthflow.New(clientid.Options{}, "http://127.0.0.1:1", clientconfig.Default())
+	form := func(pairs ...string) string {
+		v := url.Values{}
+		for i := 0; i+1 < len(pairs); i += 2 {
+			v.Add(pairs[i], pairs[i+1])
+		}
+		return v.Encode()
+	}
+	for _, host := range []string{"localhost", "[::1]"} {
+		t.Run(host+" 표기의 redirect_uri는 127.0.0.1 표기로 바꾼다", func(t *testing.T) {
+			body := form("grant_type", "authorization_code", "code", "c", "client_id", docURL, "redirect_uri",
+				"http://"+host+":5000/cb", "code_verifier", "v")
+			got, _ := url.ParseQuery(string(service.TokenBody(t.Context(), []byte(body))))
+			assert.Equal(t, url.Values{"grant_type": {"authorization_code"}, "code": {"c"}, "client_id": {docURL},
+				"redirect_uri": {"http://127.0.0.1:5000/cb"}, "code_verifier": {"v"}}, got)
+		})
+	}
+	for name, body := range map[string]string{
+		"127.0.0.1 표기의 redirect_uri": form("client_id", docURL, "redirect_uri", "http://127.0.0.1:5000/cb"),
+		"https redirect_uri":         form("client_id", docURL, "redirect_uri", "https://app.example.com/cb"),
+		"https 주소가 아닌 client_id":     form("client_id", "c1", "redirect_uri", "http://localhost:5000/cb"),
+		"client_id가 둘인 본문":           form("client_id", docURL, "client_id", docURL, "redirect_uri", "http://localhost:5000/cb"),
+		"redirect_uri가 둘인 본문":        form("client_id", docURL, "redirect_uri", "http://localhost:5000/cb", "redirect_uri", "http://localhost:5000/cb"),
+		"redirect_uri가 없는 갱신 요청":     form("grant_type", "refresh_token", "client_id", docURL, "refresh_token", "r"),
+		"읽을 수 없는 본문":                 "client_id=" + url.QueryEscape(docURL) + "&redirect_uri=http%3A%2F%2Flocalhost%2Fcb&%zz",
+	} {
+		t.Run(name+"는 바꾸지 않는다", func(t *testing.T) {
+			assert.Equal(t, body, string(service.TokenBody(t.Context(), []byte(body))))
+		})
+	}
+}
+
+// assertionFor는 payload를 담은 client_assertion이다. 서명은 맞지 않는다.
+func assertionFor(payload string) string {
+	return "e30." + base64.RawURLEncoding.EncodeToString([]byte(payload)) + ".c2ln"
+}
+
+// refreshBody는 docURL 클라이언트의 갱신 요청 본문이다.
+func refreshBody() string {
+	return url.Values{"grant_type": {"refresh_token"}, "refresh_token": {"r"}, "client_id": {docURL}}.Encode()
+}
+
+func TestTokenBodyRefresh(t *testing.T) {
+	// registered는 keyDocument로 Hydra 클라이언트를 만든 뒤 문서를 기억하지 않는 새 Service를 띄운 env다.
+	registered := func(t *testing.T) *env {
+		t.Helper()
+		e := newKeyEnv(t)
+		_, err := e.service.Authorize(t.Context(), keyPath)
+		require.NoError(t, err)
+		e.service = restarted(t, e)
+		e.hydra.took()
+		return e
+	}
+	assertion := url.Values{"grant_type": {"refresh_token"}, "refresh_token": {"r"},
+		"client_assertion": {assertionFor(`{"iss":"` + docURL + `","sub":"` + docURL + `"}`)}}.Encode()
+	for name, body := range map[string]string{"client_id를 담은": refreshBody(), "client_assertion만 담은": assertion} {
+		t.Run(name+" 갱신 요청은 바뀐 문서의 jwks_uri로 Hydra 클라이언트를 바꾸고 본문을 그대로 넘긴다", func(t *testing.T) {
+			e := registered(t)
+			e.doc.set(200, keyDocument(keysURL+"2"), "max-age=300")
+			assert.Equal(t, body, string(e.service.TokenBody(t.Context(), []byte(body))))
+			assert.Equal(t, keysURL+"2", e.hydra.stored()["jwks_uri"])
+		})
+	}
+	t.Run("문서를 기억하는 동안의 토큰 요청은 문서를 다시 가져오지 않고 Hydra도 부르지 않는다", func(t *testing.T) {
+		e := registered(t)
+		e.service.TokenBody(t.Context(), []byte(refreshBody()))
+		fetched := e.doc.count()
+		e.hydra.took()
+		e.service.TokenBody(t.Context(), []byte(refreshBody()))
+		assert.Equal(t, fetched, e.doc.count())
+		assert.Empty(t, e.hydra.took())
+	})
+	t.Run("Hydra에 없는 클라이언트의 토큰 요청은 문서를 가져오지 않고 클라이언트를 만들지 않는다", func(t *testing.T) {
+		e := newKeyEnv(t)
+		e.service.TokenBody(t.Context(), []byte(refreshBody()))
+		assert.Zero(t, e.doc.count())
+		assert.Equal(t, []string{"GET " + docURL}, e.hydra.took())
+	})
+	t.Run("owner가 다른 클라이언트의 토큰 요청은 문서를 가져오지 않는다", func(t *testing.T) {
+		e := newKeyEnv(t)
+		e.hydra.clients[docURL] = map[string]any{"client_id": docURL, "owner": "operator"}
+		e.service.TokenBody(t.Context(), []byte(refreshBody()))
+		assert.Zero(t, e.doc.count())
+	})
+	for name, body := range map[string]string{"404로 답하면": "", "JSON이 아니면": "x"} {
+		t.Run("문서 주소가 "+name+" Hydra 클라이언트를 그대로 두고 본문을 넘긴다", func(t *testing.T) {
+			e := registered(t)
+			status := 200
+			if body == "" {
+				status = 404
+			}
+			e.doc.set(status, body, "")
+			assert.Equal(t, refreshBody(), string(e.service.TokenBody(t.Context(), []byte(refreshBody()))))
+			assert.Equal(t, keysURL, e.hydra.stored()["jwks_uri"])
+		})
+	}
+}
+
+func TestTokenBodyUnreadableAssertion(t *testing.T) {
+	for name, assertion := range map[string]string{
+		"점이 없는": "x", "base64가 아닌": "a.%%.c", "JSON이 아닌": "a." + base64.RawURLEncoding.EncodeToString([]byte("x")) + ".c",
+		"sub가 없는": assertionFor(`{}`), "sub가 문자열이 아닌": assertionFor(`{"sub":1}`), "sub가 https 주소가 아닌": assertionFor(`{"sub":"c1"}`),
+	} {
+		t.Run(name+" client_assertion만 담은 요청은 Hydra를 부르지 않고 그대로 넘긴다", func(t *testing.T) {
+			e := newKeyEnv(t)
+			body := url.Values{"client_assertion": {assertion}}.Encode()
+			assert.Equal(t, body, string(e.service.TokenBody(t.Context(), []byte(body))))
+			assert.Empty(t, e.hydra.took())
+		})
+	}
+}

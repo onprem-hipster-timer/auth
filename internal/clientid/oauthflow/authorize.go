@@ -132,22 +132,6 @@ func (a Authorization) Location(location string) string {
 	return a.RedirectURI + rest
 }
 
-// TokenBody는 토큰 요청 본문 body(application/x-www-form-urlencoded)의 redirect_uri를 Hydra로 보내는 표기로 바꾼 본문이다.
-// client_id와 redirect_uri가 하나씩이고, client_id가 https://로 시작하며, redirect_uri가 localhost나 [::1] 표기의 루프백 http
-// 주소일 때만 바꾸고, 그 밖에는 body 그대로다. 문서를 가져오지 않는다. Hydra가 redirect_uri를 인가 요청의 것과 비교한다.
-func (s *Service) TokenBody(body []byte) []byte {
-	form, err := url.ParseQuery(string(body))
-	if err != nil || len(form["client_id"]) != 1 || !isURL(form.Get("client_id")) || len(form["redirect_uri"]) != 1 {
-		return body
-	}
-	hydraURI, host := toHydra(form.Get("redirect_uri"))
-	if host == "" {
-		return body
-	}
-	form.Set("redirect_uri", hydraURI)
-	return []byte(form.Encode())
-}
-
 // maxFormMemory는 AuthorizeForm이 멀티파트 본문을 메모리에 두는 상한이다. Hydra가 인가 요청 본문을 읽는 상한과 같다.
 const maxFormMemory = 1 << 20
 

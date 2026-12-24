@@ -147,7 +147,7 @@ func (s *Server) onRequestHeaders(ctx context.Context, r *request, endOfStream b
 
 func (s *Server) onRequestBody(ctx context.Context, r *request, body []byte) *extprocv3.ProcessingResponse {
 	if r.readsBody {
-		return s.onClientIDRequestBody(r, body)
+		return s.onClientIDRequestBody(ctx, r, body)
 	}
 	refusal, cleaned, limitKey := s.Rules.Check(ctx, &r.Request, body)
 	if refusal != nil {
