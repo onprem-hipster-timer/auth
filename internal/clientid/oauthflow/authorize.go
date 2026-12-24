@@ -22,7 +22,8 @@ const HostParam = "loopback_redirect_host"
 // client_id 값 중 https://로 시작하는 것이 없으면 빈 Authorization이다. 있으면 client_id와 redirect_uri가 하나씩이어야 하고,
 // request, request_uri가 없어야 하며, client_id가 이 서버의 issuer나 resource가 아니어야
 // 하고(clientconfig.Settings.IsOwnIdentifier), 문서를 읽은 클라이언트가 클라이언트 표기의 redirect_uri를 받아야
-// 한다(clientid.Client.AllowsRedirectURI).
+// 한다(clientid.Client.AllowsRedirectURI). private_key_jwt 클라이언트의 요청에는 code_challenge가 있어야 한다. none 클라이언트의
+// PKCE와 code_challenge_method는 Hydra가 확인한다.
 //
 // 클라이언트 표기의 redirect_uri는 HostParam이 없으면 redirect_uri 그대로이고, 있으면 127.0.0.1 표기의 redirect_uri를 HostParam의
 // 표기로 되돌린 주소다(되돌릴 수 없으면 받지 않는다). Hydra로는 언제나 클라이언트 표기를 toHydra로 바꾼 redirect_uri와, 바꿨으면
@@ -59,6 +60,9 @@ func (s *Service) Authorize(ctx context.Context, path string) (Authorization, er
 	}
 	if !c.AllowsRedirectURI(original) {
 		return Authorization{}, refuse(errors.New("client_id " + ids[0] + "의 문서에 없는 redirect_uri " + original))
+	}
+	if c.Auth.Method != clientid.AuthNone && query.Get("code_challenge") == "" {
+		return Authorization{}, refuse(errors.New("client_id " + ids[0] + "의 인가 요청에 code_challenge가 없음"))
 	}
 	hydraURI, host := toHydra(original)
 	if host != "" && !slices.Contains([]string{"", "query", "fragment"}, query.Get("response_mode")) {

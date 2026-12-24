@@ -84,7 +84,7 @@ hydra create client -e http://127.0.0.1:4445 \
 
 | 단계 | 클라이언트가 보내는 값 |
 | --- | --- |
-| 인가 요청 | PKCE 값(`code_challenge`, `code_challenge_method=S256`). [URL client_id](../features/client-id-metadata.md)를 켠 auth에서는 필수이고, 끈 auth에서는 선택입니다 |
+| 인가 요청 | PKCE 값(`code_challenge`, `code_challenge_method=S256`)은 선택입니다 |
 | 토큰 요청 | `Authorization` 헤더에 `client_id`와 `client_secret`(HTTP Basic), 본문에 `code`, `redirect_uri`. 인가 요청에 PKCE 값을 보냈으면 `code_verifier`도 보냅니다 |
 
 ```bash

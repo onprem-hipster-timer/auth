@@ -46,7 +46,6 @@ auth가 정하는 변수(`kratos.env`에 쓸 수 없음): `DSN`, `SERVE_PUBLIC_B
 | `clients.http.disallow_private_ip_ranges` | `true` |
 | `clients.http.private_ip_exception_urls` | config가 만드는 목록 |
 | `oauth2.allowed_top_level_claims` | config가 만드는 목록 |
-| `oauth2.pkce.enforced` | `true` |
 | `oauth2.pkce.enforced_for_public_clients` | `true` |
 | `oauth2.refresh_token_hook` | `http://127.0.0.1:9001/hooks/refresh-token` |
 | `serve.admin.host` | `127.0.0.1` |

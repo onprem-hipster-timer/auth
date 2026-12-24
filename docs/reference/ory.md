@@ -83,7 +83,7 @@ policy 서비스와 인가 서비스가 기대는 설정은 `config`가 코드�
 
 {% include-markdown "../_generated/fixed-settings.md" start="<!-- fixed-settings:hydra:start -->" end="<!-- fixed-settings:hydra:end -->" %}
 
-`clients.http.disallow_private_ip_ranges`, `clients.http.private_ip_exception_urls`, `oauth2.pkce.enforced`는 `CLIENT_ID_METADATA_ENABLED`를 켰을 때만 정합니다([URL client_id](../features/client-id-metadata.md)).
+`clients.http.disallow_private_ip_ranges`, `clients.http.private_ip_exception_urls`는 `CLIENT_ID_METADATA_ENABLED`를 켰을 때만 정합니다([URL client_id](../features/client-id-metadata.md)).
 
 ## Kratos
 

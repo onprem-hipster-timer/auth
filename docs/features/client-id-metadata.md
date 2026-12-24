@@ -14,8 +14,6 @@
 
 켜면 discovery 문서(`/.well-known/openid-configuration`, `/.well-known/oauth-authorization-server`)의 `client_id_metadata_document_supported`가 `true`입니다.
 
-켜면 Hydra는 모든 클라이언트의 인가 요청에 PKCE(`S256`)를 요구합니다. 직접 등록한 비밀 값 클라이언트도 같습니다([클라이언트 등록](../integrate/registration.md#비밀-값-클라이언트)).
-
 켜면 Hydra는 사설 IP 주소로 요청하지 않습니다. 인가 서비스의 토큰 갱신 훅과 Kratos 세션을 끝내는 주소는 예외입니다. 직접 등록한 클라이언트의 `jwks_uri`와 백채널 로그아웃 주소도 공인 IP 주소에 있어야 합니다.
 
 켜면 discovery 문서의 `scopes_supported`에 읽기 scope, 쓰기 scope, 선택 scope가 더해집니다([요청할 수 있는 scope](#요청할-수-있는-scope)).
@@ -57,7 +55,7 @@ resolver 주소의 호스트 이름은 시스템의 이름 풀이로 풉니다. 
 
 `client_id`는 문서 주소와 글자 하나까지 같아야 합니다.
 
-모든 클라이언트는 PKCE로 토큰을 받습니다.
+이 클라이언트는 인증 방식과 상관없이 PKCE(`S256`)로 토큰을 받습니다. 직접 등록한 비밀 값 클라이언트에는 적용되지 않습니다([클라이언트 등록](../integrate/registration.md#비밀-값-클라이언트)).
 
 토큰 요청에서 클라이언트를 인증하는 방식은 문서의 `token_endpoint_auth_methods_supported`나 `token_endpoint_auth_method`로 정합니다.
 
@@ -287,7 +285,7 @@ resolver 주소의 호스트 이름은 시스템의 이름 풀이로 풀고, 요
 
 ## 확인하지 못한 인가 요청
 
-문서를 받지 못했거나, 받지 않는 문서이거나, `redirect_uri`가 문서에 없으면 auth가 클라이언트의 `redirect_uri`로 보내지 않고 바로 응답합니다. 본문은 까닭과 상관없이 같습니다.
+문서를 받지 못했거나, 받지 않는 문서이거나, `redirect_uri`가 문서에 없거나, `private_key_jwt` 클라이언트의 인가 요청에 `code_challenge`가 없으면 auth가 클라이언트의 `redirect_uri`로 보내지 않고 바로 응답합니다. 본문은 까닭과 상관없이 같습니다.
 
 | 상태 | 본문 | 경우 |
 | --- | --- | --- |

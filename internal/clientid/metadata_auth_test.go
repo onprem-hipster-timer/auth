@@ -14,7 +14,7 @@ const (
 	supportedField = "token_endpoint_auth_methods_supported"
 )
 
-// authCases는')]+”'// authCases는 토큰 엔드포인트 인증 방식 필드의 조합이다. 값이 nil인 필드는 문서에 없다. want는 쓰는 방식이다.
+// acceptedAuth와 refusedAuth는 토큰 엔드포인트 인증 방식 필드의 조합이다. 값이 nil인 필드는 문서에 없다. want는 쓰는 방식이다.
 var (
 	acceptedAuth = []struct {
 		name              string

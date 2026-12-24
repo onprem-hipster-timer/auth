@@ -57,13 +57,11 @@ var tlsOff = map[string]any{"enabled": false}
 
 // Render는 Hydra 추가 설정(JSON)이다. claims는 액세스 토큰의 최상위에 넣도록 허용하는 클레임 이름이며 순서대로 적는다.
 // scopes는 discovery 문서의 scopes_supported에 더할 scope다. Hydra는 이 목록 앞에 offline_access, offline, openid를 더한다.
-// scopes가 있으면(client_id가 https 주소인 클라이언트를 받으면) 모든 클라이언트에 PKCE를 요구하고, Hydra가 사설 주소로
-// 요청하지 않게 하며 internalURLs만 예외로 둔다.
+// scopes가 있으면(client_id가 https 주소인 클라이언트를 받으면) Hydra가 사설 주소로 요청하지 않게 하며 internalURLs만 예외로 둔다.
 func Render(claims, scopes []string) ([]byte, error) {
 	if scopes == nil {
 		scopes = []string{}
 	}
-	pkce := map[string]any{"enforced_for_public_clients": true}
 	config := map[string]any{
 		// Envoy, Kratos, 인가 서비스는 두 API를 평문 HTTP로 부르므로 TLS를 끈다(serve.tls는 두 API의 기본값)
 		"serve": map[string]any{
@@ -89,12 +87,10 @@ func Render(claims, scopes []string) ([]byte, error) {
 			// 리프레시 토큰으로 토큰을 갱신할 때마다 인가 서비스에 POST한다. 인가 서비스는 identity가 없으면 갱신을 거부한다
 			"refresh_token_hook": refreshHookURL,
 			// 공개 클라이언트(token_endpoint_auth_method none)의 인가 요청은 PKCE가 있어야 받는다
-			"pkce": pkce,
+			"pkce": map[string]any{"enforced_for_public_clients": true},
 		},
 	}
 	if len(scopes) > 0 {
-		// client_id가 https 주소인 클라이언트는 private_key_jwt여도 PKCE를 쓴다
-		pkce["enforced"] = true
 		// Hydra는 private_key_jwt 클라이언트의 키를 클라이언트가 정한 jwks_uri에서 가져온다
 		config["clients"] = map[string]any{"http": map[string]any{
 			"disallow_private_ip_ranges": true, "private_ip_exception_urls": internalURLs,
