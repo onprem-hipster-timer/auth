@@ -23,6 +23,15 @@ type Client struct {
 	Name         string
 	GrantTypes   []string
 	RedirectURIs []RedirectURI
+	Auth         Auth
+}
+
+// Auth는 클라이언트가 토큰 엔드포인트에서 자신을 인증하는 방식이다. Method는 AuthNone이나 AuthPrivateKeyJWT다. KeysURI(jwks_uri)와
+// SigningAlg(token_endpoint_auth_signing_alg, 없으면 빈 문자열)는 AuthPrivateKeyJWT일 때만 있다.
+type Auth struct {
+	Method     string
+	KeysURI    string
+	SigningAlg string
 }
 
 // RedirectURI는 문서의 redirect_uris 항목이다. URI는 문서의 글자 그대로이고, Loopback은 루프백 http 주소인지다.

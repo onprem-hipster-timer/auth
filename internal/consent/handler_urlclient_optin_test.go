@@ -51,10 +51,10 @@ func TestDecideMetadataClientOptIn(t *testing.T) {
 			`{"consent_challenge":"c1","accept":true,"opt_in":null}`, []any{"mcp:read", "offline_access"}},
 		"요청하지 않은 선택 scope를 켜도 그 scope를 주지 않는다": {[]string{"mcp:read"},
 			`{"consent_challenge":"c1","accept":true,"opt_in":["files:share"]}`, []any{"mcp:read"}},
-		"정하지 않은 scope를 opt_in에 담아도 주지 않는다": {[]string{"mcp:read", "files:other"},
+		"요청하지 않은 scope를 opt_in에 담아도 주지 않는다": {[]string{"mcp:read"},
 			`{"consent_challenge":"c1","accept":true,"opt_in":["files:other","mcp:write"]}`, []any{"mcp:read"}},
-		"읽기, 쓰기, 선택 scope, offline_access가 아닌 scope는 요청해도 주지 않는다": {[]string{"mcp:read", "files:other", "openid", "offline_access"},
-			`{"consent_challenge":"c1","accept":true,"write":true,"opt_in":["files:share"]}`, []any{"mcp:read", "offline_access"}},
+		"openid, offline, offline_access를 요청하고 수락하면 모두 준다": {[]string{"mcp:read", "openid", "offline", "offline_access"},
+			`{"consent_challenge":"c1","accept":true}`, []any{"mcp:read", "openid", "offline", "offline_access"}},
 		"두 선택 scope 중 하나만 켜면 그 scope만 준다": {[]string{"mcp:read", "files:share", "files:delete"},
 			`{"consent_challenge":"c1","accept":true,"opt_in":["files:delete"]}`, []any{"mcp:read", "files:delete"}},
 		"두 선택 scope를 모두 켜면 둘 다 준다": {[]string{"mcp:read", "files:share", "files:delete"},
@@ -66,10 +66,6 @@ func TestDecideMetadataClientOptIn(t *testing.T) {
 			require.Equal(t, c.want, decideScope(t, c.scope, optInSettings(), c.body))
 		})
 	}
-	t.Run("선택 scope를 정하지 않았으면 같은 이름을 요청하고 켜도 주지 않는다", func(t *testing.T) {
-		got := decideScope(t, read, clientconfig.Default(), `{"consent_challenge":"c1","accept":true,"opt_in":["files:share"]}`)
-		require.Equal(t, []any{"mcp:read", "offline_access"}, got)
-	})
 }
 
 func TestDecideMetadataClientWriteAndOptIn(t *testing.T) {
@@ -92,13 +88,21 @@ func TestDecideMetadataClientWriteAndOptIn(t *testing.T) {
 
 func TestDecideMetadataClientOptInBody(t *testing.T) {
 	read := []string{"mcp:read", "files:share", "offline_access"}
-	t.Run("선택 scope만 요청하고 켜지 않고 수락하면 줄 권한이 없어 access_denied로 거부한다", func(t *testing.T) {
-		m := metadataRequest{scope: []string{"files:share", "offline_access"}, query: redirectTo("https://app.example.com/cb")}
-		f := &fakeOry{requests: map[string]string{"c1": m.json()}, sessions: map[string]string{"ory_kratos_session=me": secondFactorSession("identity-1", "totp")}}
-		resp := requestPost(t, newTestServiceWith(t, f, "", optInSettings()), `{"consent_challenge":"c1","accept":true}`)
-		require.Equal(t, 200, resp.status, "응답 %+v", resp)
-		assertRejected(t, f.taken())
-	})
+	for name, scope := range map[string][]string{
+		"선택 scope와 offline_access를 요청하고 선택 scope를 켜지 않고":            {"files:share", "offline_access"},
+		"쓰기 scope와 openid, offline, offline_access를 요청하고 쓰기를 켜지 않고": {"mcp:write", "openid", "offline", "offline_access"},
+		"openid만 요청하고":         {"openid"},
+		"offline만 요청하고":        {"offline"},
+		"offline_access만 요청하고": {"offline_access"},
+	} {
+		t.Run(name+" 수락하면 줄 권한이 없어 access_denied로 거부한다", func(t *testing.T) {
+			m := metadataRequest{scope: scope, query: redirectTo("https://app.example.com/cb")}
+			f := &fakeOry{requests: map[string]string{"c1": m.json()}, sessions: map[string]string{"ory_kratos_session=me": secondFactorSession("identity-1", "totp")}}
+			resp := requestPost(t, newTestServiceWith(t, f, "", optInSettings()), `{"consent_challenge":"c1","accept":true}`)
+			require.Equal(t, 200, resp.status, "응답 %+v", resp)
+			assertRejected(t, f.taken())
+		})
+	}
 	for name, body := range map[string]string{
 		"opt_in이 목록이 아닌 본문":         `{"consent_challenge":"c1","accept":true,"opt_in":"files:share"}`,
 		"opt_in에 문자열이 아닌 항목이 있는 본문": `{"consent_challenge":"c1","accept":true,"opt_in":[true]}`,

@@ -4,6 +4,15 @@
 
     ```json
     {
+      "clients": {
+        "http": {
+          "disallow_private_ip_ranges": true,
+          "private_ip_exception_urls": [
+            "http://127.0.0.1:9001/hooks/refresh-token",
+            "http://127.0.0.1:4434/admin/sessions/*"
+          ]
+        }
+      },
       "oauth2": {
         "allowed_top_level_claims": [
           "schema_id",
@@ -12,6 +21,7 @@
           "name"
         ],
         "pkce": {
+          "enforced": true,
           "enforced_for_public_clients": true
         },
         "refresh_token_hook": "http://127.0.0.1:9001/hooks/refresh-token"

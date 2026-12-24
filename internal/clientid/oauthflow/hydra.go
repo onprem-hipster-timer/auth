@@ -18,9 +18,9 @@ import (
 // 루프백 redirect URI만 포트를 가리지 않고 받는다.
 const hydraLoopback = "127.0.0.1"
 
-// hydraClient는 c와 같은 Hydra 공개 클라이언트다. 루프백 redirect URI는 포트 없이 127.0.0.1 표기로 한 번씩 등록한다. scope는
-// settings.Scope다. Hydra는 클라이언트의 scope에 없는 scope를 요청한 인가 요청을 받지 않는다. audience는 settings.Resources다.
-// metadata의 MetadataNewDomain은 newDomain이다.
+// hydraClient는 c와 같은 Hydra 클라이언트다. private_key_jwt의 키는 Hydra가 jwks_uri에서 가져온다. 루프백 redirect URI는 포트 없이
+// 127.0.0.1 표기로 한 번씩 등록한다. scope는 settings.Scope다. Hydra는 클라이언트의 scope에 없는 scope를 요청한 인가 요청을 받지
+// 않는다. audience는 settings.Resources다. metadata의 MetadataNewDomain은 newDomain이다.
 func hydraClient(c clientid.Client, settings clientconfig.Settings, newDomain string) hydraapi.OAuth2Client {
 	var uris []string
 	for _, r := range c.RedirectURIs {
@@ -33,16 +33,18 @@ func hydraClient(c clientid.Client, settings clientconfig.Settings, newDomain st
 		}
 	}
 	return hydraapi.OAuth2Client{
-		ClientId:                &c.ID,
-		ClientName:              &c.Name,
-		Owner:                   ptr(Owner),
-		RedirectUris:            &uris,
-		GrantTypes:              ptr(slices.Clone(c.GrantTypes)),
-		ResponseTypes:           &[]string{"code"},
-		TokenEndpointAuthMethod: ptr("none"),
-		Scope:                   ptr(strings.Join(settings.Scope(), " ")),
-		Audience:                ptr(append([]string{}, settings.Resources...)),
-		Metadata:                ptr[any](map[string]any{MetadataNewDomain: newDomain}),
+		ClientId:                    &c.ID,
+		ClientName:                  &c.Name,
+		Owner:                       ptr(Owner),
+		RedirectUris:                &uris,
+		GrantTypes:                  ptr(slices.Clone(c.GrantTypes)),
+		ResponseTypes:               &[]string{"code"},
+		TokenEndpointAuthMethod:     &c.Auth.Method,
+		TokenEndpointAuthSigningAlg: optional(c.Auth.SigningAlg),
+		JwksUri:                     optional(c.Auth.KeysURI),
+		Scope:                       ptr(strings.Join(settings.Scope(), " ")),
+		Audience:                    ptr(append([]string{}, settings.Resources...)),
+		Metadata:                    ptr[any](map[string]any{MetadataNewDomain: newDomain}),
 	}
 }
 
@@ -54,6 +56,14 @@ func NewDomainOf(metadata any) string {
 		return v
 	}
 	return NewDomainUnknown
+}
+
+// optional은 s의 주소다. s가 비어 있으면 nil이다.
+func optional(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
 
 func ptr[T any](v T) *T { return &v }
@@ -72,6 +82,7 @@ func fingerprint(h hydraapi.OAuth2Client) string {
 	out, _ := json.Marshal(hydraapi.OAuth2Client{ //nolint:errchkjson // 문자열과 문자열 목록만 담아 실패하지 않는다
 		ClientId: h.ClientId, ClientName: h.ClientName, Owner: h.Owner, RedirectUris: h.RedirectUris,
 		GrantTypes: h.GrantTypes, ResponseTypes: h.ResponseTypes, TokenEndpointAuthMethod: h.TokenEndpointAuthMethod,
+		TokenEndpointAuthSigningAlg: optional(value(h.TokenEndpointAuthSigningAlg)), JwksUri: optional(value(h.JwksUri)),
 		Scope: h.Scope, Audience: ptr(append([]string{}, value(h.Audience)...)),
 		Metadata: ptr[any](map[string]any{MetadataNewDomain: NewDomainOf(value(h.Metadata))}),
 	})

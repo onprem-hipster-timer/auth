@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -29,11 +30,14 @@ func setOperatorFiles(t *testing.T, kratos, hydra string) {
 	}
 }
 
-// refusedConfig는 운영자 설정 파일 내용으로 writeConfig를 실행해 파일을 쓰지 않았는지 확인하고 오류를 돌려준다.
+// refusedConfig는 CLIENT_ID_METADATA_ENABLED를 켜고 운영자 설정 파일 내용으로 writeConfig를 실행해 파일을 쓰지 않았는지 확인하고 오류를 돌려준다.
 func refusedConfig(t *testing.T, kratos, hydra string) error {
 	t.Helper()
 	clearConfigEnv(t)
 	t.Setenv("KRATOS_GUEST_SCHEMA_ID", "guest")
+	t.Setenv("CLIENT_ID_METADATA_ENABLED", "true")
+	t.Setenv("SECOND_FACTOR_ENABLED", "true")
+	t.Setenv("TURNSTILE_SECRET_KEY", "key")
 	setOperatorFiles(t, kratos, hydra)
 	dir := t.TempDir()
 	err := writeConfig(dir, environmentPaths{})
@@ -59,6 +63,8 @@ func TestWriteConfigRefusesSettings(t *testing.T) {
 		require.NotEmpty(t, keys)
 		for _, key := range keys {
 			name := envName(key)
+			// 이름이 다른 키의 이름으로 시작하면 앞에 있는 그 키를 적는다
+			key = keys[slices.IndexFunc(keys, func(k string) bool { return strings.HasPrefix(name, envName(k)) })]
 			cases = append(cases, struct{ file, name, want string }{file, name, file + "의 " + name + ": config가 정하는 설정(" + key + ")을 바꾸므로 쓸 수 없음"})
 		}
 	}

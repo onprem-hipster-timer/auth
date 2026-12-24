@@ -62,29 +62,32 @@ func requireInvalid(t *testing.T, err error) {
 }
 
 func TestParseRealDocuments(t *testing.T) {
+	none := clientid.Auth{Method: "none"}
 	documents := []struct {
 		file, clientID, name string
 		redirects            []clientid.RedirectURI
 		loopbackOnly         bool
+		auth                 clientid.Auth
 	}{
 		{"claude-code.json", "https://claude.ai/oauth/claude-code-client-metadata", "Claude Code",
-			[]clientid.RedirectURI{{"http://localhost/callback", true}, {"http://127.0.0.1/callback", true}}, true},
+			[]clientid.RedirectURI{{"http://localhost/callback", true}, {"http://127.0.0.1/callback", true}}, true, none},
 		{"claude-mcp.json", "https://claude.ai/oauth/mcp-oauth-client-metadata", "Claude",
-			[]clientid.RedirectURI{{"https://claude.ai/api/mcp/auth_callback", false}}, false},
+			[]clientid.RedirectURI{{"https://claude.ai/api/mcp/auth_callback", false}}, false, none},
 		{"chatgpt.json", "https://chatgpt.com/oauth/client.json", "ChatGPT",
-			[]clientid.RedirectURI{{"https://chatgpt.com/connector_platform_oauth_redirect", false}}, false},
+			[]clientid.RedirectURI{{"https://chatgpt.com/connector_platform_oauth_redirect", false}}, false,
+			clientid.Auth{Method: "private_key_jwt", SigningAlg: "RS256", KeysURI: "https://chatgpt.com/oauth/jwks.json"}},
 		{"vscode.json", "https://vscode.dev/oauth/client-metadata.json", "Visual Studio Code",
-			[]clientid.RedirectURI{{"http://127.0.0.1:33418/", true}, {"https://vscode.dev/redirect", false}}, false},
+			[]clientid.RedirectURI{{"http://127.0.0.1:33418/", true}, {"https://vscode.dev/redirect", false}}, false, none},
 		{"copilot-cli.json", "https://github.com/copilot/cli/client-metadata.json", "GitHub Copilot CLI",
-			[]clientid.RedirectURI{{"http://127.0.0.1/", true}, {"http://127.0.0.1/callback", true}}, true},
+			[]clientid.RedirectURI{{"http://127.0.0.1/", true}, {"http://127.0.0.1/callback", true}}, true, none},
 	}
 	for _, d := range documents {
 		body, err := os.ReadFile(filepath.Join("testdata", d.file))
 		require.NoError(t, err)
-		t.Run(d.file+" 문서를 읽으면 이름, grant type, redirect URI가 문서대로다", func(t *testing.T) {
+		t.Run(d.file+" 문서를 읽으면 이름, grant type, redirect URI, 인증 방식이 문서대로다", func(t *testing.T) {
 			client, err := clientid.Parse(d.clientID, body)
 			require.NoError(t, err)
-			assert.Equal(t, clientid.Client{ID: d.clientID, Name: d.name, GrantTypes: codeRefresh, RedirectURIs: d.redirects}, client)
+			assert.Equal(t, clientid.Client{ID: d.clientID, Name: d.name, GrantTypes: codeRefresh, RedirectURIs: d.redirects, Auth: d.auth}, client)
 			assert.Equal(t, d.loopbackOnly, client.LoopbackOnly())
 		})
 		t.Run(d.file+" 문서를 다른 주소의 문서로 읽으면 client_id가 다르다는 오류다", func(t *testing.T) {

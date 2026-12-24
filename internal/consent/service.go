@@ -119,7 +119,8 @@ func (s *Service) Start(ctx context.Context, session Session, challenge string) 
 // Decide는 session의 사용자가 challenge의 인가 요청을 accept이면 choice로 정한 urlclient.GrantScope의 scope로 수락하고(accept) 아니면 거부한
 // redirect_to다. client_id가 https 주소인 클라이언트는 회원이 아닌(urlclient.Member) 세션이면 거부하고, 2단계 인증을 거친 세션이
 // 아니면(urlclient.SecondFactorDone) accept일 때 수락도 거부도 하지 않고 apierror.SecondFactorRequired이고, 줄 scope에
-// offline_access 밖의 scope가 없으면 accept여도 거부한다. session이 인가 요청의 subject가 아니면 apierror.ConsentForbidden이다(authorized).
+// 읽기, 쓰기, 선택 scope가 없으면(urlclient.GrantsResource) accept여도 거부한다. session이 인가 요청의 subject가 아니면
+// apierror.ConsentForbidden이다(authorized).
 func (s *Service) Decide(ctx context.Context, session Session, challenge string, accept bool,
 	choice Choice) (string, error) {
 	req, found, err := s.authorized(ctx, session, challenge)

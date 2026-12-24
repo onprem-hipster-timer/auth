@@ -65,7 +65,7 @@ discovery 문서는 `authorization_response_iss_parameter_supported`가 `true`�
 | `exp`, `iat`, `nbf`, `jti` | 만료 시각, 발급 시각, 토큰 id |
 | `sid` | ID 토큰에만 들어가는 Hydra의 로그인 세션 id. 갱신한 ID 토큰에도 같은 값이 들어갑니다 |
 
-URL client_id 클라이언트의 액세스 토큰에는 계정 클레임 중 `schema_id`만 들어갑니다. 리프레시 토큰으로 갱신한 액세스 토큰도 같습니다. 이 클라이언트는 `openid`를 요청할 수 없으므로 ID 토큰을 받지 않습니다.
+URL client_id 클라이언트의 액세스 토큰에는 계정 클레임 중 `schema_id`만 들어갑니다. 리프레시 토큰으로 갱신한 액세스 토큰도 같습니다. 이 클라이언트가 `openid`를 요청해 받은 ID 토큰의 계정 클레임도 `schema_id`뿐입니다.
 
 계정 클레임은 [인가 서비스](consent.md)가 인가 요청을 수락할 때와 토큰을 갱신할 때 Kratos의 계정 정보로 정합니다. 발급된 토큰의 값은 계정 정보가 바뀌어도 만료될 때까지 그대로이고, 다음 갱신에서 반영됩니다.
 

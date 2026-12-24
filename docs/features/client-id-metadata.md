@@ -14,6 +14,10 @@
 
 켜면 discovery 문서(`/.well-known/openid-configuration`, `/.well-known/oauth-authorization-server`)의 `client_id_metadata_document_supported`가 `true`입니다.
 
+켜면 Hydra는 모든 클라이언트의 인가 요청에 PKCE(`S256`)를 요구합니다. 직접 등록한 비밀 값 클라이언트도 같습니다([클라이언트 등록](../integrate/registration.md#비밀-값-클라이언트)).
+
+켜면 Hydra는 사설 IP 주소로 요청하지 않습니다. 인가 서비스의 토큰 갱신 훅과 Kratos 세션을 끝내는 주소는 예외입니다. 직접 등록한 클라이언트의 `jwks_uri`와 백채널 로그아웃 주소도 공인 IP 주소에 있어야 합니다.
+
 켜면 discovery 문서의 `scopes_supported`에 읽기 scope, 쓰기 scope, 선택 scope가 더해집니다([요청할 수 있는 scope](#요청할-수-있는-scope)).
 
 ## 문서 주소의 이름 풀이
@@ -53,7 +57,45 @@ resolver 주소의 호스트 이름은 시스템의 이름 풀이로 풉니다. 
 
 `client_id`는 문서 주소와 글자 하나까지 같아야 합니다.
 
-클라이언트는 비밀 값 없이 PKCE로 토큰을 받는 공개 클라이언트입니다. `client_secret`이 있거나 비밀 값을 쓰는 인증 방식만 적은 문서는 받지 않습니다.
+모든 클라이언트는 PKCE로 토큰을 받습니다.
+
+토큰 요청에서 클라이언트를 인증하는 방식은 문서의 `token_endpoint_auth_methods_supported`나 `token_endpoint_auth_method`로 정합니다.
+
+| 문서가 적은 방식 | 토큰 요청의 인증 |
+| --- | --- |
+| `private_key_jwt`가 있음 | `private_key_jwt`. `none`을 함께 적어도 같습니다 |
+| `none`만 있음, 두 필드가 모두 없음 | 없음(`none`) |
+| 그 밖의 방식만 있음 | 받지 않는 문서입니다 |
+
+`client_secret`이 있거나 비밀 값을 쓰는 방식(`client_secret_basic`, `client_secret_post`, `client_secret_jwt`)을 적은 문서는 받지 않습니다.
+
+두 필드를 함께 적으면 `token_endpoint_auth_method`의 값이 `token_endpoint_auth_methods_supported`에도 있어야 합니다.
+
+### private_key_jwt 문서
+
+`private_key_jwt`를 쓰는 클라이언트는 공개 키를 `jwks_uri`에 게시합니다.
+
+```json
+{
+  "client_id": "https://app.example.com/oauth/client.json",
+  "client_name": "예시 앱",
+  "token_endpoint_auth_method": "private_key_jwt",
+  "token_endpoint_auth_signing_alg": "ES256",
+  "jwks_uri": "https://app.example.com/oauth/jwks.json",
+  "redirect_uris": ["https://app.example.com/callback"]
+}
+```
+
+| 필드 | 값 |
+| --- | --- |
+| `jwks_uri` | 필수. [문서 주소의 모양](#문서-주소의-모양)과 같은 모양의 주소. 호스트는 `client_id`와 달라도 됩니다 |
+| `token_endpoint_auth_signing_alg` | 선택. 클라이언트가 서명에 쓰는 알고리즘. 없으면 Hydra의 기본값(`RS256`)입니다 |
+
+키를 문서에 직접 담는 `jwks`는 `private_key_jwt`에 쓰지 않습니다.
+
+키는 토큰 요청 때 Hydra가 `jwks_uri`에서 받습니다. 토큰 요청에는 `client_assertion_type`과 `client_assertion`을 담습니다([RFC 7523](https://www.rfc-editor.org/rfc/rfc7523)).
+
+### redirect URI
 
 `redirect_uris`에는 `https` 주소와 루프백 `http` 주소(`127.0.0.1`, `[::1]`, `localhost`)를 적을 수 있습니다.
 
@@ -150,13 +192,18 @@ URL `client_id` 클라이언트가 요청할 수 있는 scope는 다음과 같�
 | 읽기 | `CLIENT_ID_METADATA_READ_SCOPE`(기본값 `mcp:read`) | 사용자가 인가 화면에서 허용하면 줍니다 |
 | 쓰기 | `CLIENT_ID_METADATA_WRITE_SCOPE`(기본값 `mcp:write`) | 사용자가 인가 화면에서 쓰기를 켜고 허용했을 때만 줍니다 |
 | 선택 | `CLIENT_ID_METADATA_OPT_IN_SCOPES`(쉼표로 구분, 기본값 없음) | 사용자가 인가 화면에서 그 scope를 켜고 허용했을 때만 줍니다 |
-| 리프레시 토큰 | `offline_access` | 사용자가 허용하면 줍니다 |
+| 리프레시 토큰 | `offline_access`, `offline` | 사용자가 허용하면 줍니다 |
+| ID 토큰 | `openid` | 사용자가 허용하면 줍니다 |
 
 준 scope만 액세스 토큰의 `scp`에 들어갑니다. 액세스 토큰에는 계정의 이메일 주소와 이름이 들어가지 않습니다([토큰 클레임](clients.md#토큰-클레임)). 리프레시 토큰으로 갱신한 액세스 토큰의 `scp`도 처음과 같습니다.
 
-리프레시 토큰은 `offline_access`를 요청한 인가에만 발급됩니다.
+리프레시 토큰은 `offline_access`나 `offline`을 요청한 인가에만 발급됩니다.
 
-이 밖의 scope(`openid`, `offline` 포함)를 요청하면 Hydra가 `redirect_uri`로 `error=invalid_scope`를 보냅니다.
+ID 토큰은 `openid`를 요청한 인가에만 발급됩니다. ID 토큰에도 계정의 이메일 주소와 이름이 들어가지 않습니다.
+
+읽기, 쓰기, 선택 scope 중 줄 것이 하나도 없으면 사용자가 허용해도 `access_denied`로 거부됩니다. `openid`, `offline_access`, `offline`만으로는 토큰을 받지 못합니다.
+
+이 밖의 scope를 요청하면 Hydra가 `redirect_uri`로 `error=invalid_scope`를 보냅니다.
 
 선택 scope는 scope마다 따로 켭니다. 쓰기를 켰는지와도 상관이 없습니다.
 
@@ -251,9 +298,11 @@ resolver 주소의 호스트 이름은 시스템의 이름 풀이로 풀고, 요
 
 ## Hydra의 클라이언트
 
-auth는 확인한 문서와 같은 공개 클라이언트를 Hydra에 만들고, 문서가 바뀌면 고칩니다. Hydra 클라이언트의 `owner`는 `client-id-metadata-document`입니다.
+auth는 확인한 문서와 같은 클라이언트를 Hydra에 만들고, 문서가 바뀌면 고칩니다. Hydra 클라이언트의 `owner`는 `client-id-metadata-document`입니다.
 
-Hydra 클라이언트의 `scope`는 읽기 scope, 쓰기 scope, 선택 scope, `offline_access`입니다. `audience`는 `CLIENT_ID_METADATA_RESOURCES`의 값입니다. 이 값들을 바꾸면 다음에 문서를 새로 받을 때 고칩니다.
+Hydra 클라이언트의 토큰 엔드포인트 인증 방식, `jwks_uri`, 서명 알고리즘은 문서에서 정한 값입니다([클라이언트가 준비할 문서](#클라이언트가-준비할-문서)).
+
+Hydra 클라이언트의 `scope`는 읽기 scope, 쓰기 scope, 선택 scope, `offline_access`, `offline`, `openid`입니다. `audience`는 `CLIENT_ID_METADATA_RESOURCES`의 값입니다. 이 값들을 바꾸면 다음에 문서를 새로 받을 때 고칩니다.
 
 Hydra 클라이언트의 `metadata.new_domain`에는 [최근 등록된 도메인](#최근-등록된-도메인)을 물은 결과(`yes`, `no`, 묻지 않았거나 묻지 못했으면 `unknown`)가 있습니다.
 

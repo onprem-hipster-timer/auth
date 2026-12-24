@@ -69,7 +69,7 @@ func TestAuthorizeCache(t *testing.T) {
 }
 
 func TestAuthorizeScope(t *testing.T) {
-	t.Run("설정한 scope가 바뀌면 Hydra 클라이언트의 scope를 그 scope와 offline_access로 바꾼다", func(t *testing.T) {
+	t.Run("설정한 scope가 바뀌면 Hydra 클라이언트의 scope를 그 scope와 offline_access, offline, openid로 바꾼다", func(t *testing.T) {
 		e := newEnv(t, callback)
 		_, err := e.service.Authorize(t.Context(), authPath(callback))
 		require.NoError(t, err)
@@ -81,7 +81,7 @@ func TestAuthorizeScope(t *testing.T) {
 		_, err = restarted.Authorize(t.Context(), authPath(callback))
 		require.NoError(t, err)
 		assert.Equal(t, []string{"GET " + docURL, "PUT " + docURL}, e.hydra.took())
-		assert.Equal(t, "files:read files:write offline_access", e.hydra.stored()["scope"])
+		assert.Equal(t, "files:read files:write offline_access offline openid", e.hydra.stored()["scope"])
 	})
 	t.Run("처음 만드는 Hydra 클라이언트의 audience는 설정한 resource가 없으면 비어 있다", func(t *testing.T) {
 		e := newEnv(t, callback)

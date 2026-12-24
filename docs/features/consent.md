@@ -77,7 +77,7 @@ flowchart TD
     screen -- "POST /consent" --> decide{"accept"}
     decide -- "true" --> decided{"URL client_id<br/>클라이언트"}
     decided -- "예" --> factor{"2단계 인증을<br/>거친 세션"}
-    factor -- "예" --> grant{"offline_access 밖에<br/>줄 scope"}
+    factor -- "예" --> grant{"읽기, 쓰기, 선택 scope 중<br/>줄 scope"}
     grant -- "있음" --> account{"계정이 있고<br/>active"}
     account -- "예" --> accept(["수락<br/>Hydra로 이동"])
     factor -- "아니요" --> required["403 second_factor_required<br/>인가 요청은 그대로 남음"]
@@ -131,13 +131,13 @@ flowchart TD
 
 `accept`가 `false`이면 인가 요청을 거부하며, 클라이언트는 `redirect_uri`에서 `error=access_denied`를 받습니다.
 
-`accept`가 `true`이면 요청한 scope를 모두 허용합니다. `client_id`가 `https://` 주소인 클라이언트는 다릅니다. 요청한 scope 중 읽기 scope와 `offline_access`를 허용하고, 쓰기 scope는 `write`가 `true`일 때만, 선택 scope는 `opt_in`에 있을 때만 허용합니다. 그 밖의 scope는 허용하지 않습니다.
+`accept`가 `true`이면 요청한 scope를 모두 허용합니다. `client_id`가 `https://` 주소인 클라이언트는 다릅니다. 쓰기 scope는 `write`가 `true`일 때만, 선택 scope는 `opt_in`에 있을 때만 허용하고, 나머지는 요청한 대로 허용합니다.
 
 `write`는 생략할 수 있고 기본값은 `false`입니다. `opt_in`은 켠 선택 scope 이름의 목록이고, 생략하면 빈 목록과 같습니다. 둘 다 다른 클라이언트에는 쓰지 않습니다.
 
 `opt_in`에 요청하지 않은 scope나 선택 scope가 아닌 이름이 있으면 그 이름은 무시합니다. 쓰기 scope를 요청하지 않았는데 `write`가 `true`일 때와 같습니다.
 
-`client_id`가 `https://` 주소인 클라이언트의 인가 요청은 `accept`가 `true`여도 허용할 scope가 `offline_access`뿐이거나 없으면 `access_denied`로 거부합니다. 쓰기 scope나 선택 scope만 요청하고 켜지 않은 경우입니다.
+`client_id`가 `https://` 주소인 클라이언트의 인가 요청은 `accept`가 `true`여도 허용할 읽기, 쓰기, 선택 scope가 없으면 `access_denied`로 거부합니다. 쓰기 scope나 선택 scope만 요청하고 켜지 않았거나, `openid`, `offline_access`, `offline`만 요청한 경우입니다.
 
 ### URL client_id 클라이언트의 값
 

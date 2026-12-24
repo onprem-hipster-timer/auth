@@ -115,6 +115,7 @@ type env struct {
 	doc     *docServer
 	hydra   *hydraAdmin
 	service *oauthflow.Service
+	admin   string // hydra의 주소
 }
 
 // newEnv는 redirectURIs를 담은 문서를 max-age 300으로 답하는 문서 서버와 빈 Hydra로 Service를 띄운다.
@@ -132,6 +133,7 @@ func newEnvWith(t *testing.T, edit func(*clientid.Options), settings clientconfi
 	t.Cleanup(e.doc.Close)
 	admin := httptest.NewServer(e.hydra)
 	t.Cleanup(admin.Close)
+	e.admin = admin.URL
 	opts := clientidtest.Options(t, e.doc.Server, docHost)
 	if edit != nil {
 		edit(&opts)

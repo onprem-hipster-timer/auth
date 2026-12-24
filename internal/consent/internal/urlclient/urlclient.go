@@ -74,8 +74,8 @@ func describeClient(client *hydraapi.OAuth2Client, settings clientconfig.Setting
 	}, nil
 }
 
-// GrantScope는 req를 수락할 때 줄 scope다. Is가 아닌 req에는 요청한 scope를 그대로 준다. Is인 req에는 요청한 scope 중 읽기
-// scope와 clientconfig.OfflineScope, choice.Write이면 쓰기 scope, choice.OptIn에 있는 선택 scope(settings.OptInScopes)만 준다.
+// GrantScope는 req를 수락할 때 줄 scope다. Is가 아닌 req에는 요청한 scope를 그대로 준다. Is인 req에는 요청한 scope에서
+// choice.Write가 아니면 쓰기 scope를, choice.OptIn에 없는 선택 scope(settings.OptInScopes)를 빼고 준다.
 func GrantScope(req *hydraapi.OAuth2ConsentRequest, settings clientconfig.Settings, choice Choice) []string {
 	requested := slices.Clone(value(req.RequestedScope))
 	if requested == nil {
@@ -85,13 +85,10 @@ func GrantScope(req *hydraapi.OAuth2ConsentRequest, settings clientconfig.Settin
 		return requested
 	}
 	return slices.DeleteFunc(requested, func(scope string) bool {
-		switch scope {
-		case settings.ReadScope, clientconfig.OfflineScope:
-			return false
-		case settings.WriteScope:
+		if scope == settings.WriteScope {
 			return !choice.Write
 		}
-		return !slices.Contains(settings.OptInScopes, scope) || !slices.Contains(choice.OptIn, scope)
+		return slices.Contains(settings.OptInScopes, scope) && !slices.Contains(choice.OptIn, scope)
 	})
 }
 
@@ -106,9 +103,9 @@ func Among(scopes, list []string) []string {
 	return out
 }
 
-// GrantsResource는 scope에 clientconfig.OfflineScope 밖의 scope가 있는지다. 없는 수락은 리소스에 쓸 권한이 없는 토큰만 준다.
+// GrantsResource는 scope에 clientconfig.ReservedScopes 밖의 scope가 있는지다. 없는 수락은 리소스에 쓸 권한이 없는 토큰만 준다.
 func GrantsResource(scope []string) bool {
-	return slices.ContainsFunc(scope, func(s string) bool { return s != clientconfig.OfflineScope })
+	return slices.ContainsFunc(scope, func(s string) bool { return !slices.Contains(clientconfig.ReservedScopes, s) })
 }
 
 // value는 p가 가리키는 값이다. p가 nil이면 빈 값이다.

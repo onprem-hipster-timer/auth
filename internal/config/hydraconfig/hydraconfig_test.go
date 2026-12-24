@@ -68,8 +68,8 @@ func TestRender(t *testing.T) {
 		want := "http://" + net.JoinHostPort(layout.KratosAdminHost, strconv.Itoa(layout.KratosAdminPort))
 		require.Equal(t, map[string]string{"url": want}, config.URLs.IdentityProvider)
 	})
-	t.Run("PKCE는 공개 클라이언트에만 요구한다", func(t *testing.T) {
-		require.Equal(t, map[string]bool{"enforced_for_public_clients": true}, config.OAuth2.PKCE)
+	t.Run("scope가 있으면 PKCE를 모든 클라이언트에 요구한다", func(t *testing.T) {
+		require.Equal(t, map[string]bool{"enforced": true, "enforced_for_public_clients": true}, config.OAuth2.PKCE)
 	})
 }
 

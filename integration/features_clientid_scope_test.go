@@ -62,14 +62,10 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataScope(t *testing.T) {
 		}
 	})
 	t.Run("허용하지 않는 scope를 요청하면 Hydra가 redirect URI로 invalid_scope를 보낸다", func(t *testing.T) {
-		for _, scope := range []string{"openid mcp:read", "mcp:admin", "offline mcp:read"} {
-			a := newMetadataAuthorization(t, c.id, metadataCallback)
-			a.scope = scope
-			location := redirected(t, newBrowser(t), a.url())
-			t.Logf("요청 scope %q의 응답 Location %s", scope, location)
-			got := locationQuery(t, location)
-			require.Equal(t, "invalid_scope", got.Get("error"), "Location %q", location)
-		}
+		a := newMetadataAuthorization(t, c.id, metadataCallback)
+		a.scope = "mcp:admin"
+		location := redirected(t, newBrowser(t), a.url())
+		require.Equal(t, "invalid_scope", locationQuery(t, location).Get("error"), "Location %q", location)
 	})
 }
 

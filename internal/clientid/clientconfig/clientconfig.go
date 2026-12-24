@@ -19,8 +19,8 @@ import (
 // offline_access나 offline이 있을 때만 리프레시 토큰을 발급한다.
 const OfflineScope = "offline_access"
 
-// reservedScopes는 ReadScope, WriteScope, OptInScopes로 쓸 수 없는 scope다. Hydra가 따로 다루는 scope다.
-var reservedScopes = []string{OfflineScope, "offline", "openid"}
+// ReservedScopes는 ReadScope, WriteScope, OptInScopes로 쓸 수 없는 scope다. Hydra가 따로 다루는 scope다.
+var ReservedScopes = []string{OfflineScope, "offline", "openid"}
 
 // Settings는 client_id가 https 주소인 클라이언트에 적용하는 운영자 설정이다. policy 서비스와 인가 서비스가 함께 읽는다.
 type Settings struct {
@@ -122,7 +122,7 @@ func Default() Settings {
 	}
 }
 
-// checkScope는 scope가 RFC 6749 3.3절의 scope-token이고 reservedScopes가 아니면 nil이다.
+// checkScope는 scope가 RFC 6749 3.3절의 scope-token이고 ReservedScopes가 아니면 nil이다.
 func checkScope(scope string) error {
 	if scope == "" {
 		return errors.New("빈 값")
@@ -132,7 +132,7 @@ func checkScope(scope string) error {
 			return errors.New("scope 이름으로 쓸 수 없는 글자가 있음")
 		}
 	}
-	if slices.Contains(reservedScopes, scope) {
+	if slices.Contains(ReservedScopes, scope) {
 		return errors.New(scope + "는 쓸 수 없음")
 	}
 	return nil
@@ -165,5 +165,5 @@ func (s Settings) ResourceScopes() []string {
 	return append([]string{s.ReadScope, s.WriteScope}, s.OptInScopes...)
 }
 
-// Scope는 client_id가 https 주소인 클라이언트가 요청할 수 있는 scope다. ResourceScopes 뒤에 OfflineScope다.
-func (s Settings) Scope() []string { return append(s.ResourceScopes(), OfflineScope) }
+// Scope는 client_id가 https 주소인 클라이언트가 요청할 수 있는 scope다. ResourceScopes 뒤에 ReservedScopes다.
+func (s Settings) Scope() []string { return append(s.ResourceScopes(), ReservedScopes...) }
