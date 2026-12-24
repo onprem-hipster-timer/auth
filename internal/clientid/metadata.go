@@ -17,7 +17,7 @@ import (
 // 문서 값의 상한.
 const (
 	MaxRedirectURIs      = 20
-	MaxRedirectURILength = 2048
+	MaxRedirectURILength = urlshape.MaxRedirectURILength
 	MaxClientNameLength  = 100
 )
 
@@ -45,7 +45,7 @@ var unusedStrings = []string{"jwks_uri", "logo_uri", "client_uri", "policy_uri",
 //   - grant_types는 authorization_code를 담고(없으면 authorization_code 하나로 본다), response_types는 code를
 //     담는다(없으면 code 하나로 본다).
 //   - client_name은 없거나 받는 이름이다(members.name).
-//   - redirect_uris는 1~MaxRedirectURIs개이고 겹치지 않으며, 항목마다 checkRedirectURI를 통과한다.
+//   - redirect_uris는 1~MaxRedirectURIs개이고 겹치지 않으며, 항목마다 urlshape.CheckRedirectURI를 통과한다.
 func Parse(clientID string, body []byte) (Client, error) {
 	var m members
 	if err := json.Unmarshal(body, &m); err != nil || m == nil {
@@ -227,7 +227,7 @@ func (m members) redirectURIs() ([]RedirectURI, error) {
 		if slices.Contains(raw[:i], uri) {
 			return nil, fmt.Errorf("redirect_uris에 %q가 겹침", uri)
 		}
-		loopback, err := checkRedirectURI(uri)
+		loopback, err := urlshape.CheckRedirectURI(uri)
 		if err != nil {
 			return nil, err
 		}

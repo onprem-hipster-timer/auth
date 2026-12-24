@@ -1,5 +1,5 @@
-// Package urlshape는 URL 모양의 client_id가 Client ID Metadata Document를 가져올 주소로 쓸 수 있는 모양인지 확인한다.
-// 주소를 정규화하지 않고 받은 글자 그대로 확인한다.
+// Package urlshape는 URL 모양의 client_id가 Client ID Metadata Document를 가져올 주소로 쓸 수 있는 모양인지(Check), 문서의
+// redirect URI가 받는 모양인지(CheckRedirectURI) 확인한다. 주소를 정규화하지 않고 받은 글자 그대로 확인한다.
 package urlshape
 
 import (
