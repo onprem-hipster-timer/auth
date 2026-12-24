@@ -12,7 +12,7 @@ import (
 var ClientIDMetadataProxy = Var{
 	Name:    "CLIENT_ID_METADATA_PROXY",
 	Default: net.JoinHostPort(layout.ProxyHost, strconv.Itoa(layout.ProxyPort)),
-	Effect: "Client ID Metadata Document를 가져올 때 거치는 HTTP CONNECT 프록시의 `호스트:포트`. 기본값은 배포 구성의 " +
+	Effect: "Client ID Metadata Document와 그 `jwks_uri`의 공개 키를 가져올 때 거치는 HTTP CONNECT 프록시의 `호스트:포트`. 기본값은 배포 구성의 " +
 		"Smokescreen이 받는 주소다. 문서는 언제나 이 프록시를 거쳐 가져온다. 시작 시 검증하지 않으며, 연결할 수 없는 주소이면 " +
 		"문서를 가져오지 못한다",
 }
@@ -20,7 +20,7 @@ var ClientIDMetadataProxy = Var{
 // ClientIDMetadataResolver는 policy 서비스가 Client ID Metadata Document 주소의 호스트 이름을 푸는 DNS over HTTPS 주소다.
 var ClientIDMetadataResolver = Var{
 	Name: "CLIENT_ID_METADATA_RESOLVER",
-	Effect: "Client ID Metadata Document 주소의 호스트 이름을 푸는 DNS over HTTPS(RFC 8484) 주소(예: " +
+	Effect: "Client ID Metadata Document 주소와 그 `jwks_uri`의 호스트 이름을 푸는 DNS over HTTPS(RFC 8484) 주소(예: " +
 		"`https://dns.example.net/dns-query`). 설정하면 문서 주소의 호스트 이름을 이 주소에만 A, AAAA로 묻고, 사용할 수 있는 " +
 		"주소로 답하지 않은 이름의 문서는 가져오지 않는다. 이 주소의 호스트 이름은 시스템의 이름 풀이로 풀고, 요청은 " +
 		"Smokescreen을 거치지 않는다. 설정하지 않으면 시스템의 이름 풀이를 쓴다. 사용자 정보, 프래그먼트가 없는 https 주소가 " +
