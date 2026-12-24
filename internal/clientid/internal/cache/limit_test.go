@@ -30,12 +30,6 @@ func TestTakePerDomain(t *testing.T) {
 		require.NoError(t, l.Take(doc("one.github.io"), true))
 		assert.NoError(t, l.Take(doc("two.github.io"), true))
 	})
-	t.Run("포트와 호스트의 대소문자가 달라도 등록 가능 도메인이 같으면 함께 센다", func(t *testing.T) {
-		l := cache.NewLimit(100, 2, 10, (&clock{time.Unix(1000, 0)}).now)
-		require.NoError(t, l.Take(doc("a.example.com:8443"), true))
-		require.NoError(t, l.Take(doc("A.Example.COM"), true))
-		assert.ErrorIs(t, l.Take(doc("a.example.com"), true), cache.ErrLimit)
-	})
 	t.Run("도메인의 상한에 닿은 요청은 모두 합친 수를 쓰지 않는다", func(t *testing.T) {
 		l := cache.NewLimit(2, 1, 10, (&clock{time.Unix(1000, 0)}).now)
 		require.NoError(t, l.Take(doc("a.example.com"), true))

@@ -20,21 +20,17 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/clientid"
 )
 
-// Options는 hosts를 127.0.0.1로 풀고, 테스트 안의 프록시를 거쳐 TLS 서버 server의 포트로 연결하며, server의 인증서를 믿는
+// Options는 host를 127.0.0.1로 풀고, 테스트 안의 프록시를 거쳐 TLS 서버 server의 포트로 연결하며, server의 인증서를 믿는
 // 설정이다. 프록시와 이름 풀이는 t가 끝나면 멈춘다.
-func Options(t testing.TB, server *httptest.Server, hosts ...string) clientid.Options {
+func Options(t testing.TB, server *httptest.Server, host string) clientid.Options {
 	t.Helper()
-	names := map[string]string{}
-	for _, host := range hosts {
-		names[host] = "127.0.0.1"
-	}
 	roots := x509.NewCertPool()
 	roots.AddCert(server.Certificate())
 	return clientid.Options{
 		AllowLoopback: true,
 		Port:          uint16(server.Listener.Addr().(*net.TCPAddr).Port), //nolint:gosec // TCP 포트는 uint16 범위다
 		RootCAs:       roots,
-		Resolver:      Resolver(names),
+		Resolver:      Resolver(map[string]string{host: "127.0.0.1"}),
 		Proxy:         Proxy(t),
 	}
 }

@@ -10,7 +10,7 @@
 
 켜면 Envoy가 토큰 요청(`/oauth2/token`)도 policy 서비스를 거쳐 Hydra로 전달합니다.
 
-문서와 클라이언트의 공개 키는 언제나 `smokescreen` 컨테이너(HTTP CONNECT 프록시)를 거쳐 받습니다. 프록시 주소는 `CLIENT_ID_METADATA_PROXY`로 바꿉니다.
+문서는 언제나 `smokescreen` 컨테이너(HTTP CONNECT 프록시)를 거쳐 받습니다. 프록시 주소는 `CLIENT_ID_METADATA_PROXY`로 바꿉니다.
 
 켜면 discovery 문서(`/.well-known/openid-configuration`, `/.well-known/oauth-authorization-server`)의 `client_id_metadata_document_supported`가 `true`입니다.
 
@@ -20,9 +20,9 @@
 
 ## 문서 주소의 이름 풀이
 
-문서 주소와 `jwks_uri`의 호스트 이름은 기본으로 policy 서비스가 실행되는 환경의 이름 풀이로 풉니다.
+문서 주소의 호스트 이름은 기본으로 policy 서비스가 실행되는 환경의 이름 풀이로 풉니다.
 
-`.env`(Kubernetes에서는 `auth-env` Secret)의 `CLIENT_ID_METADATA_RESOLVER`에 DNS over HTTPS([RFC 8484](https://www.rfc-editor.org/rfc/rfc8484)) 주소를 넣으면 문서 주소와 `jwks_uri`의 호스트 이름을 그 주소에만 묻습니다. 시스템의 이름 풀이와 `/etc/hosts`는 쓰지 않습니다.
+`.env`(Kubernetes에서는 `auth-env` Secret)의 `CLIENT_ID_METADATA_RESOLVER`에 DNS over HTTPS([RFC 8484](https://www.rfc-editor.org/rfc/rfc8484)) 주소를 넣으면 문서 주소의 호스트 이름을 그 주소에만 묻습니다. 시스템의 이름 풀이와 `/etc/hosts`는 쓰지 않습니다.
 
 ```
 CLIENT_ID_METADATA_RESOLVER=https://dns.quad9.net/dns-query
@@ -88,43 +88,12 @@ resolver 주소의 호스트 이름은 시스템의 이름 풀이로 풉니다. 
 
 | 필드 | 값 |
 | --- | --- |
-| `jwks_uri` | 필수. 공개된 호스트 이름의 `https://` 주소. 호스트는 `client_id`와 달라도 되고, 포트와 쿼리를 쓸 수 있습니다. IP 주소, 사용자 정보, 프래그먼트, 문서 주소에서 [받지 않는 접미사](#값)로 끝나는 호스트는 받지 않습니다 |
+| `jwks_uri` | 필수. 공개된 호스트 이름의 `https://` 주소. 호스트는 `client_id`와 달라도 되고, 포트와 쿼리를 쓸 수 있습니다. IP 주소, 사용자 정보, 프래그먼트는 받지 않습니다 |
 | `token_endpoint_auth_signing_alg` | 선택. 클라이언트가 서명에 쓰는 알고리즘. 없으면 Hydra의 기본값(`RS256`)입니다 |
 
 키를 문서에 직접 담는 `jwks`는 `private_key_jwt`에 쓰지 않습니다.
 
-토큰 요청에는 `client_assertion_type`과 `client_assertion`을 담습니다([RFC 7523](https://www.rfc-editor.org/rfc/rfc7523)).
-
-#### 공개 키의 조건
-
-`jwks_uri`는 JSON Web Key Set([RFC 7517](https://www.rfc-editor.org/rfc/rfc7517))으로 응답합니다.
-
-auth는 문서를 새로 받을 때마다 `jwks_uri`에서 키를 받아 Hydra 클라이언트에 넣습니다. Hydra는 `jwks_uri`로 요청하지 않습니다.
-
-등록하는 키는 `use`가 `sig`인 다음 공개 키입니다.
-
-| `kty` | 조건 |
-| --- | --- |
-| `RSA` | 모듈러스(`n`)는 홀수이고, 길이가 아래 [값](#값)의 범위 안입니다. 공개 지수(`e`)는 3 이상 2<sup>31</sup> 미만의 홀수입니다 |
-| `EC` | `crv`가 `P-256`, `P-384`, `P-521` 중 하나입니다. 좌표(`x`, `y`)는 곡선이 정한 길이이고 곡선 위의 점입니다 |
-
-조건에 맞지 않는 키는 건너뜁니다. Ed25519 키처럼 등록하지 않는 키를 함께 게시해도 됩니다.
-
-등록할 키가 하나도 없는 키 집합은 받지 않습니다.
-
-개인 키의 값(`d`, `p`, `q`, `dp`, `dq`, `qi`, `oth`)이나 대칭 키(`kty`가 `oct`이거나 `k`가 있는 키)가 하나라도 있으면 키 집합 전체를 받지 않습니다.
-
-키의 수와 응답의 크기는 아래 [값](#값)의 상한까지입니다. 건너뛰는 키도 수에 셉니다.
-
-Hydra에는 `kty`, `kid`, `use`, `alg`와 위 표의 공개 값만 넣습니다. `x5c` 같은 다른 필드는 쓰지 않습니다.
-
-#### 키 교체
-
-바꾼 키는 문서와 키를 [다시 받을 때](#문서를-다시-받는-시점) 반영됩니다. 문서를 고칠 필요는 없습니다.
-
-`Cache-Control`에 따라 1분에서 10분이 걸립니다. 새 키를 먼저 게시하고, 이 시간이 지난 뒤 새 키로 서명합니다.
-
-이전 키는 새 키로 서명하기 시작한 뒤에 키 집합에서 뺍니다.
+키는 토큰 요청 때 Hydra가 `jwks_uri`에서 받습니다. 토큰 요청에는 `client_assertion_type`과 `client_assertion`을 담습니다([RFC 7523](https://www.rfc-editor.org/rfc/rfc7523)).
 
 ### redirect URI
 
@@ -169,7 +138,7 @@ Hydra에는 `kty`, `kid`, `use`, `alg`와 위 표의 공개 값만 넣습니다.
 
 ## 연결하지 않는 주소
 
-auth는 문서 주소와 `jwks_uri`의 호스트 이름을 풀고, 받은 IP 주소를 하나씩 확인합니다. 이름을 푸는 곳은 [문서 주소의 이름 풀이](#문서-주소의-이름-풀이)에 있습니다.
+auth는 문서 주소의 호스트 이름을 풀고, 받은 IP 주소를 하나씩 확인합니다. 이름을 푸는 곳은 [문서 주소의 이름 풀이](#문서-주소의-이름-풀이)에 있습니다.
 
 아래 표의 대역에 드는 주소에는 연결하지 않습니다. IANA의 [IPv4](https://www.iana.org/assignments/iana-ipv4-special-registry/), [IPv6](https://www.iana.org/assignments/iana-ipv6-special-registry/) Special-Purpose Address Registry에 있는 모든 대역과 멀티캐스트, 예약 대역입니다. Registry에서 전역으로 도달할 수 있다고 표시한 대역도 포함합니다.
 
@@ -181,7 +150,7 @@ IPv4를 담은 IPv6 주소(`::ffff:0:0/96`)는 그 IPv4 주소로 확인하고, 
 
 영역(zone)이 붙은 IPv6 주소에는 연결하지 않습니다.
 
-문서 주소에는 아래 [값](#값)의 포트로만 연결합니다. `jwks_uri`에는 주소에 적은 포트로 연결하고, 포트가 없으면 같은 값을 씁니다.
+연결하는 포트는 아래 [값](#값)의 포트 하나뿐입니다.
 
 연결할 수 있는 주소가 여럿이면 이름 풀이 결과의 순서대로 하나씩 시도합니다. 시도하는 주소 수의 상한은 아래 [값](#값)에 있고, 연결하지 않는 주소는 이 수에 세지 않습니다.
 
@@ -206,8 +175,6 @@ redirect는 따라가지 않습니다. 문서 주소가 3xx로 답하면 400으�
 문서 주소가 200으로 답한 문서만 받습니다. 5xx로 답하면 503, 그 밖의 상태로 답하면 400으로 응답합니다.
 
 `Content-Type` 헤더가 하나이고 `application/json`이나 `application/<이름>+json`인 문서만 받습니다. 그 밖의 문서는 400으로 응답합니다.
-
-`jwks_uri`에도 같은 조건으로 요청합니다. 요청 주소는 문서에 적은 `jwks_uri` 글자 그대로입니다.
 
 ## 인가 요청
 
@@ -305,7 +272,7 @@ CLIENT_ID_METADATA_TRUSTED_CLIENTS=https://app.example.com/oauth/client.json,htt
 
 루프백 `redirect_uri`로 온 인가 요청에는 목록에 있는 클라이언트도 이름 대신 `client_id`의 호스트가 보입니다.
 
-목록에 있는 클라이언트의 문서와 키 집합은 모든 클라이언트를 합친 1분 상한에 세지 않고, 그 상한에 닿았어도 받습니다. 등록 가능 도메인마다의 상한은 같습니다.
+목록에 있는 클라이언트의 문서는 모든 클라이언트를 합친 1분 상한에 세지 않고, 그 상한에 닿았어도 받습니다. 등록 가능 도메인마다의 상한은 같습니다.
 
 ### 이동할 주소
 
@@ -335,11 +302,11 @@ resolver 주소의 호스트 이름은 시스템의 이름 풀이로 풀고, 요
 
 ## 확인하지 못한 인가 요청
 
-문서나 `jwks_uri`의 키를 받지 못했거나, 받지 않는 문서나 키 집합이거나, `redirect_uri`가 문서에 없거나, `private_key_jwt` 클라이언트의 인가 요청에 `code_challenge`가 없으면 auth가 클라이언트의 `redirect_uri`로 보내지 않고 바로 응답합니다. 본문은 까닭과 상관없이 같습니다.
+문서를 받지 못했거나, 받지 않는 문서이거나, `redirect_uri`가 문서에 없거나, `private_key_jwt` 클라이언트의 인가 요청에 `code_challenge`가 없으면 auth가 클라이언트의 `redirect_uri`로 보내지 않고 바로 응답합니다. 본문은 까닭과 상관없이 같습니다.
 
 | 상태 | 본문 | 경우 |
 | --- | --- | --- |
-| 503 | `{"error":{"id":"invalid_client","code":503,"status":"Service Unavailable","reason":"클라이언트를 확인할 수 없습니다."}}` | 문서 주소, `jwks_uri`, Hydra에 연결하지 못했거나 시간 안에 응답이 없을 때, 5xx 응답, 1분 동안 새로 받은 문서와 키 집합의 수가 아래 [값](#값)의 상한(모든 클라이언트 합계 또는 등록 가능 도메인마다)에 닿았을 때 |
+| 503 | `{"error":{"id":"invalid_client","code":503,"status":"Service Unavailable","reason":"클라이언트를 확인할 수 없습니다."}}` | 문서 주소나 Hydra에 연결하지 못했거나 시간 안에 응답이 없을 때, 5xx 응답, 1분 동안 새로 받은 문서 수가 아래 [값](#값)의 상한(모든 클라이언트 합계 또는 등록 가능 도메인마다)에 닿았을 때 |
 | 400 | `{"error":{"id":"invalid_client","code":400,"status":"Bad Request","reason":"클라이언트를 확인할 수 없습니다."}}` | 그 밖의 경우 |
 
 까닭은 policy 서비스 로그의 `client_id 문서로 확인하지 못한 인가 요청` 줄에 남습니다.
@@ -348,9 +315,7 @@ resolver 주소의 호스트 이름은 시스템의 이름 풀이로 풀고, 요
 
 auth는 확인한 문서와 같은 클라이언트를 Hydra에 만들고, 문서가 바뀌면 고칩니다. Hydra 클라이언트의 `owner`는 `client-id-metadata-document`입니다.
 
-Hydra 클라이언트의 토큰 엔드포인트 인증 방식과 서명 알고리즘은 문서에서 정한 값입니다([클라이언트가 준비할 문서](#클라이언트가-준비할-문서)).
-
-`private_key_jwt` 클라이언트의 `jwks`에는 `jwks_uri`에서 받은 [공개 키](#공개-키의-조건)가 있습니다. Hydra 클라이언트의 `jwks_uri`는 비어 있습니다.
+Hydra 클라이언트의 토큰 엔드포인트 인증 방식, `jwks_uri`, 서명 알고리즘은 문서에서 정한 값입니다([클라이언트가 준비할 문서](#클라이언트가-준비할-문서)).
 
 Hydra 클라이언트의 `scope`는 읽기 scope, 쓰기 scope, 선택 scope, `offline_access`, `offline`, `openid`입니다. `audience`는 `CLIENT_ID_METADATA_RESOURCES`의 값입니다. 이 값들을 바꾸면 다음에 문서를 새로 받을 때 고칩니다.
 
@@ -364,7 +329,7 @@ Hydra 클라이언트의 `metadata.new_domain`에는 [최근 등록된 도메인
 
 `loopback_redirect_host`가 있는 인가 요청은 `127.0.0.1` 표기의 `redirect_uri`를 이 매개변수의 표기로 되돌린 주소를 문서의 `redirect_uris`와 비교합니다. 되돌릴 수 없거나 문서에 없는 주소이면 받지 않습니다.
 
-auth는 문서와 키를 받은 뒤 마지막으로 맞춘 값과 같으면 Hydra를 부르지 않습니다.
+auth는 문서를 받은 뒤 마지막으로 맞춘 값과 같으면 Hydra를 부르지 않습니다.
 
 ## 문서를 다시 받는 시점
 
@@ -374,19 +339,19 @@ auth는 문서와 키를 받은 뒤 마지막으로 맞춘 값과 같으면 Hydr
 
 `max-age`가 아래 값의 최대 시간보다 길어도 최대 시간이 지나면 다시 받습니다.
 
-`private_key_jwt` 클라이언트의 문서는 문서와 키 집합의 `max-age` 중 작은 값을 씁니다. 다시 받을 때는 문서와 키 집합을 함께 받습니다.
+받지 못했거나 받지 않는 문서는 기억하지 않습니다. 다음 인가 요청에서 다시 받습니다.
 
-받지 못했거나 받지 않는 문서와 키 집합은 기억하지 않습니다. 다음 인가 요청에서 다시 받습니다.
+다시 쓰는 시간이 지나면 인가 요청과 토큰 요청에서 문서를 다시 받습니다. 리프레시 토큰만 쓰는 클라이언트도 바뀐 `jwks_uri`와 서명 알고리즘이 반영됩니다.
 
-다시 쓰는 시간이 지나면 인가 요청과 토큰 요청에서 문서를 다시 받습니다. 리프레시 토큰만 쓰는 클라이언트도 바뀐 키와 서명 알고리즘이 반영됩니다.
+토큰 요청에서 문서를 받지 못하면 마지막으로 확인한 값으로 토큰 요청을 계속 처리하고, 1분 동안은 토큰 요청에서 문서를 다시 받지 않습니다. 까닭은 policy 서비스 로그의 `토큰 요청에서 문서로 맞추지 못한 클라이언트` 줄에 남습니다.
 
-토큰 요청에서 문서나 키를 받지 못하면 마지막으로 확인한 값으로 토큰 요청을 계속 처리하고, 1분 동안은 토큰 요청에서 문서를 다시 받지 않습니다. 까닭은 policy 서비스 로그의 `토큰 요청에서 문서로 맞추지 못한 클라이언트` 줄에 남습니다.
+같은 `jwks_uri`에서 키만 바꾸는 데는 문서를 고칠 필요가 없습니다.
 
 ## 새로 받는 문서 수의 상한
 
-1분 동안 새로 받는 문서와 키 집합을 합친 수에는 상한이 둘 있습니다. 모든 클라이언트를 합친 상한과 등록 가능 도메인마다의 상한입니다. 값은 아래 [값](#값)에 있습니다.
+1분 동안 새로 받는 문서의 수에는 상한이 둘 있습니다. 모든 클라이언트를 합친 상한과 등록 가능 도메인마다의 상한입니다. 값은 아래 [값](#값)에 있습니다.
 
-등록 가능 도메인은 [Public Suffix List](https://publicsuffix.org/)의 공개 접미사에 라벨 하나를 더한 이름입니다. `a.example.com`과 `b.example.com`은 같은 `example.com`으로 셉니다. 키 집합은 `jwks_uri`의 호스트로 셉니다.
+등록 가능 도메인은 [Public Suffix List](https://publicsuffix.org/)의 공개 접미사에 라벨 하나를 더한 이름입니다. `a.example.com`과 `b.example.com`은 같은 `example.com`으로 셉니다.
 
 등록 가능 도메인의 상한에 닿은 요청은 모든 클라이언트를 합친 수에 세지 않습니다.
 

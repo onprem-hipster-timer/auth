@@ -28,67 +28,43 @@ func document(redirectURIs ...string) string {
 		`"redirect_uris":` + string(uris) + `}`
 }
 
-// answer는 docServer가 답할 상태, 본문, Cache-Control과 그렇게 답한 요청 수다.
-type answer struct {
+// docServer는 문서 자리의 TLS 서버다. 답할 상태, 본문, Cache-Control을 바꿀 수 있고 받은 요청 수를 센다.
+type docServer struct {
+	*httptest.Server
+	mu                 sync.Mutex
 	status             int
 	body, cacheControl string
 	requests           int
-}
-
-// docServer는 문서 자리의 TLS 서버다. 호스트가 keysHost인 요청에는 keys로, 그 밖에는 doc으로 답한다.
-type docServer struct {
-	*httptest.Server
-	mu        sync.Mutex
-	doc, keys answer
 	// hold가 있으면 요청을 받아 arrived에 알리고 hold가 닫힐 때까지 답하지 않는다. 서버가 요청을 받기 전에 정한다
 	arrived, hold chan struct{}
 }
 
 func (d *docServer) set(status int, body, cacheControl string) {
-	d.change(&d.doc, status, body, cacheControl)
-}
-
-// setKeys는 keysHost가 답할 것을 정한다.
-func (d *docServer) setKeys(status int, body, cacheControl string) {
-	d.change(&d.keys, status, body, cacheControl)
-}
-
-func (d *docServer) change(a *answer, status int, body, cacheControl string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	a.status, a.body, a.cacheControl = status, body, cacheControl
+	d.status, d.body, d.cacheControl = status, body, cacheControl
 }
 
 func (d *docServer) count() int {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return d.doc.requests
+	return d.requests
 }
 
-func (d *docServer) keysCount() int {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	return d.keys.requests
-}
-
-func (d *docServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (d *docServer) ServeHTTP(w http.ResponseWriter, _ *http.Request) {
 	if d.hold != nil {
 		d.arrived <- struct{}{}
 		<-d.hold
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	a := &d.doc
-	if r.Host == keysHost {
-		a = &d.keys
-	}
-	a.requests++
+	d.requests++
 	w.Header().Set("Content-Type", "application/json")
-	if a.cacheControl != "" {
-		w.Header().Set("Cache-Control", a.cacheControl)
+	if d.cacheControl != "" {
+		w.Header().Set("Cache-Control", d.cacheControl)
 	}
-	w.WriteHeader(a.status)
-	_, _ = io.WriteString(w, a.body)
+	w.WriteHeader(d.status)
+	_, _ = io.WriteString(w, d.body)
 }
 
 // hydraAdmin은 Hydra 관리 API의 클라이언트 경로 자리다. 클라이언트를 id마다 JSON 객체로 두고, 받은 요청을 "메서드 id"로 적는다.
@@ -164,7 +140,7 @@ func newEnvWith(t *testing.T, edit func(*clientid.Options), settings clientconfi
 	admin := httptest.NewServer(e.hydra)
 	t.Cleanup(admin.Close)
 	e.admin = admin.URL
-	opts := clientidtest.Options(t, e.doc.Server, docHost, keysHost)
+	opts := clientidtest.Options(t, e.doc.Server, docHost)
 	if edit != nil {
 		edit(&opts)
 	}

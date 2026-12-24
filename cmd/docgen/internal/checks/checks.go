@@ -158,15 +158,12 @@ func ClientIDMetadataValues() [][]string {
 		{"받지 않는 호스트 접미사", codes(clientid.RefusedHostSuffixes())},
 		{"문서 주소에 연결하는 포트", strconv.Itoa(clientid.Port)},
 		{"이름 하나에서 연결을 시도하는 주소의 최대 개수", count(clientid.MaxAddresses) + "개"},
-		{"문서나 키 집합 하나를 받는 시간", "연결 " + seconds(clientid.ConnectTimeout) + ", TLS " + seconds(clientid.TLSHandshakeTimeout) +
+		{"문서 하나를 받는 시간", "연결 " + seconds(clientid.ConnectTimeout) + ", TLS " + seconds(clientid.TLSHandshakeTimeout) +
 			", 응답 헤더 " + seconds(clientid.ResponseHeaderTimeout) + ", 기다리는 시간을 포함한 전체 " + seconds(clientid.FetchTimeout)},
 		{"문서 본문의 최대 크기", count(clientid.MaxBodyBytes) + "바이트"},
-		{"키 집합(`jwks_uri`) 본문의 최대 크기와 키의 최대 개수", count(clientid.MaxKeysBytes) + "바이트, " +
-			count(clientid.MaxKeys) + "개"},
-		{"RSA 키의 모듈러스 길이", count(clientid.MinRSABits) + "~" + count(clientid.MaxRSABits) + "비트"},
-		{"동시에 받는 문서와 키 집합의 최대 개수", count(clientid.MaxConcurrentFetches) + "개"},
-		{"1분 동안 새로 받는 문서와 키 집합의 최대 개수(모든 클라이언트 합계)", count(clientid.MaxFetchesPerMinute) + "개"},
-		{"1분 동안 새로 받는 문서와 키 집합의 최대 개수(등록 가능 도메인마다, 하위 도메인 합계)", count(clientid.MaxFetchesPerDomainPerMinute) + "개"},
+		{"동시에 받는 문서의 최대 개수", count(clientid.MaxConcurrentFetches) + "개"},
+		{"1분 동안 새로 받는 문서의 최대 개수(모든 클라이언트 합계)", count(clientid.MaxFetchesPerMinute) + "개"},
+		{"1분 동안 새로 받는 문서의 최대 개수(등록 가능 도메인마다, 하위 도메인 합계)", count(clientid.MaxFetchesPerDomainPerMinute) + "개"},
 		{"도메인마다 센 수를 기억하는 도메인의 최대 개수(초과 시 가장 오래전에 쓴 것부터 삭제)", count(clientid.MaxTrackedDomains) + "개"},
 		{"`redirect_uris`의 최대 개수와 항목의 최대 길이", count(clientid.MaxRedirectURIs) + "개, " +
 			count(clientid.MaxRedirectURILength) + "바이트"},

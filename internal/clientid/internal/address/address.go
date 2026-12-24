@@ -7,7 +7,7 @@ import (
 	"slices"
 )
 
-// Port는 https 주소에 포트가 없을 때 연결하는 포트다.
+// Port는 연결하는 포트다.
 const Port = 443
 
 // ErrRefused는 연결하지 않는 주소라는 뜻이다.

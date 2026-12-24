@@ -48,17 +48,6 @@ func TestFetchInvalidURLWithoutNetwork(t *testing.T) {
 	}
 }
 
-func TestFetchKeysInvalidURIWithoutNetwork(t *testing.T) {
-	for _, uri := range []string{"http://keys.example.com/k", "https://127.0.0.1/k", "https://keys.internal/k", "https://keys.example.com:0/k"} {
-		t.Run("jwks_uri "+uri+"는 이름 풀이와 연결 없이 주소 모양 오류다", func(t *testing.T) {
-			_, err := offline(t).FetchKeys(t.Context(), "https://client.example.com/oauth/client.json", uri)
-			var failure *Error
-			require.ErrorAs(t, err, &failure)
-			assert.Equal(t, ReasonInvalidURL, failure.Reason)
-		})
-	}
-}
-
 func TestTransport(t *testing.T) {
 	t.Run("가져오기마다 쓰는 Transport는 프록시 환경 변수와 압축 없이 정한 시간과 헤더 크기까지 기다린다", func(t *testing.T) {
 		f := New(Options{})
@@ -78,10 +67,10 @@ func TestTransport(t *testing.T) {
 		assert.Equal(t, "client.example.com", config.ServerName)
 		assert.Equal(t, TLSHandshakeTimeout, f.dialer.HandshakeTimeout)
 	})
-	t.Run("운영의 빈 설정은 CLIENT_ID_METADATA_PROXY 기본값의 프록시로 주소의 포트에 3초까지 연결한다", func(t *testing.T) {
+	t.Run("운영의 빈 설정은 CLIENT_ID_METADATA_PROXY 기본값의 프록시로 443 포트에 3초까지 연결한다", func(t *testing.T) {
 		f := New(Options{})
 		assert.Equal(t, envvar.ClientIDMetadataProxy.Default, f.dialer.Proxy)
-		assert.Zero(t, f.dialer.Port)
+		assert.Equal(t, uint16(443), f.dialer.Port)
 		assert.False(t, f.dialer.AllowLoopback)
 		assert.Equal(t, ConnectTimeout, f.dialer.Net.Timeout)
 	})

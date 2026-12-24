@@ -14,12 +14,10 @@ import (
 // 루프백 redirect URI만 포트를 가리지 않고 받는다.
 const hydraLoopback = "127.0.0.1"
 
-// hydraClient는 c와 같고 keys를 담은 Hydra 클라이언트다. Hydra가 jwks_uri로 요청하지 않도록 jwks_uri는 담지 않는다. 루프백 redirect
-// URI는 포트 없이 127.0.0.1 표기로 한 번씩 등록한다. scope는 settings.Scope다. Hydra는 클라이언트의 scope에 없는 scope를 요청한
-// 인가 요청을 받지 않는다. audience는 settings.Resources다. metadata의 MetadataNewDomain은 newDomain이다.
-func hydraClient(
-	c clientid.Client, keys []hydraapi.JsonWebKey, settings clientconfig.Settings, newDomain string,
-) hydraapi.OAuth2Client {
+// hydraClient는 c와 같은 Hydra 클라이언트다. private_key_jwt의 키는 Hydra가 jwks_uri에서 가져온다. 루프백 redirect URI는 포트 없이
+// 127.0.0.1 표기로 한 번씩 등록한다. scope는 settings.Scope다. Hydra는 클라이언트의 scope에 없는 scope를 요청한 인가 요청을 받지
+// 않는다. audience는 settings.Resources다. metadata의 MetadataNewDomain은 newDomain이다.
+func hydraClient(c clientid.Client, settings clientconfig.Settings, newDomain string) hydraapi.OAuth2Client {
 	var uris []string
 	for _, r := range c.RedirectURIs {
 		uri := r.URI
@@ -40,7 +38,7 @@ func hydraClient(
 		ResponseTypes:               &[]string{"code"},
 		TokenEndpointAuthMethod:     &c.Auth.Method,
 		TokenEndpointAuthSigningAlg: optional(c.Auth.SigningAlg),
-		Jwks:                        keySet(keys),
+		JwksUri:                     optional(c.Auth.KeysURI),
 		Scope:                       ptr(strings.Join(settings.Scope(), " ")),
 		Audience:                    ptr(append([]string{}, settings.Resources...)),
 		Metadata:                    ptr[any](map[string]any{MetadataNewDomain: newDomain}),
@@ -55,14 +53,6 @@ func NewDomainOf(metadata any) string {
 		return v
 	}
 	return NewDomainUnknown
-}
-
-// keySet은 keys를 담은 키 집합이다. keys가 비어 있으면 nil이다.
-func keySet(keys []hydraapi.JsonWebKey) *hydraapi.JsonWebKeySet {
-	if len(keys) == 0 {
-		return nil
-	}
-	return &hydraapi.JsonWebKeySet{Keys: &keys}
 }
 
 // optional은 s의 주소다. s가 비어 있으면 nil이다.
@@ -92,13 +82,12 @@ func value[T any](p *T) T {
 	return *p
 }
 
-// fingerprint는 Hydra 클라이언트 h 중 hydraClient가 정하는 필드의 값이다. hydraClient가 비워 두는 jwks_uri도 본다.
+// fingerprint는 Hydra 클라이언트 h 중 hydraClient가 정하는 필드의 값이다.
 func fingerprint(h hydraapi.OAuth2Client) string {
-	out, _ := json.Marshal(hydraapi.OAuth2Client{ //nolint:errchkjson // 문자열과 목록만 담아 실패하지 않는다
+	out, _ := json.Marshal(hydraapi.OAuth2Client{ //nolint:errchkjson // 문자열과 문자열 목록만 담아 실패하지 않는다
 		ClientId: h.ClientId, ClientName: h.ClientName, Owner: h.Owner, RedirectUris: h.RedirectUris,
 		GrantTypes: h.GrantTypes, ResponseTypes: h.ResponseTypes, TokenEndpointAuthMethod: h.TokenEndpointAuthMethod,
 		TokenEndpointAuthSigningAlg: optional(value(h.TokenEndpointAuthSigningAlg)), JwksUri: optional(value(h.JwksUri)),
-		Jwks:                   keySet(value(value(h.Jwks).Keys)),
 		PostLogoutRedirectUris: optionalList(value(h.PostLogoutRedirectUris)),
 		Scope:                  h.Scope, Audience: ptr(append([]string{}, value(h.Audience)...)),
 		Metadata: ptr[any](map[string]any{MetadataNewDomain: NewDomainOf(value(h.Metadata))}),

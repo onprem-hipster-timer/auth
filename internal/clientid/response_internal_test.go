@@ -1,12 +1,10 @@
-package respheader_test
+package clientid
 
 import (
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
-
-	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/respheader"
 )
 
 func TestMaxAge(t *testing.T) {
@@ -34,7 +32,7 @@ func TestMaxAge(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name+" 유효 시간은 "+c.want.String()+"이다", func(t *testing.T) {
-			assert.Equal(t, c.want, respheader.MaxAge(c.values))
+			assert.Equal(t, c.want, maxAge(c.values))
 		})
 	}
 }

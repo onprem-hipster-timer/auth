@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/keyset"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/urlshape"
 )
 
@@ -17,19 +16,11 @@ const (
 	AuthPrivateKeyJWT = "private_key_jwt"
 )
 
-// jwks_uri의 키 집합에서 읽는 키의 상한과 RSA 모듈러스 길이(keyset).
-const (
-	MaxKeys    = keyset.MaxKeys
-	MinRSABits = keyset.MinRSABits
-	MaxRSABits = keyset.MaxRSABits
-)
-
 // secretAuthMethods는 공유 비밀을 쓰는 토큰 엔드포인트 인증 방식이다.
 var secretAuthMethods = []string{"client_secret_basic", "client_secret_post", "client_secret_jwt"}
 
 // auth는 문서가 정한 토큰 엔드포인트 인증이다. private_key_jwt이면 jwks_uri가 있어야 하고, 키를 가져올 수 있는
-// 주소(urlshape.CheckKeysURI)여야 한다. 키는 가져온 뒤 확인하고(keyset.Parse), 서명
-// 알고리즘은 Hydra가 확인한다.
+// 주소(urlshape.CheckKeysURI)여야 한다. 키와 서명 알고리즘은 Hydra가 확인한다.
 func (m members) auth() (Auth, error) {
 	if err := m.checkAuthFields(); err != nil {
 		return Auth{}, err
