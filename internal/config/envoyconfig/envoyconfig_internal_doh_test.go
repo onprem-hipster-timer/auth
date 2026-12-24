@@ -91,6 +91,9 @@ func TestDoHListener(t *testing.T) {
 			require.Equal(t, want.host, host.GetHostRewriteLiteral())
 		}
 	})
+	t.Run("전달하는 요청의 :scheme은 resolver와의 연결이 TLS이면 https다", func(t *testing.T) {
+		require.True(t, manager.GetSchemeHeaderTransformation().GetMatchUpstream())
+	})
 	t.Run("루프백 주소에서 받고 응답 본문을 다 모아 4096바이트까지만 넘기며 Location 헤더를 지운다", func(t *testing.T) {
 		listener, _ := findDoH(s)
 		address := listener.GetAddress().GetSocketAddress()

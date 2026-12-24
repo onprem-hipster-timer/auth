@@ -6,6 +6,7 @@ package outboundlistener
 import (
 	"net/netip"
 
+	corev3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	routev3 "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
 	hcmv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
 	"google.golang.org/protobuf/types/known/durationpb"
@@ -27,9 +28,11 @@ func ClientMetadata(proxy netip.AddrPort) *hcmv3.HttpConnectionManager {
 
 // DoH는 policy 서비스의 DNS over HTTPS 질의를 resolver와 newDomainResolver에 전달하는 DNS over HTTPS 리스너의 처리다(route.DoH). 두
 // 주소는 운영자가 정한 것이고 사설 대역에 있을 수 있어, 그 대역에 연결하지 않는 프록시(Smokescreen)를 거치지 않는다. 응답 본문은 다 받은 뒤에
-// 넘긴다.
+// 넘긴다. 받는 연결은 평문이지만 HTTP/2로 전달하는 요청의 :scheme은 resolver와의 연결을 따라 https다.
 func DoH(resolver, newDomainResolver string) *hcmv3.HttpConnectionManager {
-	return manager(route.DoH(resolver, newDomainResolver), httpfilter.DoHHost(), httpfilter.DoHBody())
+	m := manager(route.DoH(resolver, newDomainResolver), httpfilter.DoHHost(), httpfilter.DoHBody())
+	m.SchemeHeaderTransformation = &corev3.SchemeHeaderTransformation{MatchUpstream: true}
+	return m
 }
 
 // manager는 받은 요청을 filters를 거쳐 routes대로 전달하는 처리다. 경로와 쿼리는 정규화하지 않고 받은 글자 그대로 전달하고, 받는 쪽에 요청 ID를
