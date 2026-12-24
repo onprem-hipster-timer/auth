@@ -59,9 +59,6 @@ func TestKubernetesImages(t *testing.T) {
 				if strings.HasPrefix(want, "${POLICY_IMAGE") {
 					want = "policy"
 				}
-				if strings.HasPrefix(want, "${SMOKESCREEN_IMAGE") {
-					want = "smokescreen"
-				}
 				require.NotEmpty(t, want, "deploy/compose.yaml에 %s 서비스가 없음", c.Name)
 				require.Equal(t, want, c.Image)
 			})
