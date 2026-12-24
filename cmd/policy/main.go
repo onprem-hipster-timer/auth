@@ -2,7 +2,7 @@
 // (grpc.health.v1)에도 응답한다.
 //
 // 읽는 환경 변수는 envvar.Policy다. CLIENT_ID_METADATA_ENABLED를 켜고 CLIENT_ID_METADATA_RESOLVER를 설정했으면 Smokescreen의 DNS
-// 질의도 layout.ResolverHost:ResolverPort의 UDP에서 받아 그 주소로 넘긴다(smokescreen.ListenResolver).
+// 질의도 layout.ResolverHost:ResolverPort의 UDP에서 받아 Envoy를 거쳐 그 주소로 넘긴다(smokescreen.ListenResolver).
 //
 // 설정 제출의 세션은 같은 인스턴스의 Kratos 공개 API(layout.KratosHost:KratosPort)의 /sessions/whoami로 찾는다.
 //
