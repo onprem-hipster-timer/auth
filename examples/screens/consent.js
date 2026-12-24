@@ -154,5 +154,4 @@ const submitDecision = logoutChallenge ? decideLogout : decide;
 accept.addEventListener("click", () => submitDecision(true));
 document.getElementById("deny").addEventListener("click", () => submitDecision(false));
 
-if (logoutChallenge) startLogout();
-else start();
+await (logoutChallenge ? startLogout() : start());
