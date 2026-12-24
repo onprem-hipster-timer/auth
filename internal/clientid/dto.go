@@ -16,7 +16,7 @@ type Client struct {
 	Name         string
 	GrantTypes   []string
 	RedirectURIs []RedirectURI
-	// PostLogoutRedirectURIs는 로그아웃을 마친 브라우저가 돌아갈 수 있는 https 주소이고 문서의 글자 그대로다
+	// PostLogoutRedirectURIs는 로그아웃을 마친 브라우저가 돌아갈 수 있는 주소이고 문서의 글자 그대로다
 	PostLogoutRedirectURIs []string
 	Auth                   Auth
 }

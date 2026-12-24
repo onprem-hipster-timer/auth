@@ -116,7 +116,9 @@ resolver 주소의 호스트 이름은 policy 서비스가 시스템의 이름 �
 }
 ```
 
-`https` 주소이고 호스트와 포트가 `redirect_uris`의 `https` 주소 중 하나와 같아야 합니다. 루프백 `http` 주소, 사용자 정보나 프래그먼트가 있는 주소는 받지 않습니다.
+스킴, 호스트, 포트가 `redirect_uris`의 주소 중 하나와 같아야 합니다.
+
+루프백 `redirect_uris`는 포트 없는 `127.0.0.1` 주소로 비교합니다. `redirect_uris`에 `http://localhost:3118/callback`이 있으면 `http://127.0.0.1/signed-out`은 받고, `http://localhost:3118/signed-out`은 받지 않습니다.
 
 조건에 맞지 않는 주소가 하나라도 있는 문서의 인가 요청은 400으로 응답합니다([확인하지 못한 인가 요청](#확인하지-못한-인가-요청)).
 
