@@ -59,7 +59,8 @@ discovery 문서는 `authorization_response_iss_parameter_supported`가 `true`�
 | `sub` | 계정의 identity id |
 | `aud` | 인가 요청에 지정한 `audience`와 `resource`의 배열 |
 | `client_id` | 토큰을 받은 클라이언트의 id |
-| `scp` | 허용된 scope의 배열 |
+| `scope` | 허용된 scope를 공백으로 이은 문자열([RFC 9068](https://www.rfc-editor.org/rfc/rfc9068)) |
+| `scp` | 허용된 scope의 배열. `scope`와 같은 scope가 들어갑니다 |
 | `schema_id` | 계정의 identity schema id(게스트는 `KRATOS_GUEST_SCHEMA_ID`) |
 | `email`, `email_verified`, `name` | 계정 정보. `email`과 `name`은 계정에 값이 있을 때만 포함됩니다. 게스트 토큰에는 `email`이 없고 `email_verified`는 `false`입니다. [URL client_id](client-id-metadata.md) 클라이언트의 토큰에는 들어가지 않습니다 |
 | `exp`, `iat`, `nbf`, `jti` | 만료 시각, 발급 시각, 토큰 id |

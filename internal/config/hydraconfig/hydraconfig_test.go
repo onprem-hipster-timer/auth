@@ -30,7 +30,8 @@ func TestRender(t *testing.T) {
 			Enabled *bool `json:"enabled"`
 		} `json:"serve"`
 		Strategies struct {
-			AccessToken string `json:"access_token"`
+			AccessToken string            `json:"access_token"`
+			JWT         map[string]string `json:"jwt"`
 		} `json:"strategies"`
 		URLs struct {
 			IdentityProvider map[string]string `json:"identity_provider"`
@@ -56,6 +57,9 @@ func TestRender(t *testing.T) {
 	})
 	t.Run("액세스 토큰은 JWT다", func(t *testing.T) {
 		require.Equal(t, "jwt", config.Strategies.AccessToken)
+	})
+	t.Run("액세스 토큰은 허용한 scope를 scp와 scope 클레임에 모두 담는다", func(t *testing.T) {
+		require.Equal(t, map[string]string{"scope_claim": "both"}, config.Strategies.JWT)
 	})
 	t.Run("액세스 토큰의 최상위 클레임은 받은 이름을 같은 순서로 허용한다", func(t *testing.T) {
 		require.Equal(t, claims, config.OAuth2.AllowedTopLevelClaims)

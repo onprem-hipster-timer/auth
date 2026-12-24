@@ -57,6 +57,7 @@ auth가 정하는 변수(`kratos.env`에 쓸 수 없음): `DSN`, `SERVE_PUBLIC_B
 | `serve.public.tls.enabled` | `false` |
 | `serve.tls.enabled` | `false` |
 | `strategies.access_token` | `jwt` |
+| `strategies.jwt.scope_claim` | `both` |
 | `urls.identity_provider.url` | `http://127.0.0.1:4434` |
 | `webfinger.oidc_discovery.supported_scope` | config가 만드는 목록 |
 

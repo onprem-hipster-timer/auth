@@ -78,7 +78,11 @@ func Render(claims, scopes []string) ([]byte, error) {
 		// client_id가 https 주소인 클라이언트가 요청할 수 있는 scope를 discovery 문서에 알린다
 		"webfinger": map[string]any{"oidc_discovery": map[string]any{"supported_scope": scopes}},
 		// 액세스 토큰을 JWT로 발급한다. 리소스 서버가 Hydra를 호출하지 않고 JWKS로 서명을 확인한다
-		"strategies": map[string]any{"access_token": "jwt"},
+		"strategies": map[string]any{
+			"access_token": "jwt",
+			// 허용한 scope를 Hydra의 scp(목록)와 RFC 9068의 scope(공백으로 이은 문자열)에 모두 담아, 리소스 서버가 어느 쪽이든 읽게 한다
+			"jwt": map[string]any{"scope_claim": "both"},
+		},
 		"oauth2": map[string]any{
 			// 인가 서비스가 인가 요청 수락의 session.access_token에 담는 클레임을 액세스 토큰의 최상위에 넣는다
 			"allowed_top_level_claims": claims,
