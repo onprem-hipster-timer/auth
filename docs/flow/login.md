@@ -174,7 +174,7 @@ sequenceDiagram
     participant D as client_id 주소
     participant H as Hydra
     B->>P: GET /oauth2/auth<br/>(client_id, redirect_uri, resource)
-    P->>D: GET client_id<br/>(Smokescreen을 거침)
+    P->>D: GET client_id<br/>(Envoy와 Smokescreen을 거침)
     D-->>P: 클라이언트 정보 문서
     Note over P: 문서와 redirect_uri 확인
     P->>H: 클라이언트 생성 또는 수정<br/>(관리 API)
