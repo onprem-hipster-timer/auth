@@ -17,7 +17,7 @@ import (
 // 루프백 redirect URI만 포트를 가리지 않고 받는다.
 const hydraLoopback = "127.0.0.1"
 
-// hydraClient는 c와 같은 Hydra 클라이언트다. private_key_jwt의 키는 Hydra가 Envoy 키 리스너를
+// hydraClient는 c와 같은 Hydra 클라이언트다. private_key_jwt의 키는 Hydra가 Envoy 클라이언트 정보 리스너를
 // 거쳐 가져온다(listenerKeysURI). 루프백 redirect URI는 포트 없이
 // 127.0.0.1 표기로 한 번씩 등록한다. scope는 settings.Scope다. Hydra는 클라이언트의 scope에 없는 scope를 요청한 인가 요청을 받지
 // 않는다. audience는 settings.Resources다. metadata의 MetadataNewDomain은 newDomain이다.
@@ -49,11 +49,11 @@ func hydraClient(c clientid.Client, settings clientconfig.Settings, newDomain st
 	}
 }
 
-// keysListener는 Hydra가 클라이언트의 키를 요청하는 Envoy 키 리스너(internal/config/envoyconfig)의 주소다.
+// keysListener는 Hydra가 클라이언트의 키를 요청하는 Envoy 클라이언트 정보 리스너(internal/config/envoyconfig)의 주소다.
 var keysListener = "http://" +
-	net.JoinHostPort(layout.ClientKeysListenHost, strconv.Itoa(layout.ClientKeysListenPort)) + "/"
+	net.JoinHostPort(layout.ClientMetadataListenHost, strconv.Itoa(layout.ClientMetadataListenPort)) + "/"
 
-// listenerKeysURI는 문서의 jwks_uri(https://<호스트>[:포트]<경로>?<쿼리>)를 요청하는 키 리스너의 주소
+// listenerKeysURI는 문서의 jwks_uri(https://<호스트>[:포트]<경로>?<쿼리>)를 요청하는 클라이언트 정보 리스너의 주소
 // (keysListener<호스트>[:포트]<경로>?<쿼리>)다. 호스트는 소문자로 바꾸고 빈 경로는 /로 적으며, 그 밖은 글자 그대로다. uri가 비어 있으면 빈
 // 문자열이다.
 func listenerKeysURI(uri string) string {

@@ -19,11 +19,11 @@ import (
 // proxySocketName은 HTTP CONNECT 프록시를 거쳐 연결하는 전송 소켓의 이름이다.
 const proxySocketName = "envoy.transport_sockets.http_11_proxy"
 
-// ClientKeys는 proxy에 CONNECT 터널을 열고 그 위에서 TLS로 jwks_uri의 호스트에 연결하는 클러스터다. SNI와 확인하는 인증서 이름은
-// 요청의 Host이고, 그 밖의 TLS 설정은 URL과 같다. 요청이 끝나면 연결을 닫고, 상태를 검사하지 않아 요청이 없는 동안 연결이 없다.
-func ClientKeys(proxy netip.AddrPort) *clusterv3.Cluster {
-	c := Static(ClientKeysName, proxy.Addr().String(), uint32(proxy.Port()))
-	c.ConnectTimeout = durationpb.New(layout.ClientKeysTimeout)
+// ClientMetadata는 proxy에 CONNECT 터널을 열고 그 위에서 TLS로 요청의 Host에 연결하는 클러스터다. SNI와 확인하는 인증서 이름은
+// 그 호스트이고, 그 밖의 TLS 설정은 URL과 같다. 요청이 끝나면 연결을 닫고, 상태를 검사하지 않아 요청이 없는 동안 연결이 없다.
+func ClientMetadata(proxy netip.AddrPort) *clusterv3.Cluster {
+	c := Static(ClientMetadataName, proxy.Addr().String(), uint32(proxy.Port()))
+	c.ConnectTimeout = durationpb.New(layout.ClientMetadataConnectTimeout)
 	c.TransportSocket = transportSocket(proxySocketName, &http11proxyv3.Http11ProxyUpstreamTransport{
 		TransportSocket: transportSocket(tlsSocketName, &tlsv3.UpstreamTlsContext{CommonTlsContext: systemTLS()}),
 	})

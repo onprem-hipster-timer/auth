@@ -23,8 +23,8 @@ const (
 	HydraAdminName  = "hydra_admin"
 	HookClientName  = "hook_client"
 	SmokescreenName = "smokescreen"
-	// ClientKeysName은 private_key_jwt 클라이언트의 jwks_uri로 가는 클러스터다.
-	ClientKeysName = "client_keys"
+	// ClientMetadataName은 client_id 주소의 문서와 private_key_jwt 클라이언트의 jwks_uri로 가는 클러스터다.
+	ClientMetadataName = "client_metadata"
 	// AliveName은 Alive 클러스터와 그 대상인 Envoy 내부 리스너의 이름이다.
 	AliveName = "alive"
 )
@@ -107,7 +107,7 @@ func HookClient() *clusterv3.Cluster {
 }
 
 // Smokescreen은 Client ID Metadata Document와 클라이언트의 키를 가져오는 연결이 거치는 Smokescreen이다. Envoy는 이 클러스터로 요청을
-// 보내지 않고 연결을 받는지만 검사한다. 키 요청은 ClientKeys로 보낸다.
+// 보내지 않고 연결을 받는지만 검사한다. 문서와 키 요청은 ClientMetadata로 보낸다.
 func Smokescreen() *clusterv3.Cluster {
 	c := Static(SmokescreenName, layout.ProxyHost, layout.ProxyPort)
 	h := healthCheck()

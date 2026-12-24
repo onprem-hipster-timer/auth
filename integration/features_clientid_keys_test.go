@@ -39,7 +39,7 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataKeys(t *testing.T) {
 		conns, requests := keys.took()
 		require.Equal(t, 1, conns)
 		require.Equal(t, []string{keysHost + " GET /jwks.json"}, requests)
-		require.Equal(t, []string{"CONNECT " + keysHost + ":443"}, proxy.took())
+		require.Equal(t, []string{"CONNECT " + keysHost + ".:443"}, proxy.took())
 	})
 	t.Run("키를 가져온 뒤에는 키 서버와의 연결을 닫는다", func(t *testing.T) {
 		require.Eventually(t, func() bool { return keys.opened() == 0 }, 5*time.Second, 50*time.Millisecond)
@@ -50,7 +50,7 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataKeys(t *testing.T) {
 		require.Equal(t, 200, resp.status, "토큰 응답: %s", resp.body)
 		conns, _ := keys.took()
 		require.Equal(t, 1, conns)
-		require.Equal(t, []string{"CONNECT " + keysHost + ":443"}, proxy.took())
+		require.Equal(t, []string{"CONNECT " + keysHost + ".:443"}, proxy.took())
 	})
 	t.Run("프록시가 멈추면 토큰 요청이 실패하고 키 서버는 연결을 받지 않는다", func(t *testing.T) {
 		stopSmokescreen(t)
@@ -76,7 +76,7 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataKeysAddress(t *testing.T) {
 		require.Equal(t, 200, resp.status, "토큰 응답: %s", resp.body)
 		_, requests := keys.took()
 		require.Equal(t, []string{keysHost + ":8443 GET /a%20b/../jwks?tenant=x%2Fy&u=https://z/"}, requests)
-		require.Equal(t, []string{"CONNECT " + keysHost + ":8443"}, proxy.took())
+		require.Equal(t, []string{"CONNECT " + keysHost + ".:8443"}, proxy.took())
 	})
 	t.Run("jwks_uri가 다른 호스트로 리다이렉트하면 그 호스트에 요청하지 않고 토큰 요청이 실패한다", func(t *testing.T) {
 		keys.publish(t, "/target.json", key, 0)
@@ -102,7 +102,7 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataKeysAddress(t *testing.T) {
 		require.Equal(t, 500, resp.status, "토큰 응답: %s", resp.body)
 		conns, _ := keys.took()
 		require.Zero(t, conns)
-		require.Contains(t, proxy.took(), "CONNECT "+refusedKeysHost+":9443")
+		require.Contains(t, proxy.took(), "CONNECT "+refusedKeysHost+".:9443")
 	})
 }
 

@@ -30,7 +30,7 @@ func Ports() [][]string {
 			"Kratos의 애플리케이션 훅 요청(" + code(envvar.KratosHookURL.Name) + " 설정 시)"},
 		{docformat.HookClientName, address(layout.HookClientHost, layout.HookClientPort),
 			"Envoy 훅 리스너의 ext_proc gRPC(HTTP/2, " + code(envvar.KratosHookURL.Name) + " 설정 시)"},
-		{docformat.EnvoyName + " 키 리스너", address(layout.ClientKeysListenHost, layout.ClientKeysListenPort),
+		{docformat.EnvoyName + " 클라이언트 정보 리스너", address(layout.ClientMetadataListenHost, layout.ClientMetadataListenPort),
 			"Hydra가 클라이언트의 키(" + code("jwks_uri") + ")를 가져오는 " + code("GET /<호스트>[:포트]/<경로>") + "(" +
 				code(envvar.ClientIDMetadataEnabled.Name) + " 설정 시)"},
 		{"Smokescreen", address(layout.ProxyHost, layout.ProxyPort),
@@ -106,7 +106,7 @@ func Admin() [][]string {
 func AccessLog() [][]string {
 	rows := [][]string{{"필드", "값", "Envoy 형식"}}
 	listener := "리스너 이름(공개 리스너 " + code("ingress") + ", 관리 리스너 " + code("admin") + ", 훅 리스너 " + code("kratos_hook") +
-		", 키 리스너 " + code("client_keys") + ")"
+		", 클라이언트 정보 리스너 " + code("client_metadata") + ")"
 	rows = append(rows, []string{code("listener"), listener, "고정 값"})
 	for _, f := range envoyconfig.AccessLogFields {
 		rows = append(rows, []string{code(f.Name), f.Description, code(f.Format)})

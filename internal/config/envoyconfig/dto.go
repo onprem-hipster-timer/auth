@@ -28,9 +28,9 @@ type Settings struct {
 	KratosHook *KratosHook
 	// ClientIDMetadata가 true이면 토큰 엔드포인트도 policy 서비스를 거쳐 Hydra로 전달한다(CLIENT_ID_METADATA_ENABLED)
 	ClientIDMetadata bool
-	// ClientKeysProxy는 ClientIDMetadata가 true일 때 키 리스너가 jwks_uri의 호스트에 연결하며 거치는 HTTP CONNECT 프록시의
+	// ClientMetadataProxy는 ClientIDMetadata가 true일 때 클라이언트 정보 리스너가 문서와 키의 호스트에 연결하며 거치는 HTTP CONNECT 프록시의
 	// IP 주소와 포트다(CLIENT_ID_METADATA_PROXY). ClientIDMetadata가 true이면 정해야 한다
-	ClientKeysProxy string
+	ClientMetadataProxy string
 	// ReadyTimeout은 layout.ReadyPath 요청에서 Kratos와 Hydra 각각의 응답을 기다리는 시간이다(HEALTH_READY_TIMEOUT). 0이면
 	// layout.DefaultReadyTimeout이다
 	ReadyTimeout time.Duration

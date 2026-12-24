@@ -61,7 +61,7 @@ func FromEnv() (Settings, error) {
 		return Settings{}, fmt.Errorf("%s를 읽을 수 없음: %w", envvar.ClientIDMetadataEnabled.Name, err)
 	}
 	if s.ClientIDMetadata {
-		if s.ClientKeysProxy, err = envvar.ProxyAddress(); err != nil {
+		if s.ClientMetadataProxy, err = envvar.ProxyAddress(); err != nil {
 			return Settings{}, err
 		}
 	}

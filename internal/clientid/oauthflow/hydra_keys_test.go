@@ -13,36 +13,36 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig"
 )
 
-// keysRoute는 Envoy 설정에서 키 리스너가 요청을 전달하는 방법이다.
+// keysRoute는 Envoy 설정에서 클라이언트 정보 리스너가 요청을 전달하는 방법이다.
 type keysRoute struct {
 	match, host, path, target *regexp.Regexp
 }
 
-// newKeysRoute는 envoyconfig가 만든 설정에서 키 리스너의 정규 표현식을 읽는다. match는 쿼리를 뺀 경로, host와 path는 전달하는 Host와
-// 경로, target은 프록시에 요청하는 CONNECT 대상을 정한다.
+// newKeysRoute는 envoyconfig가 만든 설정에서 클라이언트 정보 리스너의 정규 표현식을 읽는다. match는 쿼리를 뺀 경로, host와 path는 전달하는
+// Host와 경로, target은 프록시에 요청하는 CONNECT 대상을 정한다.
 func newKeysRoute(t *testing.T) keysRoute {
 	t.Helper()
-	out, err := envoyconfig.Render(envoyconfig.Settings{ClientIDMetadata: true, ClientKeysProxy: "127.0.0.1:4750"})
+	out, err := envoyconfig.Render(envoyconfig.Settings{ClientIDMetadata: true, ClientMetadataProxy: "127.0.0.1:4750"})
 	require.NoError(t, err)
 	var config any
 	require.NoError(t, json.Unmarshal(out, &config))
 	var listener any
 	for _, l := range at[[]any](t, config, "staticResources", "listeners") {
-		if at[string](t, l, "name") == "client_keys" {
+		if at[string](t, l, "name") == "client_metadata" {
 			listener = l
 		}
 	}
 	require.NotNil(t, listener)
 	filter := at[[]any](t, at[[]any](t, listener, "filterChains")[0], "filters")[0]
 	host := at[[]any](t, filter, "typedConfig", "routeConfig", "virtualHosts")[0]
-	route := at[[]any](t, host, "routes")[0]
+	route := at[[]any](t, host, "routes")[1]
 	r := keysRoute{
 		match: regexp.MustCompile("^(?:" + at[string](t, route, "match", "safeRegex", "regex") + ")$"),
 		host:  regexp.MustCompile(at[string](t, route, "route", "hostRewritePathRegex", "pattern", "regex")),
 		path:  regexp.MustCompile(at[string](t, route, "route", "regexRewrite", "pattern", "regex")),
 	}
 	for _, f := range at[[]any](t, filter, "typedConfig", "httpFilters") {
-		if at[string](t, f, "name") == "client_keys_host" {
+		if at[string](t, f, "name") == "client_metadata_host" {
 			rule := at[[]any](t, f, "typedConfig", "requestRules")[0]
 			r.target = regexp.MustCompile(at[string](t, rule, "onHeaderPresent", "regexValueRewrite", "pattern", "regex"))
 		}
@@ -62,7 +62,7 @@ func at[T any](t *testing.T, v any, keys ...string) T {
 	return out
 }
 
-// upstream은 키 리스너가 요청 주소 uri를 전달하는 CONNECT 대상, Host, 경로와 쿼리다. Hydra처럼 uri를 구문 분석해 요청 줄에 적는다.
+// upstream은 클라이언트 정보 리스너가 요청 주소 uri를 전달하는 CONNECT 대상, Host, 경로와 쿼리다. Hydra처럼 uri를 구문 분석해 요청 줄에 적는다.
 func (r keysRoute) upstream(t *testing.T, uri string) (target, host, path string) {
 	t.Helper()
 	u, err := url.Parse(uri)
@@ -75,7 +75,7 @@ func (r keysRoute) upstream(t *testing.T, uri string) (target, host, path string
 	if hasQuery {
 		path += "?" + query
 	}
-	return r.target.ReplaceAllString(received, "$1"), r.host.ReplaceAllString(bare, "$1"), path
+	return r.target.ReplaceAllString(received, "$1.$2"), r.host.ReplaceAllString(bare, "$1"), path
 }
 
 func TestAuthorizeKeysListener(t *testing.T) {
@@ -99,14 +99,19 @@ func TestAuthorizeKeysListener(t *testing.T) {
 		{"경로에 쉼표와 쌍점이 있는", "https://" + keysHost + "/a,127.0.0.1:1/b", keysHost, "/a,127.0.0.1:1/b"},
 		{"받는 가장 긴", "https://" + keysHost + "/" + strings.Repeat("a", 2023), keysHost, "/" + strings.Repeat("a", 2023)},
 	} {
-		t.Run(c.name+" jwks_uri는 Hydra에 키 리스너의 주소로 등록되고 같은 호스트, 포트, 경로, 쿼리로 전달된다", func(t *testing.T) {
+		t.Run(c.name+" jwks_uri는 Hydra에 클라이언트 정보 리스너의 주소로 등록되고 같은 호스트, 포트, 경로, 쿼리로 전달되며 CONNECT 대상의 호스트는 점으로 끝난다", func(t *testing.T) {
 			e := newEnv(t, callback)
 			e.doc.set(200, keyDocument(c.uri), "max-age=300")
 			_, err := e.service.Authorize(t.Context(), keyPath)
 			require.NoError(t, err)
 			registered, _ := e.hydra.stored()["jwks_uri"].(string)
 			target, host, path := route.upstream(t, registered)
-			assert.Equal(t, c.host, target)
+			name, port, hasPort := strings.Cut(c.host, ":")
+			want := name + "."
+			if hasPort {
+				want += ":" + port
+			}
+			assert.Equal(t, want, target)
 			assert.Equal(t, c.host, host)
 			assert.Equal(t, c.path, path)
 		})

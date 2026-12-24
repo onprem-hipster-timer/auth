@@ -29,15 +29,15 @@ func TestFromEnvClientIDMetadata(t *testing.T) {
 	})
 }
 
-func TestFromEnvClientKeysProxy(t *testing.T) {
+func TestFromEnvClientMetadataProxy(t *testing.T) {
 	for value, want := range map[string]string{
 		"": "127.0.0.1:4750", "10.0.0.7:3128": "10.0.0.7:3128", "[2001:4860::1]:3128": "[2001:4860::1]:3128",
 	} {
-		t.Run("CLIENT_ID_METADATA_PROXY가 "+strconv.Quote(value)+"이면 키 리스너는 "+want+"의 프록시를 거친다", func(t *testing.T) {
+		t.Run("CLIENT_ID_METADATA_PROXY가 "+strconv.Quote(value)+"이면 클라이언트 정보 리스너는 "+want+"의 프록시를 거친다", func(t *testing.T) {
 			setEnv(t, map[string]string{"CLIENT_ID_METADATA_ENABLED": "true", "CLIENT_ID_METADATA_PROXY": value})
 			s, err := envoyconfig.FromEnv()
 			require.NoError(t, err)
-			require.Equal(t, want, s.ClientKeysProxy)
+			require.Equal(t, want, s.ClientMetadataProxy)
 		})
 	}
 	for _, value := range []string{

@@ -14,7 +14,7 @@ import (
 
 const (
 	keysURL = "https://" + keysHost + "/jwks.json"
-	// hydraKeysURL은 문서의 jwks_uri가 keysURL일 때 Hydra 클라이언트에 등록하는 Envoy 키 리스너의 주소다.
+	// hydraKeysURL은 문서의 jwks_uri가 keysURL일 때 Hydra 클라이언트에 등록하는 Envoy 클라이언트 정보 리스너의 주소다.
 	hydraKeysURL = "http://127.0.0.1:8083/" + keysHost + "/jwks.json"
 )
 
@@ -65,7 +65,7 @@ func TestAuthorizePostLogoutRedirectURIs(t *testing.T) {
 }
 
 func TestAuthorizePrivateKeyJWT(t *testing.T) {
-	t.Run("private_key_jwt를 지원하는 문서는 Hydra에 문서의 jwks_uri를 요청하는 키 리스너 주소와 서명 알고리즘을 담은 private_key_jwt 클라이언트를 만든다", func(t *testing.T) {
+	t.Run("private_key_jwt를 지원하는 문서는 Hydra에 문서의 jwks_uri를 요청하는 클라이언트 정보 리스너 주소와 서명 알고리즘을 담은 private_key_jwt 클라이언트를 만든다", func(t *testing.T) {
 		e := newKeyEnv(t)
 		_, err := e.service.Authorize(t.Context(), keyPath)
 		require.NoError(t, err)
@@ -93,7 +93,7 @@ func TestAuthorizePrivateKeyJWT(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, hydraKeysURL+"2", e.hydra.stored()["jwks_uri"])
 	})
-	t.Run("Hydra 클라이언트의 jwks_uri가 키 리스너의 주소가 아니면 키 리스너의 주소로 바꾼다", func(t *testing.T) {
+	t.Run("Hydra 클라이언트의 jwks_uri가 클라이언트 정보 리스너의 주소가 아니면 클라이언트 정보 리스너의 주소로 바꾼다", func(t *testing.T) {
 		e := newKeyEnv(t)
 		_, err := e.service.Authorize(t.Context(), keyPath)
 		require.NoError(t, err)
