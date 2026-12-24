@@ -9,6 +9,7 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/clientid"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/hydraclient"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/urlshape"
 )
 
 // tokenSyncTimeout은 토큰 요청 하나가 문서를 다시 읽고 Hydra 클라이언트를 맞추기를 기다리는 시간이다.
@@ -61,25 +62,45 @@ func cacheAge(maxAge time.Duration) time.Duration {
 	return min(max(maxAge, MinCacheAge), MaxCacheAge)
 }
 
-// refresh는 기억한 문서가 없는 id(isURL)가 이 패키지가 Hydra에 만든 클라이언트이면 문서를 다시 읽어 맞춘다(client). 인가 요청 없이
-// 리프레시 토큰만 쓰는 클라이언트의 jwks_uri, 서명 알고리즘도 이때 바뀐다. 맞추지 못하면 까닭을 기록하고 Hydra 클라이언트를 그대로 둔다.
-// 맞추지 못한 뒤 FailureAge 동안은 다시 해 보지 않는다.
+// refresh는 id(isURL)가 이 패키지가 Hydra에 만든 클라이언트이면 문서로 맞추기를(refreshOwned) tokenSyncTimeout까지 기다린다. 인가 요청
+// 없이 리프레시 토큰만 쓰는 클라이언트의 jwks_uri, 서명 알고리즘도 이때 바뀐다. 맞추지 못하면 까닭을 기록하고 Hydra 클라이언트를 그대로
+// 둔다. 같은 id의 토큰 요청이 동시에 오면 한 번만 한다. 기다리기를 그만둬도 작업은 이어진다.
 func (s *Service) refresh(ctx context.Context, id string) {
-	if _, ok := s.clients.Get(id); ok {
-		return
-	}
-	if _, failed := s.failed.Get(id); failed {
+	// 문서 주소의 모양이 아닌 id로는 이 패키지가 클라이언트를 만들지 않는다
+	if urlshape.Check(id) != nil {
 		return
 	}
 	ctx, cancel := context.WithTimeout(ctx, tokenSyncTimeout)
 	defer cancel()
-	// Hydra에 없는 클라이언트는 토큰을 받을 수 없으므로 문서를 가져오지 않는다
-	if got, err := s.hydra.Get(ctx, id); err != nil || value(got.Owner) != Owner {
-		return
+	result := s.refreshes.DoChan(id, func() (any, error) { return nil, s.refreshOwned(context.WithoutCancel(ctx), id) })
+	var err error
+	select {
+	case r := <-result:
+		err = r.Err
+	case <-ctx.Done():
+		err = documentError(id, &Error{Transient: true, err: ctx.Err()})
 	}
-	if _, err := s.client(ctx, id); err != nil {
+	if err != nil {
 		log.Printf("토큰 요청에서 문서로 맞추지 못한 클라이언트: %v", err)
 	}
+}
+
+// refreshOwned는 기억한 문서가 없는 id의 Hydra 클라이언트가 이 패키지가 만든 것이면 문서를 다시 읽어 맞춘다(client). 맞추지 못했거나,
+// Hydra에 없거나, owner가 다르거나, Hydra에서 읽지 못한 id는 FailureAge 동안 Hydra에 다시 묻지 않는다.
+func (s *Service) refreshOwned(ctx context.Context, id string) error {
+	if _, ok := s.clients.Get(id); ok {
+		return nil
+	}
+	if _, failed := s.failed.Get(id); failed {
+		return nil
+	}
+	// Hydra에 없는 클라이언트는 토큰을 받을 수 없으므로 문서를 가져오지 않는다
+	if got, err := s.hydra.Get(ctx, id); err != nil || value(got.Owner) != Owner {
+		s.failed.Put(id, struct{}{}, FailureAge)
+		return nil
+	}
+	_, err := s.client(ctx, id)
+	return err
 }
 
 // sync는 Hydra에 c와 같고 metadata에 newDomain을 적은 클라이언트가 있게 한다. 마지막으로 맞춘 값과 같으면 부르지 않는다. 없으면 만들고, 다르면 바꾼다.

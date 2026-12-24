@@ -76,9 +76,15 @@ type hydraAdmin struct {
 	failWith int
 	// rejectWrites이면 클라이언트를 만들거나 바꾸는 요청에 400으로 답한다
 	rejectWrites bool
+	// hold가 있으면 요청을 받아 arrived에 알리고 hold가 닫힐 때까지 답하지 않는다. 서버가 요청을 받기 전에 정한다
+	arrived, hold chan struct{}
 }
 
 func (h *hydraAdmin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if h.hold != nil {
+		h.arrived <- struct{}{}
+		<-h.hold
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	id, _ := url.PathUnescape(strings.TrimPrefix(r.URL.EscapedPath(), "/admin/clients/"))
