@@ -84,8 +84,9 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataResolver(t *testing.T) {
 	})
 }
 
-// policy 서비스의 질의 없이 DNS over HTTPS 리스너에 바로 요청한다.
+// policy 서비스의 질의 없이 DNS over HTTPS 리스너에 바로 요청한다. Envoy는 policy 서비스가 떠야 시작한다.
 func TestEnvoyWithFeaturesPolicyDoHListener(t *testing.T) {
+	startPolicy(t)
 	answer := func(size int) http.HandlerFunc {
 		return func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, strings.Repeat("a", size)) }
 	}
