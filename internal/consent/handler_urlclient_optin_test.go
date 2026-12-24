@@ -61,6 +61,8 @@ func TestDecideMetadataClientOptIn(t *testing.T) {
 			`{"consent_challenge":"c1","accept":true,"opt_in":["files:delete","files:share"]}`, []any{"mcp:read", "files:share", "files:delete"}},
 		"선택 scope만 요청하고 켜고 수락하면 그 scope를 준다": {[]string{"files:share"},
 			`{"consent_challenge":"c1","accept":true,"opt_in":["files:share"]}`, []any{"files:share"}},
+		"설정에 없는 scope를 요청하면 opt_in에 담아도 주지 않는다": {[]string{"mcp:read", "files:other"},
+			`{"consent_challenge":"c1","accept":true,"opt_in":["files:other"]}`, []any{"mcp:read"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			require.Equal(t, c.want, decideScope(t, c.scope, optInSettings(), c.body))
@@ -94,6 +96,7 @@ func TestDecideMetadataClientOptInBody(t *testing.T) {
 		"openid만 요청하고":         {"openid"},
 		"offline만 요청하고":        {"offline"},
 		"offline_access만 요청하고": {"offline_access"},
+		"설정에 없는 scope만 요청하고":   {"files:other", "offline_access"},
 	} {
 		t.Run(name+" 수락하면 줄 권한이 없어 access_denied로 거부한다", func(t *testing.T) {
 			m := metadataRequest{scope: scope, query: redirectTo("https://app.example.com/cb")}

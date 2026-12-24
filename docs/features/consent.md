@@ -133,7 +133,7 @@ flowchart TD
 
 `accept`가 `false`이면 인가 요청을 거부하며, 클라이언트는 `redirect_uri`에서 `error=access_denied`를 받습니다.
 
-`accept`가 `true`이면 요청한 scope를 모두 허용합니다. `client_id`가 `https://` 주소인 클라이언트는 다릅니다. 쓰기 scope는 `write`가 `true`일 때만, 선택 scope는 `opt_in`에 있을 때만 허용하고, 나머지는 요청한 대로 허용합니다.
+`accept`가 `true`이면 요청한 scope를 모두 허용합니다. `client_id`가 `https://` 주소인 클라이언트는 다릅니다. 쓰기 scope는 `write`가 `true`일 때만, 선택 scope는 `opt_in`에 있을 때만 허용하고, 읽기 scope와 `openid`, `offline_access`, `offline`은 요청한 대로 허용합니다. 그 밖의 scope는 허용하지 않습니다. 인가 요청을 받은 뒤 운영자가 설정에서 뺀 scope도 같습니다.
 
 `write`는 생략할 수 있고 기본값은 `false`입니다. `opt_in`은 켠 선택 scope 이름의 목록이고, 생략하면 빈 목록과 같습니다. 둘 다 다른 클라이언트에는 쓰지 않습니다.
 

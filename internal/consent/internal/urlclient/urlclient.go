@@ -73,8 +73,9 @@ func describeClient(client *hydraapi.OAuth2Client, settings clientconfig.Setting
 	}, nil
 }
 
-// GrantScope는 req를 수락할 때 줄 scope다. Is가 아닌 req에는 요청한 scope를 그대로 준다. Is인 req에는 요청한 scope에서
-// choice.Write가 아니면 쓰기 scope를, choice.OptIn에 없는 선택 scope(settings.OptInScopes)를 빼고 준다.
+// GrantScope는 req를 수락할 때 줄 scope다. Is가 아닌 req에는 요청한 scope를 그대로 준다. Is인 req에는 요청한 scope 중
+// 지금 설정이 허용하는 것(settings.Scope)에서 choice.Write가 아니면 쓰기 scope를, choice.OptIn에 없는 선택 scope
+// (settings.OptInScopes)를 빼고 준다.
 func GrantScope(req *hydraapi.OAuth2ConsentRequest, settings clientconfig.Settings, choice Choice) []string {
 	requested := slices.Clone(value(req.RequestedScope))
 	if requested == nil {
@@ -83,8 +84,12 @@ func GrantScope(req *hydraapi.OAuth2ConsentRequest, settings clientconfig.Settin
 	if !Is(req) {
 		return requested
 	}
+	allowed := settings.Scope()
 	return slices.DeleteFunc(requested, func(scope string) bool {
-		if scope == settings.WriteScope {
+		switch {
+		case !slices.Contains(allowed, scope):
+			return true
+		case scope == settings.WriteScope:
 			return !choice.Write
 		}
 		return slices.Contains(settings.OptInScopes, scope) && !slices.Contains(choice.OptIn, scope)
