@@ -81,6 +81,7 @@
 | `internal/consent/internal/hydra` |
 | `internal/consent/internal/identityclaims` |
 | `internal/consent/internal/kratosadmin` |
+| `internal/consent/internal/refreshhook` |
 | `internal/consent/internal/reply` |
 | `internal/consent/internal/urlclient` |
 

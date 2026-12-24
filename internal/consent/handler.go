@@ -46,6 +46,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 	"github.com/onprem-hipster-timer/auth/internal/consent/internal/accessrecord"
 	"github.com/onprem-hipster-timer/auth/internal/consent/internal/approvals"
+	"github.com/onprem-hipster-timer/auth/internal/consent/internal/refreshhook"
 	"github.com/onprem-hipster-timer/auth/internal/consent/internal/reply"
 )
 
@@ -74,7 +75,7 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("GET "+layout.LogoutPath+"/request",
 		answer("logout_challenge", apierror.InvalidLogoutChallenge, s.DescribeLogout, reply.Value))
 	mux.HandleFunc("POST "+layout.LogoutPath, h.decideLogout)
-	mux.HandleFunc("POST "+layout.RefreshHookPath, h.refresh)
+	mux.HandleFunc("POST "+layout.RefreshHookPath, refreshhook.Handler(s.Refresh))
 	mux.HandleFunc("GET "+layout.AlivePath, func(w http.ResponseWriter, _ *http.Request) {
 		reply.JSON(w, http.StatusOK, `{"status":"ok"}`)
 	})

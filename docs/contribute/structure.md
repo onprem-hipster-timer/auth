@@ -1,6 +1,6 @@
 # 저장소 구조
 
-<!-- structure-reviewed: ef003c934b39 -->
+<!-- structure-reviewed: 063d732f0492 -->
 
 ## 서비스 구조
 
@@ -28,7 +28,7 @@ flowchart TB
         consent["<b>consent</b><br/>인가 서비스"]
         admin["<b>hydra, kratosadmin</b><br/>관리 API 호출"]
         urlclient["<b>urlclient</b><br/>URL client_id의<br/>인가 화면 값, scope,<br/>2단계 인증 확인"]
-        approvals["<b>approvals, accessrecord,<br/>reply, identityclaims</b><br/>승인 목록과 철회,<br/>계정 접근 기록,<br/>응답 쓰기, 계정 클레임"]
+        approvals["<b>approvals, accessrecord,<br/>reply, identityclaims,<br/>refreshhook</b><br/>승인 목록과 철회,<br/>계정 접근 기록,<br/>응답 쓰기, 계정 클레임,<br/>리프레시 토큰 훅"]
         consent --> admin
         consent --> urlclient
         consent --> approvals
@@ -129,7 +129,7 @@ flowchart TB
 
     ??? note "consent | 인가 서비스"
 
-        Hydra가 로그인 뒤 브라우저를 보내는 인가 요청을 처리하고, 토큰에 넣을 클레임을 만듭니다. 요청 읽기는 `handler.go`, 인가 요청의 판정은 `service.go`, 로그아웃 요청의 판정은 `logout.go`, 주고받는 값은 `dto.go`에 있습니다. 안쪽의 `hydra`, `kratosadmin`은 Hydra와 Kratos의 관리 API를 호출합니다. 안쪽의 `urlclient`는 `client_id`가 `https://` 주소인 클라이언트의 인가 요청에서 인가 화면이 보여 줄 값과 수락할 때 줄 scope, 세션이 최근 2단계 인증을 마쳤는지를 정하고, 모든 인가 요청의 `resource`를 audience로 바꾸며, `clientid`의 `oauthflow`, `clientconfig`를 씁니다. 안쪽의 `approvals`는 사용자가 승인한 클라이언트의 목록과 철회 요청(`/consent/approvals`)을 처리하고, `accessrecord`는 승인과 철회마다 계정 접근 기록 줄을 쓰고, `reply`는 JSON 요청 본문을 읽고 인가 서비스의 JSON 응답과 오류 응답을 씁니다. 안쪽의 `identityclaims`는 Kratos identity로 토큰에 넣을 계정 클레임을 만듭니다.
+        Hydra가 로그인 뒤 브라우저를 보내는 인가 요청을 처리하고, 토큰에 넣을 클레임을 만듭니다. 요청 읽기는 `handler.go`, 인가 요청의 판정은 `service.go`, 로그아웃 요청의 판정은 `logout.go`, 주고받는 값은 `dto.go`에 있습니다. 안쪽의 `hydra`, `kratosadmin`은 Hydra와 Kratos의 관리 API를 호출합니다. 안쪽의 `urlclient`는 `client_id`가 `https://` 주소인 클라이언트의 인가 요청에서 인가 화면이 보여 줄 값과 수락할 때 줄 scope, 세션이 최근 2단계 인증을 마쳤는지를 정하고, 모든 인가 요청의 `resource`를 audience로 바꾸며, `clientid`의 `oauthflow`, `clientconfig`를 씁니다. 안쪽의 `approvals`는 사용자가 승인한 클라이언트의 목록과 철회 요청(`/consent/approvals`)을 처리하고, `accessrecord`는 승인과 철회마다 계정 접근 기록 줄을 쓰고, `reply`는 JSON 요청 본문을 읽고 인가 서비스의 JSON 응답과 오류 응답을 씁니다. 안쪽의 `identityclaims`는 Kratos identity로 토큰에 넣을 계정 클레임을 만들고, `refreshhook`은 Hydra의 리프레시 토큰 훅 요청을 읽고 응답합니다.
 
         {% include-markdown "../_generated/packages.md" start="<!-- packages:internal/consent:start -->" end="<!-- packages:internal/consent:end -->" %}
 
