@@ -22,37 +22,14 @@ func clientIDStream(t *testing.T, ids *fakeClientIDs) extprocv3.ExternalProcesso
 	return streams(t, &extproc.Server{Courier: &fakeCourier{}, Issuer: hydraIssuer, ClientIDs: ids})()
 }
 
-// requestPath는 resp가 요청 헤더에서 설정하는 :path다.
-func requestPath(resp *extprocv3.ProcessingResponse) string {
-	for _, h := range resp.GetRequestHeaders().GetResponse().GetHeaderMutation().GetSetHeaders() {
-		if h.GetHeader().GetKey() == ":path" {
-			return string(h.GetHeader().GetRawValue())
-		}
-	}
-	return ""
-}
-
 func TestProcessClientIDAuthorization(t *testing.T) {
-	t.Run("인가 요청의 :path를 ClientIDs에 묻고 정한 :path로 바꿔 넘기며 응답 헤더를 받도록 켠다", func(t *testing.T) {
-		ids := &fakeClientIDs{authorization: oauthflow.Authorization{Path: "/oauth2/auth?changed=1"}}
+	t.Run("인가 요청의 :path를 ClientIDs에 묻고 받으면 요청 헤더를 바꾸지 않고 넘기며 응답 헤더를 받도록 켠다", func(t *testing.T) {
+		ids := &fakeClientIDs{}
 		resp := exchange(t, clientIDStream(t, ids), requestHeaders("GET", urlClientAuth, "", true))
-		assert.Equal(t, "/oauth2/auth?changed=1", requestPath(resp))
-		assert.Equal(t, extprocconfigv3.ProcessingMode_SEND, resp.GetModeOverride().GetResponseHeaderMode())
-		assert.Equal(t, []string{urlClientAuth}, ids.paths)
-	})
-	t.Run("바꿀 :path가 없으면 요청 헤더를 바꾸지 않는다", func(t *testing.T) {
-		resp := exchange(t, clientIDStream(t, &fakeClientIDs{}), requestHeaders("GET", urlClientAuth, "", true))
 		require.NotNil(t, resp.GetRequestHeaders(), "응답 %v", resp)
 		assert.Nil(t, resp.GetRequestHeaders().GetResponse())
-	})
-	t.Run("303 인가 응답의 Location을 원래 redirect URI로 되돌리고 iss를 더한다", func(t *testing.T) {
-		ids := &fakeClientIDs{authorization: oauthflow.Authorization{
-			HydraRedirectURI: "http://127.0.0.1:5000/cb", RedirectURI: "http://localhost:5000/cb"}}
-		stream := clientIDStream(t, ids)
-		exchange(t, stream, requestHeaders("GET", urlClientAuth, "", true))
-		resp := exchange(t, stream, hydraResponseHeaders(":status", "303", "location", "http://127.0.0.1:5000/cb?code=c&state=s"))
-		assert.Equal(t, map[string]string{"location": "http://localhost:5000/cb?code=c&state=s&iss=https%3A%2F%2Fauth.example.com%2F"},
-			setHeaders(resp))
+		assert.Equal(t, extprocconfigv3.ProcessingMode_SEND, resp.GetModeOverride().GetResponseHeaderMode())
+		assert.Equal(t, []string{urlClientAuth}, ids.paths)
 	})
 	t.Run("본문이 있는 인가 요청은 본문을 받아 ClientIDs에 묻고 받으면 그대로 넘긴다", func(t *testing.T) {
 		ids := &fakeClientIDs{}

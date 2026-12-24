@@ -10,12 +10,12 @@ type Document struct {
 }
 
 // Client는 Parse가 문서에서 읽은 클라이언트다. Name은 앞뒤 공백을 뺀 client_name이고 없으면 빈 문자열이다.
-// GrantTypes는 authorization_code와 refresh_token 중 문서에 있는 것이 이 순서로 있다.
+// GrantTypes는 authorization_code와 refresh_token 중 문서에 있는 것이 이 순서로 있다. RedirectURIs는 문서의 글자 그대로다.
 type Client struct {
 	ID           string
 	Name         string
 	GrantTypes   []string
-	RedirectURIs []RedirectURI
+	RedirectURIs []string
 	// PostLogoutRedirectURIs는 로그아웃을 마친 브라우저가 돌아갈 수 있는 주소이고 문서의 글자 그대로다
 	PostLogoutRedirectURIs []string
 	Auth                   Auth
@@ -27,10 +27,4 @@ type Auth struct {
 	Method     string
 	KeysURI    string
 	SigningAlg string
-}
-
-// RedirectURI는 문서의 redirect_uris 항목이다. URI는 문서의 글자 그대로이고, Loopback은 루프백 http 주소인지다.
-type RedirectURI struct {
-	URI      string
-	Loopback bool
 }

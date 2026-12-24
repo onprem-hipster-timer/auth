@@ -38,13 +38,11 @@ func refusalResponse(refusal *policy.Refusal) *extprocv3.ProcessingResponse {
 	return immediate(typev3.StatusCode(refusal.Status), refusal.Body, headers...)
 }
 
-// continueRequestHeaders는 요청 헤더에 common을 적용하고 mode로 다음 단계를 설정해 계속 진행하는 메시지다.
-func continueRequestHeaders(
-	common *extprocv3.CommonResponse, mode *extprocconfigv3.ProcessingMode,
-) *extprocv3.ProcessingResponse {
+// continueRequestHeaders는 요청 헤더를 바꾸지 않고 mode로 다음 단계를 설정해 계속 진행하는 메시지다.
+func continueRequestHeaders(mode *extprocconfigv3.ProcessingMode) *extprocv3.ProcessingResponse {
 	return &extprocv3.ProcessingResponse{
 		Response: &extprocv3.ProcessingResponse_RequestHeaders{
-			RequestHeaders: &extprocv3.HeadersResponse{Response: common},
+			RequestHeaders: &extprocv3.HeadersResponse{},
 		},
 		ModeOverride: mode,
 	}

@@ -96,13 +96,12 @@ func TestDescribeMetadataClient(t *testing.T) {
 		require.Empty(t, got["client_name"])
 		require.Equal(t, false, got["client_id_metadata"].(map[string]any)["trusted"])
 	})
-	for host, query := range map[string]url.Values{
-		"localhost": {"redirect_uri": {"http://127.0.0.1:49152/cb"}, "loopback_redirect_host": {"localhost"}},
-		"::1":       {"redirect_uri": {"http://127.0.0.1:49152/cb"}, "loopback_redirect_host": {"[::1]"}},
-		"127.0.0.1": {"redirect_uri": {"http://127.0.0.1:49152/cb"}},
+	for redirectURI, host := range map[string]string{
+		"http://localhost:49152/cb": "localhost", "http://[::1]:49152/cb": "::1", "http://127.0.0.1:49152/cb": "127.0.0.1",
+		"HTTP://user@127.0.0.1:49152/cb": "127.0.0.1",
 	} {
-		t.Run(host+" redirect URI로 온 믿는 클라이언트의 요청은 이름 없이 루프백 redirect와 클라이언트가 보낸 호스트를 반환한다", func(t *testing.T) {
-			got := describeMetadata(t, metadataRequest{scope: all, query: query}, trusting(metadataClientID))
+		t.Run(redirectURI+" redirect URI로 온 믿는 클라이언트의 요청은 이름 없이 루프백 redirect와 그 호스트를 반환한다", func(t *testing.T) {
+			got := describeMetadata(t, metadataRequest{scope: all, query: redirectTo(redirectURI)}, trusting(metadataClientID))
 			require.Empty(t, got["client_name"])
 			metadata := got["client_id_metadata"].(map[string]any)
 			require.Equal(t, false, metadata["trusted"])

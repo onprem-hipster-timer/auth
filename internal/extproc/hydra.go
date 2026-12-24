@@ -25,7 +25,7 @@ const (
 	notRewritten          hydraResponse = iota
 	authorizationResponse               // 인가 엔드포인트(layout.HydraAuthPath)
 	discoveryDocument                   // discovery 문서(layout.DiscoveryPaths)
-	tokenRequest                        // 토큰 엔드포인트(layout.HydraTokenPath). 응답은 고치지 않고 요청 본문을 고친다
+	tokenRequest                        // 토큰 엔드포인트(layout.HydraTokenPath). 응답은 고치지 않고 요청 본문을 읽는다
 )
 
 // discoveryFields는 discovery 문서에 더하는 필드다. 문서에 이미 있는 필드는 바꾸지 않는다.
@@ -53,23 +53,22 @@ func (s *Server) onHydraRequestHeaders(
 	case p == layout.HydraTokenPath && s.ClientIDs != nil:
 		r.hydra = tokenRequest
 	default:
-		return continueRequestHeaders(nil, nil)
+		return continueRequestHeaders(nil)
 	}
 	mode := &extprocconfigv3.ProcessingMode{}
 	if r.hydra != tokenRequest {
 		mode.ResponseHeaderMode = extprocconfigv3.ProcessingMode_SEND
 	}
 	if s.ClientIDs == nil || r.hydra == discoveryDocument {
-		return continueRequestHeaders(nil, mode)
+		return continueRequestHeaders(mode)
 	}
-	common, refusal := s.onClientIDRequestHeaders(ctx, r, headers, endOfStream)
-	if refusal != nil {
+	if refusal := s.onClientIDRequestHeaders(ctx, r, headers, endOfStream); refusal != nil {
 		return refusal
 	}
 	if r.readsBody {
 		mode.RequestBodyMode = extprocconfigv3.ProcessingMode_BUFFERED
 	}
-	return continueRequestHeaders(common, mode)
+	return continueRequestHeaders(mode)
 }
 
 // onHydraResponseHeaders는 응답을 고치는 Hydra 요청의 응답 헤더에 답한다.
@@ -87,9 +86,8 @@ func (s *Server) onHydraResponseHeaders(r *request, headers *corev3.HeaderMap) *
 	plain := header(headers, "content-encoding") == ""
 	switch {
 	case r.hydra == authorizationResponse && status == "303":
-		original := header(headers, "location")
-		location, _ := withIssuer(r.authorization.Location(original), s.Issuer)
-		if location == original {
+		location, changed := withIssuer(header(headers, "location"), s.Issuer)
+		if !changed {
 			return continueResponseHeaders()
 		}
 		set := []*corev3.HeaderValueOption{headerValue("location", location)}

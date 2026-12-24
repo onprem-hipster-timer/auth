@@ -12,124 +12,39 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/clientid"
 )
 
-// HostParam은 루프백 redirect URI를 127.0.0.1 표기로 바꿔 Hydra로 보낸 인가 요청에 policy 서비스가 더하는 쿼리 매개변수다.
-// 값은 클라이언트가 보낸 호스트 표기(localhost 또는 [::1])다. Hydra는 로그인·인가 뒤 브라우저를 다시 보내는 인가 요청 주소에
-// 이 매개변수를 그대로 남기고, policy 서비스는 그 요청의 인가 응답 주소를 이 표기로 되돌린다.
-const HostParam = "loopback_redirect_host"
-
-// Authorize는 Hydra의 인가 엔드포인트로 가는 요청의 :path를 보고 Hydra로 넘길 때 바꿀 것을 돌려준다. 받지 않는 요청이면 *Error다.
+// Authorize는 Hydra의 인가 엔드포인트로 가는 요청의 :path를 보고, Hydra로 넘기지 않을 요청이면 *Error를 돌려준다.
 //
-// client_id 값 중 https://로 시작하는 것이 없으면 빈 Authorization이다. 있으면 client_id와 redirect_uri가 하나씩이어야 하고,
-// request, request_uri가 없어야 하며, client_id가 이 서버의 issuer나 resource가 아니어야
-// 하고(clientconfig.Settings.IsOwnIdentifier), 문서를 읽은 클라이언트가 클라이언트 표기의 redirect_uri를 받아야
-// 한다(clientid.Client.AllowsRedirectURI). private_key_jwt 클라이언트의 요청에는 code_challenge가 있어야 한다. none 클라이언트의
-// PKCE와 code_challenge_method는 Hydra가 확인한다.
-//
-// 클라이언트 표기의 redirect_uri는 HostParam이 없으면 redirect_uri 그대로이고, 있으면 127.0.0.1 표기의 redirect_uri를 HostParam의
-// 표기로 되돌린 주소다(되돌릴 수 없으면 받지 않는다). Hydra로는 언제나 클라이언트 표기를 toHydra로 바꾼 redirect_uri와, 바꿨으면
-// 원래 표기를 담은 HostParam을 보낸다. Hydra가 로그인·인가 뒤 다시 보내는 인가 요청은 이미 그 모양이므로 바꾸지 않는다. 표기를
-// 바꾸는 요청의 response_mode는 없거나 query, fragment여야 한다.
-func (s *Service) Authorize(ctx context.Context, path string) (Authorization, error) {
-	p, rawQuery, _ := strings.Cut(path, "?")
+// client_id 값 중 https://로 시작하는 것이 없으면 nil이다. 있으면 client_id와 redirect_uri가 하나씩이고 redirect_uri가 비어 있지
+// 않아야 하며, request, request_uri가 없어야 하고, client_id가 이 서버의 issuer나 resource가 아니어야
+// 하며(clientconfig.Settings.IsOwnIdentifier), 문서를 읽어 Hydra 클라이언트를 맞출 수 있어야 한다. private_key_jwt 클라이언트의
+// 요청에는 code_challenge가 있어야 한다. redirect_uri가 문서에 있는지와 none 클라이언트의 PKCE, code_challenge_method는 Hydra가
+// 확인한다.
+func (s *Service) Authorize(ctx context.Context, path string) error {
+	_, rawQuery, _ := strings.Cut(path, "?")
 	// Hydra가 읽는 것과 같이 읽을 수 없는 항목만 버리고 읽는다
 	query, _ := url.ParseQuery(rawQuery)
 	ids := query["client_id"]
 	if !slices.ContainsFunc(ids, isURL) {
-		return Authorization{}, nil
+		return nil
 	}
-	if len(ids) != 1 || len(query["redirect_uri"]) != 1 || len(query[HostParam]) > 1 {
-		return Authorization{}, refuse(errors.New("client_id, redirect_uri가 하나가 아니거나 " + HostParam + "가 여럿임"))
+	// 인가 화면은 인가 요청의 redirect_uri를 보여 준다. Hydra는 빠진 redirect_uri를 등록된 주소로 채운다
+	if len(ids) != 1 || len(query["redirect_uri"]) != 1 || query.Get("redirect_uri") == "" {
+		return refuse(errors.New("client_id, redirect_uri가 하나가 아니거나 redirect_uri가 비어 있음"))
 	}
 	if query.Has("request") || query.Has("request_uri") {
-		return Authorization{}, refuse(errors.New("client_id가 https 주소인 인가 요청의 request, request_uri"))
-	}
-	sent := query.Get("redirect_uri")
-	original := sent
-	if query.Has(HostParam) {
-		var ok bool
-		if original, ok = restore(sent, query.Get(HostParam)); !ok {
-			return Authorization{}, refuse(errors.New("되돌릴 수 없는 " + HostParam))
-		}
+		return refuse(errors.New("client_id가 https 주소인 인가 요청의 request, request_uri"))
 	}
 	if s.settings.IsOwnIdentifier(ids[0]) {
-		return Authorization{}, refuse(errors.New("client_id " + ids[0] + "가 이 서버의 issuer나 resource와 같음"))
+		return refuse(errors.New("client_id " + ids[0] + "가 이 서버의 issuer나 resource와 같음"))
 	}
 	c, err := s.client(ctx, ids[0])
 	if err != nil {
-		return Authorization{}, err
-	}
-	if !c.AllowsRedirectURI(original) {
-		return Authorization{}, refuse(errors.New("client_id " + ids[0] + "의 문서에 없는 redirect_uri " + original))
+		return err
 	}
 	if c.Auth.Method != clientid.AuthNone && query.Get("code_challenge") == "" {
-		return Authorization{}, refuse(errors.New("client_id " + ids[0] + "의 인가 요청에 code_challenge가 없음"))
+		return refuse(errors.New("client_id " + ids[0] + "의 인가 요청에 code_challenge가 없음"))
 	}
-	hydraURI, host := toHydra(original)
-	if host != "" && !slices.Contains([]string{"", "query", "fragment"}, query.Get("response_mode")) {
-		return Authorization{}, refuse(errors.New("루프백 표기를 바꾸는 요청의 response_mode " + query.Get("response_mode")))
-	}
-	var a Authorization
-	if host != "" {
-		a.HydraRedirectURI, a.RedirectURI = hydraURI, original
-	}
-	if hydraURI != sent || host != query.Get(HostParam) {
-		query.Set("redirect_uri", hydraURI)
-		query.Set(HostParam, host)
-		a.Path = p + "?" + query.Encode()
-	}
-	return a, nil
-}
-
-// toHydra는 redirect URI uri를 Hydra로 보내는 표기와, 바꿨으면 원래 호스트 표기다. localhost나 [::1] 표기의 루프백 http 주소만
-// 호스트를 127.0.0.1로 바꾸고 포트와 경로는 그대로 둔다.
-func toHydra(uri string) (string, string) {
-	host, _, ok := clientid.LoopbackParts(uri)
-	if !ok || host == hydraLoopback {
-		return uri, ""
-	}
-	return clientid.LoopbackScheme + hydraLoopback + uri[len(clientid.LoopbackScheme)+len(host):], host
-}
-
-// restore는 Hydra로 보낸 127.0.0.1 표기의 루프백 redirect URI sent를 host(localhost 또는 [::1]) 표기로 되돌린 주소다.
-func restore(sent, host string) (string, bool) {
-	h, _, ok := clientid.LoopbackParts(sent)
-	if !ok || h != hydraLoopback || host != "localhost" && host != "[::1]" {
-		return "", false
-	}
-	original := clientid.LoopbackScheme + host + sent[len(clientid.LoopbackScheme+hydraLoopback):]
-	back, _ := toHydra(original)
-	return original, back == sent
-}
-
-// ClientRedirectURI는 Hydra로 넘긴 인가 요청 주소 requestURL(Hydra 인가 요청의 request_url)의 redirect_uri를 클라이언트가
-// 보낸 표기로 되돌린 주소다. HostParam이 있으면 그 표기로 되돌린다. redirect_uri가 하나가 아니거나 되돌릴 수 없으면 ok가
-// false다.
-func ClientRedirectURI(requestURL string) (uri string, ok bool) {
-	u, err := url.Parse(requestURL)
-	if err != nil {
-		return "", false
-	}
-	query := u.Query()
-	if len(query["redirect_uri"]) != 1 || len(query[HostParam]) > 1 {
-		return "", false
-	}
-	if !query.Has(HostParam) {
-		return query.Get("redirect_uri"), true
-	}
-	return restore(query.Get("redirect_uri"), query.Get(HostParam))
-}
-
-// Location은 Hydra의 인가 응답 주소 location이 a.HydraRedirectURI로 시작하면(뒤가 없거나 ?, #로 이어짐) 그 부분을
-// a.RedirectURI로 바꾼 주소다. 그 밖에는 location 그대로다.
-func (a Authorization) Location(location string) string {
-	if a.HydraRedirectURI == "" {
-		return location
-	}
-	rest, ok := strings.CutPrefix(location, a.HydraRedirectURI)
-	if !ok || rest != "" && rest[0] != '?' && rest[0] != '#' {
-		return location
-	}
-	return a.RedirectURI + rest
+	return nil
 }
 
 // maxFormMemory는 AuthorizeForm이 멀티파트 본문을 메모리에 두는 상한이다. Hydra가 인가 요청 본문을 읽는 상한과 같다.

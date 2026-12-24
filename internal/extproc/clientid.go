@@ -1,7 +1,6 @@
 package extproc
 
 import (
-	"bytes"
 	"context"
 	"log"
 	"net/http"
@@ -16,20 +15,19 @@ import (
 
 // ClientIDs는 client_id가 https 주소인 인가 요청과 토큰 요청을 Hydra로 넘기기 전에 다룬다(oauthflow.Service).
 type ClientIDs interface {
-	// Authorize는 본문 없는 인가 요청의 :path를 보고 Hydra로 넘길 때 바꿀 것을 돌려준다. 받지 않는 요청이면 *oauthflow.Error다
-	Authorize(ctx context.Context, path string) (oauthflow.Authorization, error)
+	// Authorize는 본문 없는 인가 요청의 :path를 보고, 받지 않는 요청이면 *oauthflow.Error다
+	Authorize(ctx context.Context, path string) error
 	// AuthorizeForm은 본문이 있는 인가 요청의 :path, Content-Type, 본문을 보고, 받지 않는 요청이면 *oauthflow.Error다
 	AuthorizeForm(path, contentType string, body []byte) error
-	// TokenBody는 요청한 클라이언트를 지금 문서에 맞추고 토큰 요청 본문을 Hydra로 넘길 본문으로 바꾼다
-	TokenBody(ctx context.Context, body []byte) []byte
+	// Token은 토큰 요청 본문을 보고 요청한 클라이언트를 지금 문서에 맞춘다
+	Token(ctx context.Context, body []byte)
 }
 
-// onClientIDRequestHeaders는 ClientIDs가 있을 때 인가 요청과 토큰 요청의 헤더를 본다. 받지 않는 요청이면 refusal로 답한다.
-// 본문을 볼 요청(GET, HEAD가 아닌 인가 요청과 POST 토큰 요청 중 본문이 있는 것)이면 r.readsBody를 켠다. 본문 없는 GET, HEAD
-// 인가 요청의 :path를 바꾸면 common에 담는다.
+// onClientIDRequestHeaders는 ClientIDs가 있을 때 인가 요청과 토큰 요청의 헤더를 본다. 받지 않는 요청이면 거절하는 응답이고, 받으면 nil이다.
+// 본문을 볼 요청(GET, HEAD가 아닌 인가 요청과 POST 토큰 요청 중 본문이 있는 것)이면 r.readsBody를 켠다.
 func (s *Server) onClientIDRequestHeaders(
 	ctx context.Context, r *request, headers *corev3.HeaderMap, endOfStream bool,
-) (common *extprocv3.CommonResponse, refusal *extprocv3.ProcessingResponse) {
+) *extprocv3.ProcessingResponse {
 	method, path := header(headers, ":method"), header(headers, ":path")
 	r.Path, r.ContentType = path, header(headers, contentTypeHeader)
 	switch {
@@ -38,20 +36,11 @@ func (s *Server) onClientIDRequestHeaders(
 	case method != http.MethodGet && method != http.MethodHead && !endOfStream:
 		r.readsBody = true
 	case method != http.MethodGet && method != http.MethodHead:
-		return nil, clientIDRefusal(s.ClientIDs.AuthorizeForm(path, r.ContentType, nil))
+		return clientIDRefusal(s.ClientIDs.AuthorizeForm(path, r.ContentType, nil))
 	default:
-		a, err := s.ClientIDs.Authorize(ctx, path)
-		if err != nil {
-			return nil, clientIDRefusal(err)
-		}
-		r.authorization = a
-		if a.Path != "" {
-			common = &extprocv3.CommonResponse{HeaderMutation: &extprocv3.HeaderMutation{
-				SetHeaders: []*corev3.HeaderValueOption{headerValue(":path", a.Path)},
-			}}
-		}
+		return clientIDRefusal(s.ClientIDs.Authorize(ctx, path))
 	}
-	return common, nil
+	return nil
 }
 
 // onClientIDRequestBody는 onClientIDRequestHeaders가 받기로 한 본문에 답한다.
@@ -60,8 +49,8 @@ func (s *Server) onClientIDRequestBody(ctx context.Context, r *request, body []b
 		if refusal := clientIDRefusal(s.ClientIDs.AuthorizeForm(r.Path, r.ContentType, body)); refusal != nil {
 			return refusal
 		}
-	} else if out := s.ClientIDs.TokenBody(ctx, body); !bytes.Equal(out, body) {
-		return continueRequestBody(replacingBody(out))
+	} else {
+		s.ClientIDs.Token(ctx, body)
 	}
 	return continueRequestBody(&extprocv3.CommonResponse{})
 }

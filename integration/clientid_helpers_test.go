@@ -121,18 +121,24 @@ func (a metadataAuthorization) tokenForm(code string) url.Values {
 		"client_id": {a.clientID}, "code_verifier": {a.verifier}}
 }
 
-// location은 b로 a의 인가 요청을 보내 subject의 로그인과 인가를 Hydra 관리 API로 수락하고, 마지막 인가 응답의 Location이다.
+// location은 b로 a의 인가 요청을 보내 subject의 로그인과 인가를 수락한(authorizationReply) 마지막 인가 응답의 Location이다.
 func (a metadataAuthorization) location(t *testing.T, b *browser, subject string) string {
 	t.Helper()
-	login := locationQuery(t, redirected(t, b, a.url())).Get("login_challenge")
+	resp := authorizationReply(t, b, a.url(), subject)
+	require.Equal(t, 303, resp.status, "인가 응답 %d %s", resp.status, resp.body)
+	return resp.header.Get("Location")
+}
+
+// authorizationReply는 b로 address의 인가 요청을 보내 subject의 로그인과 인가를 Hydra 관리 API로 수락하고 받은 마지막 인가 응답이다.
+func authorizationReply(t *testing.T, b *browser, address, subject string) reply {
+	t.Helper()
+	login := locationQuery(t, redirected(t, b, address)).Get("login_challenge")
 	require.NotEmpty(t, login)
 	accepted := hydraAccept(t, "login", login, `{"subject":"`+subject+`"}`)
 	consent := locationQuery(t, redirected(t, b, accepted)).Get("consent_challenge")
 	require.NotEmpty(t, consent)
 	final := hydraAccept(t, "consent", consent, `{"grant_scope":["mcp:read","offline_access"]}`)
-	resp := b.do(t, "GET", final, nil, "")
-	require.Equal(t, 303, resp.status, "인가 응답 %d %s", resp.status, resp.body)
-	return resp.header.Get("Location")
+	return b.do(t, "GET", final, nil, "")
 }
 
 // locationQuery는 주소 location의 쿼리다.

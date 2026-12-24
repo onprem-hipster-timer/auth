@@ -102,7 +102,7 @@ func TestAuthorizeKeysListener(t *testing.T) {
 		t.Run(c.name+" jwks_uri는 Hydra에 클라이언트 정보 리스너의 주소로 등록되고 같은 호스트, 포트, 경로, 쿼리로 전달되며 CONNECT 대상의 호스트는 점으로 끝난다", func(t *testing.T) {
 			e := newEnv(t, callback)
 			e.doc.set(200, keyDocument(c.uri), "max-age=300")
-			_, err := e.service.Authorize(t.Context(), keyPath)
+			err := e.service.Authorize(t.Context(), keyPath)
 			require.NoError(t, err)
 			registered, _ := e.hydra.stored()["jwks_uri"].(string)
 			target, host, path := route.upstream(t, registered)

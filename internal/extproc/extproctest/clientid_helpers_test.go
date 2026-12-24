@@ -3,24 +3,21 @@ package extproctest
 import (
 	"context"
 	"sync"
-
-	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
 )
 
 // fakeClientIDs는 정해 둔 답을 돌려주고 받은 값을 기록하는 ClientIDs다.
 type fakeClientIDs struct {
-	mu            sync.Mutex
-	authorization oauthflow.Authorization
-	err           error
-	paths, forms  []string
-	tokenBody     string
+	mu           sync.Mutex
+	err          error
+	paths, forms []string
+	tokens       []string
 }
 
-func (f *fakeClientIDs) Authorize(_ context.Context, path string) (oauthflow.Authorization, error) {
+func (f *fakeClientIDs) Authorize(_ context.Context, path string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.paths = append(f.paths, path)
-	return f.authorization, f.err
+	return f.err
 }
 
 func (f *fakeClientIDs) AuthorizeForm(path, contentType string, body []byte) error {
@@ -30,9 +27,8 @@ func (f *fakeClientIDs) AuthorizeForm(path, contentType string, body []byte) err
 	return f.err
 }
 
-func (f *fakeClientIDs) TokenBody(_ context.Context, body []byte) []byte {
-	if f.tokenBody != "" {
-		return []byte(f.tokenBody)
-	}
-	return body
+func (f *fakeClientIDs) Token(_ context.Context, body []byte) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.tokens = append(f.tokens, string(body))
 }

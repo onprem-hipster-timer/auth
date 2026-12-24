@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"slices"
 
-	"github.com/onprem-hipster-timer/auth/internal/clientid"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
 	"github.com/onprem-hipster-timer/auth/internal/ory/hydraapi"
@@ -22,18 +21,20 @@ func Owns(client *hydraapi.OAuth2Client) bool {
 	return value(value(client).Owner) == oauthflow.Owner
 }
 
-// Describe는 Is인 req의 인가 화면 값이다. redirect URI는 인가 요청 주소(request_url)에서 클라이언트가 보낸 표기로
-// 읽는다(oauthflow.ClientRedirectURI). 읽을 수 없으면 err다.
+// Describe는 Is인 req의 인가 화면 값이다. redirect URI는 인가 요청 주소(request_url)의 redirect_uri다. 읽을 수 없으면 err다.
 func Describe(req *hydraapi.OAuth2ConsentRequest, settings clientconfig.Settings) (*Description, error) {
-	redirect, ok := oauthflow.ClientRedirectURI(value(req.RequestUrl))
-	if !ok {
-		return nil, errors.New("인가 요청 주소의 redirect_uri를 읽을 수 없음")
-	}
-	redirectURL, err := url.Parse(redirect)
+	requestURL, err := url.Parse(value(req.RequestUrl))
 	if err != nil {
 		return nil, err
 	}
-	_, _, loopback := clientid.LoopbackParts(redirect)
+	redirectURL, err := url.Parse(requestURL.Query().Get("redirect_uri"))
+	if err != nil {
+		return nil, err
+	}
+	if redirectURL.Host == "" {
+		return nil, errors.New("인가 요청 주소에 redirect_uri가 없음")
+	}
+	loopback := isLoopback(redirectURL)
 	client, err := describeClient(req.Client, settings, loopback)
 	if err != nil {
 		return nil, err
@@ -54,10 +55,14 @@ func Describe(req *hydraapi.OAuth2ConsentRequest, settings clientconfig.Settings
 // redirect URI 중 하나라도 루프백 주소이면 Trusted가 false다.
 func DescribeLogout(client *hydraapi.OAuth2Client, settings clientconfig.Settings) (Client, error) {
 	return describeClient(client, settings, slices.ContainsFunc(value(value(client).RedirectUris), func(uri string) bool {
-		_, _, loopback := clientid.LoopbackParts(uri)
-		return loopback
+		u, err := url.Parse(uri)
+		return err == nil && isLoopback(u)
 	}))
 }
+
+// isLoopback은 문서로 만든 클라이언트의 redirect URI u가 루프백 주소인지다. 문서의 http redirect URI는 루프백 주소뿐이다
+// (clientid.Parse).
+func isLoopback(u *url.URL) bool { return u.Scheme == "http" }
 
 // describeClient는 client를 알리는 값이다. loopback은 redirect URI가 루프백 주소인지다. client_id를 읽을 수 없으면 err다.
 func describeClient(client *hydraapi.OAuth2Client, settings clientconfig.Settings, loopback bool) (Client, error) {
