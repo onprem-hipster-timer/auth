@@ -76,6 +76,12 @@ func TestParseKeysURI(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, clientid.Auth{Method: "private_key_jwt", SigningAlg: "ES256", KeysURI: keysURI}, client.Auth)
 	})
+	t.Run("private_key_jwt 문서의 jwks_uri에는 쿼리와 포트가 있어도 된다", func(t *testing.T) {
+		const uri = "https://keys.vendor.example.com:8443/jwks?tenant=abc"
+		client, err := parse(t, map[string]any{methodField: "private_key_jwt", "jwks_uri": uri})
+		require.NoError(t, err)
+		assert.Equal(t, uri, client.Auth.KeysURI)
+	})
 	t.Run("none 문서의 jwks_uri와 서명 알고리즘은 쓰지 않는다", func(t *testing.T) {
 		client, err := parse(t, map[string]any{methodField: "none", "jwks_uri": "http://127.0.0.1/", algField: "RS256"})
 		require.NoError(t, err)
@@ -94,7 +100,7 @@ func TestParseKeysURI(t *testing.T) {
 		})
 	}
 	for _, uri := range []string{"", "http://app.example.com/jwks.json", "https://127.0.0.1/jwks.json", "https://[::1]/jwks.json",
-		"https://localhost/jwks.json", "https://app.example.com:8443/jwks.json", "https://user@app.example.com/jwks.json"} {
+		"https://localhost/jwks.json", "https://user@app.example.com/jwks.json"} {
 		t.Run("private_key_jwt 문서의 jwks_uri가 "+uri+"이면 받지 않는다", func(t *testing.T) {
 			_, err := parse(t, map[string]any{methodField: "private_key_jwt", "jwks_uri": uri})
 			requireInvalid(t, err)

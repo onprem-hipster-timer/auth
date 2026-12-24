@@ -115,8 +115,8 @@ func (m members) checkUnused() error {
 	return nil
 }
 
-// auth는 문서가 정한 토큰 엔드포인트 인증이다. private_key_jwt이면 jwks_uri가 있어야 하고, client_id와 같은 모양의
-// 주소(urlshape.Check)여야 한다. 키와 서명 알고리즘은 Hydra가 확인한다.
+// auth는 문서가 정한 토큰 엔드포인트 인증이다. private_key_jwt이면 jwks_uri가 있어야 하고, 키를 가져올 수 있는
+// 주소(urlshape.CheckKeysURI)여야 한다. 키와 서명 알고리즘은 Hydra가 확인한다.
 func (m members) auth() (Auth, error) {
 	method, err := m.authMethod()
 	if err != nil || method == AuthNone {
@@ -126,7 +126,7 @@ func (m members) auth() (Auth, error) {
 	if auth.KeysURI, err = m.text("jwks_uri"); err != nil {
 		return Auth{}, err
 	}
-	if err := urlshape.Check(auth.KeysURI); err != nil {
+	if err := urlshape.CheckKeysURI(auth.KeysURI); err != nil {
 		return Auth{}, fmt.Errorf("jwks_uri: %w", err)
 	}
 	_, err = m.value("token_endpoint_auth_signing_alg", &auth.SigningAlg)
