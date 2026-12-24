@@ -58,6 +58,11 @@ const (
 	ProxyHost = "127.0.0.1"
 	ProxyPort = 4750
 
+	// ResolverHost와 ResolverPort는 Smokescreen이 호스트 이름을 묻고 policy 서비스가 DNS over HTTPS로 넘기는 UDP 주소다
+	// (CLIENT_ID_METADATA_RESOLVER를 설정했을 때).
+	ResolverHost = "127.0.0.1"
+	ResolverPort = 9003
+
 	// HookClientHost와 HookClientPort는 Envoy 훅 리스너가 ext_proc로 훅 요청 토큰을 묻는 hook-client(cmd/policy hook-client,
 	// gRPC)의 주소다.
 	HookClientHost = "127.0.0.1"

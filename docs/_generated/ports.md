@@ -11,3 +11,4 @@
 | hook-client | `127.0.0.1:9002` | Envoy 훅 리스너의 ext_proc gRPC(HTTP/2, `KRATOS_HOOK_URL` 설정 시) |
 | Envoy 클라이언트 정보 리스너 | `127.0.0.1:8083` | Hydra가 클라이언트의 키(`jwks_uri`)를 가져오는 `GET /<호스트>[:포트]/<경로>`(`CLIENT_ID_METADATA_ENABLED` 설정 시) |
 | Smokescreen | `127.0.0.1:4750` | Client ID Metadata Document와 클라이언트의 키를 가져오는 연결의 HTTP CONNECT 요청 |
+| policy 서비스의 DNS 질의 받기 | `127.0.0.1:9003`(UDP) | Smokescreen의 이름 풀이(`CLIENT_ID_METADATA_RESOLVER` 설정 시) |

@@ -35,6 +35,8 @@ func Ports() [][]string {
 				code(envvar.ClientIDMetadataEnabled.Name) + " 설정 시)"},
 		{"Smokescreen", address(layout.ProxyHost, layout.ProxyPort),
 			"Client ID Metadata Document와 클라이언트의 키를 가져오는 연결의 HTTP CONNECT 요청"},
+		{"policy 서비스의 DNS 질의 받기", address(layout.ResolverHost, layout.ResolverPort) + "(UDP)",
+			"Smokescreen의 이름 풀이(" + code(envvar.ClientIDMetadataResolver.Name) + " 설정 시)"},
 	}
 }
 

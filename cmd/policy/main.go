@@ -1,7 +1,8 @@
 // policy는 Envoy가 ext_proc로 묻는 gRPC 서버다. layout.PolicyHost:PolicyPort에서 받는다. 같은 주소에서 표준 gRPC 상태 확인
 // (grpc.health.v1)에도 응답한다.
 //
-// 읽는 환경 변수는 envvar.Policy다.
+// 읽는 환경 변수는 envvar.Policy다. CLIENT_ID_METADATA_ENABLED를 켜고 CLIENT_ID_METADATA_RESOLVER를 설정했으면 Smokescreen의 DNS
+// 질의도 layout.ResolverHost:ResolverPort의 UDP에서 받아 그 주소로 넘긴다(clientid.ListenResolver).
 //
 // 설정 제출의 세션은 같은 인스턴스의 Kratos 공개 API(layout.KratosHost:KratosPort)의 /sessions/whoami로 찾는다.
 //
@@ -74,6 +75,11 @@ func main() {
 	}
 	kratosURL := "http://" + net.JoinHostPort(layout.KratosHost, strconv.Itoa(layout.KratosPort))
 	settings.Rules.Sessions = whoami.New(kratosURL)
+	if settings.ClientIDs != nil && envvar.ClientIDMetadataResolver.Value() != "" {
+		if _, err := clientid.ListenResolver(context.Background(), clientid.Options{}); err != nil {
+			log.Fatal(err)
+		}
+	}
 	server := extproc.NewGRPCServer(settings)
 	log.Fatal(server.Serve(lis))
 }

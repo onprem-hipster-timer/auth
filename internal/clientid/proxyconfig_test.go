@@ -23,6 +23,7 @@ type smokescreenConfig struct {
 	Port                        int      `json:"port"`
 	ConnectTimeout              string   `json:"connect_timeout"`
 	MaxConcurrentConnectTunnels int      `json:"max_concurrent_connect_tunnels"`
+	ResolverAddresses           []string `json:"resolver_addresses"`
 	DenyRanges                  []string `json:"deny_ranges"`
 }
 
@@ -88,6 +89,13 @@ func TestProxyConfig(t *testing.T) {
 		require.NoError(t, json.Unmarshal(clientid.ProxyConfig(), &keys))
 		assert.ElementsMatch(t, []string{"ip", "port", "connect_timeout", "max_concurrent_connect_tunnels", "deny_ranges"},
 			slices.Collect(maps.Keys(keys)))
+	})
+	t.Run("CLIENT_ID_METADATA_RESOLVER를 설정하면 호스트 이름을 policy 서비스가 질의를 받는 주소에만 묻는다", func(t *testing.T) {
+		t.Setenv("CLIENT_ID_METADATA_RESOLVER", "https://dns.example.net/dns-query")
+		with := readProxyConfig(t)
+		assert.Equal(t, []string{"127.0.0.1:9003"}, with.ResolverAddresses)
+		with.ResolverAddresses = nil
+		assert.Equal(t, config, with, "다른 값은 같다")
 	})
 	t.Run("deny_ranges에는 같은 대역이 두 번 있지 않다", func(t *testing.T) {
 		assert.Len(t, slices.Compact(slices.Sorted(slices.Values(config.DenyRanges))), len(config.DenyRanges))
