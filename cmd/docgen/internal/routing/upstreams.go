@@ -25,10 +25,12 @@ func Envoy() [][]string {
 		{"policy 서비스의 메시지당 응답 시간", seconds(layout.MessageTimeout), "504(요청을 전달하지 않음)"},
 		{"Kratos 연결 시간", seconds(layout.KratosConnectTimeout), "503"},
 		{"Kratos 응답 시간", seconds(layout.KratosResponseTimeout), "504"},
-		{"요청 본문 크기(모든 리스너의 모든 경로)", count(layout.MaxRequestBytes) + "바이트", "413(요청을 전달하지 않음)"},
+		{"요청 본문 크기(키 리스너를 뺀 모든 리스너의 모든 경로)", count(layout.MaxRequestBytes) + "바이트", "413(요청을 전달하지 않음)"},
 		{"훅 리스너의 애플리케이션 연결 시간", seconds(layout.KratosHookConnectTimeout), "503"},
 		{"훅 리스너의 애플리케이션 응답 시간", seconds(layout.KratosHookResponseTimeout), "504"},
 		{"hook-client의 응답 시간", seconds(layout.HookTokenMessageTimeout), "504(요청을 전달하지 않음)"},
+		{"키 리스너의 " + code("jwks_uri") + " 응답 시간(프록시 연결과 TLS 연결 포함)", seconds(layout.ClientKeysTimeout), "503 또는 504"},
+		{"키 리스너의 " + code("jwks_uri") + " 응답 본문 크기", count(layout.ClientKeysMaxBytes) + "바이트", "500"},
 		{code(layout.ReadyPath) + " 요청에서 Kratos의 응답 시간", ready, "503(Hydra로 전달하지 않음)"},
 		{code(layout.ReadyPath) + " 요청에서 Hydra의 응답 시간", ready, "504"},
 	}

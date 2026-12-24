@@ -1,20 +1,33 @@
 package envvar
 
 import (
+	"fmt"
 	"net"
+	"net/netip"
 	"strconv"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
-// ClientIDMetadataProxy는 policy 서비스가 Client ID Metadata Document를 가져올 때 거치는 프록시의 주소다. 기본값은 배포 구성의
+// ClientIDMetadataProxy는 policy 서비스가 Client ID Metadata Document를, Envoy가 클라이언트의 키(jwks_uri)를 가져올 때 거치는 프록시의 주소다.
+// Envoy 설정 생성과 policy 서비스가 함께 읽는다. 기본값은 배포 구성의
 // Smokescreen이 받는 주소(layout.ProxyHost:layout.ProxyPort)다.
 var ClientIDMetadataProxy = Var{
 	Name:    "CLIENT_ID_METADATA_PROXY",
 	Default: net.JoinHostPort(layout.ProxyHost, strconv.Itoa(layout.ProxyPort)),
-	Effect: "Client ID Metadata Document를 가져올 때 거치는 HTTP CONNECT 프록시의 `호스트:포트`. 기본값은 배포 구성의 " +
-		"Smokescreen이 받는 주소다. 문서는 언제나 이 프록시를 거쳐 가져온다. 시작 시 검증하지 않으며, 연결할 수 없는 주소이면 " +
-		"문서를 가져오지 못한다",
+	Effect: "Client ID Metadata Document와 클라이언트의 키(`jwks_uri`)를 가져올 때 거치는 HTTP CONNECT 프록시의 `IP 주소:포트`. " +
+		"기본값은 배포 구성의 Smokescreen이 받는 주소다. 문서와 키는 언제나 이 프록시를 거쳐 가져온다. " +
+		"`CLIENT_ID_METADATA_ENABLED`를 켰을 때 IP 주소와 포트가 아니면 실행되지 않는다. 연결할 수 없는 주소이면 문서와 키를 " +
+		"가져오지 못한다",
+}
+
+// ProxyAddress는 CLIENT_ID_METADATA_PROXY를 IP 주소와 포트로 읽는다. Envoy는 프록시의 이름을 풀지 않으므로 이름은 받지 않는다.
+func ProxyAddress() (string, error) {
+	proxy, err := netip.ParseAddrPort(ClientIDMetadataProxy.Value())
+	if err != nil || proxy.Port() == 0 || proxy.Addr().Zone() != "" {
+		return "", fmt.Errorf("%s가 IP 주소와 포트(예: %s)가 아님", ClientIDMetadataProxy.Name, ClientIDMetadataProxy.Default)
+	}
+	return proxy.String(), nil
 }
 
 // ClientIDMetadataResolver는 policy 서비스가 Client ID Metadata Document 주소의 호스트 이름을 푸는 DNS over HTTPS 주소다.

@@ -9,4 +9,5 @@
 | Hydra 공개 API | `127.0.0.1:4444` | 나머지 요청(경로 유지), hook-client의 토큰 요청 |
 | Envoy 훅 리스너 | `127.0.0.1:8082` | Kratos의 애플리케이션 훅 요청(`KRATOS_HOOK_URL` 설정 시) |
 | hook-client | `127.0.0.1:9002` | Envoy 훅 리스너의 ext_proc gRPC(HTTP/2, `KRATOS_HOOK_URL` 설정 시) |
-| Smokescreen | `127.0.0.1:4750` | Client ID Metadata Document를 가져오는 연결의 HTTP CONNECT 요청 |
+| Envoy 키 리스너 | `127.0.0.1:8083` | Hydra가 클라이언트의 키(`jwks_uri`)를 가져오는 `GET /<호스트>[:포트]/<경로>`(`CLIENT_ID_METADATA_ENABLED` 설정 시) |
+| Smokescreen | `127.0.0.1:4750` | Client ID Metadata Document와 클라이언트의 키를 가져오는 연결의 HTTP CONNECT 요청 |

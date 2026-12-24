@@ -16,7 +16,7 @@
 // 제거한다. 연결은 3초, 응답은 15초까지 기다린다.
 // 리다이렉트는 따라가지 않고 그대로 반환한다.
 //
-// 모든 리스너는 모든 경로에서 요청 본문을 1 MiB(layout.MaxRequestBytes)까지 받고, 초과하면 413으로 응답한다. policy 서비스는
+// 키 리스너를 뺀 모든 리스너는 모든 경로에서 요청 본문을 1 MiB(layout.MaxRequestBytes)까지 받고, 초과하면 413으로 응답한다. policy 서비스는
 // 본문을 다 받은 뒤에 호출한다.
 //
 // 요청은 수신 시작부터 Kratos·Hydra로 전달 완료까지(policy 서비스 대기 시간 포함) 60초 안에 끝나야 하고, 초과하면 408로 응답한다.
@@ -35,6 +35,9 @@
 // 보낸 훅 요청을 애플리케이션으로 전달하며 Authorization 헤더를 hook-client(layout.HookClientHost:HookClientPort)가 준 훅
 // 클라이언트의 액세스 토큰으로 바꾼다.
 //
+// Settings.ClientIDMetadata가 true이면 layout.ClientKeysListenHost:ClientKeysListenPort에 키 리스너를 둔다(clientkeyslistener.go).
+// Hydra가 요청하는 클라이언트 키(문서의 jwks_uri)를 Settings.ClientKeysProxy의 프록시를 거쳐 받아 온다.
+//
 // 이 패키지는 Settings를 읽어 리스너, 필터 순서, 경로, 클러스터를 조립한다. 조각은 internal 아래에 있다: 필터(httpfilter),
 // 경로(route), 대상(cluster), 관리 리스너와 관리 경로 토큰(adminlistener), 접근 로그(accesslog), Any 감싸기(typedconfig).
 package envoyconfig
@@ -43,6 +46,7 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/json"
+	"net/netip"
 	"time"
 
 	bootstrapv3 "github.com/envoyproxy/go-control-plane/envoy/config/bootstrap/v3"
@@ -119,7 +123,9 @@ func bootstrap(s Settings) *bootstrapv3.Bootstrap {
 		clusters = append(clusters, hookCluster(h), cluster.HookClient())
 	}
 	if s.ClientIDMetadata {
-		clusters = append(clusters, cluster.Smokescreen())
+		proxy := netip.MustParseAddrPort(s.ClientKeysProxy)
+		listeners = append(listeners, clientKeysListener(proxy))
+		clusters = append(clusters, cluster.Smokescreen(), cluster.ClientKeys(proxy))
 	}
 	return &bootstrapv3.Bootstrap{
 		BootstrapExtensions: []*corev3.TypedExtensionConfig{internalListeners()},

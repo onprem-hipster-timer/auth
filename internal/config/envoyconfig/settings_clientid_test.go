@@ -1,6 +1,7 @@
 package envoyconfig_test
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -25,5 +26,33 @@ func TestFromEnvClientIDMetadata(t *testing.T) {
 		setEnv(t, map[string]string{"CLIENT_ID_METADATA_ENABLED": "on"})
 		_, err := envoyconfig.FromEnv()
 		require.ErrorContains(t, err, "CLIENT_ID_METADATA_ENABLED")
+	})
+}
+
+func TestFromEnvClientKeysProxy(t *testing.T) {
+	for value, want := range map[string]string{
+		"": "127.0.0.1:4750", "10.0.0.7:3128": "10.0.0.7:3128", "[2001:4860::1]:3128": "[2001:4860::1]:3128",
+	} {
+		t.Run("CLIENT_ID_METADATA_PROXY가 "+strconv.Quote(value)+"이면 키 리스너는 "+want+"의 프록시를 거친다", func(t *testing.T) {
+			setEnv(t, map[string]string{"CLIENT_ID_METADATA_ENABLED": "true", "CLIENT_ID_METADATA_PROXY": value})
+			s, err := envoyconfig.FromEnv()
+			require.NoError(t, err)
+			require.Equal(t, want, s.ClientKeysProxy)
+		})
+	}
+	for _, value := range []string{
+		"proxy.example.net:3128", "localhost:4750", "127.0.0.1", "127.0.0.1:0", "127.0.0.1:65536", ":4750", "http://127.0.0.1:4750",
+		"[fe80::1%eth0]:4750", "127.0.0.1:4750 ",
+	} {
+		t.Run("CLIENT_ID_METADATA_PROXY가 "+strconv.Quote(value)+"이면 변수 이름이 담긴 오류를 반환한다", func(t *testing.T) {
+			setEnv(t, map[string]string{"CLIENT_ID_METADATA_ENABLED": "true", "CLIENT_ID_METADATA_PROXY": value})
+			_, err := envoyconfig.FromEnv()
+			require.ErrorContains(t, err, "CLIENT_ID_METADATA_PROXY가 IP 주소와 포트")
+		})
+	}
+	t.Run("CLIENT_ID_METADATA_ENABLED가 꺼져 있으면 CLIENT_ID_METADATA_PROXY를 확인하지 않는다", func(t *testing.T) {
+		setEnv(t, map[string]string{"CLIENT_ID_METADATA_PROXY": "proxy.example.net:3128"})
+		_, err := envoyconfig.FromEnv()
+		require.NoError(t, err)
 	})
 }

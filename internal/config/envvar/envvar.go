@@ -189,8 +189,8 @@ var Config = []Var{
 	KratosHookClientID,
 	GuestSchemaID,
 	SecondFactorEnabled,
-	ClientIDMetadataEnabled, ClientIDMetadataReadScope, ClientIDMetadataWriteScope, ClientIDMetadataOptInScopes,
-	HealthReadyTimeout,
+	ClientIDMetadataEnabled, ClientIDMetadataProxy, ClientIDMetadataReadScope, ClientIDMetadataWriteScope,
+	ClientIDMetadataOptInScopes, HealthReadyTimeout,
 }
 
 // Value는 환경 변수의 값이다. 없거나 비었으면 Default다. deploy/compose.yaml의 ${이름:-기본값}과 같고, 빈 값을 그대로 넘기는

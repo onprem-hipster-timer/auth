@@ -23,6 +23,8 @@ const (
 	HydraAdminName  = "hydra_admin"
 	HookClientName  = "hook_client"
 	SmokescreenName = "smokescreen"
+	// ClientKeysName은 private_key_jwt 클라이언트의 jwks_uri로 가는 클러스터다.
+	ClientKeysName = "client_keys"
 	// AliveName은 Alive 클러스터와 그 대상인 Envoy 내부 리스너의 이름이다.
 	AliveName = "alive"
 )
