@@ -110,6 +110,7 @@ nav:
     - 오류 응답: reference/responses.md
     - 로그: reference/logs.md
     - Kratos와 Hydra 설정: reference/ory.md
+    - Hydra와 표준의 이름 차이: reference/hydra-names.md
     - 컨테이너와 이미지: reference/containers.md
     - 양자내성: reference/post-quantum.md
   - 기여:
