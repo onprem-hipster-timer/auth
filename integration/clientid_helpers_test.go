@@ -29,7 +29,9 @@ import (
 type metadataClient struct {
 	id string
 	// extra는 문서에 더하는 JSON 필드다. 앞에 쉼표가 있다
-	extra    string
+	extra string
+	// keysHost는 문서의 jwks_uri가 가리키는 호스트다. 없으면 비어 있다
+	keysHost string
 	server   *httptest.Server
 	host     string
 	requests atomic.Int64
@@ -73,7 +75,7 @@ func startClientIDPolicy(t *testing.T, c *metadataClient) *siteverify {
 	settings.Issuer = testIssuer
 	server := extproc.NewGRPCServer(&extproc.Server{
 		Courier: &mailhook.Hook{}, Rules: policyRules(verifyURL), Issuer: testIssuer,
-		ClientIDs: oauthflow.New(clientidtest.Options(t, c.server, c.host), hydraAdmin, settings),
+		ClientIDs: oauthflow.New(clientidtest.Options(t, c.server, c.host, c.keysHost), hydraAdmin, settings),
 	})
 	lis := listen(t, layout.PolicyPort)
 	go func() { _ = server.Serve(lis) }()
