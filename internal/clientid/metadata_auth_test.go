@@ -30,7 +30,7 @@ var (
 		{"token_endpoint_auth_methods_supported만 private_key_jwt", nil, []string{"private_key_jwt"}, "private_key_jwt"},
 		{"token_endpoint_auth_methods_supported만 none과 private_key_jwt", nil, []string{"none", "private_key_jwt"}, "private_key_jwt"},
 		{"private_key_jwt를 고르고 none도 지원", "private_key_jwt", []string{"none", "private_key_jwt"}, "private_key_jwt"},
-		{"none을 고르고 private_key_jwt도 지원", "none", []string{"none", "private_key_jwt"}, "private_key_jwt"},
+		{"none을 고르고 private_key_jwt도 지원", "none", []string{"none", "private_key_jwt"}, "none"},
 	}
 	refusedAuth = []struct {
 		name              string
@@ -47,6 +47,7 @@ var (
 		{"none과 client_secret_post를 지원하고 client_secret_post를 고름", "client_secret_post",
 			[]string{"none", "client_secret_post"}},
 		{"none과 client_secret_jwt를 지원", nil, []string{"client_secret_jwt", "none"}},
+		{"모르는 방식을 고르고 none도 지원", "tls_client_auth", []string{"none", "tls_client_auth"}},
 		{"none을 지원하고 client_secret_basic을 고름", "client_secret_basic", []string{"none"}},
 	}
 )

@@ -57,13 +57,15 @@ resolver 주소의 호스트 이름은 시스템의 이름 풀이로 풉니다. 
 
 이 클라이언트는 인증 방식과 상관없이 PKCE(`S256`)로 토큰을 받습니다. 직접 등록한 비밀 값 클라이언트에는 적용되지 않습니다([클라이언트 등록](../integrate/registration.md#비밀-값-클라이언트)).
 
-토큰 요청에서 클라이언트를 인증하는 방식은 문서의 `token_endpoint_auth_methods_supported`나 `token_endpoint_auth_method`로 정합니다.
+토큰 요청에서 클라이언트를 인증하는 방식은 문서의 `token_endpoint_auth_method`입니다. 이 필드가 없으면 `token_endpoint_auth_methods_supported`에서 정합니다.
 
-| 문서가 적은 방식 | 토큰 요청의 인증 |
+| 문서의 필드 | 토큰 요청의 인증 |
 | --- | --- |
-| `private_key_jwt`가 있음 | `private_key_jwt`. `none`을 함께 적어도 같습니다 |
-| `none`만 있음, 두 필드가 모두 없음 | 없음(`none`) |
-| 그 밖의 방식만 있음 | 받지 않는 문서입니다 |
+| `token_endpoint_auth_method`가 `private_key_jwt`나 `none` | 적은 방식 |
+| `token_endpoint_auth_methods_supported`만 있고 `private_key_jwt`가 있음 | `private_key_jwt` |
+| `token_endpoint_auth_methods_supported`만 있고 `private_key_jwt` 없이 `none`이 있음 | 없음(`none`) |
+| 두 필드가 모두 없음 | 없음(`none`) |
+| 그 밖의 경우 | 받지 않는 문서입니다 |
 
 `client_secret`이 있거나 비밀 값을 쓰는 방식(`client_secret_basic`, `client_secret_post`, `client_secret_jwt`)을 적은 문서는 받지 않습니다.
 

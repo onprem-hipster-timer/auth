@@ -133,10 +133,10 @@ func (m members) auth() (Auth, error) {
 	return auth, err
 }
 
-// authMethod는 문서가 지원하는 토큰 엔드포인트 인증 방식 중 쓰는 것이다. private_key_jwt가 있으면 private_key_jwt, 없고 none이
-// 있으면 none이다. 지원하는 방식은 token_endpoint_auth_methods_supported이고, 없으면 token_endpoint_auth_method 하나, 둘 다
-// 없으면 none 하나로 본다. 둘이 함께 있으면 token_endpoint_auth_method가 token_endpoint_auth_methods_supported 안에 있어야
-// 한다. 공유 비밀을 쓰는 방식은 어느 쪽에도 없어야 한다.
+// authMethod는 문서가 쓰는 토큰 엔드포인트 인증 방식이다. token_endpoint_auth_method가 있으면 그 값이고, 없으면
+// token_endpoint_auth_methods_supported에서 private_key_jwt, none 순서로 먼저 있는 것이며, 둘 다 없으면 none이다. 둘이 함께
+// 있으면 token_endpoint_auth_method가 token_endpoint_auth_methods_supported 안에 있어야 한다. 공유 비밀을 쓰는 방식은 어느
+// 쪽에도 없어야 한다.
 func (m members) authMethod() (string, error) {
 	method := AuthNone
 	supported, hasSupported, listErr := m.list("token_endpoint_auth_methods_supported")
@@ -147,14 +147,18 @@ func (m members) authMethod() (string, error) {
 	if !hasSupported {
 		supported = []string{method}
 	}
+	candidates := supported
+	if hasMethod {
+		candidates = []string{method}
+	}
 	switch {
 	case slices.ContainsFunc(supported, isSecretAuthMethod):
 		return "", errors.New("공유 비밀을 쓰는 토큰 엔드포인트 인증 방식이 있음")
 	case hasMethod && !slices.Contains(supported, method):
 		return "", errors.New("token_endpoint_auth_method가 token_endpoint_auth_methods_supported에 없음")
-	case slices.Contains(supported, AuthPrivateKeyJWT):
+	case slices.Contains(candidates, AuthPrivateKeyJWT):
 		return AuthPrivateKeyJWT, nil
-	case slices.Contains(supported, AuthNone):
+	case slices.Contains(candidates, AuthNone):
 		return AuthNone, nil
 	}
 	return "", errors.New("받는 토큰 엔드포인트 인증 방식이 없음")
