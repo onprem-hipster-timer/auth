@@ -144,9 +144,9 @@ flowchart TB
 
     ??? note "clientid | URL client_id의 Client ID Metadata Document"
 
-        URL 모양의 `client_id`가 가리키는 Client ID Metadata Document를 Envoy의 클라이언트 정보 리스너로 가져오고(`fetcher.go`, `listener.go`), 문서의 필드를 확인해 클라이언트로 읽고(`metadata.go`), 인가 요청의 `redirect_uri`를 문서의 redirect URI와 맞춰 봅니다(`redirect.go`). 문서와 키에 연결하는 Smokescreen의 설정 파일은 `smokescreen`이 만들고 policy 이미지의 `config`가 씁니다. `CLIENT_ID_METADATA_RESOLVER`를 설정하면 `smokescreen`이 Smokescreen의 DNS 질의를 받아 안쪽 `doh`로 Envoy의 DNS over HTTPS 리스너에 넘깁니다. 안쪽의 `urlshape`는 `client_id`가 문서를 가져올 수 있는 주소 모양인지와 문서의 redirect URI가 받는 모양인지 확인합니다. Smokescreen이 연결하지 않는 대역의 목록은 `smokescreen`의 `ranges.go`에 있습니다. 1분 동안 새로 가져오는 문서 수는 등록 가능 도메인마다, 그리고 모두 합쳐 안쪽 `cache`의 `Limit`으로 셉니다.
+        URL 모양의 `client_id`가 가리키는 Client ID Metadata Document를 Envoy의 클라이언트 정보 리스너로 가져오고(`fetcher.go`, `listener.go`), 문서의 필드를 확인해 클라이언트로 읽습니다(`metadata.go`). 문서와 키에 연결하는 Smokescreen의 설정 파일은 `smokescreen`이 만들고 policy 이미지의 `config`가 씁니다. `CLIENT_ID_METADATA_RESOLVER`를 설정하면 `smokescreen`이 Smokescreen의 DNS 질의를 받아 안쪽 `doh`로 Envoy의 DNS over HTTPS 리스너에 넘깁니다. 안쪽의 `urlshape`는 `client_id`가 문서를 가져올 수 있는 주소 모양인지와 문서의 redirect URI가 받는 모양인지 확인합니다. Smokescreen이 연결하지 않는 대역의 목록은 `smokescreen`의 `ranges.go`에 있습니다. 1분 동안 새로 가져오는 문서 수는 등록 가능 도메인마다, 그리고 모두 합쳐 안쪽 `cache`의 `Limit`으로 셉니다.
 
-        `oauthflow`는 `client_id`가 `https://` 주소인 인가 요청과 토큰 요청을 Hydra로 넘기기 전에 다룹니다. 문서를 읽은 클라이언트로 `redirect_uri`를 확인하고, 같은 클라이언트를 Hydra 관리 API로 만들거나 바꾸며(안쪽의 `hydraclient`), 읽은 문서를 정한 시간 동안 기억합니다(안쪽의 `cache`). `extproc`가 `CLIENT_ID_METADATA_ENABLED`를 켰을 때 부릅니다.
+        `oauthflow`는 `client_id`가 `https://` 주소인 인가 요청과 토큰 요청을 Hydra로 넘기기 전에 다룹니다. 문서와 같은 클라이언트를 Hydra 관리 API로 만들거나 바꾸며(안쪽의 `hydraclient`), 읽은 문서를 정한 시간 동안 기억합니다(안쪽의 `cache`). `extproc`가 `CLIENT_ID_METADATA_ENABLED`를 켰을 때 부릅니다.
 
         `clientconfig`는 믿는 클라이언트 목록, 읽기·쓰기·선택 scope, 지정할 수 있는 resource 설정(`CLIENT_ID_METADATA_TRUSTED_CLIENTS`, `CLIENT_ID_METADATA_READ_SCOPE`, `CLIENT_ID_METADATA_WRITE_SCOPE`, `CLIENT_ID_METADATA_OPT_IN_SCOPES`, `CLIENT_ID_METADATA_RESOURCES`)을 읽습니다. `oauthflow`, `extproc`, policy 이미지의 `config`가 씁니다.
 

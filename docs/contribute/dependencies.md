@@ -37,6 +37,11 @@ policy 서비스가 Hydra의 응답에 값을 추가하는 부분([Hydra 요청]
 - discovery 문서(`/.well-known/openid-configuration`, `/.well-known/oauth-authorization-server`)가 압축하지 않은 JSON 객체인 것
 - 인가 응답에 `iss`가 없고 discovery 문서에 `authorization_response_iss_parameter_supported`가 없는 것. Hydra가 이 값을 직접 넣으면 policy 서비스는 추가하지 않습니다
 
+URL `client_id` 클라이언트의 주소 확인([인가 요청](../features/client-id-metadata.md#인가-요청))은 Hydra의 다음 동작에 의존합니다.
+
+- 인가 요청의 `redirect_uri`를 등록한 주소와 글자 그대로 비교하고, `127.0.0.1`과 `[::1]`의 `http` 주소만 포트를 빼고 비교하는 것
+- `post_logout_redirect_uris`의 스킴, 호스트, 포트가 `redirect_uris`의 주소 중 하나와 같지 않으면 클라이언트를 등록하지 않는 것
+
 인가 서비스는 Hydra와 Kratos의 다음 동작에 의존합니다.
 
 - Hydra 관리 API의 인가 요청 조회, 수락, 거부(`/admin/oauth2/auth/requests/consent`)와 응답의 `subject`, `skip`, `client.skip_consent`, `requested_scope`, `requested_access_token_audience`, `request_url`, `client.audience`, `redirect_to`
