@@ -30,12 +30,13 @@ func ProxyAddress() (string, error) {
 	return proxy.String(), nil
 }
 
-// ClientIDMetadataResolver는 policy 서비스가 Client ID Metadata Document 주소의 호스트 이름을 푸는 DNS over HTTPS 주소다.
+// ClientIDMetadataResolver는 policy 서비스가 Client ID Metadata Document 주소와 jwks_uri 주소의 호스트 이름을 푸는 DNS over HTTPS 주소다.
 var ClientIDMetadataResolver = Var{
 	Name: "CLIENT_ID_METADATA_RESOLVER",
-	Effect: "Client ID Metadata Document 주소의 호스트 이름을 푸는 DNS over HTTPS(RFC 8484) 주소(예: " +
-		"`https://dns.example.net/dns-query`). 설정하면 문서 주소의 호스트 이름을 이 주소에만 A, AAAA로 묻고, 사용할 수 있는 " +
-		"주소로 답하지 않은 이름의 문서는 가져오지 않는다. 이 주소의 호스트 이름은 시스템의 이름 풀이로 풀고, 요청은 " +
+	Effect: "Client ID Metadata Document 주소와 그 문서의 `jwks_uri` 주소의 호스트 이름을 푸는 DNS over HTTPS(RFC 8484) 주소(예: " +
+		"`https://dns.example.net/dns-query`). 설정하면 policy 서비스가 두 호스트 이름을 이 주소에만 A, AAAA로 묻고, 사용할 수 " +
+		"있는 주소로 답하지 않은 이름이면 클라이언트를 받지 않는다. 키를 가져오는 연결에서는 프록시가 `jwks_uri`의 호스트 이름을 " +
+		"다시 푼다. 이 주소의 호스트 이름은 시스템의 이름 풀이로 풀고, 요청은 " +
 		"Smokescreen을 거치지 않는다. 설정하지 않으면 시스템의 이름 풀이를 쓴다. 사용자 정보, 프래그먼트가 없는 https 주소가 " +
 		"아니면 실행되지 않는다",
 }

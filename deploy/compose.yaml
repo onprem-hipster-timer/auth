@@ -189,7 +189,7 @@ services:
   # docs:consent:end
 
   # docs:smokescreen:start
-  # Client ID Metadata Document를 가져오는 연결이 거치는 HTTP CONNECT 프록시. config가 쓴 /config/smokescreen.json을 읽어
+  # Client ID Metadata Document와 클라이언트의 키(jwks_uri)를 가져오는 연결이 거치는 HTTP CONNECT 프록시. config가 쓴 /config/smokescreen.json을 읽어
   # 127.0.0.1:4750에서만 받고, policy 서비스가 연결하지 않는 대역의 주소로는 연결하지 않는다
   smokescreen:
     image: ${SMOKESCREEN_IMAGE:?SMOKESCREEN_IMAGE가 필요함}

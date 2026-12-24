@@ -52,7 +52,8 @@ const (
 	ClientKeysListenHost = "127.0.0.1"
 	ClientKeysListenPort = 8083
 
-	// ProxyHost와 ProxyPort는 Client ID Metadata Document를 가져오는 연결이 거치는 Smokescreen(HTTP CONNECT 프록시)이 받는 주소다.
+	// ProxyHost와 ProxyPort는 Client ID Metadata Document와 클라이언트의 키를 가져오는 연결이 거치는 Smokescreen(HTTP CONNECT
+	// 프록시)이 받는 주소다.
 	ProxyHost = "127.0.0.1"
 	ProxyPort = 4750
 

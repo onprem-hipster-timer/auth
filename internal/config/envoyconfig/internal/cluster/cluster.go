@@ -106,8 +106,8 @@ func HookClient() *clusterv3.Cluster {
 	return grpcService(HookClientName, layout.HookClientHost, layout.HookClientPort)
 }
 
-// Smokescreen은 Client ID Metadata Document를 가져오는 연결이 거치는 Smokescreen이다. Envoy는 요청을 보내지 않고 연결을
-// 받는지만 검사한다.
+// Smokescreen은 Client ID Metadata Document와 클라이언트의 키를 가져오는 연결이 거치는 Smokescreen이다. Envoy는 이 클러스터로 요청을
+// 보내지 않고 연결을 받는지만 검사한다. 키 요청은 ClientKeys로 보낸다.
 func Smokescreen() *clusterv3.Cluster {
 	c := Static(SmokescreenName, layout.ProxyHost, layout.ProxyPort)
 	h := healthCheck()

@@ -191,7 +191,7 @@ spec:
             - {name: CLIENT_ID_METADATA_OPT_IN_SCOPES, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_OPT_IN_SCOPES, optional: true}}}
             - {name: CLIENT_ID_METADATA_RESOURCES, valueFrom: {secretKeyRef: {name: auth-env, key: CLIENT_ID_METADATA_RESOURCES, optional: true}}}
 
-        # Client ID Metadata Document를 가져오는 연결이 거치는 HTTP CONNECT 프록시(127.0.0.1:4750). config가 쓴 설정 파일을 읽는다
+        # Client ID Metadata Document와 클라이언트의 키(jwks_uri)를 가져오는 연결이 거치는 HTTP CONNECT 프록시(127.0.0.1:4750). config가 쓴 설정 파일을 읽는다
         # (deploy/compose.yaml의 smokescreen)
         - name: smokescreen
           image: smokescreen
