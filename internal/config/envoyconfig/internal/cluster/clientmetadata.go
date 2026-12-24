@@ -8,11 +8,9 @@ import (
 	http11proxyv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/transport_sockets/http_11_proxy/v3"
 	tlsv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/transport_sockets/tls/v3"
 	httpv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/upstreams/http/v3"
-	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
-	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig/internal/typedconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
@@ -27,18 +25,16 @@ func ClientMetadata(proxy netip.AddrPort) *clusterv3.Cluster {
 	c.TransportSocket = transportSocket(proxySocketName, &http11proxyv3.Http11ProxyUpstreamTransport{
 		TransportSocket: transportSocket(tlsSocketName, &tlsv3.UpstreamTlsContext{CommonTlsContext: systemTLS()}),
 	})
-	c.TypedExtensionProtocolOptions = map[string]*anypb.Any{
-		"envoy.extensions.upstreams.http.v3.HttpProtocolOptions": typedconfig.Any(&httpv3.HttpProtocolOptions{
-			CommonHttpProtocolOptions:   &corev3.HttpProtocolOptions{MaxRequestsPerConnection: wrapperspb.UInt32(1)},
-			UpstreamHttpProtocolOptions: &corev3.UpstreamHttpProtocolOptions{AutoSni: true, AutoSanValidation: true},
-			UpstreamProtocolOptions: &httpv3.HttpProtocolOptions_ExplicitHttpConfig_{
-				ExplicitHttpConfig: &httpv3.HttpProtocolOptions_ExplicitHttpConfig{
-					ProtocolConfig: &httpv3.HttpProtocolOptions_ExplicitHttpConfig_HttpProtocolOptions{
-						HttpProtocolOptions: &corev3.Http1ProtocolOptions{},
-					},
+	c.TypedExtensionProtocolOptions = httpOptions(&httpv3.HttpProtocolOptions{
+		CommonHttpProtocolOptions:   &corev3.HttpProtocolOptions{MaxRequestsPerConnection: wrapperspb.UInt32(1)},
+		UpstreamHttpProtocolOptions: &corev3.UpstreamHttpProtocolOptions{AutoSni: true, AutoSanValidation: true},
+		UpstreamProtocolOptions: &httpv3.HttpProtocolOptions_ExplicitHttpConfig_{
+			ExplicitHttpConfig: &httpv3.HttpProtocolOptions_ExplicitHttpConfig{
+				ProtocolConfig: &httpv3.HttpProtocolOptions_ExplicitHttpConfig_HttpProtocolOptions{
+					HttpProtocolOptions: &corev3.Http1ProtocolOptions{},
 				},
 			},
-		}),
-	}
+		},
+	})
 	return c
 }

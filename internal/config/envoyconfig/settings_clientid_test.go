@@ -56,3 +56,20 @@ func TestFromEnvClientMetadataProxy(t *testing.T) {
 		require.NoError(t, err)
 	})
 }
+
+func TestFromEnvResolver(t *testing.T) {
+	const resolver, newDomains = "https://dns.example.net/dns-query", "https://new.example.net:8443/q?x=1"
+	for _, c := range []struct{ name, enabled, resolver, newDomains string }{
+		{"CLIENT_ID_METADATA_ENABLED를 켜면 두 DNS over HTTPS 주소를 읽는다", "true", resolver, newDomains},
+		{"CLIENT_ID_METADATA_ENABLED가 꺼져 있으면 두 DNS over HTTPS 주소를 쓰지 않는다", "false", "", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			setEnv(t, map[string]string{"CLIENT_ID_METADATA_ENABLED": c.enabled,
+				"CLIENT_ID_METADATA_RESOLVER": resolver, "CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER": newDomains})
+			s, err := envoyconfig.FromEnv()
+			require.NoError(t, err)
+			require.Equal(t, c.resolver, s.Resolver)
+			require.Equal(t, c.newDomains, s.NewDomainResolver)
+		})
+	}
+}

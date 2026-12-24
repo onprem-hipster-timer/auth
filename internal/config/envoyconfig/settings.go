@@ -20,7 +20,7 @@ const (
 )
 
 // FromEnv는 Envoy 설정 환경 변수(envvar.Config)를 읽어 Settings를 반환한다. 값을 사용할 수 없으면 이유를 한 줄로 적은 오류를
-// 반환한다. 오류에는 헤더 값을 넣지 않는다.
+// 반환한다. 오류에는 헤더 값을 넣지 않는다. DNS over HTTPS 주소의 모양은 clientconfig.FromEnv가 확인한다.
 func FromEnv() (Settings, error) {
 	var s Settings
 	name := strings.ToLower(strings.TrimSpace(envvar.OriginHeaderName.Value()))
@@ -64,6 +64,8 @@ func FromEnv() (Settings, error) {
 		if s.ClientMetadataProxy, err = envvar.ProxyAddress(); err != nil {
 			return Settings{}, err
 		}
+		s.Resolver = envvar.ClientIDMetadataResolver.Value()
+		s.NewDomainResolver = envvar.ClientIDMetadataNewDomainResolver.Value()
 	}
 	if s.ReadyTimeout, err = envvar.ReadyTimeout(); err != nil {
 		return Settings{}, err

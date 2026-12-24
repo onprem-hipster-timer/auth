@@ -34,6 +34,10 @@ func Ports() [][]string {
 			"policy 서비스가 Client ID Metadata Document를, Hydra가 클라이언트의 키(" + code("jwks_uri") + ")를 가져오는 " +
 				code("GET /<호스트>[:포트]/<경로>") + "(" +
 				code(envvar.ClientIDMetadataEnabled.Name) + " 설정 시)"},
+		{docformat.EnvoyName + " DNS over HTTPS 리스너", address(layout.DoHListenHost, layout.DoHListenPort),
+			"policy 서비스가 " + code(envvar.ClientIDMetadataResolver.Name) + "에 묻는 " + code("POST "+layout.DoHResolverPath) + ", " +
+				code(envvar.ClientIDMetadataNewDomainResolver.Name) + "에 묻는 " + code("POST "+layout.DoHNewDomainResolverPath) +
+				"(그 변수 설정 시)"},
 		{"Smokescreen", address(layout.ProxyHost, layout.ProxyPort),
 			"Client ID Metadata Document와 클라이언트의 키를 가져오는 연결의 HTTP CONNECT 요청"},
 		{"policy 서비스의 DNS 질의 받기", address(layout.ResolverHost, layout.ResolverPort) + "(UDP)",
@@ -109,7 +113,7 @@ func Admin() [][]string {
 func AccessLog() [][]string {
 	rows := [][]string{{"필드", "값", "Envoy 형식"}}
 	listener := "리스너 이름(공개 리스너 " + code("ingress") + ", 관리 리스너 " + code("admin") + ", 훅 리스너 " + code("kratos_hook") +
-		", 클라이언트 정보 리스너 " + code("client_metadata") + ")"
+		", 클라이언트 정보 리스너 " + code("client_metadata") + ", DNS over HTTPS 리스너 " + code("doh") + ")"
 	rows = append(rows, []string{code("listener"), listener, "고정 값"})
 	for _, f := range envoyconfig.AccessLogFields {
 		rows = append(rows, []string{code(f.Name), f.Description, code(f.Format)})
