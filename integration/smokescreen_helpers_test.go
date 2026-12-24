@@ -18,7 +18,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/onprem-hipster-timer/auth/internal/clientid"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/smokescreen"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
@@ -71,7 +71,7 @@ func startRealSmokescreen(t *testing.T) *recordingProxy {
 	relays, err := net.DefaultResolver.LookupHost(t.Context(), keysHost)
 	require.NoError(t, err)
 	var config map[string]any
-	require.NoError(t, json.Unmarshal(clientid.ProxyConfig(), &config))
+	require.NoError(t, json.Unmarshal(smokescreen.Config(), &config))
 	config["port"] = upstreamPort
 	config["allow_ranges"] = []string{relays[0] + "/32"}
 	out, err := json.Marshal(config)
@@ -94,14 +94,14 @@ func startRealSmokescreen(t *testing.T) *recordingProxy {
 		return err == nil
 	}, 30*time.Second, 100*time.Millisecond, "Smokescreen이 연결을 받지 않음")
 
-	if smokescreen != nil {
+	if smokescreenLis != nil {
 		stopSmokescreen(t)
 	}
 	var lc net.ListenConfig
 	lis, err := lc.Listen(t.Context(), "tcp", net.JoinHostPort(layout.ProxyHost, strconv.Itoa(layout.ProxyPort)))
 	require.NoError(t, err)
 	p := &recordingProxy{Listener: lis}
-	smokescreen = p
+	smokescreenLis = p
 	go func() {
 		for {
 			conn, err := lis.Accept()
@@ -112,7 +112,7 @@ func startRealSmokescreen(t *testing.T) *recordingProxy {
 		}
 	}()
 	t.Cleanup(func() {
-		if smokescreen != nil {
+		if smokescreenLis != nil {
 			stopSmokescreen(t)
 		}
 	})

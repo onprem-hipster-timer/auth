@@ -1,4 +1,4 @@
-package clientid_test
+package smokescreen_test
 
 import (
 	"encoding/json"
@@ -13,12 +13,12 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/onprem-hipster-timer/auth/internal/clientid"
-	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/address"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/smokescreen"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
-// smokescreenConfig는 Smokescreen이 설정 파일에서 읽는 값 중 ProxyConfig가 정하는 것이다.
-type smokescreenConfig struct {
+// configFile는 Smokescreen이 설정 파일에서 읽는 값 중 Config가 정하는 것이다.
+type configFile struct {
 	IP                          string   `json:"ip"`
 	Port                        int      `json:"port"`
 	ConnectTimeout              string   `json:"connect_timeout"`
@@ -27,10 +27,10 @@ type smokescreenConfig struct {
 	DenyRanges                  []string `json:"deny_ranges"`
 }
 
-func readProxyConfig(t *testing.T) smokescreenConfig {
+func readConfig(t *testing.T) configFile {
 	t.Helper()
-	var config smokescreenConfig
-	require.NoError(t, json.Unmarshal(clientid.ProxyConfig(), &config))
+	var config configFile
+	require.NoError(t, json.Unmarshal(smokescreen.Config(), &config))
 	return config
 }
 
@@ -49,8 +49,8 @@ func denies(t *testing.T, ranges []string, ip string) bool {
 	return false
 }
 
-func TestProxyConfig(t *testing.T) {
-	config := readProxyConfig(t)
+func TestConfig(t *testing.T) {
+	config := readConfig(t)
 	t.Run("프록시는 layout의 루프백 주소에서 받고 연결 시간과 동시 터널 수는 가져오기의 상한과 같다", func(t *testing.T) {
 		assert.Equal(t, layout.ProxyHost, config.IP)
 		assert.Equal(t, layout.ProxyPort, config.Port)
@@ -61,7 +61,7 @@ func TestProxyConfig(t *testing.T) {
 	})
 	t.Run("가져오기가 받지 않는 대역은 IPv4를 담은 IPv6 대역 하나 밖에는 모두 프록시도 연결하지 않는 대역이다", func(t *testing.T) {
 		var want []string
-		for _, p := range address.Refused() {
+		for _, p := range smokescreen.RefusedRanges() {
 			if p != netip.MustParsePrefix("::ffff:0:0/96") {
 				want = append(want, p.String())
 			}
@@ -84,15 +84,15 @@ func TestProxyConfig(t *testing.T) {
 			assert.False(t, denies(t, config.DenyRanges, ip), ip)
 		}
 	})
-	t.Run("설정 파일에는 ProxyConfig가 정하는 값만 있고 allow_ranges, most_specific_ip_rules는 없다", func(t *testing.T) {
+	t.Run("설정 파일에는 Config가 정하는 값만 있고 allow_ranges, most_specific_ip_rules는 없다", func(t *testing.T) {
 		var keys map[string]any
-		require.NoError(t, json.Unmarshal(clientid.ProxyConfig(), &keys))
+		require.NoError(t, json.Unmarshal(smokescreen.Config(), &keys))
 		assert.ElementsMatch(t, []string{"ip", "port", "connect_timeout", "max_concurrent_connect_tunnels", "deny_ranges"},
 			slices.Collect(maps.Keys(keys)))
 	})
 	t.Run("CLIENT_ID_METADATA_RESOLVER를 설정하면 호스트 이름을 policy 서비스가 질의를 받는 주소에만 묻는다", func(t *testing.T) {
 		t.Setenv("CLIENT_ID_METADATA_RESOLVER", "https://dns.example.net/dns-query")
-		with := readProxyConfig(t)
+		with := readConfig(t)
 		assert.Equal(t, []string{"127.0.0.1:9003"}, with.ResolverAddresses)
 		with.ResolverAddresses = nil
 		assert.Equal(t, config, with, "다른 값은 같다")

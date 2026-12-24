@@ -1,4 +1,4 @@
-package address_test
+package smokescreen_test
 
 import (
 	"net/netip"
@@ -7,7 +7,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/address"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/smokescreen"
 )
 
 // IANA IPv4, IPv6 Special-Purpose Address Registry의 항목과 더해서 받지 않는 블록.
@@ -30,7 +30,7 @@ var (
 	extraV6 = []string{"::/3", "4000::/2", "8000::/1"}
 )
 
-func TestRefusedNeighbors(t *testing.T) {
+func TestRefusedRangesNeighbors(t *testing.T) {
 	allowed := []string{
 		"1.0.0.0", "9.255.255.255", "11.0.0.0", "100.63.255.255", "100.128.0.0", "126.255.255.255", "128.0.0.0",
 		"169.253.255.255", "169.255.0.0", "172.15.255.255", "172.32.0.0", "191.255.255.255", "192.0.1.0", "192.0.1.255",
@@ -43,14 +43,14 @@ func TestRefusedNeighbors(t *testing.T) {
 	}
 	for _, addr := range allowed {
 		t.Run("연결하지 않는 블록 바로 바깥의 "+addr+"는 어느 대역에도 들지 않는다", func(t *testing.T) {
-			assert.False(t, slices.ContainsFunc(address.Refused(), func(p netip.Prefix) bool {
+			assert.False(t, slices.ContainsFunc(smokescreen.RefusedRanges(), func(p netip.Prefix) bool {
 				return p.Contains(netip.MustParseAddr(addr))
 			}))
 		})
 	}
 }
 
-func TestRefused(t *testing.T) {
+func TestRefusedRanges(t *testing.T) {
 	t.Run("받지 않는 대역 목록은 IANA 항목과 더해서 받지 않는 블록 전부이고 다른 대역이 없다", func(t *testing.T) {
 		var want []netip.Prefix
 		for _, list := range [][]string{ianaV4, extraV4, ianaV6, extraV6} {
@@ -58,7 +58,7 @@ func TestRefused(t *testing.T) {
 				want = append(want, netip.MustParsePrefix(block))
 			}
 		}
-		assert.ElementsMatch(t, want, address.Refused())
+		assert.ElementsMatch(t, want, smokescreen.RefusedRanges())
 	})
 	t.Run("2000::/3 밖의 블록과 2000::/3은 IPv6 주소 전부를 겹치지 않게 나눈다", func(t *testing.T) {
 		parts := []netip.Prefix{netip.MustParsePrefix("2000::/3")}

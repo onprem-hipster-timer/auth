@@ -1,5 +1,4 @@
-// Package address는 Client ID Metadata Document와 클라이언트의 키를 가져올 때 연결하지 않는 IP 주소의 대역이다.
-package address
+package smokescreen
 
 import (
 	"net/netip"
@@ -27,8 +26,8 @@ var refusedV6 = prefixes(
 	"2620:4f:8000::/48", "3fff::/20", "5f00::/16", "fc00::/7", "fe80::/10",
 )
 
-// Refused는 연결하지 않는 대역 전부다. refusedV4, refusedV6, outsideGlobalV6 순서다.
-func Refused() []netip.Prefix {
+// RefusedRanges는 문서와 키를 가져올 때 연결하지 않는 대역 전부다. refusedV4, refusedV6, outsideGlobalV6 순서다.
+func RefusedRanges() []netip.Prefix {
 	return slices.Concat(refusedV4, refusedV6, outsideGlobalV6)
 }
 

@@ -42,12 +42,12 @@
 | `internal/clientid` |
 | `internal/clientid/clientconfig` |
 | `internal/clientid/clientidtest` |
-| `internal/clientid/internal/address` |
 | `internal/clientid/internal/cache` |
 | `internal/clientid/internal/doh` |
 | `internal/clientid/internal/hydraclient` |
 | `internal/clientid/internal/urlshape` |
 | `internal/clientid/oauthflow` |
+| `internal/clientid/smokescreen` |
 
 <!-- packages:internal/clientid:end -->
 

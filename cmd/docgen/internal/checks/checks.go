@@ -10,6 +10,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
 	"github.com/onprem-hipster-timer/auth/internal/clientid"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/smokescreen"
 	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
@@ -180,7 +181,7 @@ func ClientIDMetadataValues() [][]string {
 // 그 IPv4 주소로 확인하므로 싣지 않는다.
 func ClientIDRefusedRanges() [][]string {
 	var v4, v6 []string
-	for _, p := range clientid.RefusedRanges() {
+	for _, p := range smokescreen.RefusedRanges() {
 		switch {
 		case p.Addr().Is4():
 			v4 = append(v4, p.String())

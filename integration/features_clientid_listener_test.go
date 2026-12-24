@@ -16,6 +16,7 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/clientid"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientidtest"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/smokescreen"
 	"github.com/onprem-hipster-timer/auth/internal/config/envvar"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
@@ -113,7 +114,7 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataResolver(t *testing.T) {
 	site := startKeysServer(t)
 	// clientidtest의 서버는 모두 같은 테스트 인증서를 쓴다
 	opts := clientid.Options{RootCAs: clientidtest.Options(t, newMetadataClient(t, resolverOnlyHost).server).RootCAs}
-	resolver, err := clientid.ListenResolver(t.Context(), opts)
+	resolver, err := smokescreen.ListenResolver(t.Context(), opts.RootCAs)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = resolver.Close() })
 	proxy := startRealSmokescreen(t)
@@ -166,7 +167,7 @@ func lastAddr(p netip.Prefix) netip.Addr {
 
 func TestEnvoyWithFeaturesHydraClientIDMetadataRefusedRanges(t *testing.T) {
 	startRealSmokescreen(t)
-	for _, p := range clientid.RefusedRanges() {
+	for _, p := range smokescreen.RefusedRanges() {
 		addrs := []netip.Addr{p.Addr(), lastAddr(p)}
 		if p.Addr().Is4In6() {
 			// 이 대역은 IPv4 주소로 확인한다. IPv4 대역의 두 주소를 아래에서 IPv6 표기로도 묻는다

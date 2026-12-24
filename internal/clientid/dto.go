@@ -9,8 +9,6 @@ import (
 type Options struct {
 	// Listener는 문서를 요청하는 리스너의 주소다. 비어 있으면 Listener 변수의 주소다.
 	Listener string
-	// ResolverURL은 ListenResolver가 질의를 넘기는 DNS over HTTPS 주소다. 비어 있으면 CLIENT_ID_METADATA_RESOLVER다.
-	ResolverURL string
 	// NewDomainResolverURL은 client_id 주소의 호스트를 묻는 DNS over HTTPS 주소다(oauthflow). 비어 있으면
 	// CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER이고, 그것도 비어 있으면 묻지 않는다.
 	NewDomainResolverURL string
@@ -49,14 +47,4 @@ type Auth struct {
 type RedirectURI struct {
 	URI      string
 	Loopback bool
-}
-
-// smokescreenConfig는 Smokescreen의 설정 파일(--config-file)에 쓰는 값이다(ProxyConfig).
-type smokescreenConfig struct {
-	IP                          string   `json:"ip"`
-	Port                        int      `json:"port"`
-	ConnectTimeout              string   `json:"connect_timeout"`
-	MaxConcurrentConnectTunnels int      `json:"max_concurrent_connect_tunnels"`
-	ResolverAddresses           []string `json:"resolver_addresses,omitempty"`
-	DenyRanges                  []string `json:"deny_ranges"`
 }
