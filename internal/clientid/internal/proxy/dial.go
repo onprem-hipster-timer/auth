@@ -4,6 +4,7 @@ package proxy
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"crypto/tls"
 	"errors"
@@ -55,6 +56,25 @@ func (d *Dialer) lookup(ctx context.Context, host string) ([]netip.Addr, error) 
 	return resolver.LookupNetIP(ctx, "ip", host+".")
 }
 
+// Accepted는 host를 풀어 얻은 주소 중 받는 주소(address.Check)다. 하나도 없으면 address.ErrRefused를 담은 오류다.
+func (d *Dialer) Accepted(ctx context.Context, host string) ([]netip.AddrPort, error) {
+	ips, err := d.lookup(ctx, host)
+	if err != nil {
+		return nil, err
+	}
+	var accepted []netip.AddrPort
+	for _, ip := range ips {
+		target := netip.AddrPortFrom(ip.Unmap(), d.Port)
+		if address.Check(target, d.Port, d.AllowLoopback) == nil {
+			accepted = append(accepted, target)
+		}
+	}
+	if len(accepted) == 0 {
+		return nil, errors.Join(address.ErrRefused, errors.New("받는 주소가 없음: "+host))
+	}
+	return accepted, nil
+}
+
 // TLSConfig는 host에 연결하는 TLS 설정이다. TLS 1.2 이상으로 서버 인증서를 host 이름으로 확인한다.
 func (d *Dialer) TLSConfig(host string) *tls.Config {
 	return &tls.Config{MinVersion: tls.VersionTLS12, RootCAs: d.RootCAs, ServerName: host}
@@ -68,20 +88,12 @@ func (d *Dialer) DialTLSContext(ctx context.Context, _, addr string) (net.Conn, 
 	if err != nil {
 		return nil, err
 	}
-	ips, err := d.lookup(ctx, host)
+	targets, err := d.Accepted(ctx, host)
 	if err != nil {
 		return nil, err
 	}
 	var refused, failed error
-	tried := 0
-	for _, ip := range ips {
-		target := netip.AddrPortFrom(ip.Unmap(), d.Port)
-		if address.Check(target, d.Port, d.AllowLoopback) != nil {
-			continue
-		}
-		if tried++; tried > MaxAddresses {
-			break
-		}
+	for _, target := range targets[:min(len(targets), MaxAddresses)] {
 		conn, err := d.connect(ctx, target)
 		switch {
 		case err == nil:
@@ -92,13 +104,7 @@ func (d *Dialer) DialTLSContext(ctx context.Context, _, addr string) (net.Conn, 
 			failed = errors.Join(failed, err)
 		}
 	}
-	if failed != nil {
-		return nil, failed
-	}
-	if refused == nil {
-		refused = errors.Join(address.ErrRefused, errors.New("받는 주소가 없음: "+host))
-	}
-	return nil, refused
+	return nil, cmp.Or(failed, refused)
 }
 
 // handshake는 conn 위에서 host와 TLS 연결을 맺는다. 실패하면 conn을 닫는다.

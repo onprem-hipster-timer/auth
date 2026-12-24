@@ -6,12 +6,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/onprem-hipster-timer/auth/internal/clientid"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientidtest"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
 )
 
-const keysURL = "https://keys.example.com/jwks.json"
+const keysURL = "https://" + keysHost + "/jwks.json"
 
 // keyDocument는 none과 private_key_jwt를 지원하고 키가 keysURI에 있는 문서다.
 func keyDocument(keysURI string) string {
@@ -34,7 +35,7 @@ var keyPath = authPath(callback, "code_challenge", "challenge", "code_challenge_
 // restarted는 e의 문서 서버와 Hydra를 쓰는, 문서를 기억하지 않는 새 Service다.
 func restarted(t *testing.T, e *env) *oauthflow.Service {
 	t.Helper()
-	return oauthflow.New(clientidtest.Options(t, e.doc.Server, docHost), e.admin, clientconfig.Default())
+	return oauthflow.New(clientidtest.Options(t, e.doc.Server, docHost, keysHost), e.admin, clientconfig.Default())
 }
 
 func TestAuthorizePostLogoutRedirectURIs(t *testing.T) {
@@ -104,5 +105,32 @@ func TestAuthorizePrivateKeyJWT(t *testing.T) {
 			_, err := e.service.Authorize(t.Context(), path)
 			requireRefused(t, err, false)
 		}
+	})
+}
+
+func TestAuthorizeKeysHost(t *testing.T) {
+	for name, tc := range map[string]struct {
+		names     map[string]string
+		transient bool
+	}{
+		"받지 않는 주소로 풀리면 다시 시도할 수 없는 실패다": {map[string]string{docHost: "127.0.0.1", keysHost: "10.0.0.1"}, false},
+		"풀리지 않으면 다시 시도할 수 있는 실패다":       {map[string]string{docHost: "127.0.0.1"}, true},
+	} {
+		t.Run("jwks_uri의 호스트가 "+name+". Hydra 클라이언트를 만들지 않는다", func(t *testing.T) {
+			e := newEnvWith(t, func(o *clientid.Options) { o.Resolver = clientidtest.Resolver(tc.names) }, clientconfig.Default(), callback)
+			e.doc.set(200, keyDocument(keysURL), "max-age=300")
+			_, err := e.service.Authorize(t.Context(), keyPath)
+			requireRefused(t, err, tc.transient)
+			assert.ErrorContains(t, err, "jwks_uri")
+			assert.Empty(t, e.hydra.took())
+		})
+	}
+	t.Run("키를 쓰지 않는 문서는 jwks_uri의 호스트를 묻지 않는다", func(t *testing.T) {
+		names := map[string]string{docHost: "127.0.0.1"}
+		e := newEnvWith(t, func(o *clientid.Options) { o.Resolver = clientidtest.Resolver(names) }, clientconfig.Default(), callback)
+		e.doc.set(200, `{"client_id":"`+docURL+`","redirect_uris":["`+callback+`"],"jwks_uri":"`+keysURL+`"}`, "max-age=300")
+		_, err := e.service.Authorize(t.Context(), keyPath)
+		require.NoError(t, err)
+		assert.NotContains(t, e.hydra.stored(), "jwks_uri")
 	})
 }

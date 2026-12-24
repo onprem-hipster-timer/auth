@@ -11,6 +11,8 @@ const (
 	ReasonContentType Reason = "문서 응답의 Content-Type이 JSON이 아님"
 	ReasonTooLarge    Reason = "문서가 너무 큼"
 	ReasonNotObject   Reason = "문서가 JSON 객체가 아님"
+	// ReasonKeysHost는 CheckKeysHost가 돌려준다.
+	ReasonKeysHost Reason = "jwks_uri의 호스트를 받는 주소로 풀 수 없음"
 	// ReasonClientIDMismatch와 ReasonInvalidDocument는 Parse가 돌려준다.
 	ReasonClientIDMismatch Reason = "문서의 client_id가 문서 주소와 다름"
 	ReasonInvalidDocument  Reason = "문서에 받지 않는 값이 있음"

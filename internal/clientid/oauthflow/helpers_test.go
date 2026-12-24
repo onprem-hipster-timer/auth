@@ -19,6 +19,8 @@ import (
 const (
 	docHost = "client.example.com"
 	docURL  = "https://" + docHost + "/oauth/client.json"
+	// keysHost는 문서의 jwks_uri가 가리키는 호스트다.
+	keysHost = "keys.example.com"
 )
 
 // document는 redirectURIs를 담은 문서다.
@@ -140,7 +142,7 @@ func newEnvWith(t *testing.T, edit func(*clientid.Options), settings clientconfi
 	admin := httptest.NewServer(e.hydra)
 	t.Cleanup(admin.Close)
 	e.admin = admin.URL
-	opts := clientidtest.Options(t, e.doc.Server, docHost)
+	opts := clientidtest.Options(t, e.doc.Server, docHost, keysHost)
 	if edit != nil {
 		edit(&opts)
 	}

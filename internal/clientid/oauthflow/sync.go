@@ -32,21 +32,31 @@ func (s *Service) client(ctx context.Context, id string) (clientid.Client, error
 	}
 }
 
-// load는 id의 문서를 가져와 읽고, 등록 가능 도메인을 물은 결과(newDomain)와 함께 Hydra 클라이언트를 맞춘 뒤 기억한다. 실패하면
+// load는 id의 문서를 가져와 읽고(read), 등록 가능 도메인을 물은 결과(newDomain)와 함께 Hydra 클라이언트를 맞춘 뒤 기억한다. 실패하면
 // 실패한 것을 FailureAge 동안 기억한다.
 func (s *Service) load(ctx context.Context, id string) (clientid.Client, error) {
-	doc, err := s.fetcher.Fetch(ctx, id)
+	c, maxAge, err := s.read(ctx, id)
 	if err == nil {
-		var c clientid.Client
-		if c, err = clientid.Parse(id, doc.Body); err == nil {
-			if err = s.sync(ctx, c, s.newDomain(ctx, id)); err == nil {
-				s.clients.Put(id, c, cacheAge(doc.MaxAge))
-				return c, nil
-			}
+		if err = s.sync(ctx, c, s.newDomain(ctx, id)); err == nil {
+			s.clients.Put(id, c, cacheAge(maxAge))
+			return c, nil
 		}
 	}
 	s.failed.Put(id, struct{}{}, FailureAge)
 	return clientid.Client{}, documentError(id, err)
+}
+
+// read는 id의 문서를 가져와 읽은 클라이언트와 문서의 max-age다. jwks_uri가 있으면 그 호스트에 받는 주소가 있는지 확인한다.
+func (s *Service) read(ctx context.Context, id string) (clientid.Client, time.Duration, error) {
+	doc, err := s.fetcher.Fetch(ctx, id)
+	if err != nil {
+		return clientid.Client{}, 0, err
+	}
+	c, err := clientid.Parse(id, doc.Body)
+	if err == nil && c.Auth.KeysURI != "" {
+		err = s.fetcher.CheckKeysHost(ctx, c.Auth.KeysURI)
+	}
+	return c, doc.MaxAge, err
 }
 
 // cacheAge는 max-age가 maxAge인 문서를 다시 쓰는 시간이다. MinCacheAge에서 MaxCacheAge 사이로 맞춘다.

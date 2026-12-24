@@ -8,6 +8,8 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 
 	"golang.org/x/sync/singleflight"
@@ -142,4 +144,20 @@ func (f *Fetcher) fetch(ctx context.Context, clientID string) (Document, error) 
 	}
 	defer func() { _ = resp.Body.Close() }()
 	return readResponse(resp)
+}
+
+// CheckKeysHost는 keysURI(Auth.KeysURI)의 호스트를 문서 주소의 호스트와 같은 이름 풀이로 풀어 받는 주소가 있는지 확인한다. 연결하지
+// 않는다. 없거나 풀지 못하면 ReasonKeysHost이고, 풀지 못한 것만 Transient다. ConnectTimeout까지 기다린다. 키를 요청하는 연결의 주소는
+// 프록시가 이름을 다시 풀어 확인한다.
+func (f *Fetcher) CheckKeysHost(ctx context.Context, keysURI string) error {
+	u, err := url.Parse(keysURI)
+	if err != nil {
+		return fail(ReasonKeysHost, false, err)
+	}
+	ctx, cancel := context.WithTimeout(ctx, ConnectTimeout)
+	defer cancel()
+	if _, err := f.dialer.Accepted(ctx, strings.ToLower(u.Hostname())); err != nil {
+		return fail(ReasonKeysHost, !errors.Is(err, address.ErrRefused), err)
+	}
+	return nil
 }
