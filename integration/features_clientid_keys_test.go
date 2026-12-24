@@ -3,10 +3,14 @@
 package integration
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
+	"net/http/httputil"
 	"net/url"
 	"strconv"
 	"testing"
@@ -33,18 +37,40 @@ func (c *metadataClient) publish(t *testing.T, key *signer, extra ...any) {
 	c.keys.Store(&body)
 }
 
-// resync는 문서와 키를 기억하지 않는 새 Service로 c의 문서와 키 집합을 읽어 실제 Hydra의 클라이언트를 맞춘다.
-func (c *metadataClient) resync(t *testing.T) {
+// resync는 문서와 키, 마지막으로 맞춘 값을 기억하지 않는 새 Service로 c의 문서와 키 집합을 읽어 실제 Hydra의 클라이언트를 맞춘다.
+// 그동안 Hydra 관리 API로 보낸 요청의 메서드를 순서대로 돌려준다.
+func (c *metadataClient) resync(t *testing.T) []string {
 	t.Helper()
+	var methods []string
+	hydra := httputil.NewSingleHostReverseProxy(&url.URL{Scheme: "http", Host: "127.0.0.1:" + strconv.Itoa(layout.HydraAdminPort)})
+	admin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		methods = append(methods, r.Method)
+		hydra.ServeHTTP(w, r)
+	}))
+	defer admin.Close()
 	settings, err := clientconfig.FromEnv()
 	require.NoError(t, err)
 	settings.Resources = []string{mcpResource}
-	admin := "http://127.0.0.1:" + strconv.Itoa(layout.HydraAdminPort)
-	service := oauthflow.New(clientidtest.Options(t, c.server, c.host), admin, settings)
+	service := oauthflow.New(clientidtest.Options(t, c.server, c.host), admin.URL, settings)
 	u, err := url.Parse(newMetadataAuthorization(t, c.id, metadataCallback).url())
 	require.NoError(t, err)
 	_, err = service.Authorize(t.Context(), u.RequestURI())
 	require.NoError(t, err)
+	return methods
+}
+
+// leadingZeroKey는 x 좌표가 0 바이트로 시작하고 kid와 alg가 없는 curve의 EC 공개 키다.
+func leadingZeroKey(t *testing.T, crv string, curve elliptic.Curve) map[string]any {
+	t.Helper()
+	for {
+		key, err := ecdsa.GenerateKey(curve, rand.Reader)
+		require.NoError(t, err)
+		point, err := key.PublicKey.Bytes()
+		require.NoError(t, err)
+		if x, y := point[1:1+len(point)/2], point[1+len(point)/2:]; x[0] == 0 {
+			return map[string]any{"kty": "EC", "use": "sig", "crv": crv, "x": b64.EncodeToString(x), "y": b64.EncodeToString(y)}
+		}
+	}
 }
 
 // registered는 Hydra에 있는 c의 클라이언트다.
@@ -81,6 +107,7 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataPrivateKeyJWT(t *testing.T) {
 	require.NoError(t, err)
 	extraKeys := []any{
 		map[string]any{"kty": "RSA", "use": "sig", "kid": "rsa", "n": b64.EncodeToString(rsaKey.N.Bytes()), "e": "AQAB", "x5t": "AA"},
+		leadingZeroKey(t, "P-256", elliptic.P256()), leadingZeroKey(t, "P-521", elliptic.P521()),
 		map[string]any{"kty": "OKP", "crv": "Ed25519", "use": "sig", "x": b64.EncodeToString(make([]byte, 32))},
 	}
 	c.publish(t, first, extraKeys...)
@@ -107,7 +134,7 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataPrivateKeyJWT(t *testing.T) {
 		got := c.registered(t)
 		require.Empty(t, got["jwks_uri"])
 		keys, _ := got["jwks"].(map[string]any)["keys"].([]any)
-		require.Len(t, keys, 2)
+		require.Len(t, keys, 4)
 		require.Equal(t, "first", keys[0].(map[string]any)["kid"])
 		require.Equal(t, "rsa", keys[1].(map[string]any)["kid"])
 	})
@@ -115,15 +142,13 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataPrivateKeyJWT(t *testing.T) {
 		require.GreaterOrEqual(t, redeem(t, second).status, 400)
 		require.Equal(t, int64(1), c.keysRequests.Load())
 	})
-	t.Run("키가 같으면 다시 읽어도 Hydra의 클라이언트를 바꾸지 않는다", func(t *testing.T) {
-		before := c.registered(t)["updated_at"]
-		time.Sleep(1100 * time.Millisecond)
-		c.resync(t)
-		require.Equal(t, before, c.registered(t)["updated_at"])
+	t.Run("키가 같으면 새로 시작한 Service도 Hydra의 클라이언트를 읽기만 하고 바꾸지 않는다", func(t *testing.T) {
+		require.Equal(t, []string{"GET"}, c.resync(t))
 	})
 	t.Run("키를 바꿔 게시하고 다시 읽으면 새 키로는 토큰을 받고 이전 키로는 받지 못한다", func(t *testing.T) {
-		c.publish(t, second)
-		c.resync(t)
+		c.publish(t, second, extraKeys...)
+		require.Equal(t, []string{"GET", "PUT"}, c.resync(t))
+		require.Equal(t, []string{"GET"}, c.resync(t))
 		resp := redeem(t, second)
 		require.Equal(t, 200, resp.status, "토큰 응답: %s", resp.body)
 		require.GreaterOrEqual(t, redeem(t, first).status, 400)
