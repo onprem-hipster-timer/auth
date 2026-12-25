@@ -80,11 +80,23 @@ const (
 const HydraAuthPath = "/oauth2/auth"
 
 // DiscoveryPaths는 Hydra가 같은 authorization server metadata 문서로 응답하는 경로다. Envoy는 이 경로(끝 슬래시 하나까지 같은
-// 경로로 본다)의 요청을 policy 서비스를 거쳐 Hydra로 전달하고, policy 서비스는 문서에 필드를 더한다.
+// 경로로 본다)의 요청을 policy 서비스를 거쳐 Hydra로 전달하고, policy 서비스는 문서에서 전달하지 않는
+// 엔드포인트의 필드를 빼고 새 필드를 더한다.
 var DiscoveryPaths = []string{"/.well-known/openid-configuration", "/.well-known/oauth-authorization-server"}
 
 // HydraTokenPath는 Hydra 공개 API의 토큰 엔드포인트 경로다. hook-client가 훅 클라이언트의 액세스 토큰을 이곳에서 받는다.
 const HydraTokenPath = "/oauth2/token" //nolint:gosec // 경로이고 비밀 값이 아니다
+
+// HydraPaths는 HydraAuthPath, DiscoveryPaths, HydraTokenPath 말고 Envoy가 Hydra 공개 API로 전달하는 경로다. 끝 슬래시 하나까지 같은
+// 경로로 보고, 메서드는 Hydra가 가린다. Hydra의 그 밖의 경로는 전달하지 않는다. Hydra가 브라우저를 보내는 화면 중 오류 화면만
+// deploy/가 주소(urls.error)를 정하지 않아 Hydra의 화면(/oauth2/fallbacks/error)을 쓴다.
+var HydraPaths = []string{
+	"/.well-known/jwks.json",
+	"/oauth2/revoke",
+	"/oauth2/sessions/logout",
+	"/userinfo",
+	"/oauth2/fallbacks/error",
+}
 
 // 훅 클라이언트 파일. config가 HookClientDir에 쓰고, KRATOS_HOOK_URL을 설정하지 않았으면 빈 파일로 쓴다. hook-client가
 // HookClientFile의 클라이언트를 Hydra에 등록하고 그 클라이언트로 토큰을 받는다.
@@ -149,9 +161,8 @@ func ToConsent(path string) bool {
 // 경로다(internal/config/hydraconfig가 만드는 oauth2.refresh_token_hook). ConsentPath 밖의 경로라 Envoy는 이 경로를 인가 서비스로 전달하지 않는다.
 const RefreshHookPath = "/hooks/refresh-token"
 
-// IdentityPrefix로 시작하는 경로는 접두사를 뗀 경로(앞의 /는 남긴다)로 Kratos에, ConsentPath와 그 하위 경로는 인가 서비스로,
-// 그 밖의 경로는 그대로 Hydra로 간다.
-// Envoy가 정규화한 경로를 대소문자까지 같게 비교한다.
+// IdentityPrefix로 시작하는 경로는 접두사를 뗀 경로(앞의 /는 남긴다)로 Kratos에, ConsentPath와 그 하위 경로는 인가 서비스로
+// 간다. Envoy가 정규화한 경로를 대소문자까지 같게 비교한다.
 const IdentityPrefix = "/identity/"
 
 // KratosPath는 :path(경로?쿼리 문자열)가 IdentityPrefix로 시작하면 접두사를 뗀 Kratos 쪽 :path를 돌려준다.

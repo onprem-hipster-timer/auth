@@ -6,7 +6,7 @@
 | policy 서비스 | `127.0.0.1:9000` | Envoy의 ext_proc gRPC(HTTP/2) |
 | Kratos 공개 API | `127.0.0.1:4433` | `/identity/`로 시작하는 요청(접두사 제거), Envoy가 확인하는 `GET /health/ready`, policy 서비스의 `http://127.0.0.1:4433/sessions/whoami` |
 | 인가 서비스 | `127.0.0.1:9001` | `/consent` 요청과 `/consent/`로 시작하는 요청(경로 유지), Hydra의 `POST /hooks/refresh-token`(리프레시 토큰 갱신) |
-| Hydra 공개 API | `127.0.0.1:4444` | 나머지 요청(경로 유지), hook-client의 토큰 요청 |
+| Hydra 공개 API | `127.0.0.1:4444` | Envoy가 전달하는 Hydra 경로의 요청(경로 유지), hook-client의 토큰 요청 |
 | Envoy 훅 리스너 | `127.0.0.1:8082` | Kratos의 애플리케이션 훅 요청(`KRATOS_HOOK_URL` 설정 시) |
 | hook-client | `127.0.0.1:9002` | Envoy 훅 리스너의 ext_proc gRPC(HTTP/2, `KRATOS_HOOK_URL` 설정 시) |
 | Envoy 클라이언트 정보 리스너 | `127.0.0.1:8083` | policy 서비스가 Client ID Metadata Document를, Hydra가 클라이언트의 키(`jwks_uri`)를 가져오는 `GET /<호스트>[:포트]/<경로>`(`CLIENT_ID_METADATA_ENABLED` 설정 시) |

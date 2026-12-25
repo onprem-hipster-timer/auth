@@ -3,6 +3,7 @@ package routing
 
 import (
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -25,7 +26,7 @@ func Ports() [][]string {
 		{docformat.ConsentName, address(layout.ConsentHost, layout.ConsentPort),
 			code(layout.ConsentPath) + " 요청과 " + code(layout.ConsentPath+"/") + "로 시작하는 요청(경로 유지), Hydra의 " +
 				code("POST "+layout.RefreshHookPath) + "(리프레시 토큰 갱신)"},
-		{"Hydra 공개 API", address(layout.HydraHost, layout.HydraPort), "나머지 요청(경로 유지), hook-client의 토큰 요청"},
+		{"Hydra 공개 API", address(layout.HydraHost, layout.HydraPort), "Envoy가 전달하는 Hydra 경로의 요청(경로 유지), hook-client의 토큰 요청"},
 		{docformat.EnvoyName + " 훅 리스너", address(layout.KratosHookListenHost, layout.KratosHookListenPort),
 			"Kratos의 애플리케이션 훅 요청(" + code(envvar.KratosHookURL.Name) + " 설정 시)"},
 		{docformat.HookClientName, address(layout.HookClientHost, layout.HookClientPort),
@@ -48,7 +49,8 @@ func Ports() [][]string {
 // Paths는 요청 경로마다 전달하는 대상 표다.
 func Paths() [][]string {
 	rows := [][]string{{"요청 경로", "전달 대상", "전달되는 경로"}}
-	for _, path := range []string{
+	hydra := slices.Concat([]string{layout.HydraAuthPath, layout.HydraTokenPath}, layout.DiscoveryPaths, layout.HydraPaths)
+	for _, path := range slices.Concat([]string{
 		"/identity/self-service/login/api",
 		"/identity/self-service/login?flow=f",
 		"/identity/sessions/whoami",
@@ -59,21 +61,19 @@ func Paths() [][]string {
 		"/consent/request?consent_challenge=c",
 		"/consents",
 		layout.RefreshHookPath,
-		"/oauth2/token",
-		"/.well-known/openid-configuration",
+	}, hydra, []string{
+		"/oauth2/device/auth",
 		layout.ReadyPath,
 		layout.ReadyPath + "?x=1",
 		layout.AlivePath,
 		layout.AlivePath + "?x=1",
 		"/",
-	} {
+	}) {
 		p, _, _ := strings.Cut(path, "?")
 		kratos, toKratos := layout.KratosPath(path)
 		switch {
 		case p == layout.AlivePath:
 			rows = append(rows, []string{code(path), "없음(Envoy가 직접 응답)", "없음"})
-		case path == "/":
-			rows = append(rows, []string{code(path), "없음(Envoy가 404로 응답)", "없음"})
 		case toKratos:
 			rows = append(rows, []string{code(path), "Kratos", code(kratos)})
 		case p == layout.ReadyPath:
@@ -81,8 +81,10 @@ func Paths() [][]string {
 				code(layout.AlivePath) + "가 200인 상태이면 Kratos, Kratos가 200으로 답하면 이어서 Hydra", code(path)})
 		case layout.ToConsent(path):
 			rows = append(rows, []string{code(path), docformat.ConsentName, code(path)})
-		default:
+		case slices.Contains(hydra, path):
 			rows = append(rows, []string{code(path), "Hydra", code(path)})
+		default:
+			rows = append(rows, []string{code(path), "없음(Envoy가 404로 응답)", "없음"})
 		}
 	}
 	return rows

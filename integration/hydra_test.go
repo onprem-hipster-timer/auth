@@ -52,21 +52,12 @@ func TestEnvoyWithHydra(t *testing.T) {
 		require.Equal(t, `{"status":"ok"}`+"\n", ready.body, "health 응답")
 	})
 
-	// 없는 경로에 답하는 404 본문으로 어느 서버인지 가린다(Hydra는 HTML "404 - Route not found", Kratos는 text/plain "404 page not found")
-	servers := []struct {
-		name, prefix, notFound string
-	}{
-		{"Hydra", "", "404 - Route not found"},
-		{"Kratos", "/identity", "404 page not found"},
-	}
-	for _, s := range servers {
-		t.Run(s.prefix+"/no-such-path에는 "+s.name+"의 404 본문이 온다", func(t *testing.T) {
-			missing := send(t, "GET", s.prefix+"/no-such-path", http.Header{}, "")
-			require.NoError(t, missing.err, "없는 경로 응답: %d %s", missing.status, missing.body)
-			require.Equal(t, 404, missing.status, "없는 경로 응답: %s", missing.body)
-			require.Contains(t, missing.body, s.notFound, "없는 경로 응답")
-		})
-	}
+	t.Run("/identity/no-such-path에는 Kratos의 404 본문이 온다", func(t *testing.T) {
+		missing := send(t, "GET", "/identity/no-such-path", http.Header{}, "")
+		require.NoError(t, missing.err, "없는 경로 응답: %d %s", missing.status, missing.body)
+		require.Equal(t, 404, missing.status, "없는 경로 응답: %s", missing.body)
+		require.Contains(t, missing.body, "404 page not found", "없는 경로 응답")
+	})
 
 	t.Run("/identity/.well-known/openid-configuration은 Kratos에 가서 404다", func(t *testing.T) {
 		resp := send(t, "GET", "/identity/.well-known/openid-configuration", http.Header{}, "")

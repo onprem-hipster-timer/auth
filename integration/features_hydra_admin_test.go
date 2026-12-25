@@ -159,12 +159,12 @@ func TestEnvoyWithFeaturesHydraAdminToken(t *testing.T) {
 	testHydraAdminOperations(t, public)
 	testHydraAdminRefusals(t, public)
 
-	t.Run("공개 리스너의 /admin/oauth2/auth/sessions/consent는 유효한 토큰이 있어도 Hydra 공개 API가 404로 응답하고 승인을 지우지 않는다", func(t *testing.T) {
+	t.Run("공개 리스너의 /admin/oauth2/auth/sessions/consent는 유효한 토큰이 있어도 Envoy가 본문 없는 404로 응답하고 승인을 지우지 않는다", func(t *testing.T) {
 		a := newAuthorization(t, true)
 		_, id, _ := signedInMember(t, a)
 		resp := send(t, "DELETE", "/admin/oauth2/auth/sessions/consent?"+url.Values{"subject": {id}, "all": {"true"}}.Encode(), bearer(token), "")
 		require.Equal(t, 404, resp.status, "응답 %s", resp.body)
-		require.Contains(t, resp.body, "404 - Route not found")
+		require.Empty(t, resp.body)
 		require.Equal(t, []string{a.clientID}, approvedClients(t, id))
 	})
 

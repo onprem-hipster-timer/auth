@@ -199,7 +199,7 @@ func TestEnvoyWithHydraRefreshHookScope(t *testing.T) {
 		require.Zero(t, stub.requests.Load(), "훅 호출 횟수")
 	})
 
-	t.Run("인가 서비스는 RefreshHookPath의 POST에 현재 클레임으로 답하지만, 공개 리스너로 보낸 같은 요청은 Hydra가 404로 답한다", func(t *testing.T) {
+	t.Run("인가 서비스는 RefreshHookPath의 POST에 현재 클레임으로 답하지만, 공개 리스너로 보낸 같은 요청은 Envoy가 본문 없는 404로 답한다", func(t *testing.T) {
 		body := `{"subject":"` + id + `"}`
 		address := "http://" + net.JoinHostPort(layout.ConsentHost, strconv.Itoa(layout.ConsentPort)) + layout.RefreshHookPath
 		req, err := http.NewRequestWithContext(t.Context(), "POST", address, strings.NewReader(body))
@@ -213,6 +213,6 @@ func TestEnvoyWithHydraRefreshHookScope(t *testing.T) {
 		require.Equal(t, 200, resp.StatusCode, "인가 서비스 %s, 공개 리스너 %d %s", data, public.status, public.body)
 		require.Contains(t, string(data), `"session"`)
 		require.Equal(t, 404, public.status, "공개 리스너 응답 %s", public.body)
-		require.NotContains(t, public.body, `"session"`)
+		require.Empty(t, public.body)
 	})
 }

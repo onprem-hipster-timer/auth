@@ -2,7 +2,8 @@
 // policy 이미지(cmd/policy config)는 시작할 때 환경 변수로 읽은 Settings로 만든 설정을 Envoy와 공유하는 볼륨에 쓴다.
 //
 // 0.0.0.0:8080에서 받아 layout.IdentityPrefix로 시작하는 경로는 접두사를 제거한 경로로 Kratos에, layout.ToConsent인 경로는
-// 경로 그대로 인가 서비스에, 그 밖은 경로 그대로 Hydra로 전달한다. layout.AdminPrefix 하위 요청(대소문자 구분 없음)은 Kratos
+// 경로 그대로 인가 서비스에, layout에 적은 Hydra 경로(HydraAuthPath, DiscoveryPaths, HydraTokenPath, HydraPaths)는 경로 그대로 Hydra로
+// 전달한다. 그 밖의 경로에는 전달하지 않고 본문 없는 404로 응답한다. layout.AdminPrefix 하위 요청(대소문자 구분 없음)은 Kratos
 // 공개 API로 전달하지 않고 404로 응답한다(토큰을 확인하는 관리 경로를 설정하면 그 경로의 요청은 제외). Kratos로 가는 요청 중
 // policy 서비스가 검사하는 요청(internal/route)은 전달하기 전에 ext_proc로 policy 서비스를 호출하고, policy
 // 서비스에 연결할 수 없으면 전달하지 않는다. 그 밖의 Kratos 요청과 Hydra, 인가 서비스로 가는 요청은 policy 서비스를 호출하지 않는다.
