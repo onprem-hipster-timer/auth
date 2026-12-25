@@ -62,9 +62,13 @@ Go 버전을 올릴 때는 `go.mod`의 `go` 지시문과 저장소의 모든 `go
 
 ### `go run`으로 실행하는 도구
 
-golangci-lint, actionlint의 버전은 `.github/workflows/ci.yml`, govulncheck의 버전은 `.github/workflows/vulncheck.yml`, ko의 버전은 [policy 이미지](../reference/containers.md#policy-이미지)의 `go run ...@<버전>`과 `.github/workflows/image.yml`, `.github/workflows/trivy.yml`에 지정되어 있습니다. 갱신하려면 이 버전을 변경하세요.
+golangci-lint, actionlint, kubeconform의 버전은 `.github/workflows/ci.yml`, govulncheck의 버전은 `.github/workflows/vulncheck.yml`, ko의 버전은 [policy 이미지](../reference/containers.md#policy-이미지)의 `go run ...@<버전>`과 `.github/workflows/image.yml`, `.github/workflows/trivy.yml`에 지정되어 있습니다. 갱신하려면 이 버전을 변경하세요.
 
 golangci-lint의 버전은 [golangci-lint 설정](checks.md#golangci-lint-설정)의 `config verify` 명령에도 있으므로 함께 변경합니다.
+
+### Kubernetes 스키마 버전
+
+매니페스트를 검사하는 Kubernetes 버전은 `.github/workflows/ci.yml`의 `kubernetes` 작업에 있는 `-kubernetes-version`입니다. 세 단계의 값을 함께 변경합니다. 스키마가 있는 버전은 [kubernetes-json-schema](https://github.com/yannh/kubernetes-json-schema)의 `v<버전>-standalone-strict` 폴더로 확인합니다.
 
 ### Trivy
 

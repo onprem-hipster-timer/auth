@@ -210,7 +210,14 @@ jobs:
           key: go-${{ runner.os }}-${{ github.job }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum', '.github/workflows/ci.yml') }}
           restore-keys: go-${{ runner.os }}-${{ github.job }}-${{ steps.go.outputs.go-version }}-
 
-      # 운영자처럼 deploy/를 복사하고 예시 설정 파일로 렌더링한 뒤, 클러스터 없이 Kubernetes 스키마로 검사하고(스키마는 내려받는다)
+      # kubeconform이 받은 스키마. 버전마다 주소가 달라 이전 캐시를 이어 써도 되고, 없는 스키마만 내려받는다
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/kubeconform
+          key: kubeconform-${{ hashFiles('.github/workflows/ci.yml', 'deploy/**', 'examples/screens/serve/**') }}
+          restore-keys: kubeconform-
+
+      # 운영자처럼 deploy/를 복사하고 예시 설정 파일로 렌더링한 뒤, 클러스터 없이 고정한 버전의 Kubernetes 스키마로 검사하고
       # 모든 객체에 공통 레이블이 있는지 확인한다
       # docs:kubernetes:start
       - name: 렌더링한 Kubernetes 매니페스트가 스키마에 맞다
@@ -218,7 +225,8 @@ jobs:
           D=$(mktemp -d) && cp -r deploy/. "$D"
           cp "$D/env.example" "$D/.env" && cp "$D/kratos/kratos.env.example" "$D/kratos/kratos.env" && cp "$D/hydra/hydra.env.example" "$D/hydra/hydra.env"
           kubectl kustomize "$D" > "$D/rendered.yaml"
-          go run github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0 -strict -summary "$D/rendered.yaml"
+          mkdir -p ~/.cache/kubeconform
+          go run github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0 -strict -summary -kubernetes-version 1.36.8 -cache ~/.cache/kubeconform "$D/rendered.yaml"
           go test -count=1 -run '^TestRenderedObjects$' ./cmd/policy -args -rendered "$D/rendered.yaml"
 
       - name: 관리 리스너와 정리 CronJob을 더한 Kubernetes 매니페스트가 스키마에 맞다
@@ -227,7 +235,8 @@ jobs:
           cp "$D/env.example" "$D/.env" && cp "$D/kratos/kratos.env.example" "$D/kratos/kratos.env" && cp "$D/hydra/hydra.env.example" "$D/hydra/hydra.env"
           printf 'components:\n- kubernetes/admin\n- kubernetes/cleanup\n' >> "$D/kustomization.yaml"
           kubectl kustomize "$D" > "$D/rendered.yaml"
-          go run github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0 -strict -summary "$D/rendered.yaml"
+          mkdir -p ~/.cache/kubeconform
+          go run github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0 -strict -summary -kubernetes-version 1.36.8 -cache ~/.cache/kubeconform "$D/rendered.yaml"
           go test -count=1 -run '^TestRenderedObjects$' ./cmd/policy -args -rendered "$D/rendered.yaml"
 
       - name: 예시 화면 웹 서버를 더한 Kubernetes 매니페스트가 스키마에 맞다
@@ -237,7 +246,8 @@ jobs:
           cp -r examples/screens/serve "$D/screens" && mkdir "$D/screens/html" && cp examples/screens/*.html examples/screens/*.js examples/screens/*.css "$D/screens/html/"
           printf 'components:\n- screens\n' >> "$D/kustomization.yaml"
           kubectl kustomize "$D" > "$D/rendered.yaml"
-          go run github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0 -strict -summary "$D/rendered.yaml"
+          mkdir -p ~/.cache/kubeconform
+          go run github.com/yannh/kubeconform/cmd/kubeconform@v0.8.0 -strict -summary -kubernetes-version 1.36.8 -cache ~/.cache/kubeconform "$D/rendered.yaml"
           go test -count=1 -run '^TestRenderedObjects$' ./cmd/policy -args -rendered "$D/rendered.yaml"
       # docs:kubernetes:end
 
