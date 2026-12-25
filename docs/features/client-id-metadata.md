@@ -113,7 +113,9 @@ resolver의 리다이렉트 응답은 따라가지 않습니다. 3초 안에 끝
 
 `redirect_uris`에는 `https` 주소와 루프백 `http` 주소(`127.0.0.1`, `[::1]`, `localhost`)를 적을 수 있습니다.
 
-실행할 때마다 포트가 바뀌는 앱은 `127.0.0.1`이나 `[::1]`로 적습니다. `localhost` 주소는 인가 요청의 포트가 문서에 적은 포트와 같아야 합니다([인가 요청](#인가-요청)).
+실행할 때마다 포트가 바뀌는 앱은 `127.0.0.1`이나 `[::1]` 주소, 또는 포트 없는 `localhost` 주소(`http://localhost/callback`)를 적습니다. 포트를 적은 `localhost` 주소는 인가 요청의 포트도 같아야 합니다([인가 요청](#인가-요청)).
+
+[RFC 8252 8.3](https://www.rfc-editor.org/rfc/rfc8252#section-8.3)은 `localhost`보다 IP 주소를 권합니다.
 
 ### 로그아웃 후 주소
 
@@ -196,7 +198,9 @@ redirect는 따라가지 않습니다. 문서 주소가 3xx로 답하면 400으�
 
 `127.0.0.1`과 `[::1]`의 `http` 주소는 포트만 달라도 받습니다([RFC 8252 7.3](https://www.rfc-editor.org/rfc/rfc8252#section-7.3)). 호스트는 문서에 적은 표기와 같아야 합니다.
 
-`localhost` 주소는 포트까지 같아야 합니다.
+문서에 포트 없이 적은 `localhost` 주소는 경로가 같으면 어느 포트로 보내도 받습니다. 포트를 적은 `localhost` 주소는 포트까지 같아야 합니다.
+
+문서에 포트 없이 적은 `localhost` 주소에 포트를 붙여 보내는 인가 요청은 `response_mode`를 `query`나 `fragment`로만 보낼 수 있습니다.
 
 `redirect_uri`는 Hydra가 확인합니다. 문서의 주소와 맞지 않으면 브라우저를 클라이언트가 아니라 Hydra의 오류 화면으로 보냅니다. 주소에 `error=invalid_request`가 붙습니다.
 
@@ -318,7 +322,7 @@ CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER=https://dns.example.net/dns-query
 
 ## 확인하지 못한 인가 요청
 
-문서를 받지 못했거나, 받지 않는 문서이거나, Hydra가 문서의 값을 클라이언트로 등록하지 않거나, `redirect_uri`가 없거나 여럿이거나, `private_key_jwt` 클라이언트의 인가 요청에 `code_challenge`가 없으면 auth가 클라이언트의 `redirect_uri`로 보내지 않고 바로 응답합니다. 본문은 까닭과 상관없이 같습니다.
+문서를 받지 못했거나, 받지 않는 문서이거나, Hydra가 문서의 값을 클라이언트로 등록하지 않거나, `redirect_uri`가 없거나 여럿이거나, `private_key_jwt` 클라이언트의 인가 요청에 `code_challenge`가 없거나, [`localhost` 주소](#인가-요청)로 받을 수 없는 `response_mode`를 보내면 auth가 클라이언트의 `redirect_uri`로 보내지 않고 바로 응답합니다. 본문은 까닭과 상관없이 같습니다.
 
 | 상태 | 본문 | 경우 |
 | --- | --- | --- |
@@ -371,9 +375,26 @@ Hydra 클라이언트의 `metadata.new_domain`에는 [최근 등록된 도메인
 
 `owner`가 다른 클라이언트는 고치지 않습니다. 기능을 켜기 전에 `https://`로 시작하는 id로 직접 등록한 클라이언트가 있으면 그 `client_id`의 인가 요청은 400으로 응답합니다.
 
-Hydra 클라이언트의 `redirect_uris`와 `post_logout_redirect_uris`는 문서에 적은 글자 그대로입니다.
+Hydra 클라이언트의 `redirect_uris`와 `post_logout_redirect_uris`는 문서에 적은 글자 그대로입니다. 문서에 포트 없는 `localhost` 주소가 있으면 `redirect_uris`에 [`127.0.0.1` 주소](#localhost-주소의-등록)를 더합니다.
 
 auth는 문서를 받은 뒤 마지막으로 맞춘 값과 같으면 Hydra를 부르지 않습니다.
+
+### localhost 주소의 등록
+
+Hydra는 IP 주소로 적은 루프백 주소만 포트를 가리지 않고 받습니다. auth는 문서에 포트 없이 적은 `localhost` 주소마다 경로가 같은 `127.0.0.1` 주소를 Hydra 클라이언트에 함께 등록합니다. 문서에 그 주소가 이미 있으면 더하지 않습니다.
+
+| 문서의 `redirect_uris` | Hydra 클라이언트의 `redirect_uris` |
+| --- | --- |
+| `http://localhost/callback` | `http://localhost/callback`, `http://127.0.0.1/callback` |
+| `http://localhost:3118/callback` | `http://localhost:3118/callback` |
+
+이 클라이언트의 인가 요청은 경로가 같은 `127.0.0.1` 주소로 보내도 받습니다.
+
+auth는 포트를 붙인 `localhost` 주소의 인가 요청과 토큰 요청을 Hydra에 `127.0.0.1` 주소로 넘기고, 인가 응답을 클라이언트가 보낸 `localhost` 주소로 되돌립니다.
+
+Hydra로 넘기는 인가 요청에는 `loopback_redirect_host=localhost`를 더합니다. Hydra의 로그인 요청과 인가 요청의 `request_url`에는 `127.0.0.1` 주소와 이 매개변수가 있습니다. 클라이언트는 이 매개변수를 보내지 않습니다.
+
+`loopback_redirect_host`가 있는 인가 요청은 `redirect_uri`를 `localhost` 주소로 되돌렸을 때 문서가 받는 주소여야 합니다. 그렇지 않으면 400으로 응답합니다.
 
 ## 문서를 다시 받는 시점
 

@@ -40,6 +40,8 @@ policy 서비스가 Hydra의 응답에 값을 추가하는 부분([Hydra 요청]
 URL `client_id` 클라이언트의 주소 확인([인가 요청](../features/client-id-metadata.md#인가-요청))은 Hydra의 다음 동작에 의존합니다.
 
 - 인가 요청의 `redirect_uri`를 등록한 주소와 글자 그대로 비교하고, `127.0.0.1`과 `[::1]`의 `http` 주소만 포트를 빼고 비교하는 것
+- 로그인과 인가 뒤 브라우저를 다시 보내는 인가 요청 주소와 `request_url`에 처음 받은 인가 요청의 매개변수(`loopback_redirect_host` 포함)를 그대로 남기는 것
+- 토큰 요청의 `redirect_uri`를 인가 요청의 `redirect_uri`와 글자 그대로 비교하는 것
 - `post_logout_redirect_uris`의 스킴, 호스트, 포트가 `redirect_uris`의 주소 중 하나와 같지 않으면 클라이언트를 등록하지 않는 것
 
 인가 서비스는 Hydra와 Kratos의 다음 동작에 의존합니다.

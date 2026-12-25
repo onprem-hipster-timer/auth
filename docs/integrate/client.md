@@ -146,7 +146,7 @@ curl -s "$AUTH/oauth2/token" \
 | 값 | 출처 |
 | --- | --- |
 | `client_id` | 클라이언트 정보 문서를 응답하는 `https://` 주소([클라이언트가 준비할 문서](../features/client-id-metadata.md#클라이언트가-준비할-문서)) |
-| `redirect_uri` | 문서의 `redirect_uris`에 적은 주소. `127.0.0.1`과 `[::1]`의 `http` 주소는 포트만 달라도 됩니다 |
+| `redirect_uri` | 문서의 `redirect_uris`에 적은 주소. `127.0.0.1`과 `[::1]`의 `http` 주소, 문서에 포트 없이 적은 `localhost` 주소는 포트만 달라도 됩니다 |
 | `scope` | 읽기 scope, 쓰기 scope, 선택 scope, `offline_access`, `openid` 중 필요한 것. discovery 문서의 `scopes_supported`에 있습니다 |
 | `resource` | 토큰을 쓸 리소스 서버가 보호된 리소스 메타데이터로 공개하는 값 |
 
@@ -176,7 +176,7 @@ flowchart LR
 | 받는 응답 | 의미 | 처리 |
 | --- | --- | --- |
 | 400 또는 503 `invalid_client`(브라우저에 직접 표시) | auth가 문서를 확인하지 못했습니다 | 문서의 주소와 내용을 확인합니다. 503은 잠시 뒤 다시 시도합니다 |
-| Hydra의 오류 화면 `error=invalid_request` | `redirect_uri`가 문서의 주소와 맞지 않습니다 | 문서의 `redirect_uris`와 비교합니다. `localhost` 주소는 포트까지 같아야 합니다 |
+| Hydra의 오류 화면 `error=invalid_request` | `redirect_uri`가 문서의 주소와 맞지 않습니다 | 문서의 `redirect_uris`와 비교합니다. 문서에 포트를 적은 `localhost` 주소는 포트까지 같아야 합니다 |
 | `redirect_uri`의 `error=invalid_target` | `resource`가 없거나 받지 않는 값입니다 | 리소스 서버가 공개하는 값을 그대로 보냅니다 |
 | `redirect_uri`의 `error=invalid_scope` | 요청할 수 없는 scope가 있습니다 | `scopes_supported`에 있는 scope만 보냅니다 |
 | `redirect_uri`의 `error=access_denied` | 사용자가 취소했거나, 연결할 수 없는 계정이거나, 줄 읽기, 쓰기, 선택 scope가 없습니다 | 읽기, 쓰기, 선택 scope를 하나 이상 요청했는지 확인합니다. 사용자에게 알리고 다시 시작하게 합니다 |
