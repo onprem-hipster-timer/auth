@@ -84,7 +84,7 @@ func TestPublicHostHydraPaths(t *testing.T) {
 		})
 		t.Run(name+"은 정하지 않은 경로에 policy 서비스를 거치지 않고 404로 응답한다", func(t *testing.T) {
 			for _, path := range []string{"/", "//", "/x", "/oauth2/device/auth", "/oauth2/device/verify", "/oauth2/fallbacks/device",
-				"/oauth2/fallbacks/login", "/oauth2/register", "/oauth2/register/x", "/credentials", "/version", "/oauth2/revoke//",
+				"/oauth2/fallbacks/login", "/oauth2/register", "/oauth2/register/x", "/credentials", "/version",
 				"/userinfo/x", "/x/userinfo", "/USERINFO", "/.well-known/jwksxjson", "/health/ready/", "/identity", "/consents"} {
 				r := routeOf(t, host, path)
 				require.Equal(t, uint32(http.StatusNotFound), r.GetDirectResponse().GetStatus(), path)

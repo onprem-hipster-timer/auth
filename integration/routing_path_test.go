@@ -80,6 +80,7 @@ func TestEnvoyWithPolicyPathSpellings(t *testing.T) {
 		{"GET", "/oauth2//auth", "/oauth2/auth"},
 		{"GET", "/oauth2/auth//", "/oauth2/auth/"},
 		{"POST", "/oauth2///token", "/oauth2/token"},
+		{"POST", "/oauth2/revoke//", "/oauth2/revoke/"},
 		{"GET", "//.well-known/openid-configuration", "/.well-known/openid-configuration"},
 		{"POST", "/identity//self-service/login?x=1", "/identity/self-service/login?x=1"},
 		{"GET", "/identity//sessions//whoami", "/identity/sessions/whoami"},
