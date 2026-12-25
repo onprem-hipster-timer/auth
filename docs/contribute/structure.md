@@ -150,7 +150,7 @@ flowchart TB
 
         `oauthflow`는 `client_id`가 `https://` 주소인 인가 요청과 토큰 요청을 Hydra로 넘기기 전에 다룹니다. 문서와 같은 클라이언트를 Hydra 관리 API로 만들거나 바꾸며(안쪽의 `hydraclient`), 읽은 문서를 정한 시간 동안 기억합니다(안쪽의 `cache`). `extproc`가 `CLIENT_ID_METADATA_ENABLED`를 켰을 때 부릅니다.
 
-        `localhostredirect`는 문서에 포트 없이 적은 `localhost` redirect URI를 인가 요청의 포트와 상관없이 받게 합니다. Hydra에 등록할 주소를 더하고, 인가 요청과 토큰 요청의 `redirect_uri`를 `127.0.0.1` 표기로 바꾸고, 인가 응답을 `localhost` 표기로 되돌립니다. 다른 패키지에서 새로 호출하지 않습니다.
+        `localhostredirect`는 문서에 포트 없이 적은 `localhost` redirect URI를 인가 요청의 포트와 상관없이 받게 합니다. Hydra에 등록할 주소를 더하고, 인가 요청과 토큰 요청의 `redirect_uri`를 `127.0.0.1` 표기로 바꾸고, 인가 응답을 `localhost` 표기로 되돌립니다. 다른 패키지에서 새로 호출하지 않습니다([지원 중단 패키지의 호출](checks.md#지원-중단-패키지의-호출)).
 
         `clientconfig`는 믿는 클라이언트 목록, 읽기·쓰기·선택 scope, 지정할 수 있는 resource 설정(`CLIENT_ID_METADATA_TRUSTED_CLIENTS`, `CLIENT_ID_METADATA_READ_SCOPE`, `CLIENT_ID_METADATA_WRITE_SCOPE`, `CLIENT_ID_METADATA_OPT_IN_SCOPES`, `CLIENT_ID_METADATA_RESOURCES`)을 읽습니다. `oauthflow`, `extproc`, policy 이미지의 `config`가 씁니다.
 
