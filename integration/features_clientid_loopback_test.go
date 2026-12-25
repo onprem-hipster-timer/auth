@@ -57,7 +57,7 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataLoopback(t *testing.T) {
 			require.Contains(t, resp.body, `name="iss"`)
 		})
 	}
-	t.Run("문서와 포트가 다른 localhost 주소의 인가 요청은 Hydra가 오류 화면으로 보낸다", func(t *testing.T) {
+	t.Run("문서에 적은 포트와 다른 localhost 주소의 인가 요청은 Hydra가 오류 화면으로 보낸다", func(t *testing.T) {
 		a := newMetadataAuthorization(t, c.id, "http://localhost:50001/callback")
 		resp := newBrowser(t).do(t, "GET", a.url(), nil, "")
 		requireHydraError(t, resp, "redirect_uri")
