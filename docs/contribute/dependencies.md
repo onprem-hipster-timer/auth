@@ -30,12 +30,15 @@ policy 서비스와 Envoy 설정은 Kratos의 다음 동작에 의존합니다. 
 - 로그인, 회원 가입 성공을 알리는 info 수준 로그 줄과 그 줄의 `identity_id`, `session_id`, `http_request.headers.x-request-id`([로그](../reference/logs.md#로그인과-회원-가입))
 - `oauth2_provider.url` 설정(Kratos가 Hydra의 로그인 요청을 수락하는 주소)
 
-policy 서비스가 Hydra의 응답에 값을 추가하는 부분([Hydra 요청](../flow/request.md#hydra-요청))은 Hydra의 다음 동작에 의존합니다.
+Envoy는 `internal/config/layout`에 적은 Hydra 공개 API 경로(`HydraAuthPath`, `DiscoveryPaths`, `HydraTokenPath`, `HydraPaths`)만 전달합니다. Hydra를 갱신할 때 이 경로가 바뀌었는지, discovery 문서에 새 엔드포인트 주소가 생겼는지 확인하세요. `test-ory`의 `TestEnvoyWithHydraDiscoveryAddresses`는 discovery 문서에 전달하지 않는 주소가 있으면 실패합니다.
+
+policy 서비스가 Hydra의 응답을 고치는 부분([Hydra 요청](../flow/request.md#hydra-요청))은 Hydra의 다음 동작에 의존합니다.
 
 - 인가 엔드포인트가 클라이언트의 `redirect_uri`로 보내는 응답은 303이고, 로그인 화면, 인가 서비스, 오류 화면으로 보내는 응답은 302인 것
 - `response_mode=form_post`의 인가 응답이 200 `text/html`이고 값이 `<form>` 안의 hidden 입력인 것
 - discovery 문서(`/.well-known/openid-configuration`, `/.well-known/oauth-authorization-server`)가 압축하지 않은 JSON 객체인 것
 - 인가 응답에 `iss`가 없고 discovery 문서에 `authorization_response_iss_parameter_supported`가 없는 것. Hydra가 이 값을 직접 넣으면 policy 서비스는 추가하지 않습니다
+- discovery 문서에서 기기 인가와 credentials 엔드포인트를 알리는 필드의 이름(`internal/extproc/hydra.go`의 `removedDiscoveryFields`)
 
 인가 서비스는 Hydra와 Kratos의 다음 동작에 의존합니다.
 

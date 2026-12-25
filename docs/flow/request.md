@@ -6,8 +6,8 @@ auth는 아래 표의 컨테이너로 구성됩니다. 모든 컨테이너는 �
 
 | 컨테이너 | 이미지 | 역할 |
 | --- | --- | --- |
-| Envoy | 공식 이미지 `envoyproxy/envoy` | 모든 요청을 받아 Kratos, Hydra, 인가 서비스로 전달합니다. Kratos로 가는 요청 중 검사가 필요한 요청은 policy 서비스의 검사를 거칩니다. Hydra의 인가 응답과 discovery 문서는 policy 서비스가 값을 추가한 뒤 반환합니다. `CLIENT_ID_METADATA_ENABLED`를 켰을 때 클라이언트 정보 문서와 `private_key_jwt` 클라이언트의 키를 Smokescreen을 거쳐 받아 옵니다. `CLIENT_ID_METADATA_RESOLVER`나 `CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER`를 설정했을 때 policy 서비스의 DNS over HTTPS 질의를 그 주소로 전달합니다 |
-| policy 서비스 | 이 저장소의 `cmd/policy`를 ko로 빌드한 이미지 | Envoy의 ext_proc 호출을 받아 Kratos로 가는 요청을 검사하고, Hydra의 인가 응답과 discovery 문서에 값을 추가합니다. `CLIENT_ID_METADATA_RESOLVER`를 설정했을 때 Smokescreen의 DNS 질의를 받아 Envoy의 DNS over HTTPS 리스너로 보냅니다 |
+| Envoy | 공식 이미지 `envoyproxy/envoy` | 모든 요청을 받아 Kratos, Hydra, 인가 서비스로 전달합니다. Kratos로 가는 요청 중 검사가 필요한 요청은 policy 서비스의 검사를 거칩니다. Hydra의 인가 응답과 discovery 문서는 policy 서비스가 고친 뒤 반환합니다. `CLIENT_ID_METADATA_ENABLED`를 켰을 때 클라이언트 정보 문서와 `private_key_jwt` 클라이언트의 키를 Smokescreen을 거쳐 받아 옵니다. `CLIENT_ID_METADATA_RESOLVER`나 `CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER`를 설정했을 때 policy 서비스의 DNS over HTTPS 질의를 그 주소로 전달합니다 |
+| policy 서비스 | 이 저장소의 `cmd/policy`를 ko로 빌드한 이미지 | Envoy의 ext_proc 호출을 받아 Kratos로 가는 요청을 검사하고, Hydra의 인가 응답과 discovery 문서를 고칩니다. `CLIENT_ID_METADATA_RESOLVER`를 설정했을 때 Smokescreen의 DNS 질의를 받아 Envoy의 DNS over HTTPS 리스너로 보냅니다 |
 | 인가 서비스 | policy 서비스와 같은 이미지(`consent` 명령) | Hydra의 인가 요청을 처리합니다([인가](../features/consent.md)) |
 | Kratos | `oryd/kratos` | 회원 가입, 로그인, 이메일 인증, 계정 복구, 설정 변경, 세션을 처리합니다 |
 | Hydra | `oryd/hydra` | OAuth 2.0과 OpenID Connect를 처리합니다 |
@@ -49,7 +49,7 @@ flowchart LR
     policy -.-> hook
     envoy -->|"/consent"| consent
     hydra -.->|"키 요청"| envoy
-    envoy -->|"나머지 경로"| hydra
+    envoy -->|"/oauth2/ 등"| hydra
     hydra --> db
     envoy -->|"/identity/"| kratos
     kratos -.->|"훅 요청"| envoy
@@ -134,12 +134,14 @@ flowchart LR
 
 ## 경로 구분
 
-Envoy는 경로를 정규화한 다음 `/identity/`로 시작하는지 확인합니다. 대소문자를 구분합니다. `/identity/`로 시작하면 접두사를 제거한 경로를 Kratos로 전달합니다. `/consent`와 `/consent/`로 시작하는 경로는 인가 서비스로, 그 밖의 경로는 Hydra로 경로를 그대로 전달합니다. 경로가 정확히 `/`인 요청은 전달하지 않고 본문 없이 404로 응답합니다.
+Envoy는 경로를 정규화한 다음 `/identity/`로 시작하는지 확인합니다. 대소문자를 구분합니다. `/identity/`로 시작하면 접두사를 제거한 경로를 Kratos로 전달합니다. `/consent`와 `/consent/`로 시작하는 경로는 인가 서비스로, 아래 표의 Hydra 경로는 Hydra로 경로를 그대로 전달합니다. Hydra 경로는 끝에 `/`가 하나 붙어도 전달합니다.
+
+그 밖의 경로로 온 요청은 전달하지 않고 본문 없이 404로 응답합니다. Hydra의 기기 인가(`/oauth2/device/auth`), 동적 클라이언트 등록(`/oauth2/register`), `/credentials`도 전달하지 않습니다.
 
 {% include-markdown "../_generated/paths.md" %}
 
 !!! warning "접두사와 일치하지 않는 경로"
-    접두사는 끝의 슬래시까지 포함한 `/identity/`입니다. 표의 `/identity`처럼 슬래시가 없는 경로나 `/Identity/x`처럼 대소문자가 다른 경로는 접두사와 일치하지 않으므로 Hydra로 전달되고, Hydra에는 해당 경로가 없어 404가 반환됩니다. Kratos를 호출하는 클라이언트는 반드시 `/identity/`로 시작하는 주소를 사용해야 합니다.
+    접두사는 끝의 슬래시까지 포함한 `/identity/`입니다. 표의 `/identity`처럼 슬래시가 없는 경로나 `/Identity/x`처럼 대소문자가 다른 경로는 접두사와 일치하지 않으므로 Envoy가 404로 응답합니다. Kratos를 호출하는 클라이언트는 반드시 `/identity/`로 시작하는 주소를 사용해야 합니다.
 
 정규화 과정에서 `..`과 `.`이 해석됩니다. `/a/../identity/x`는 Kratos의 `/x`로, `/identity/../oauth2/token`은 Hydra의 `/oauth2/token`으로 전달됩니다.
 
@@ -204,7 +206,7 @@ Envoy는 Kratos 응답을 `Set-Cookie`를 포함해 그대로 반환합니다. �
 
 ### Hydra 요청
 
-Hydra로 가는 요청 중 다음 경로는 policy 서비스가 응답에 값을 추가합니다. 끝에 `/`가 하나 붙은 경로도 같습니다.
+Hydra로 가는 요청 중 다음 경로는 policy 서비스가 응답을 고칩니다. 끝에 `/`가 하나 붙은 경로도 같습니다.
 
 | 경로 | 대상 응답 | 추가하는 값 |
 | --- | --- | --- |
@@ -212,6 +214,8 @@ Hydra로 가는 요청 중 다음 경로는 policy 서비스가 응답에 값을
 | `/.well-known/openid-configuration`, `/.well-known/oauth-authorization-server` | discovery 문서 | `authorization_response_iss_parameter_supported` |
 
 같은 경로에서 로그인 화면, 인가 서비스, Hydra의 오류 화면으로 보내는 응답은 바꾸지 않습니다. 응답에 이 값이 이미 있으면 추가하지 않습니다.
+
+discovery 문서에서는 전달하지 않는 엔드포인트의 필드(`device_authorization_endpoint`, `credentials_endpoint_draft_00`, `credentials_supported_draft_00`)를 뺍니다.
 
 discovery 문서와 `response_mode=form_post`의 인가 응답은 `Content-Length` 없이 반환됩니다. HTTP/1.1에서는 chunked로 전송됩니다.
 
