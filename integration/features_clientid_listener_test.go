@@ -46,7 +46,9 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataDocument(t *testing.T) {
 		require.Equal(t, 1, conns)
 		require.Equal(t, []string{keysHost + " GET /client.json"}, requests)
 		require.Equal(t, []string{"CONNECT " + keysHost + ".:443"}, proxy.took())
-		require.Equal(t, http.Header{"Accept": {"application/json"}, "User-Agent": {clientid.UserAgent}}, site.lastHeader())
+		require.Equal(t, http.Header{
+			"Accept": {"application/json"}, "Accept-Encoding": {"identity"}, "User-Agent": {clientid.UserAgent},
+		}, site.lastHeader())
 	})
 	t.Run("호스트가 프록시가 연결하지 않는 주소로만 풀리는 문서 주소의 인가 요청은 503으로 답하고 연결하지 않는다", func(t *testing.T) {
 		requireClientRefused(t, "https://"+refusedKeysHost+"/client.json", 503)
@@ -59,6 +61,11 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataDocument(t *testing.T) {
 			c := site.document(keysHost, path, `,"padding":"`+strings.Repeat("a", size)+`"`)
 			requireClientRefused(t, c.id, 400)
 		}
+	})
+	t.Run("압축한 문서는 400으로 답한다", func(t *testing.T) {
+		c := site.document(keysHost, "/gzip.json", "")
+		site.compress(t, "/gzip.json")
+		requireClientRefused(t, c.id, 400)
 	})
 	t.Run("문서가 다른 호스트로 리다이렉트하면 따라가지 않고 400으로 답한다", func(t *testing.T) {
 		site.handle("/moved.json", func(w http.ResponseWriter, r *http.Request) {
@@ -142,7 +149,7 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataListenerKeysBody(t *testing.T) {
 			})
 		}
 	}
-	t.Run("키 요청의 Accept-Encoding과 키 응답의 Content-Encoding은 전달하지 않는다", func(t *testing.T) {
+	t.Run("키 요청의 Accept-Encoding은 identity로 바꾸고 키 응답의 Content-Encoding은 전달하지 않는다", func(t *testing.T) {
 		site.handle("/encoded", func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Encoding", "gzip")
 			_, _ = w.Write([]byte("x"))
@@ -150,7 +157,7 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataListenerKeysBody(t *testing.T) {
 		code, header, _ := get(t, "/encoded")
 		require.Equal(t, 200, code)
 		require.NotContains(t, header, "Content-Encoding")
-		require.NotContains(t, site.lastHeader(), "Accept-Encoding")
+		require.Equal(t, []string{"identity"}, site.lastHeader().Values("Accept-Encoding"))
 	})
 }
 
