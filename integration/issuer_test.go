@@ -106,6 +106,22 @@ func TestEnvoyWithHydraIssuerErrors(t *testing.T) {
 			requireRefusedPath(t, resp)
 		}
 	})
+	t.Run("인가 엔드포인트 경로를 다르게 적은 요청의 응답이 클라이언트로 가면 iss가 있다", func(t *testing.T) {
+		bad := a
+		bad.scope = "openid admin"
+		for _, path := range []string{
+			"/oauth2/auth%252F", "/oauth2/auth;x", "/oauth2/auth%3B", "/oauth2/auth%20", "/oauth2/auth%09", "/oauth2/auth%00",
+			"/oauth2/auth.", "/oauth2/auth%3F", "/oauth2/auth%23", "/oauth2/auth/.", "/oauth2/auth/%2e", "/OAUTH2/AUTH",
+			"/oauth2/Auth", "/oauth2/auth%2e%2e/auth",
+		} {
+			resp := newBrowser(t).do(t, "GET", strings.Replace(bad.url(), "/oauth2/auth?", path+"?", 1), nil, "")
+			require.NoError(t, resp.err, path)
+			location := resp.header.Get("Location")
+			if strings.HasPrefix(location, hydraCallback) {
+				require.Equal(t, []string{issuer}, paramsOf(t, location)["iss"], "%s Location %q", path, location)
+			}
+		}
+	})
 	t.Run("redirect_uri가 등록되지 않은 요청은 Hydra의 오류 화면으로 가고 iss가 없다", func(t *testing.T) {
 		address := strings.Replace(a.url(), url.QueryEscape(hydraCallback), url.QueryEscape("http://127.0.0.1:9/other"), 1)
 		location := redirected(t, newBrowser(t), address)
