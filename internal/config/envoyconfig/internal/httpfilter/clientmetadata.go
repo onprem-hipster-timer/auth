@@ -75,8 +75,7 @@ func ClientMetadataBody() *hcmv3.HttpFilter {
 // layout.ClientKeysTotal개까지 넘기는 필터다. 호스트의 상한에 닿은 요청은 합계에 세지 않는다. 넘으면 429와 Retry-After로 답한다.
 // Enabled를 둔 경로에서만 동작한다.
 func ClientKeysLimit() *hcmv3.HttpFilter {
-	total := tokenBucket(layout.ClientKeysTotal, time.Second)
-	f := localRateLimit(ClientKeysLimitName, total, layout.ClientKeysLimitHosts,
+	config := newLocalRateLimit(ClientKeysLimitName, layout.ClientKeysLimitHosts,
 		[]*ratelimitv3.LocalRateLimitDescriptor{{
 			Entries:     []*ratelimitv3.RateLimitDescriptor_Entry{{Key: clientMetadataHost}},
 			TokenBucket: tokenBucket(layout.ClientKeysPerHost, time.Second),
@@ -84,6 +83,9 @@ func ClientKeysLimit() *hcmv3.HttpFilter {
 		metadataAction(routev3.RateLimit_Action_MetaData_DYNAMIC,
 			clientMetadataNamespace, clientMetadataHost, clientMetadataHost),
 	)
+	// 기본 버킷은 호스트의 상한이 거절하지 않은 요청을 모두 합해 센다
+	config.TokenBucket = tokenBucket(layout.ClientKeysTotal, time.Second)
+	f := typedconfig.Filter(ClientKeysLimitName, config)
 	f.Disabled = true
 	return f
 }
