@@ -6,7 +6,9 @@
 // 전달한다. 그 밖의 경로에는 전달하지 않고 본문 없는 404로 응답한다. layout.AdminPrefix 하위 요청(대소문자 구분 없음)은 Kratos
 // 공개 API로 전달하지 않고 404로 응답한다(토큰을 확인하는 관리 경로를 설정하면 그 경로의 요청은 제외). Kratos로 가는 요청 중
 // policy 서비스가 검사하는 요청(internal/route)은 전달하기 전에 ext_proc로 policy 서비스를 호출하고, policy
-// 서비스에 연결할 수 없으면 전달하지 않는다. 그 밖의 Kratos 요청과 Hydra, 인가 서비스로 가는 요청은 policy 서비스를 호출하지 않는다.
+// 서비스에 연결할 수 없으면 전달하지 않는다. Hydra로 가는 요청 중 layout.HydraAuthPath와 layout.DiscoveryPaths,
+// Settings.ClientIDMetadata가 true이면 layout.HydraTokenPath의 요청도 같다. 그 밖의 Kratos, Hydra 요청과 인가 서비스로 가는 요청은
+// policy 서비스를 호출하지 않는다.
 // 공개 리스너는 경로를 고르기 전에 경로의 .과 ..을 해석하고, 퍼센트 인코딩한 비예약 문자를 풀고, 겹친 슬래시를 하나로 합친다
 // (슬래시만 둘 이상인 경로는 //가 된다).
 // 경로에 퍼센트 인코딩한 슬래시나 역슬래시(%2F, %5C, 대소문자 구분 없음)가 있으면 전달하지 않고 본문 없는 400으로 응답한다. 쿼리
