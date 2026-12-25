@@ -143,7 +143,7 @@ Envoy는 경로를 정규화한 다음 `/identity/`로 시작하는지 확인합
 
 정규화 과정에서 `..`과 `.`이 해석됩니다. `/a/../identity/x`는 Kratos의 `/x`로, `/identity/../oauth2/token`은 Hydra의 `/oauth2/token`으로 전달됩니다.
 
-겹친 슬래시는 하나로 합칩니다. `/oauth2//auth`는 `/oauth2/auth`와, `/identity//sessions/whoami`는 `/identity/sessions/whoami`와 같게 처리합니다.
+겹친 슬래시는 하나로 합칩니다. `/oauth2//auth`는 `/oauth2/auth`와, `/identity//sessions/whoami`는 `/identity/sessions/whoami`와 같게 처리합니다. 슬래시만 둘 이상인 경로(`//`, `///`)는 `//`가 됩니다.
 
 경로에 퍼센트 인코딩된 슬래시나 역슬래시(`%2F`, `%5C`)가 있는 요청은 전달하지 않고 본문 없이 400으로 응답합니다. 소문자로 적은 `%2f`, `%5c`도 같습니다. 쿼리 문자열은 바꾸거나 검사하지 않으므로, 쿼리 문자열의 값은 `redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback`처럼 인코딩해 보냅니다.
 
