@@ -1,0 +1,20 @@
+name: Release
+
+# main에 들어온 커밋의 제목으로 버전을 정하고 태그와 GitHub Release를 만든다.
+# 버전 규칙과 릴리스 노트 형식은 onprem-hipster-timer/release 저장소에 있다.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    # 태그와 Release, 릴리스에 들어간 PR과 이슈의 댓글
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    uses: onprem-hipster-timer/release/.github/workflows/release.yml@8c4402c8f5dd2a4ed29b2b9e038f5a82aaf8f0f4 # main
