@@ -547,6 +547,8 @@
                   ],
                   "useRemoteAddress": true,
                   "normalizePath": true,
+                  "mergeSlashes": true,
+                  "pathWithEscapedSlashesAction": "REJECT_REQUEST",
                   "localReplyConfig": {
                     "mappers": [
                       {

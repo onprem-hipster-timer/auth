@@ -26,11 +26,11 @@ func TestEnvoyWithPolicyRoutes(t *testing.T) {
 		{"/x", false, "/x"},
 		{"/identity", false, "/identity"},
 		{"/Identity/x", false, "/Identity/x"},
-		{"/identity%2Fx", false, "/identity%2Fx"},
 		{"/x?next=/identity/y", false, "/x?next=/identity/y"},
 		{"/.well-known/anything", false, "/.well-known/anything"},
 		{"/health/ready/", false, "/health/ready/"},
 		{"/alive", false, "/alive"},
+		{"//", false, "//"},
 		{"/identity/../oauth2/token", false, "/oauth2/token"},
 		{"/a/../identity/x", true, "/x"},
 	}
@@ -169,6 +169,8 @@ func TestEnvoyWithPolicyAdminPrefix(t *testing.T) {
 		{"GET", "/identity/Admin/identities"},
 		{"GET", "/identity/ADMIN/identities?page_size=1"},
 		{"GET", "/identity/x/../admin/identities"},
+		{"GET", "/identity//admin/identities"},
+		{"DELETE", "//identity/admin//identities/x"},
 	} {
 		t.Run(r.method+" "+r.path+" 요청은 Envoy가 404로 응답하고 policy 서비스를 호출하지 않으며 Kratos와 Hydra로 전달하지 않는다", func(t *testing.T) {
 			before := env.processStreams.Load()

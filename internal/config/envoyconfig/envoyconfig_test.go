@@ -122,6 +122,22 @@ func renderedManagers(t *testing.T, s envoyconfig.Settings) []*hcmv3.HttpConnect
 	return managers
 }
 
+func TestPathNormalization(t *testing.T) {
+	for name, s := range variants {
+		t.Run(name+" 조합에서 공개 리스너만 겹친 슬래시를 합치고 퍼센트 인코딩한 슬래시가 있는 경로를 거절한다", func(t *testing.T) {
+			managers := renderedManagers(t, s)
+			require.Equal(t, "ingress", managers[0].GetStatPrefix())
+			require.True(t, managers[0].GetNormalizePath().GetValue())
+			require.True(t, managers[0].GetMergeSlashes())
+			require.Equal(t, hcmv3.HttpConnectionManager_REJECT_REQUEST, managers[0].GetPathWithEscapedSlashesAction())
+			for _, m := range managers[1:] {
+				require.False(t, m.GetMergeSlashes(), "%s 리스너", m.GetStatPrefix())
+				require.Zero(t, m.GetPathWithEscapedSlashesAction(), "%s 리스너", m.GetStatPrefix())
+			}
+		})
+	}
+}
+
 func TestRequestBodyLimit(t *testing.T) {
 	settings := maps.Clone(variants)
 	settings["deploy"] = envoyconfig.Settings{RateLimit: &envoyconfig.DefaultRateLimit}

@@ -24,6 +24,8 @@ Envoy는 모든 리스너의 요청마다 표준 출력에 JSON 한 줄을 남�
 
 `/health/ready` 요청의 `upstream_cluster`는 Envoy가 직접 답했을 때도 `hydra`입니다. 원인은 `response_flags`로 구분합니다([상태 확인 실패 원인](../flow/request.md#상태-확인-실패-원인)).
 
+경로에 퍼센트 인코딩된 슬래시나 역슬래시가 있어 400으로 응답한 요청은 `path`와 `request_id`가 `null`이고, `client`는 Envoy에 연결한 쪽 주소입니다([경로 구분](../flow/request.md#경로-구분)).
+
 ## 로그인과 회원 가입
 
 Kratos는 로그인과 회원 가입이 성공하면 JSON 한 줄을 남깁니다(`deploy/kratos/kratos.yml`의 `log.level: info`, `log.format: json`).

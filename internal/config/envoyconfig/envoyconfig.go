@@ -6,6 +6,10 @@
 // 공개 API로 전달하지 않고 404로 응답한다(토큰을 확인하는 관리 경로를 설정하면 그 경로의 요청은 제외). Kratos로 가는 요청 중
 // policy 서비스가 검사하는 요청(internal/route)은 전달하기 전에 ext_proc로 policy 서비스를 호출하고, policy
 // 서비스에 연결할 수 없으면 전달하지 않는다. 그 밖의 Kratos 요청과 Hydra, 인가 서비스로 가는 요청은 policy 서비스를 호출하지 않는다.
+// 공개 리스너는 경로를 고르기 전에 경로의 .과 ..을 해석하고, 퍼센트 인코딩한 비예약 문자를 풀고, 겹친 슬래시를 하나로 합친다
+// (슬래시만 둘 이상인 경로는 //가 된다).
+// 경로에 퍼센트 인코딩한 슬래시나 역슬래시(%2F, %5C, 대소문자 구분 없음)가 있으면 전달하지 않고 본문 없는 400으로 응답한다. 쿼리
+// 문자열은 바꾸지 않는다.
 // 공개 리스너는 클라이언트 주소를 Envoy에 연결한 쪽 주소나 Settings.TrustedProxyHops로 고른 X-Forwarded-For의 항목으로
 // 정하고(use_remote_address, xff_num_trusted_hops), 그 밖의 헤더 처리는 Envoy의 기본 동작을 따른다: 요청을 외부 요청으로 보고
 // X-Request-Id를 새 값으로 바꾸고, 받은 x-envoy-* 헤더를 지우고, X-Forwarded-For 끝에 연결한 쪽 주소를 덧붙인다.
@@ -172,8 +176,12 @@ func listener(s Settings) *listenerv3.Listener {
 	filters = append(filters,
 		httpfilter.ReadyLimit(), httpfilter.ReadyAlive(timeout), httpfilter.ReadyKratos(timeout), httpfilter.Router())
 	manager := &hcmv3.HttpConnectionManager{
-		StatPrefix:     ingressName,
-		NormalizePath:  wrapperspb.Bool(true),
+		StatPrefix:    ingressName,
+		NormalizePath: wrapperspb.Bool(true),
+		// Hydra와 Kratos도 겹친 슬래시와 퍼센트 인코딩한 슬래시를 해석하므로 경로를 고르기 전에 표기를 하나로 맞춘다
+		MergeSlashes:                 true,
+		PathWithEscapedSlashesAction: hcmv3.HttpConnectionManager_REJECT_REQUEST,
+
 		RequestTimeout: durationpb.New(layout.RequestTimeout),
 		RouteSpecifier: &hcmv3.HttpConnectionManager_RouteConfig{RouteConfig: routes(s)},
 		HttpFilters:    filters,

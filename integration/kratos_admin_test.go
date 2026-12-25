@@ -41,14 +41,9 @@ func TestEnvoyWithKratosAdminDisabled(t *testing.T) {
 		})
 	}
 
-	t.Run("공개 리스너의 //admin/clients는 Hydra 공개 API가 정리한 경로(상대 주소)로 리다이렉트한다", func(t *testing.T) {
-		resp := send(t, "GET", "//admin/clients", http.Header{}, "")
-		require.Equal(t, 307, resp.status, "응답 헤더 %v", resp.header)
-		require.Equal(t, "/admin/clients", resp.header.Get("Location"))
-	})
-
 	for _, r := range []struct{ method, path string }{
 		{"GET", "/admin/clients"},
+		{"GET", "//admin/clients"},
 		{"GET", "/admin/oauth2/auth/requests/consent?consent_challenge=c"},
 		{"PUT", "/admin/oauth2/auth/requests/consent/accept?consent_challenge=c"},
 	} {
