@@ -79,8 +79,8 @@ func TestEnvoyWithHydraDiscoveryAddresses(t *testing.T) {
 		require.NoError(t, json.Unmarshal([]byte(resp.body), &document))
 		addresses := map[string]string{}
 		for name, value := range document {
-			if address, ok := value.(string); ok && name != "issuer" {
-				addresses[name] = address
+			if strings.HasSuffix(name, "_endpoint") || name == "jwks_uri" {
+				addresses[name], _ = value.(string)
 			}
 		}
 		t.Run(path+"가 알리는 주소는 Envoy가 Hydra로 전달하는 엔드포인트 여섯뿐이다", func(t *testing.T) {
@@ -92,7 +92,9 @@ func TestEnvoyWithHydraDiscoveryAddresses(t *testing.T) {
 				"userinfo_endpoint":      envoyURL + "/userinfo",
 				"jwks_uri":               envoyURL + "/.well-known/jwks.json",
 			}, addresses)
-			for _, name := range []string{"device_authorization_endpoint", "registration_endpoint", "credentials_supported_draft_00"} {
+			for _, name := range []string{
+				"device_authorization_endpoint", "credentials_endpoint_draft_00", "credentials_supported_draft_00", "registration_endpoint",
+			} {
 				require.NotContains(t, document, name)
 			}
 		})

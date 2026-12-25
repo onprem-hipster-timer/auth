@@ -30,7 +30,7 @@ policy 서비스와 Envoy 설정은 Kratos의 다음 동작에 의존합니다. 
 - 로그인, 회원 가입 성공을 알리는 info 수준 로그 줄과 그 줄의 `identity_id`, `session_id`, `http_request.headers.x-request-id`([로그](../reference/logs.md#로그인과-회원-가입))
 - `oauth2_provider.url` 설정(Kratos가 Hydra의 로그인 요청을 수락하는 주소)
 
-Envoy는 `internal/config/layout`에 적은 Hydra 공개 API 경로(`HydraAuthPath`, `DiscoveryPaths`, `HydraTokenPath`, `HydraPaths`)만 전달합니다. Hydra를 갱신할 때 이 경로가 바뀌었는지, discovery 문서에 새 엔드포인트 주소가 생겼는지 확인하세요. `test-ory`의 `TestEnvoyWithHydraDiscoveryAddresses`는 discovery 문서에 전달하지 않는 주소가 있으면 실패합니다.
+Envoy는 `internal/config/layout`에 적은 Hydra 공개 API 경로(`HydraAuthPath`, `DiscoveryPaths`, `HydraTokenPath`, `HydraPaths`)만 전달합니다. Hydra를 갱신할 때 이 경로가 바뀌었는지, discovery 문서에 새 엔드포인트 주소가 생겼는지 확인하세요. `test-ory`의 `TestEnvoyWithHydraDiscoveryAddresses`는 discovery 문서에서 이름이 `_endpoint`로 끝나는 필드나 `jwks_uri`에 전달하지 않는 주소가 있으면 실패합니다.
 
 policy 서비스가 Hydra의 응답을 고치는 부분([Hydra 요청](../flow/request.md#hydra-요청))은 Hydra의 다음 동작에 의존합니다.
 

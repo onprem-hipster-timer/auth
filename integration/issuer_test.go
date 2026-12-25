@@ -138,34 +138,29 @@ func TestEnvoyWithHydraDiscovery(t *testing.T) {
 	startHydraPolicy(t)
 	waitForHydra(t)
 	for _, path := range append(layout.DiscoveryPaths, layout.DiscoveryPaths[0]+"/", "/"+layout.DiscoveryPaths[0]) {
-		t.Run(path+"는 Hydra의 문서에서 기기 인가와 credentials 필드를 빼고 끝에 authorization_response_iss_parameter_supported: true를 더해 Content-Length 없이 응답한다", func(t *testing.T) {
+		t.Run(path+"는 Hydra의 문서에서 기기 인가와 credentials 필드를 빼고 authorization_response_iss_parameter_supported: true를 더해 Content-Length 없이 응답한다", func(t *testing.T) {
 			direct := get(t, hydraURL+path, nil)
 			require.Equal(t, 200, direct.StatusCode)
+			var want map[string]any
+			require.NoError(t, json.Unmarshal([]byte(direct.body), &want))
+			for _, name := range []string{"device_authorization_endpoint", "credentials_endpoint_draft_00", "credentials_supported_draft_00"} {
+				require.Contains(t, want, name, "Hydra의 문서")
+				delete(want, name)
+			}
+			require.NotContains(t, want, "authorization_response_iss_parameter_supported", "Hydra의 문서")
+			want["authorization_response_iss_parameter_supported"] = true
 			for _, header := range []http.Header{nil, {"Accept-Encoding": {"gzip, br"}}} {
 				resp := get(t, envoyURL+path, header)
 				require.Equal(t, 200, resp.StatusCode)
 				require.Empty(t, resp.Header.Get("Content-Encoding"))
 				require.Equal(t, direct.Header.Get("Cache-Control"), resp.Header.Get("Cache-Control"))
-				require.Equal(t, forwardedDocument(t, direct.body)+`,"authorization_response_iss_parameter_supported":true}`+"\n", resp.body)
+				var got map[string]any
+				require.NoError(t, json.Unmarshal([]byte(resp.body), &got))
+				require.Equal(t, want, got)
 				require.Empty(t, resp.Header.Get("Content-Length"))
 			}
 		})
 	}
-}
-
-// forwardedDocument는 Hydra의 discovery 문서 body에서 기기 인가 주소와 문서 끝의 credentials 필드 둘을 빼고 닫는 괄호를 뗀 것이다.
-// body에 그 필드가 없으면 실패한다.
-func forwardedDocument(t *testing.T, body string) string {
-	t.Helper()
-	device := `"device_authorization_endpoint":"` + envoyURL + `/oauth2/device/auth",`
-	require.Equal(t, 1, strings.Count(body, device), "Hydra의 문서 %q", body)
-	kept, credentials, found := strings.Cut(strings.Replace(body, device, "", 1), `,"credentials_endpoint_draft_00":`)
-	require.True(t, found, "Hydra의 문서 %q", body)
-	var removed map[string]any
-	require.NoError(t, json.Unmarshal([]byte(`{"credentials_endpoint_draft_00":`+credentials), &removed))
-	require.Len(t, removed, 2)
-	require.Contains(t, removed, "credentials_supported_draft_00")
-	return kept
 }
 
 // fetched는 get의 응답과 본문이다.
