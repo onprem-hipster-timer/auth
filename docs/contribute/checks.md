@@ -208,6 +208,12 @@ trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed ko.local/p
 
 이 명령은 변경 전부터 있던 취약점도 함께 출력합니다.
 
+## 코드 분석
+
+`.github/workflows/codeql.yml`이 Go 코드를 [CodeQL](https://codeql.github.com/)의 기본 쿼리로 분석합니다. PR마다, main과 dev 브랜치에 푸시할 때, 매주 월요일 09:00(한국 시간)에 실행합니다.
+
+결과는 code scanning 알림에 표시됩니다. 빌드나 분석을 끝내지 못하면 `go` 작업이 실패합니다. PR에서 새로 생긴 알림은 PR의 `Code scanning results / CodeQL` 검사에 표시됩니다. 이 검사는 기본 설정에서 심각도가 `error`이거나 보안 심각도가 `high` 이상인 새 알림이 있으면 실패합니다.
+
 ## Kubernetes 매니페스트
 
 CI의 `kubernetes` 작업입니다. `kubectl`이 필요하며 클러스터는 사용하지 않습니다. `deploy/`를 복사해 예시 설정 파일로 렌더링한 결과를 Kubernetes 스키마로 검사하고, 모든 객체에 공통 레이블이 있는지 확인합니다. 기본 구성과 선택 구성을 넣은 구성을 각각 검사합니다.
