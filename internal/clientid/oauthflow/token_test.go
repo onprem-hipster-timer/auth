@@ -72,7 +72,10 @@ func TestTokenRefresh(t *testing.T) {
 				status = 404
 			}
 			e.doc.set(status, body, "")
+			fetched := e.doc.count()
 			e.service.Token(t.Context(), []byte(refreshBody()))
+			assert.Equal(t, fetched+1, e.doc.count())
+			assert.Equal(t, []string{"GET " + docURL}, e.hydra.took(), "owner만 확인하고 바꾸지 않는다")
 			assert.Equal(t, hydraKeysURL, e.hydra.stored()["jwks_uri"])
 		})
 	}
