@@ -80,6 +80,7 @@ func TestEnvoyWithPolicyPathSpellings(t *testing.T) {
 		{"GET", "/oauth2//auth", "/oauth2/auth"},
 		{"GET", "/oauth2/auth//", "/oauth2/auth/"},
 		{"POST", "/oauth2///token", "/oauth2/token"},
+		{"POST", "/oauth2/revoke//", "/oauth2/revoke/"},
 		{"GET", "//.well-known/openid-configuration", "/.well-known/openid-configuration"},
 		{"POST", "/identity//self-service/login?x=1", "/identity/self-service/login?x=1"},
 		{"GET", "/identity//sessions//whoami", "/identity/sessions/whoami"},
@@ -98,6 +99,11 @@ func TestEnvoyWithPolicyPathSpellings(t *testing.T) {
 		got := env.outcome(t, "GET", "/oauth2//auth")
 		require.Equal(t, int64(1), got.streams)
 		require.Equal(t, []string{"GET /oauth2/auth"}, got.hydra)
+	})
+	t.Run("/oauth2/revoke//는 policy 서비스를 거치지 않고 /oauth2/revoke/로 Hydra에 닿는다", func(t *testing.T) {
+		got := env.outcome(t, "POST", "/oauth2/revoke//")
+		require.Zero(t, got.streams)
+		require.Equal(t, []string{"POST /oauth2/revoke/"}, got.hydra)
 	})
 
 	for _, query := range []string{
