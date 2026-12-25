@@ -34,7 +34,7 @@ flowchart TB
     policy -.-> turnstile
     kratos --> db
     envoy -->|"/identity/"| kratos
-    envoy -->|"나머지 경로"| hydra
+    envoy -->|"/oauth2/ 등"| hydra
     envoy <-->|"검사<br/>ext_proc"| policy
 
     classDef proxy fill:transparent,stroke:#AC6199,stroke-width:2px

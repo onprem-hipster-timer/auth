@@ -29,7 +29,7 @@ func TestKratosPath(t *testing.T) {
 		{"/.well-known/openid-configuration", "", false},
 	}
 	for _, c := range cases {
-		name := map[bool]string{true: " 경로는 접두사를 떼고 Kratos로 간다", false: " 경로는 Hydra로 간다"}[c.toKratos]
+		name := map[bool]string{true: " 경로는 접두사를 떼고 Kratos로 간다", false: " 경로는 Kratos로 가지 않는다"}[c.toKratos]
 		t.Run(c.path+name, func(t *testing.T) {
 			got, ok := layout.KratosPath(c.path)
 			require.Equal(t, c.toKratos, ok, "KratosPath(%q)", c.path)

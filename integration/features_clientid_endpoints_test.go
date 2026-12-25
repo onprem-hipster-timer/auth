@@ -73,20 +73,21 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataOtherEndpoints(t *testing.T) {
 		require.Equal(t, 200, resp.status)
 		require.NotContains(t, resp.body, "pushed_authorization_request_endpoint")
 	})
-	t.Run("본문에 client_id를 담은 POST /oauth2/par는 Hydra가 404로 답한다", func(t *testing.T) {
+	t.Run("본문에 client_id를 담은 POST /oauth2/par는 Envoy가 본문 없는 404로 답한다", func(t *testing.T) {
 		resp := send(t, "POST", "/oauth2/par", formHeader,
 			url.Values{"client_id": {c.id}, "response_type": {"code"}, "redirect_uri": {metadataCallback}}.Encode())
 		require.Equal(t, 404, resp.status, "응답 %s", resp.body)
+		require.Empty(t, resp.body)
 	})
 	t.Run("client_id 없이 request_uri만 담은 인가 요청은 로그인 요청 없이 Hydra 오류 화면으로 invalid_client를 받는다", func(t *testing.T) {
 		resp := b.do(t, "GET", envoyURL+"/oauth2/auth?"+url.Values{"request_uri": {"urn:ietf:params:oauth:request_uri:x"}}.Encode(), nil, "")
 		require.Equal(t, 302, resp.status, "응답 %+v", resp)
 		require.Equal(t, "invalid_client", noCode(t, resp).Get("error"))
 	})
-	t.Run("URL client_id 클라이언트의 기기 인가 요청은 Hydra가 400 invalid_grant로 답한다", func(t *testing.T) {
+	t.Run("URL client_id 클라이언트의 기기 인가 요청은 Envoy가 본문 없는 404로 답한다", func(t *testing.T) {
 		resp := send(t, "POST", "/oauth2/device/auth", formHeader, url.Values{"client_id": {c.id}, "scope": {"mcp:read"}}.Encode())
-		require.Equal(t, 400, resp.status, "응답 %s", resp.body)
-		require.Contains(t, resp.body, `"invalid_grant"`)
+		require.Equal(t, 404, resp.status, "응답 %s", resp.body)
+		require.Empty(t, resp.body)
 	})
 	t.Run("URL client_id 클라이언트의 client_credentials 토큰 요청은 Hydra가 400 invalid_grant로 답한다", func(t *testing.T) {
 		resp := send(t, "POST", "/oauth2/token", formHeader, url.Values{"grant_type": {"client_credentials"}, "client_id": {c.id}}.Encode())
@@ -99,8 +100,9 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataOtherEndpoints(t *testing.T) {
 		require.Equal(t, 303, resp.status, "응답 %+v", resp)
 		require.Equal(t, "unsupported_response_type", noCode(t, resp).Get("error"))
 	})
-	t.Run("동적 클라이언트 등록 POST /oauth2/register는 Hydra가 404로 답한다", func(t *testing.T) {
+	t.Run("동적 클라이언트 등록 POST /oauth2/register는 Envoy가 본문 없는 404로 답한다", func(t *testing.T) {
 		resp := send(t, "POST", "/oauth2/register", http.Header{"Content-Type": {"application/json"}}, `{"redirect_uris":["`+metadataCallback+`"]}`)
 		require.Equal(t, 404, resp.status, "응답 %s", resp.body)
+		require.Empty(t, resp.body)
 	})
 }

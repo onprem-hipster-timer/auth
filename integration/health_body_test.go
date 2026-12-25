@@ -102,8 +102,8 @@ func TestEnvoyWithPolicyOtherBodies(t *testing.T) {
 		{"/identity/health/ready", 503, connectFailure, "text/plain"},
 		{"/identity/self-service/login", 500, "", ""},
 		{"/consent", 503, connectFailure, "text/plain"},
-		{"/health/alive/", 503, connectFailure, "text/plain"},
-		{"/health/ready/", 503, connectFailure, "text/plain"},
+		{"/health/alive/", 404, "", ""},
+		{"/health/ready/", 404, "", ""},
 		{"/oauth2/token", 503, connectFailure, "text/plain"},
 	} {
 		t.Run("모든 대상이 멈췄을 때 "+c.path+"에 Envoy가 답하는 본문은 상태 확인 응답과 다르다", func(t *testing.T) {

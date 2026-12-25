@@ -119,13 +119,13 @@ func TestProcessHydraAuthorizationResponse(t *testing.T) {
 }
 
 func TestProcessHydraDiscovery(t *testing.T) {
-	t.Run("discovery 문서의 200 응답은 Content-Length를 지우고 본문을 받아 끝에 authorization_response_iss_parameter_supported를 더한다", func(t *testing.T) {
+	t.Run("discovery 문서의 200 응답은 Content-Length를 지우고 본문을 받아 authorization_response_iss_parameter_supported를 더한다", func(t *testing.T) {
 		stream, _ := hydraStream(t, "/.well-known/openid-configuration")
 		resp := exchange(t, stream, hydraResponseHeaders(":status", "200", "content-type", "application/json; charset=utf-8"))
 		assertBuffered(t, resp)
 		resp = exchange(t, stream, hydraResponseBody(`{"issuer":"https://auth.example.com/"}`))
 		want := `{"issuer":"https://auth.example.com/","authorization_response_iss_parameter_supported":true}`
-		require.Equal(t, want, string(resp.GetResponseBody().GetResponse().GetBodyMutation().GetBody()))
+		require.JSONEq(t, want, string(resp.GetResponseBody().GetResponse().GetBodyMutation().GetBody()))
 		require.Empty(t, setHeaders(resp))
 	})
 	t.Run("discovery 문서의 200 밖의 응답은 본문을 받지 않는다", func(t *testing.T) {

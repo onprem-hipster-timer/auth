@@ -42,13 +42,13 @@ func TestProcessClientIDToken(t *testing.T) {
 }
 
 func TestProcessClientIDDiscovery(t *testing.T) {
-	t.Run("ClientIDs가 있으면 discovery 문서 끝에 client_id_metadata_document_supported를 더한다", func(t *testing.T) {
+	t.Run("ClientIDs가 있으면 discovery 문서에 client_id_metadata_document_supported를 더한다", func(t *testing.T) {
 		stream := clientIDStream(t, &fakeClientIDs{})
 		exchange(t, stream, requestHeaders("GET", "/.well-known/oauth-authorization-server", "", true))
 		exchange(t, stream, hydraResponseHeaders(":status", "200", "content-type", "application/json"))
 		resp := exchange(t, stream, hydraResponseBody(`{"issuer":"https://auth.example.com/"}`))
 		want := `{"issuer":"https://auth.example.com/","authorization_response_iss_parameter_supported":true,` +
 			`"client_id_metadata_document_supported":true}`
-		assert.Equal(t, want, string(resp.GetResponseBody().GetResponse().GetBodyMutation().GetBody()))
+		assert.JSONEq(t, want, string(resp.GetResponseBody().GetResponse().GetBodyMutation().GetBody()))
 	})
 }

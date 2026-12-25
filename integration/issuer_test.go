@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"encoding/json"
 	"html"
 	"io"
 	"net/http"
@@ -15,6 +16,9 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
+
+// hydraURL은 Envoy를 거치지 않는 Hydra 공개 API의 주소다.
+var hydraURL = "http://127.0.0.1:" + strconv.Itoa(layout.HydraPort)
 
 // paramsOf는 Location location의 응답 값이다. 프래그먼트가 있으면 프래그먼트, 없으면 쿼리 문자열에서 읽는다.
 func paramsOf(t *testing.T, location string) url.Values {
@@ -133,19 +137,26 @@ func TestEnvoyWithHydraIssuerErrors(t *testing.T) {
 func TestEnvoyWithHydraDiscovery(t *testing.T) {
 	startHydraPolicy(t)
 	waitForHydra(t)
-	hydra := "http://127.0.0.1:" + strconv.Itoa(layout.HydraPort)
 	for _, path := range append(layout.DiscoveryPaths, layout.DiscoveryPaths[0]+"/", "/"+layout.DiscoveryPaths[0]) {
-		t.Run(path+"는 Hydra의 문서 끝에 authorization_response_iss_parameter_supported: true만 더해 Content-Length 없이 응답한다", func(t *testing.T) {
-			direct := get(t, hydra+path, nil)
+		t.Run(path+"는 Hydra의 문서에서 기기 인가와 credentials 필드를 빼고 authorization_response_iss_parameter_supported: true를 더해 Content-Length 없이 응답한다", func(t *testing.T) {
+			direct := get(t, hydraURL+path, nil)
 			require.Equal(t, 200, direct.StatusCode)
+			var want map[string]any
+			require.NoError(t, json.Unmarshal([]byte(direct.body), &want))
+			for _, name := range []string{"device_authorization_endpoint", "credentials_endpoint_draft_00", "credentials_supported_draft_00"} {
+				require.Contains(t, want, name, "Hydra의 문서")
+				delete(want, name)
+			}
+			require.NotContains(t, want, "authorization_response_iss_parameter_supported", "Hydra의 문서")
+			want["authorization_response_iss_parameter_supported"] = true
 			for _, header := range []http.Header{nil, {"Accept-Encoding": {"gzip, br"}}} {
 				resp := get(t, envoyURL+path, header)
 				require.Equal(t, 200, resp.StatusCode)
 				require.Empty(t, resp.Header.Get("Content-Encoding"))
 				require.Equal(t, direct.Header.Get("Cache-Control"), resp.Header.Get("Cache-Control"))
-				require.True(t, strings.HasSuffix(direct.body, "}\n"), "Hydra의 문서 %q", direct.body)
-				want := strings.TrimSuffix(direct.body, "}\n") + `,"authorization_response_iss_parameter_supported":true}` + "\n"
-				require.Equal(t, want, resp.body)
+				var got map[string]any
+				require.NoError(t, json.Unmarshal([]byte(resp.body), &got))
+				require.Equal(t, want, got)
 				require.Empty(t, resp.Header.Get("Content-Length"))
 			}
 		})

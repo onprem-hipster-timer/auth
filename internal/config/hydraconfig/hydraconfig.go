@@ -61,7 +61,7 @@ func Render(claims, scopes []string) ([]byte, error) {
 	config := map[string]any{
 		// Envoy, Kratos, 인가 서비스는 두 API를 평문 HTTP로 부르므로 TLS를 끈다(serve.tls는 두 API의 기본값)
 		"serve": map[string]any{
-			// Envoy가 /identity/ 이외의 요청을 전달하는 공개 API
+			// Envoy가 layout에 적은 Hydra 경로의 요청을 전달하는 공개 API
 			"public": map[string]any{"host": layout.HydraHost, "port": layout.HydraPort, tlsKey: tlsOff},
 			// Kratos가 로그인 요청을, 인가 서비스가 인가 요청을 처리하는 관리 API
 			"admin": map[string]any{"host": layout.HydraAdminHost, "port": layout.HydraAdminPort, tlsKey: tlsOff},

@@ -15,19 +15,15 @@ import (
 )
 
 func TestPublicHostExtProc(t *testing.T) {
-	routes := PublicHost(Options{}, nil).GetRoutes()
-	t.Run("Hydra 경로와 인가 서비스 경로는 응답을 고치는 Hydra 경로 밖에서 policy 서비스를 거치지 않는다", func(t *testing.T) {
-		var got []string
-		for _, r := range routes {
-			name := r.GetRoute().GetCluster()
-			if name != cluster.HydraName && name != cluster.ConsentName {
-				continue
-			}
-			disabled := proto.Equal(httpfilter.ExtProcDisabled(), r.GetTypedPerFilterConfig()[httpfilter.ExtProcName])
-			require.Equal(t, r.GetMatch().GetSafeRegex() == nil, disabled, "경로 %v", r)
-			got = append(got, name)
+	t.Run("인가 서비스 경로와 준비 상태 경로는 policy 서비스를 거치지 않는다", func(t *testing.T) {
+		host := PublicHost(Options{}, nil)
+		for path, name := range map[string]string{
+			layout.ConsentPath: cluster.ConsentName, layout.LogoutPath: cluster.ConsentName, layout.ReadyPath: cluster.HydraName,
+		} {
+			r := routeOf(t, host, path)
+			require.Equal(t, name, r.GetRoute().GetCluster(), path)
+			require.True(t, skipsPolicy(r), path)
 		}
-		require.Equal(t, []string{cluster.ConsentName, cluster.ConsentName, cluster.HydraName, cluster.HydraName, cluster.HydraName}, got)
 	})
 	t.Run("응답을 고치는 Hydra 경로는 인가 엔드포인트와 discovery 경로, 그 끝에 슬래시 하나를 붙인 경로만 받는다", func(t *testing.T) {
 		regex := regexp.MustCompile("^(?:" + hydraRewrittenRoute(false).GetMatch().GetSafeRegex().GetRegex() + ")$")
@@ -44,14 +40,9 @@ func TestPublicHostExtProc(t *testing.T) {
 
 func TestPublicHostClientIDMetadata(t *testing.T) {
 	t.Run("ClientIDMetadata를 켜면 응답을 고치는 Hydra 경로가 토큰 엔드포인트와 그 끝에 슬래시 하나를 붙인 경로도 받는다", func(t *testing.T) {
-		var rewritten *routev3.Route
-		for _, r := range PublicHost(Options{ClientIDMetadata: true}, nil).GetRoutes() {
-			if r.GetRoute().GetCluster() == cluster.HydraName && r.GetMatch().GetSafeRegex() != nil {
-				rewritten = r
-			}
-		}
-		require.NotNil(t, rewritten)
-		regex := regexp.MustCompile("^(?:" + rewritten.GetMatch().GetSafeRegex().GetRegex() + ")$")
+		routes := rewritten(PublicHost(Options{ClientIDMetadata: true}, nil).GetRoutes())
+		require.Len(t, routes, 1)
+		regex := regexp.MustCompile("^(?:" + routes[0].GetMatch().GetSafeRegex().GetRegex() + ")$")
 		for _, path := range []string{"/oauth2/token", "/oauth2/token/", "/oauth2/auth", "/.well-known/openid-configuration"} {
 			require.True(t, regex.MatchString(path), path)
 		}
@@ -90,22 +81,6 @@ func TestPublicHostAdminPrefix(t *testing.T) {
 			require.Fail(t, "404 경로가 없음")
 		})
 	}
-}
-
-func TestPublicHostRoot(t *testing.T) {
-	t.Run("경로가 정확히 /인 요청은 Hydra 경로보다 앞에서 policy 서비스를 거치지 않고 404로 응답한다", func(t *testing.T) {
-		routes := PublicHost(Options{}, nil).GetRoutes()
-		for i, r := range routes {
-			if r.GetMatch().GetPath() == "/" {
-				require.Equal(t, uint32(http.StatusNotFound), r.GetDirectResponse().GetStatus(), "경로 %v", r)
-				require.True(t, proto.Equal(httpfilter.ExtProcDisabled(), r.GetTypedPerFilterConfig()[httpfilter.ExtProcName]), "경로 %v", r)
-				require.Equal(t, cluster.HydraName, routes[len(routes)-1].GetRoute().GetCluster())
-				require.Less(t, i, len(routes)-1)
-				return
-			}
-		}
-		require.Fail(t, "/ 경로가 없음")
-	})
 }
 
 func TestPublicHostAddressLimit(t *testing.T) {
@@ -150,10 +125,8 @@ func TestPublicHostAddressLimit(t *testing.T) {
 func TestPublicHostClientIDMetadataLimitedRoutes(t *testing.T) {
 	t.Run("인가 엔드포인트를 떼어 내도 응답을 고치는 Hydra 경로가 받는 경로는 그대로다", func(t *testing.T) {
 		var regexes []*regexp.Regexp
-		for _, r := range PublicHost(Options{LimitAddresses: true, ClientIDMetadata: true}, nil).GetRoutes() {
-			if r.GetRoute().GetCluster() == cluster.HydraName && r.GetMatch().GetSafeRegex() != nil {
-				regexes = append(regexes, regexp.MustCompile("^(?:"+r.GetMatch().GetSafeRegex().GetRegex()+")$"))
-			}
+		for _, r := range rewritten(PublicHost(Options{LimitAddresses: true, ClientIDMetadata: true}, nil).GetRoutes()) {
+			regexes = append(regexes, regexp.MustCompile("^(?:"+r.GetMatch().GetSafeRegex().GetRegex()+")$"))
 		}
 		require.Len(t, regexes, 2)
 		matched := func(path string) int {

@@ -212,9 +212,9 @@ func TestEnvoyWithFeaturesKratosAdminToken(t *testing.T) {
 		}
 	})
 
-	t.Run("공개 리스너의 /admin/clients는 유효한 토큰이 있어도 Hydra 공개 API가 404로 응답한다", func(t *testing.T) {
+	t.Run("공개 리스너의 /admin/clients는 유효한 토큰이 있어도 Envoy가 본문 없는 404로 응답한다", func(t *testing.T) {
 		resp := send(t, "GET", "/admin/clients", bearer(token), "")
 		require.Equal(t, 404, resp.status, "응답 %s", resp.body)
-		require.Contains(t, resp.body, "404 - Route not found")
+		require.Empty(t, resp.body)
 	})
 }

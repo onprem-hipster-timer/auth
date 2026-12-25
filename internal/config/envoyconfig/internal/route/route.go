@@ -1,5 +1,5 @@
 // Package route는 공개 리스너의 경로다. 요청을 Kratos, Hydra, 인가 서비스 중 어디로 보낼지, 경로마다 어느 필터를 거칠지,
-// 전달하기 전에 어떤 헤더를 지울지 정한다.
+// 전달하기 전에 어떤 헤더를 지울지 정한다. Hydra로는 layout에 적은 경로만 전달하고, 어느 경로에도 맞지 않는 요청에는 404로 응답한다.
 package route
 
 import (
@@ -23,16 +23,13 @@ import (
 // PublicHost는 공개 리스너의 모든 요청을 받는 가상 호스트다. admin은 layout.AdminPrefix 하위 요청을 받는 경로이고, 비어 있으면
 // 그 요청에 404로 응답한다(AdminNotFound).
 func PublicHost(o Options, admin []*routev3.Route) *routev3.VirtualHost {
-	hydra := route(&routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: "/"}}, cluster.HydraName)
-	// Hydra로 가는 요청은 policy 서비스를 거치지 않는다
-	hydra.TypedPerFilterConfig = map[string]*anypb.Any{httpfilter.ExtProcName: httpfilter.ExtProcDisabled()}
 	settings, kratos := settingsSubmitRoute(), kratosRoute()
 	if o.LimitAddresses {
 		settings.Metadata, kratos.Metadata = httpfilter.AddressLimitRoute(), httpfilter.AddressLimitRoute()
 	}
-	list := append(
-		[]*routev3.Route{settings, kratosUncheckedRoute(), kratos},
-		append(append(append(consentRoutes(), readyRoute(o), rootNotFound()), hydraRewrittenRoutes(o)...), hydra)...,
+	list := slices.Concat(
+		[]*routev3.Route{settings, kratosUncheckedRoute(), kratos}, consentRoutes(),
+		[]*routev3.Route{readyRoute(o)}, hydraRewrittenRoutes(o), []*routev3.Route{hydraDirectRoute(o), notFound()},
 	)
 	// layout.AdminPrefix 하위 요청은 Kratos 공개 API로 전달하지 않는다
 	if len(admin) > 0 {
@@ -63,11 +60,10 @@ func route(match *routev3.RouteMatch, name string) *routev3.Route {
 	}
 }
 
-// rootNotFound는 경로가 정확히 /인 요청에 전달하지 않고 404로 응답하는 경로다. Hydra 공개 API는 / 요청을 / 로 리다이렉트해
-// 브라우저가 같은 주소를 되풀이해 요청한다.
-func rootNotFound() *routev3.Route {
+// notFound는 앞의 경로가 받지 않은 모든 요청에 전달하지 않고 404로 응답하는 경로다.
+func notFound() *routev3.Route {
 	return &routev3.Route{
-		Match:  &routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Path{Path: "/"}},
+		Match:  &routev3.RouteMatch{PathSpecifier: &routev3.RouteMatch_Prefix{Prefix: "/"}},
 		Action: &routev3.Route_DirectResponse{DirectResponse: &routev3.DirectResponseAction{Status: http.StatusNotFound}},
 		// 응답만 하므로 policy 서비스를 호출하지 않는다
 		TypedPerFilterConfig: map[string]*anypb.Any{httpfilter.ExtProcName: httpfilter.ExtProcDisabled()},
@@ -156,7 +152,19 @@ func hydraRewrittenRoutes(o Options) []*routev3.Route {
 	return []*routev3.Route{auth, hydraPathsRoute(append(slices.Clone(layout.DiscoveryPaths), layout.HydraTokenPath)...)}
 }
 
-// hydraPathsRoute는 paths를 policy 서비스를 거쳐 Hydra로 전달하는 경로다(대소문자 구분). Hydra는 끝에 슬래시 하나를 붙인
+// hydraDirectRoute는 layout.HydraPaths를 policy 서비스를 거치지 않고 Hydra로 전달하는 경로다. o.ClientIDMetadata가 false이면
+// policy 서비스가 요청을 고치지 않는 토큰 엔드포인트(layout.HydraTokenPath)도 받는다.
+func hydraDirectRoute(o Options) *routev3.Route {
+	paths := slices.Clone(layout.HydraPaths)
+	if !o.ClientIDMetadata {
+		paths = append(paths, layout.HydraTokenPath)
+	}
+	r := hydraPathsRoute(paths...)
+	r.TypedPerFilterConfig = map[string]*anypb.Any{httpfilter.ExtProcName: httpfilter.ExtProcDisabled()}
+	return r
+}
+
+// hydraPathsRoute는 paths를 Hydra로 전달하는 경로다(대소문자 구분). Hydra는 끝에 슬래시 하나를 붙인
 // 경로에도 같게 응답하므로 그 경로도 받는다.
 func hydraPathsRoute(paths ...string) *routev3.Route {
 	var quoted []string

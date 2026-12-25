@@ -23,14 +23,7 @@ func TestEnvoyWithPolicyRoutes(t *testing.T) {
 		{"/identity/", true, "/"},
 		{"/identity/identity/x", true, "/identity/x"},
 		{"/identity/x?next=/identity/y", true, "/x?next=/identity/y"},
-		{"/x", false, "/x"},
-		{"/identity", false, "/identity"},
-		{"/Identity/x", false, "/Identity/x"},
-		{"/x?next=/identity/y", false, "/x?next=/identity/y"},
-		{"/.well-known/anything", false, "/.well-known/anything"},
-		{"/health/ready/", false, "/health/ready/"},
-		{"/alive", false, "/alive"},
-		{"//", false, "//"},
+		{"/oauth2/token?next=/identity/y", false, "/oauth2/token?next=/identity/y"},
 		{"/identity/../oauth2/token", false, "/oauth2/token"},
 		{"/a/../identity/x", true, "/x"},
 	}
@@ -121,9 +114,7 @@ func TestEnvoyWithPolicyConsentRoutes(t *testing.T) {
 		{"/consent?consent_challenge=c", true},
 		{"/consent/request?consent_challenge=c", true},
 		{"/a/../consent", true},
-		{"/consents", false},
-		{"/Consent", false},
-		{"/x?next=/consent", false},
+		{"/oauth2/token?next=/consent", false},
 	} {
 		name := map[bool]string{true: "인가 서비스에만", false: "Hydra에만"}[r.toConsent]
 		t.Run(r.path+" GET은 "+name+" 경로 그대로 닿는다", func(t *testing.T) {
@@ -137,22 +128,6 @@ func TestEnvoyWithPolicyConsentRoutes(t *testing.T) {
 			require.Equal(t, strings.Replace(r.path, "/a/..", "", 1), reached[0].uri, "Hydra가 받은 요청: %+v, 인가 서비스가 받은 요청: %+v", atHydra, atConsent)
 			require.Empty(t, missed, "Hydra가 받은 요청: %+v, 인가 서비스가 받은 요청: %+v", atHydra, atConsent)
 			require.Empty(t, atKratos, "Kratos가 받은 요청")
-		})
-	}
-}
-
-func TestEnvoyWithPolicyRoot(t *testing.T) {
-	env := startPolicy(t)
-
-	for _, path := range []string{"/", "/?x=1"} {
-		t.Run("GET "+path+" 요청은 Envoy가 404로 응답하고 policy 서비스를 호출하지 않으며 Kratos와 Hydra로 전달하지 않는다", func(t *testing.T) {
-			before := env.processStreams.Load()
-			resp := do(t, "GET", path, "", "")
-			kratos, hydra := env.kratos.take(), env.hydra.take()
-			require.Equal(t, 404, resp.status, "응답 %+v, Kratos가 받은 요청: %+v, Hydra가 받은 요청: %+v", resp, kratos, hydra)
-			require.Equal(t, before, env.processStreams.Load(), "policy 서비스가 받은 스트림 수")
-			require.Empty(t, kratos, "Kratos가 받은 요청")
-			require.Empty(t, hydra, "Hydra가 받은 요청")
 		})
 	}
 }
