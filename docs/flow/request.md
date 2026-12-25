@@ -134,7 +134,7 @@ flowchart LR
 
 ## 경로 구분
 
-Envoy는 경로를 정규화한 다음 `/identity/`로 시작하는지 확인합니다. 대소문자를 구분합니다. `/identity/`로 시작하면 접두사를 제거한 경로를 Kratos로 전달합니다. `/consent`와 `/consent/`로 시작하는 경로는 인가 서비스로, 아래 표의 Hydra 경로는 Hydra로 경로를 그대로 전달합니다. Hydra 경로는 끝에 `/`가 하나 붙어도 전달합니다.
+Envoy는 경로를 정규화한 다음 `/identity/`로 시작하는지 확인합니다. 대소문자를 구분합니다. `/identity/`로 시작하면 접두사를 제거한 경로를 Kratos로 전달합니다. `/identity/admin/` 아래의 요청은 [관리 API](../features/admin-api.md)의 규칙을 따릅니다. `/consent`와 `/consent/`로 시작하는 경로는 인가 서비스로, 아래 표의 Hydra 경로는 Hydra로 경로를 그대로 전달합니다. Hydra 경로는 `/health/ready`를 빼고 끝에 `/`가 하나 붙어도 전달합니다. `/health/alive`와 `/health/ready`는 [상태 확인](#상태-확인)의 규칙을 따릅니다.
 
 그 밖의 경로로 온 요청은 전달하지 않고 본문 없이 404로 응답합니다. Hydra의 기기 인가(`/oauth2/device/auth`), 동적 클라이언트 등록(`/oauth2/register`), `/credentials`도 전달하지 않습니다.
 
