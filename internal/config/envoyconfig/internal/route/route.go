@@ -136,7 +136,7 @@ func settingsSubmitRoute() *routev3.Route {
 }
 
 // hydraRewrittenRoute는 policy 서비스가 응답을 고치는 Hydra 경로(layout.HydraAuthPath, layout.DiscoveryPaths)를 policy 서비스를
-// 거쳐 Hydra로 전달하는 경로다. token이 true이면 policy 서비스가 요청 본문을 고치는 토큰 엔드포인트(layout.HydraTokenPath)도 받는다.
+// 거쳐 Hydra로 전달하는 경로다. token이 true이면 policy 서비스가 요청 본문을 읽는 토큰 엔드포인트(layout.HydraTokenPath)도 받는다.
 func hydraRewrittenRoute(token bool) *routev3.Route {
 	all := append([]string{layout.HydraAuthPath}, layout.DiscoveryPaths...)
 	if token {
