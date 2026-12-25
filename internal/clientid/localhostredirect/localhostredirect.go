@@ -3,7 +3,9 @@
 // 등록하고(Registered) 인가 요청(Authorize)과 토큰 요청(TokenBody)을 그 표기로 바꿔 보낸 뒤 인가 응답을 localhost 표기로
 // 되돌린다(Authorization.Location). 그 밖의 redirect URI는 바꾸지 않는다.
 //
-// Deprecated: RFC 8252 8.3절이 권하지 않는 localhost redirect URI를 받으려고 둔 패키지다. 다른 패키지에서 새로 호출하지 않는다.
+// Deprecated: Hydra가 포트 없이 등록한 localhost redirect URI를 인가 요청의 포트와 상관없이 받으면 이 패키지를 지운다. Ory Network와
+// Ory Enterprise License의 v26.4.24에 들어간 동작이고 다음 공개 릴리스에 포함된다
+// (https://changelog.ory.com/announcements/ory-hydra-ory-kratos-ory-keto-v26-4-24-released). 다른 패키지에서 새로 호출하지 않는다.
 package localhostredirect
 
 import (
