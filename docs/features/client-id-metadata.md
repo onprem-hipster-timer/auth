@@ -337,6 +337,15 @@ CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER=https://dns.example.net/dns-query
 
 까닭은 policy 서비스 로그의 `client_id 문서로 확인하지 못한 인가 요청` 줄에 남습니다.
 
+기본 Smokescreen을 쓸 때 문서 주소에 연결하지 못한 503은 Smokescreen 로그의 `status_code`로 원인을 구분합니다. `requested_host`에는 호스트 끝에 점과 포트가 붙습니다. `app.example.com`의 문서는 `app.example.com.:443`으로 찾으세요.
+
+| `status_code` | 원인 | 다시 시도 |
+| --- | --- | --- |
+| 407 | [연결하지 않는 주소](#연결하지-않는-주소)로만 풀림. `decision_reason`에 주소와 대역이 남습니다 | 문서 주소의 DNS 레코드나 resolver의 답이 바뀌기 전에는 같은 응답입니다 |
+| 502 | 이름을 풀지 못했거나 연결이 거절됨 | 일시적인 장애일 수 있습니다. 없는 이름이거나 resolver가 막은 이름이면 같은 응답입니다 |
+| 504 | 이름 풀이나 연결의 시간 초과 | 일시적인 장애일 수 있습니다 |
+| 429 | 동시에 연 연결이 상한에 닿음 | 잠시 뒤 다시 시도합니다 |
+
 ## private_key_jwt 클라이언트의 키
 
 Hydra는 토큰 요청의 `client_assertion` 서명을 확인할 때 키를 받습니다.
