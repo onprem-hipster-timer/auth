@@ -34,12 +34,7 @@ const (
 // layout.ReadyLimitInterval마다 하나씩 채운다. 토큰이 없으면 429와 다음 토큰까지 남은 초(Retry-After)로 답한다. Enabled를
 // 둔 경로에서만 동작한다.
 func ReadyLimit() *hcmv3.HttpFilter {
-	all := &corev3.RuntimeFractionalPercent{DefaultValue: &typev3.FractionalPercent{Numerator: 100}}
-	f := typedconfig.Filter(ReadyLimitName, &localratelimitv3.LocalRateLimit{
-		StatPrefix:             ReadyLimitName,
-		FilterEnabled:          all,
-		FilterEnforced:         all,
-		EnableRetryAfterHeader: true,
+	f := localRateLimit(ReadyLimitName, &localratelimitv3.LocalRateLimit{
 		TokenBucket: &typev3.TokenBucket{
 			MaxTokens: layout.ReadyLimitBurst, TokensPerFill: wrapperspb.UInt32(1),
 			FillInterval: durationpb.New(layout.ReadyLimitInterval),

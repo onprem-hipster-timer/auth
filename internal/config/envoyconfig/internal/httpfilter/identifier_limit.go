@@ -5,7 +5,9 @@ import (
 
 	routev3 "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
 	ratelimitv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/common/ratelimit/v3"
+	localratelimitv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/local_ratelimit/v3"
 	hcmv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
+	"google.golang.org/protobuf/types/known/wrapperspb"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
@@ -21,12 +23,15 @@ const IdentifierLimitRequests = "policy 서비스의 검사를 모두 통과한 
 // IdentifierLimit은 policy 서비스가 동적 메타데이터(layout.IdentifierLimitNamespace)로 넘긴 키마다 요청을 세는 필터다. 키마다
 // window마다 limit개씩 고르게 채워지는 토큰을 limit개까지 모아 둔다. 키가 없는 요청은 세지 않는다.
 func IdentifierLimit(limit int, window time.Duration) *hcmv3.HttpFilter {
-	return localRateLimit(IdentifierLimitName, layout.IdentifierLimitKeys,
-		[]*ratelimitv3.LocalRateLimitDescriptor{{
+	return localRateLimit(IdentifierLimitName, &localratelimitv3.LocalRateLimit{
+		MaxDynamicDescriptors: wrapperspb.UInt32(layout.IdentifierLimitKeys),
+		Descriptors: []*ratelimitv3.LocalRateLimitDescriptor{{
 			Entries:     []*ratelimitv3.RateLimitDescriptor_Entry{{Key: IdentifierLimitName}},
 			TokenBucket: tokenBucket(limit, window),
 		}},
-		metadataAction(routev3.RateLimit_Action_MetaData_DYNAMIC,
-			layout.IdentifierLimitNamespace, layout.IdentifierLimitKey, IdentifierLimitName),
-	)
+		RateLimits: []*routev3.RateLimit{{Actions: []*routev3.RateLimit_Action{
+			metadataAction(routev3.RateLimit_Action_MetaData_DYNAMIC,
+				layout.IdentifierLimitNamespace, layout.IdentifierLimitKey, IdentifierLimitName),
+		}}},
+	})
 }

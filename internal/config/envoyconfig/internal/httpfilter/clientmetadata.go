@@ -9,9 +9,11 @@ import (
 	ratelimitv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/common/ratelimit/v3"
 	setfilterstatecommonv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/common/set_filter_state/v3"
 	headertometadatav3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/header_to_metadata/v3"
+	localratelimitv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/local_ratelimit/v3"
 	setfilterstatev3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/set_filter_state/v3"
 	hcmv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
 	matcherv3 "github.com/envoyproxy/go-control-plane/envoy/type/matcher/v3"
+	"google.golang.org/protobuf/types/known/wrapperspb"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig/internal/typedconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
@@ -75,17 +77,18 @@ func ClientMetadataBody() *hcmv3.HttpFilter {
 // layout.ClientKeysTotal개까지 넘기는 필터다. 호스트의 상한에 닿은 요청은 합계에 세지 않는다. 넘으면 429와 Retry-After로 답한다.
 // Enabled를 둔 경로에서만 동작한다.
 func ClientKeysLimit() *hcmv3.HttpFilter {
-	config := newLocalRateLimit(ClientKeysLimitName, layout.ClientKeysLimitHosts,
-		[]*ratelimitv3.LocalRateLimitDescriptor{{
+	f := localRateLimit(ClientKeysLimitName, &localratelimitv3.LocalRateLimit{
+		TokenBucket:           tokenBucket(layout.ClientKeysTotal, time.Second),
+		MaxDynamicDescriptors: wrapperspb.UInt32(layout.ClientKeysLimitHosts),
+		Descriptors: []*ratelimitv3.LocalRateLimitDescriptor{{
 			Entries:     []*ratelimitv3.RateLimitDescriptor_Entry{{Key: clientMetadataHost}},
 			TokenBucket: tokenBucket(layout.ClientKeysPerHost, time.Second),
 		}},
-		metadataAction(routev3.RateLimit_Action_MetaData_DYNAMIC,
-			clientMetadataNamespace, clientMetadataHost, clientMetadataHost),
-	)
-	// 기본 버킷은 호스트의 상한이 거절하지 않은 요청을 모두 합해 센다
-	config.TokenBucket = tokenBucket(layout.ClientKeysTotal, time.Second)
-	f := typedconfig.Filter(ClientKeysLimitName, config)
+		RateLimits: []*routev3.RateLimit{{Actions: []*routev3.RateLimit_Action{
+			metadataAction(routev3.RateLimit_Action_MetaData_DYNAMIC,
+				clientMetadataNamespace, clientMetadataHost, clientMetadataHost),
+		}}},
+	})
 	f.Disabled = true
 	return f
 }
