@@ -75,24 +75,29 @@ func TestWithIssuerInput(t *testing.T) {
 
 func TestWithDiscoveryFields(t *testing.T) {
 	for _, c := range []struct{ name, body, want string }{
-		{"필드가 있는 문서는 다른 바이트를 그대로 두고 끝에", `{"issuer":"https://auth.example.com/","b":[1, 2]}`,
+		{"필드가 있는 문서는 다른 필드를 그대로 두고", `{"issuer":"https://auth.example.com/","b":[1, 2]}`,
 			`{"issuer":"https://auth.example.com/","b":[1, 2],"authorization_response_iss_parameter_supported":true}`},
-		{"끝에 공백과 줄바꿈이 있는 문서는 그 공백 앞에", "{\"issuer\":\"x\"}\n", "{\"issuer\":\"x\",\"authorization_response_iss_parameter_supported\":true}\n"},
-		{"전달하지 않는 엔드포인트의 필드가 가운데와 끝에 있는 문서는 그 필드를 빼고 끝에",
+		{"끝에 줄바꿈이 있는 문서에도", "{\"issuer\":\"x\"}\n", "{\"issuer\":\"x\",\"authorization_response_iss_parameter_supported\":true}\n"},
+		{"전달하지 않는 엔드포인트의 필드가 가운데와 끝에 있는 문서는 그 필드를 빼고",
 			`{"issuer":"x","device_authorization_endpoint":"y","b":[1, 2],"credentials_endpoint_draft_00":"z","credentials_supported_draft_00":[{"a":1}]}`,
 			`{"issuer":"x","b":[1, 2],"authorization_response_iss_parameter_supported":true}`},
-		{"전달하지 않는 엔드포인트의 필드로 시작하는 문서는 그 필드를 빼고 끝에", `{"device_authorization_endpoint":"y" , "issuer":"x"}`,
+		{"전달하지 않는 엔드포인트의 필드로 시작하는 문서는 그 필드를 빼고", `{"device_authorization_endpoint":"y" , "issuer":"x"}`,
 			`{"issuer":"x","authorization_response_iss_parameter_supported":true}`},
-		{"전달하지 않는 엔드포인트의 필드만 있는 문서는 그 필드를 빼고 쉼표 없이", `{"device_authorization_endpoint":"y"}`,
+		{"전달하지 않는 엔드포인트의 필드만 있는 문서는 그 필드를 빼고", `{"device_authorization_endpoint":"y"}`,
 			`{"authorization_response_iss_parameter_supported":true}`},
-		{"안쪽 객체와 값에 있는 같은 이름은 그대로 두고 끝에", `{"x":{"device_authorization_endpoint":1},"y":"device_authorization_endpoint"}`,
+		{"안쪽 객체와 값에 있는 같은 이름은 그대로 두고", `{"x":{"device_authorization_endpoint":1},"y":"device_authorization_endpoint"}`,
 			`{"x":{"device_authorization_endpoint":1},"y":"device_authorization_endpoint","authorization_response_iss_parameter_supported":true}`},
-		{"빈 객체는 쉼표 없이", `{}`, `{"authorization_response_iss_parameter_supported":true}`},
+		{"빈 객체에도", `{}`, `{"authorization_response_iss_parameter_supported":true}`},
 	} {
 		t.Run(c.name+" 필드를 더한다", func(t *testing.T) {
-			require.Equal(t, c.want, string(withDiscoveryFields([]byte(c.body), discoveryFields)))
+			require.JSONEq(t, c.want, string(withDiscoveryFields([]byte(c.body), discoveryFields)))
 		})
 	}
+	t.Run("다른 필드의 숫자와 문자열은 받은 표기대로 둔다", func(t *testing.T) {
+		got := string(withDiscoveryFields([]byte(`{"n":12345678901234567890.10,"s":"a\/b"}`), discoveryFields))
+		require.Contains(t, got, `"n":12345678901234567890.10`)
+		require.Contains(t, got, `"s":"a\/b"`)
+	})
 	for name, body := range map[string]string{
 		"필드가 이미 있는 문서":      `{"authorization_response_iss_parameter_supported":false}`,
 		"JSON 배열":           `[1]`,

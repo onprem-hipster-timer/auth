@@ -180,56 +180,21 @@ func (s *Server) discoveryFields() []discoveryField {
 	return append(slices.Clone(discoveryFields), clientIDMetadataField)
 }
 
-// withDiscoveryFields는 JSON 객체 body에서 removedDiscoveryFields를 빼고 끝에 fields 중 body에 없는 필드를 더한 문서다. 나머지 필드는
-// 받은 순서와 표기대로 둔다.
-// JSON 객체가 아니면 body 그대로다.
+// withDiscoveryFields는 JSON 객체 body에서 removedDiscoveryFields를 빼고 fields 중 body에 없는 필드를 더해 이름순으로 다시 적은
+// 문서다. 나머지 필드의 값은 받은 표기대로 둔다(공백 제외). JSON 객체가 아니면 body 그대로다.
 func withDiscoveryFields(body []byte, fields []discoveryField) []byte {
 	var document map[string]jsontext.Value
 	if json.Unmarshal(body, &document) != nil || document == nil {
 		return body
 	}
-	object := bytes.TrimRight(body, " \t\r\n")
-	tail := body[len(object):]
 	for _, name := range removedDiscoveryFields {
-		if _, ok := document[name]; ok {
-			object = withoutField(object, name)
-			delete(document, name)
-		}
+		delete(document, name)
 	}
-	out := slices.Clone(object[:len(object)-1])
-	empty := len(document) == 0
 	for _, f := range fields {
-		if _, ok := document[f.Name]; ok {
-			continue
+		if _, ok := document[f.Name]; !ok {
+			document[f.Name] = jsontext.Value(f.Value)
 		}
-		if !empty {
-			out = append(out, ',')
-		}
-		name, _ := json.Marshal(f.Name)
-		out = append(append(append(out, name...), ':'), f.Value...)
-		empty = false
 	}
-	return append(append(out, '}'), tail...)
-}
-
-// withoutField는 올바른 JSON 객체 object의 맨 바깥에서 이름이 name인 필드와 그 앞(맨 앞의 필드이면 뒤)의 쉼표를 뺀 객체다.
-func withoutField(object []byte, name string) []byte {
-	dec := jsontext.NewDecoder(bytes.NewReader(object))
-	_, _ = dec.ReadToken()
-	first := dec.InputOffset()
-	for dec.PeekKind() == '"' {
-		start := dec.InputOffset()
-		key, _ := dec.ReadToken()
-		found := key.String() == name
-		_ = dec.SkipValue()
-		if !found {
-			continue
-		}
-		rest := object[dec.InputOffset():]
-		if start == first {
-			rest = bytes.TrimLeft(rest, " \t\r\n,")
-		}
-		return slices.Concat(object[:start], rest)
-	}
-	return object
+	out, _ := json.Marshal(document, json.Deterministic(true), jsontext.PreserveRawStrings(true))
+	return out
 }
