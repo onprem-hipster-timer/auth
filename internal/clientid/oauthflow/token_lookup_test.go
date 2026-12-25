@@ -116,8 +116,11 @@ func TestTokenLocalhost(t *testing.T) {
 		assert.Equal(t, other, string(e.service.Token(t.Context(), []byte(other))))
 		assert.Empty(t, e.hydra.took())
 	})
-	t.Run("다시 시작한 뒤 문서를 받지 못해도 Hydra에 등록된 주소로 바꾼다", func(t *testing.T) {
-		e.doc.set(500, "", "")
-		assert.Equal(t, want, string(restarted(t, e).Token(t.Context(), []byte(body(sent)))))
+	t.Run("Hydra에 없는 클라이언트의 토큰 요청은 본문을 바꾸지 않고 Hydra를 한 번만 읽는다", func(t *testing.T) {
+		unknown := newEnv(t, "http://localhost/callback")
+		for range 3 {
+			assert.Equal(t, body(sent), string(unknown.service.Token(t.Context(), []byte(body(sent)))))
+		}
+		assert.Len(t, unknown.hydra.took(), 1)
 	})
 }
