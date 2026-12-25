@@ -78,6 +78,15 @@ func TestWithDiscoveryFields(t *testing.T) {
 		{"필드가 있는 문서는 다른 바이트를 그대로 두고 끝에", `{"issuer":"https://auth.example.com/","b":[1, 2]}`,
 			`{"issuer":"https://auth.example.com/","b":[1, 2],"authorization_response_iss_parameter_supported":true}`},
 		{"끝에 공백과 줄바꿈이 있는 문서는 그 공백 앞에", "{\"issuer\":\"x\"}\n", "{\"issuer\":\"x\",\"authorization_response_iss_parameter_supported\":true}\n"},
+		{"전달하지 않는 엔드포인트의 필드가 가운데와 끝에 있는 문서는 그 필드를 빼고 끝에",
+			`{"issuer":"x","device_authorization_endpoint":"y","b":[1, 2],"credentials_endpoint_draft_00":"z","credentials_supported_draft_00":[{"a":1}]}`,
+			`{"issuer":"x","b":[1, 2],"authorization_response_iss_parameter_supported":true}`},
+		{"전달하지 않는 엔드포인트의 필드로 시작하는 문서는 그 필드를 빼고 끝에", `{"device_authorization_endpoint":"y" , "issuer":"x"}`,
+			`{"issuer":"x","authorization_response_iss_parameter_supported":true}`},
+		{"전달하지 않는 엔드포인트의 필드만 있는 문서는 그 필드를 빼고 쉼표 없이", `{"device_authorization_endpoint":"y"}`,
+			`{"authorization_response_iss_parameter_supported":true}`},
+		{"안쪽 객체와 값에 있는 같은 이름은 그대로 두고 끝에", `{"x":{"device_authorization_endpoint":1},"y":"device_authorization_endpoint"}`,
+			`{"x":{"device_authorization_endpoint":1},"y":"device_authorization_endpoint","authorization_response_iss_parameter_supported":true}`},
 		{"빈 객체는 쉼표 없이", `{}`, `{"authorization_response_iss_parameter_supported":true}`},
 	} {
 		t.Run(c.name+" 필드를 더한다", func(t *testing.T) {
@@ -85,13 +94,14 @@ func TestWithDiscoveryFields(t *testing.T) {
 		})
 	}
 	for name, body := range map[string]string{
-		"필드가 이미 있는 문서": `{"authorization_response_iss_parameter_supported":false}`,
-		"JSON 배열":      `[1]`,
-		"null":         `null`,
-		"JSON이 아닌 본문":  `<html></html>`,
-		"이름이 겹치는 객체":   `{"a":1,"a":2}`,
-		"끝이 잘린 객체":     `{"issuer":"x"`,
-		"빈 본문":         ``,
+		"필드가 이미 있는 문서":      `{"authorization_response_iss_parameter_supported":false}`,
+		"JSON 배열":           `[1]`,
+		"뺄 필드가 있고 끝이 잘린 객체": `{"issuer":"x","device_authorization_endpoint":"y"`,
+		"null":        `null`,
+		"JSON이 아닌 본문": `<html></html>`,
+		"이름이 겹치는 객체":  `{"a":1,"a":2}`,
+		"끝이 잘린 객체":    `{"issuer":"x"`,
+		"빈 본문":        ``,
 	} {
 		t.Run(name+"은 바꾸지 않는다", func(t *testing.T) {
 			require.Equal(t, body, string(withDiscoveryFields([]byte(body), discoveryFields)))
