@@ -15,6 +15,7 @@ Go 모듈, Compose 파일의 이미지, GitHub Actions는 Dependabot이 갱신�
 ## PR 확인 항목
 
 - `github.com/envoyproxy/go-control-plane/envoy` 모듈이 갱신되면 생성되는 Envoy 설정이 달라질 수 있습니다. 생성 결과 비교 단계가 실패하면 `go run ./cmd/envoyconfig deploy/envoy.json`으로 다시 생성해 커밋하세요.
+- `deploy/compose.yaml`의 외부 이미지가 갱신되면 [이미지 취약점 검사](checks.md#이미지-취약점-검사)가 갱신 전후의 이미지를 비교합니다.
 - Envoy 이미지가 갱신되면 `envoy-config` 작업이 새 이미지로 `envoy --mode validate`를, `integration` 작업이 `test`를 실행합니다.
 - Smokescreen 이미지가 갱신되면 `integration-features-ory` 작업의 `test-features-ory`가 `config`가 쓴 설정 파일로 새 이미지를 실행해 검증합니다. Smokescreen은 설정 파일에 모르는 키가 있으면 실행되지 않습니다.
 - Kratos나 Hydra 이미지가 갱신되면 `integration-ory` 작업의 `test-ory`가 새 이미지로 `deploy/`를 실행해 검증합니다. Kratos를 갱신할 때는 `deploy/kratos/kratos.yml`의 `version`도 이미지 버전에 맞춰 변경하세요. [Kratos, Hydra API 타입](#kratos-hydra-api-타입)도 새 버전의 명세로 다시 생성하세요.
@@ -52,9 +53,13 @@ Go 버전을 올릴 때는 `go.mod`의 `go` 지시문과 저장소의 모든 `go
 
 ### `go run`으로 실행하는 도구
 
-golangci-lint, actionlint의 버전은 `.github/workflows/ci.yml`, govulncheck의 버전은 `.github/workflows/vulncheck.yml`, ko의 버전은 [policy 이미지](../reference/containers.md#policy-이미지)의 `go run ...@<버전>`과 `.github/workflows/image.yml`에 지정되어 있습니다. 갱신하려면 이 버전을 변경하세요.
+golangci-lint, actionlint의 버전은 `.github/workflows/ci.yml`, govulncheck의 버전은 `.github/workflows/vulncheck.yml`, ko의 버전은 [policy 이미지](../reference/containers.md#policy-이미지)의 `go run ...@<버전>`과 `.github/workflows/image.yml`, `.github/workflows/trivy.yml`에 지정되어 있습니다. 갱신하려면 이 버전을 변경하세요.
 
 golangci-lint의 버전은 [golangci-lint 설정](checks.md#golangci-lint-설정)의 `config verify` 명령에도 있으므로 함께 변경합니다.
+
+### Trivy
+
+Trivy의 버전은 `.github/workflows/trivy.yml`의 `TRIVY_VERSION`에 있습니다. Dependabot은 Trivy를 설치하는 action만 갱신합니다.
 
 ### policy 이미지의 기본 이미지
 

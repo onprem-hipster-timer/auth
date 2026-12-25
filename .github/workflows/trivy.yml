@@ -1,0 +1,162 @@
+name: Trivy
+
+# deploy/compose.yaml의 외부 이미지와 policy 이미지의 알려진 취약점을 Trivy로 검사한다.
+# PR에서는 바뀐 이미지를 바꾸기 전과 비교하고, 매일 모든 이미지의 결과를 code scanning에 올린다.
+
+on:
+  pull_request:
+  schedule:
+    # 매일 09:00(Asia/Seoul)
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  TRIVY_VERSION: v0.77.0
+
+defaults:
+  run:
+    # 파이프 앞쪽 명령의 실패도 단계의 실패가 된다(pipefail)
+    shell: bash
+
+jobs:
+  compare:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # PR의 병합 커밋과 그 첫 번째 부모(대상 브랜치의 커밋)를 받는다
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+
+      - name: 바꾸기 전과 후의 소스
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/base" HEAD^1
+          git worktree add --detach "$RUNNER_TEMP/head" HEAD
+
+      # 각 커밋의 go.mod에 적힌 Go 버전으로 빌드한다
+      - name: policy 이미지 빌드
+        run: |
+          for side in base head; do
+            cd "$RUNNER_TEMP/$side"
+            GOTOOLCHAIN="go$(awk '$1 == "go" { print $2 }' go.mod)" go run github.com/google/ko@v0.19.1 build --local --base-import-paths --tags "$side" ./cmd/policy
+          done
+
+      # 한 줄에 "<바꾸기 전 이미지> <바꾼 뒤 이미지>"를 적는다. 새로 추가한 서비스는 바꾸기 전 이미지가 -이다
+      - name: 비교할 이미지
+        run: |
+          cd "$RUNNER_TEMP"
+          for side in base head; do
+            docker compose -f "$side/deploy/compose.yaml" config --no-interpolate --format json | jq '.services | map_values(.image | select(startswith("$") | not))' > "$side-images.json"
+          done
+          echo "ko.local/policy:base ko.local/policy:head" > pairs.txt
+          jq -nr --slurpfile base base-images.json --slurpfile head head-images.json '
+            [$head[0] | to_entries[] | select(.value | IN($base[0][]) | not) | "\($base[0][.key] // "-") \(.value)"] | unique[]
+          ' >> pairs.txt
+          cat pairs.txt
+
+      # 모든 이미지를 같은 취약점 DB로 검사한다
+      - name: 취약점 DB
+        run: trivy image --download-db-only --no-progress
+
+      - name: 수정 버전이 있는 HIGH·CRITICAL 취약점이 새로 생기지 않았다
+        run: |
+          cd "$RUNNER_TEMP"
+          scan() { trivy image --skip-db-update --scanners vuln --format json --output "$2" "$1"; }
+          found=0
+          while read -r base head <&3; do
+            if [ "$base" = - ]; then echo '{"SchemaVersion": 2}' > base.json; else scan "$base" base.json; fi
+            scan "$head" head.json
+            jq -nr --slurpfile base base.json --slurpfile head head.json '
+              def vulns: if .[0].SchemaVersion then [.[0].Results[]?.Vulnerabilities[]?] else error("Trivy 결과가 아니다") end;
+              def key: [.VulnerabilityID, .PkgName];
+              ($base | vulns | map(key)) as $known
+              | [$head | vulns[]
+                  | select((.Severity | IN("HIGH", "CRITICAL")) and (.FixedVersion // "") != "")
+                  | select(key | IN($known[]) | not)
+                  | "\(.Severity) \(.VulnerabilityID) \(.PkgName) \(.InstalledVersion) (수정 버전 \(.FixedVersion))"]
+              | unique[]
+            ' > new.txt
+            echo "$base -> $head"
+            if [ -s new.txt ]; then cat new.txt; found=1; fi
+          done 3< pairs.txt
+          exit "$found"
+
+  images:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      images: ${{ steps.images.outputs.images }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # deploy/compose.yaml의 외부 이미지와 다음 작업이 빌드할 policy 이미지. 이름은 이미지 경로의 마지막 부분이다
+      - id: images
+        name: 검사할 이미지
+        run: |
+          images=$(docker compose -f deploy/compose.yaml config --no-interpolate --format json | jq -c '
+            [.services[].image | select(startswith("$") | not)] + ["ko.local/policy:latest"] | unique
+            | map({name: (split("@")[0] | split("/")[-1] | split(":")[0]), ref: .})')
+          echo "images=$images" | tee -a "$GITHUB_OUTPUT"
+
+  scan:
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.images.outputs.images) }}
+    name: scan (${{ matrix.image.name }})
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - if: matrix.image.name == 'policy'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: policy 이미지 빌드
+        if: matrix.image.name == 'policy'
+        run: go run github.com/google/ko@v0.19.1 build --local --base-import-paths ./cmd/policy
+
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+
+      # 취약점이 있어도 종료 코드는 0이고, 검사하지 못하면 실패한다
+      - name: trivy image
+        env:
+          IMAGE: ${{ matrix.image.ref }}
+        run: trivy image --no-progress --scanners vuln --format sarif --output trivy.sarif "$IMAGE"
+
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: trivy.sarif
+          category: trivy-${{ matrix.image.name }}

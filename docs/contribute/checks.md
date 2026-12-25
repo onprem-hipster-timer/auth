@@ -179,6 +179,35 @@ CI는 여섯 작업을 각각 다른 러너에서 동시에 실행합니다. 로
 
 Go 모듈이나 Go 버전을 바꿨다면 PR을 올리기 전에 같은 명령을 실행합니다.
 
+## 이미지 취약점 검사
+
+`.github/workflows/trivy.yml`이 policy 이미지와 `deploy/compose.yaml`의 외부 이미지에 알려진 취약점이 있는지 [Trivy](https://trivy.dev/)로 검사합니다.
+
+| 작업 | 실행 시점 | 검사하는 이미지 | 결과 |
+| --- | --- | --- | --- |
+| `compare` | PR | policy 이미지, PR이 바꾼 외부 이미지 | 작업 로그 |
+| `scan` | 매일 09:00(한국 시간), 수동 실행 | policy 이미지, 모든 외부 이미지 | 이미지별 code scanning 알림 |
+
+`compare`는 PR의 변경 전과 후의 이미지를 같은 취약점 DB로 검사합니다. 다음 조건을 모두 만족하는 취약점이 있으면 목록을 출력하고 실패합니다.
+
+- 심각도가 HIGH나 CRITICAL입니다.
+- 수정된 버전이 있습니다.
+- 변경 전 이미지에는 없습니다. 취약점 ID와 패키지 이름이 모두 같으면 같은 취약점으로 봅니다.
+
+새로 추가한 외부 이미지는 비교할 이전 이미지가 없으므로 앞의 두 조건만 적용합니다.
+
+`scan`은 취약점이 있어도 실패하지 않습니다. 수정된 버전이 없는 취약점도 알림에 포함됩니다.
+
+두 작업 모두 이미지나 취약점 DB를 받지 못하거나 검사를 끝내지 못하면 실패합니다.
+
+로컬에서는 [policy 이미지](../reference/containers.md#policy-이미지)를 빌드한 뒤 다음 명령으로 확인합니다. 외부 이미지는 이미지 주소를 바꿔 실행합니다.
+
+```bash
+trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed ko.local/policy:latest
+```
+
+이 명령은 변경 전부터 있던 취약점도 함께 출력합니다.
+
 ## Kubernetes 매니페스트
 
 CI의 `kubernetes` 작업입니다. `kubectl`이 필요하며 클러스터는 사용하지 않습니다. `deploy/`를 복사해 예시 설정 파일로 렌더링한 결과를 Kubernetes 스키마로 검사하고, 모든 객체에 공통 레이블이 있는지 확인합니다. 기본 구성과 선택 구성을 넣은 구성을 각각 검사합니다.
@@ -191,7 +220,7 @@ CI의 `kubernetes` 작업입니다. `kubectl`이 필요하며 클러스터는 �
 
 ## 이미지
 
-CI는 policy 이미지를 빌드하지 않습니다. 빌드 방법을 바꿨다면 [policy 이미지](../reference/containers.md#policy-이미지)의 명령으로 빌드해 확인합니다.
+PR에서는 [이미지 취약점 검사](#이미지-취약점-검사)가 policy 이미지를 `linux/amd64`로 빌드합니다. 빌드 방법을 바꿨다면 [policy 이미지](../reference/containers.md#policy-이미지)의 명령으로 빌드해 확인합니다.
 
 ## 문서
 
