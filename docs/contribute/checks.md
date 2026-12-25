@@ -129,6 +129,18 @@ CI는 이 명령을 실행하지 않습니다.
 {% include "../../.golangci.yml" start="# docs:exclusions:start" end="# docs:exclusions:end" %}
 ```
 
+#### 지원 중단 패키지의 호출
+
+`internal/clientid/tempclaudecoderedirect`는 지원 중단(`Deprecated`)으로 표시한 패키지입니다. 새로 호출하는 코드가 드러나도록 `golangci-lint run`은 이 패키지를 import하는 곳을 모두 `staticcheck`의 SA1019로 지적하고 실패합니다. 지적을 `//nolint`나 `.golangci.yml`의 예외로 끄지 않습니다.
+
+CI는 golangci-lint의 지적 중 `.github/golangci-lint-allowed.json`에 적힌 것만 통과시키고, 나머지가 하나라도 있으면 그 지적을 출력하고 실패합니다. 로컬에서 같은 결과를 확인하려면 위 `golangci-lint` 단계의 명령을 실행합니다. `jq`가 필요합니다.
+
+| 목록의 필드 | 내용 |
+| --- | --- |
+| `linter` | 지적한 린터의 이름 |
+| `text` | 지적 문구에 들어 있어야 하는 글자. 지원 중단 패키지의 import 경로를 적습니다 |
+| `reason` | 통과시키는 까닭 한 줄 |
+
 ## 통합 테스트
 
 CI의 `envoy-config`, `integration`, `integration-features`, `integration-ory`, `integration-features-ory`, `integration-postquantum` 작업입니다. Docker와 Docker Compose가 필요하며, 호스트의 포트는 사용하지 않습니다.

@@ -11,27 +11,24 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/clientid"
 )
 
-// acceptedRedirects는 받는 redirect URI와 그 주소가 루프백 http 주소인지다.
-var acceptedRedirects = []struct {
-	uri      string
-	loopback bool
-}{
-	{appCallback, false},
-	{"https://app.example.com:8443/callback", false},
-	{"https://app.example.com:65535/callback", false},
-	{"https://xn--9n2bp8q.example.com/callback", false},
-	{"https://app.example.com/callback?app=1", false},
-	{"https://app.example.com", false},
-	{"https://127.0.0.1/callback", false},
-	{"https://localhost/callback", false},
-	{"http://127.0.0.1/", true},
-	{"http://127.0.0.1/callback", true},
-	{"http://127.0.0.1:1/callback", true},
-	{"http://127.0.0.1:65535/callback", true},
-	{"http://[::1]/callback", true},
-	{"http://[::1]:8080/callback", true},
-	{"http://localhost/callback", true},
-	{"http://localhost:54321/callback/", true},
+// acceptedRedirects는 받는 redirect URI다.
+var acceptedRedirects = []string{
+	appCallback,
+	"https://app.example.com:8443/callback",
+	"https://app.example.com:65535/callback",
+	"https://xn--9n2bp8q.example.com/callback",
+	"https://app.example.com/callback?app=1",
+	"https://app.example.com",
+	"https://127.0.0.1/callback",
+	"https://localhost/callback",
+	"http://127.0.0.1/",
+	"http://127.0.0.1/callback",
+	"http://127.0.0.1:1/callback",
+	"http://127.0.0.1:65535/callback",
+	"http://[::1]/callback",
+	"http://[::1]:8080/callback",
+	"http://localhost/callback",
+	"http://localhost:54321/callback/",
 }
 
 // refusedRedirects는 받지 않는 redirect URI다.
@@ -58,12 +55,11 @@ var refusedRedirects = []string{
 }
 
 func TestParseRedirectURI(t *testing.T) {
-	for _, a := range acceptedRedirects {
-		t.Run("redirect_uris가 "+a.uri+" 하나이면 받고 루프백인지 함께 알려 준다", func(t *testing.T) {
-			client, err := parse(t, map[string]any{"redirect_uris": []string{a.uri}})
+	for _, uri := range acceptedRedirects {
+		t.Run("redirect_uris가 "+uri+" 하나이면 글자 그대로 받는다", func(t *testing.T) {
+			client, err := parse(t, map[string]any{"redirect_uris": []string{uri}})
 			require.NoError(t, err)
-			assert.Equal(t, []clientid.RedirectURI{{URI: a.uri, Loopback: a.loopback}}, client.RedirectURIs)
-			assert.Equal(t, a.loopback, client.LoopbackOnly())
+			assert.Equal(t, []string{uri}, client.RedirectURIs)
 		})
 	}
 	for _, uri := range refusedRedirects {
@@ -124,27 +120,6 @@ func TestParseRedirectURIList(t *testing.T) {
 		uris := []string{appCallback + "/", "http://127.0.0.1/callback", appCallback}
 		client, err := parse(t, map[string]any{"redirect_uris": uris})
 		require.NoError(t, err)
-		assert.Equal(t, []clientid.RedirectURI{{uris[0], false}, {uris[1], true}, {uris[2], false}}, client.RedirectURIs)
-		assert.False(t, client.LoopbackOnly())
+		assert.Equal(t, uris, client.RedirectURIs)
 	})
-}
-
-func TestLoopbackParts(t *testing.T) {
-	for uri, want := range map[string][2]string{
-		"http://localhost:5555/callback": {"localhost", "/callback"},
-		"http://[::1]/cb/x":              {"[::1]", "/cb/x"},
-		"http://127.0.0.1:1/":            {"127.0.0.1", "/"},
-	} {
-		t.Run(uri+"는 루프백 http 주소로 호스트와 경로를 나눈다", func(t *testing.T) {
-			host, path, ok := clientid.LoopbackParts(uri)
-			require.True(t, ok)
-			assert.Equal(t, want, [2]string{host, path})
-		})
-	}
-	for _, uri := range []string{"https://localhost/cb", "http://127.0.0.2/cb", "http://localhost:0/cb", "http://localhost"} {
-		t.Run(uri+"는 루프백 http 주소가 아니다", func(t *testing.T) {
-			_, _, ok := clientid.LoopbackParts(uri)
-			assert.False(t, ok)
-		})
-	}
 }

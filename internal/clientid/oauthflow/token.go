@@ -6,14 +6,14 @@ import (
 	"encoding/json/v2"
 	"net/url"
 	"strings"
+
+	"github.com/onprem-hipster-timer/auth/internal/clientid/tempclaudecoderedirect"
 )
 
-// TokenBody는 토큰 요청 본문 body(application/x-www-form-urlencoded)를 Hydra로 넘길 본문이다. 넘기기 전에 요청한 클라이언트의 Hydra
-// 클라이언트를 지금 문서에 맞춘다(refresh).
-//
-// 요청한 클라이언트(tokenClientID)가 https://로 시작하고, redirect_uri가 하나이며, 그 값이 localhost나 [::1] 표기의 루프백 http
-// 주소이면 redirect_uri를 Hydra로 보내는 표기로 바꾸고, 그 밖에는 body 그대로다. Hydra가 redirect_uri를 인가 요청의 것과 비교한다.
-func (s *Service) TokenBody(ctx context.Context, body []byte) []byte {
+// Token은 토큰 요청 본문 body(application/x-www-form-urlencoded)를 Hydra로 넘길 본문이다. 요청한 클라이언트(tokenClientID)가
+// https://로 시작하면 넘기기 전에 그 Hydra 클라이언트를 지금 문서에 맞추고(refresh), 기억한 문서의 redirect URI로 본문의 localhost
+// redirect_uri를 인가 요청과 같은 표기로 바꾼다(tempclaudecoderedirect.TokenBody). 그 밖에는 body 그대로다.
+func (s *Service) Token(ctx context.Context, body []byte) []byte {
 	form, err := url.ParseQuery(string(body))
 	if err != nil {
 		return body
@@ -23,15 +23,10 @@ func (s *Service) TokenBody(ctx context.Context, body []byte) []byte {
 		return body
 	}
 	s.refresh(ctx, id)
-	if len(form["redirect_uri"]) != 1 {
-		return body
-	}
-	hydraURI, host := toHydra(form.Get("redirect_uri"))
-	if host == "" {
-		return body
-	}
-	form.Set("redirect_uri", hydraURI)
-	return []byte(form.Encode())
+	return tempclaudecoderedirect.TokenBody(body, func() []string {
+		c, _ := s.clients.Get(id)
+		return c.RedirectURIs
+	})
 }
 
 // tokenClientID는 토큰 요청 form의 client_id다. 없으면 client_assertion(JWT)의 sub이고, client_id가 여럿이면 빈 문자열이다. Hydra도

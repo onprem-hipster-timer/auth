@@ -142,7 +142,7 @@ func (s *Server) onRequestHeaders(ctx context.Context, r *request, endOfStream b
 	if r.startsCourier {
 		mode.ResponseHeaderMode = extprocconfigv3.ProcessingMode_SEND
 	}
-	return continueRequestHeaders(nil, mode)
+	return continueRequestHeaders(mode)
 }
 
 func (s *Server) onRequestBody(ctx context.Context, r *request, body []byte) *extprocv3.ProcessingResponse {

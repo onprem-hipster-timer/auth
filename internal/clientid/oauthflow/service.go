@@ -1,6 +1,6 @@
 // Package oauthflow는 client_id가 https 주소인 클라이언트의 인가 요청과 토큰 요청을 Hydra로 넘기기 전에 다룬다. client_id
-// 주소의 Client ID Metadata Document를 가져와 읽고(internal/clientid), redirect_uri를 확인하며, 문서와 같은 클라이언트를
-// Hydra 관리 API로 만들거나 바꾼다. 루프백 redirect URI는 Hydra 쪽에서 127.0.0.1 표기로 바꿔 쓴다.
+// 주소의 Client ID Metadata Document를 가져와 읽고(internal/clientid), 문서와 같은 클라이언트를 Hydra 관리 API로
+// 만들거나 바꾼다.
 package oauthflow
 
 import (

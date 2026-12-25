@@ -148,25 +148,22 @@ func isHiddenRune(r rune) bool {
 	return unicode.In(r, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp)
 }
 
-// redirectURIs는 redirect_uris의 항목과 각 항목이 루프백 http 주소인지다.
-func (m members) redirectURIs() ([]RedirectURI, error) {
-	raw, ok, err := m.list("redirect_uris")
+// redirectURIs는 redirect_uris의 항목이다.
+func (m members) redirectURIs() ([]string, error) {
+	uris, ok, err := m.list("redirect_uris")
 	if err != nil {
 		return nil, err
 	}
-	if !ok || len(raw) == 0 || len(raw) > MaxRedirectURIs {
-		return nil, fmt.Errorf("redirect_uris가 %d개임", len(raw))
+	if !ok || len(uris) == 0 || len(uris) > MaxRedirectURIs {
+		return nil, fmt.Errorf("redirect_uris가 %d개임", len(uris))
 	}
-	uris := make([]RedirectURI, len(raw))
-	for i, uri := range raw {
-		if slices.Contains(raw[:i], uri) {
+	for i, uri := range uris {
+		if slices.Contains(uris[:i], uri) {
 			return nil, fmt.Errorf("redirect_uris에 %q가 겹침", uri)
 		}
-		loopback, err := urlshape.CheckRedirectURI(uri)
-		if err != nil {
+		if err := urlshape.CheckRedirectURI(uri); err != nil {
 			return nil, err
 		}
-		uris[i] = RedirectURI{URI: uri, Loopback: loopback}
 	}
 	return uris, nil
 }

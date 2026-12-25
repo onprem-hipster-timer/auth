@@ -16,12 +16,12 @@ func refreshTogether(t *testing.T, e *env) {
 	t.Helper()
 	var wg sync.WaitGroup
 	for range 8 {
-		wg.Go(func() { e.service.TokenBody(t.Context(), []byte(refreshBody())) })
+		wg.Go(func() { e.service.Token(t.Context(), []byte(refreshBody())) })
 	}
 	wg.Wait()
 }
 
-func TestTokenBodyConcurrentLookup(t *testing.T) {
+func TestTokenConcurrentLookup(t *testing.T) {
 	t.Run("Hydra에 없는 클라이언트의 토큰 요청이 동시에 오면 Hydra에 한 번만 묻는다", func(t *testing.T) {
 		e := newKeyEnv(t)
 		refreshTogether(t, e)
@@ -40,7 +40,7 @@ func TestTokenBodyConcurrentLookup(t *testing.T) {
 		release := sync.OnceFunc(func() { close(e.hydra.hold) })
 		t.Cleanup(release)
 		var wg sync.WaitGroup
-		wg.Go(func() { e.service.TokenBody(t.Context(), []byte(refreshBody())) })
+		wg.Go(func() { e.service.Token(t.Context(), []byte(refreshBody())) })
 		<-e.hydra.arrived
 		authorized := make(chan error, 1)
 		go func() {
@@ -59,17 +59,17 @@ func TestTokenBodyConcurrentLookup(t *testing.T) {
 	})
 }
 
-func TestTokenBodyRepeatedLookup(t *testing.T) {
+func TestTokenRepeatedLookup(t *testing.T) {
 	for name, prepare := range map[string]func(*hydraAdmin){
 		"Hydra에 없는 클라이언트":       func(*hydraAdmin) {},
 		"owner가 다른 클라이언트":       func(h *hydraAdmin) { h.clients[docURL] = map[string]any{"client_id": docURL, "owner": "operator"} },
 		"Hydra가 500으로 답한 클라이언트": func(h *hydraAdmin) { h.failWith = 500 },
 	} {
-		t.Run(name+"의 토큰 요청이 이어지면 Hydra에 한 번만 묻고 본문을 그대로 넘긴다", func(t *testing.T) {
+		t.Run(name+"의 토큰 요청이 이어지면 Hydra에 한 번만 묻는다", func(t *testing.T) {
 			e := newKeyEnv(t)
 			prepare(e.hydra)
 			for range 3 {
-				assert.Equal(t, refreshBody(), string(e.service.TokenBody(t.Context(), []byte(refreshBody()))))
+				e.service.Token(t.Context(), []byte(refreshBody()))
 			}
 			assert.Equal(t, []string{"GET " + docURL}, e.hydra.took())
 			assert.Zero(t, e.doc.count())
@@ -77,7 +77,7 @@ func TestTokenBodyRepeatedLookup(t *testing.T) {
 	}
 	t.Run("Hydra에 없는 클라이언트의 토큰 요청 뒤에 온 인가 요청은 바로 문서를 가져와 클라이언트를 만든다", func(t *testing.T) {
 		e := newKeyEnv(t)
-		e.service.TokenBody(t.Context(), []byte(refreshBody()))
+		e.service.Token(t.Context(), []byte(refreshBody()))
 		_, err := e.service.Authorize(t.Context(), keyPath)
 		require.NoError(t, err)
 		assert.NotNil(t, e.hydra.stored())
@@ -86,8 +86,41 @@ func TestTokenBodyRepeatedLookup(t *testing.T) {
 		e := newKeyEnv(t)
 		for _, id := range []string{"https://client.example.com", docURL + "?a=1", docURL + strings.Repeat("a", 2048)} {
 			body := url.Values{"client_id": {id}}.Encode()
-			assert.Equal(t, body, string(e.service.TokenBody(t.Context(), []byte(body))))
+			e.service.Token(t.Context(), []byte(body))
 		}
 		assert.Empty(t, e.hydra.took())
+	})
+}
+
+func TestTokenLocalhost(t *testing.T) {
+	body := func(redirectURI string) string {
+		return url.Values{"grant_type": {"authorization_code"}, "client_id": {docURL}, "redirect_uri": {redirectURI}}.Encode()
+	}
+	const sent = "http://localhost:49152/callback"
+	want := body("http://127.0.0.1:49152/callback")
+	e := newEnv(t, "http://localhost/callback", "http://localhost:3118/fixed")
+	_, err := e.service.Authorize(t.Context(), authPath(sent))
+	require.NoError(t, err)
+	e.hydra.took()
+
+	t.Run("문서를 기억하는 동안의 토큰 요청은 Hydra를 부르지 않고 redirect_uri를 인가 요청과 같은 표기로 바꾼다", func(t *testing.T) {
+		assert.Equal(t, want, string(e.service.Token(t.Context(), []byte(body(sent)))))
+		assert.Empty(t, e.hydra.took())
+	})
+	t.Run("문서에 포트를 적은 localhost 주소의 토큰 요청은 바꾸지 않는다", func(t *testing.T) {
+		fixed := body("http://localhost:3118/fixed")
+		assert.Equal(t, fixed, string(e.service.Token(t.Context(), []byte(fixed))))
+	})
+	t.Run("client_id가 https 주소가 아닌 토큰 요청은 바꾸지 않는다", func(t *testing.T) {
+		other := url.Values{"client_id": {"c1"}, "redirect_uri": {sent}}.Encode()
+		assert.Equal(t, other, string(e.service.Token(t.Context(), []byte(other))))
+		assert.Empty(t, e.hydra.took())
+	})
+	t.Run("Hydra에 없는 클라이언트의 토큰 요청은 본문을 바꾸지 않고 Hydra를 한 번만 읽는다", func(t *testing.T) {
+		unknown := newEnv(t, "http://localhost/callback")
+		for range 3 {
+			assert.Equal(t, body(sent), string(unknown.service.Token(t.Context(), []byte(body(sent)))))
+		}
+		assert.Len(t, unknown.hydra.took(), 1)
 	})
 }

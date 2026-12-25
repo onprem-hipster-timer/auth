@@ -48,6 +48,7 @@
 | `internal/clientid/internal/urlshape` |
 | `internal/clientid/oauthflow` |
 | `internal/clientid/smokescreen` |
+| `internal/clientid/tempclaudecoderedirect` |
 
 <!-- packages:internal/clientid:end -->
 

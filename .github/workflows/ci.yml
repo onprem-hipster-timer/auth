@@ -44,7 +44,12 @@ jobs:
         run: test -z "$(gofmt -l . | tee /dev/stderr)"
 
       - name: golangci-lint
-        run: go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run --build-tags integration ./...
+        run: |
+          OUT=$(mktemp)
+          go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run --build-tags integration --issues-exit-code 0 --max-same-issues 0 --uniq-by-line=false --output.text.path stdout --output.json.path "$OUT" ./... &&
+          jq -n -r -e --slurpfile allowed .github/golangci-lint-allowed.json '
+            [input.Issues[] | select(. as $i | any($allowed[0][]; . as $a | $i.FromLinter == $a.linter and ($i.Text | contains($a.text))) | not)]
+            | (.[] | "허용 목록에 없는 지적 \(.Pos.Filename):\(.Pos.Line): \(.Text) (\(.FromLinter))"), length == 0' "$OUT"
 
       - name: go test
         run: go test -count=1 -shuffle=on ./...

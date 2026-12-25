@@ -219,7 +219,7 @@ discovery 문서에서는 전달하지 않는 엔드포인트의 필드(`device_
 
 discovery 문서와 `response_mode=form_post`의 인가 응답은 `Content-Length` 없이 반환됩니다. HTTP/1.1에서는 chunked로 전송됩니다.
 
-`CLIENT_ID_METADATA_ENABLED`를 켜면 `/oauth2/auth`와 `/oauth2/token`의 요청도 policy 서비스가 처리합니다. URL `client_id`의 문서를 읽고 클라이언트를 확인한 뒤 Hydra로 전달합니다([URL client_id](../features/client-id-metadata.md)).
+`CLIENT_ID_METADATA_ENABLED`를 켜면 `/oauth2/auth`와 `/oauth2/token`의 요청도 policy 서비스가 처리합니다. URL `client_id`의 문서를 읽고 클라이언트를 확인한 뒤 Hydra로 전달합니다([URL client_id](../features/client-id-metadata.md)). 문서에 포트 없이 적은 `localhost` 주소의 `redirect_uri`는 표기를 바꿔 전달하고 인가 응답에서 되돌립니다([localhost 주소의 등록](../features/client-id-metadata.md#localhost-주소의-등록)).
 
 그 밖의 Hydra 요청은 policy 서비스를 거치지 않습니다. 본문 크기가 제한을 넘는 요청에는 413으로 응답합니다([본문 크기 제한](../reference/limits.md#envoy의-시간과-본문-크기-제한)). 헤더는 위의 첫 번째 표와 같이 처리합니다.
 

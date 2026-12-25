@@ -24,12 +24,14 @@ func TestProcessClientIDToken(t *testing.T) {
 		require.Len(t, common.GetHeaderMutation().GetSetHeaders(), 1)
 		assert.Equal(t, "9", string(common.GetHeaderMutation().GetSetHeaders()[0].GetHeader().GetRawValue()))
 	})
-	t.Run("ClientIDs가 바꾸지 않은 토큰 요청 본문은 그대로 넘긴다", func(t *testing.T) {
-		stream := clientIDStream(t, &fakeClientIDs{})
+	t.Run("토큰 요청의 본문을 ClientIDs에 알리고 바꾸지 않았으면 그대로 넘긴다", func(t *testing.T) {
+		ids := &fakeClientIDs{}
+		stream := clientIDStream(t, ids)
 		exchange(t, stream, requestHeaders("POST", "/oauth2/token", formType, false))
 		resp := exchange(t, stream, requestBody("grant_type=refresh_token"))
 		require.NotNil(t, resp.GetRequestBody(), "응답 %v", resp)
 		assert.Nil(t, resp.GetRequestBody().GetResponse().GetBodyMutation())
+		assert.Equal(t, []string{"grant_type=refresh_token"}, ids.tokens)
 	})
 	t.Run("본문 없는 토큰 요청과 GET 토큰 요청은 다음 단계를 켜지 않는다", func(t *testing.T) {
 		for _, req := range [][2]string{{"POST", "true"}, {"GET", "true"}, {"GET", "false"}} {

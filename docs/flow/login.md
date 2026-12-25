@@ -176,7 +176,7 @@ sequenceDiagram
     B->>P: GET /oauth2/auth<br/>(client_id, redirect_uri, resource)
     P->>D: GET client_id<br/>(Envoy와 Smokescreen을 거침)
     D-->>P: 클라이언트 정보 문서
-    Note over P: 문서와 redirect_uri 확인
+    Note over P: 문서 확인
     P->>H: 클라이언트 생성 또는 수정<br/>(관리 API)
     P->>H: 인가 요청 전달
     H-->>B: 302 로그인 화면<br/>(login_challenge)

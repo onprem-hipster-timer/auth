@@ -7,20 +7,28 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 )
 
-const (
-	metadataCallback = "https://app.example.com/callback"
-	metadataLoopback = "http://localhost:49152/callback"
-)
+const metadataCallback = "https://app.example.com/callback"
 
 // clientIDRefused는 policy 서비스가 client_id 주소의 문서로 확인하지 못한 인가 요청에 status로 답하는 본문이다.
 func clientIDRefused(status int) string {
 	return `{"error":{"id":"invalid_client","code":` + strconv.Itoa(status) + `,"status":"` + http.StatusText(status) +
 		`","reason":"클라이언트를 확인할 수 없습니다."}}`
+}
+
+// requireHydraError는 resp가 Hydra의 오류 화면으로 보내는 302 응답이고, 오류가 invalid_request이며 까닭에 hint가 있는지 검사한다.
+func requireHydraError(t *testing.T, resp reply, hint string) {
+	t.Helper()
+	location := resp.header.Get("Location")
+	require.Equal(t, 302, resp.status, "응답 %+v", resp)
+	require.True(t, strings.HasPrefix(location, envoyURL+"/oauth2/fallbacks/error?"), "Location %q", location)
+	require.Equal(t, "invalid_request", locationQuery(t, location).Get("error"), "Location %q", location)
+	require.Contains(t, locationQuery(t, location).Get("error_description"), hint)
 }
 
 // exchangeAndRefresh는 a의 인가 응답 code를 a.redirectURI로 토큰으로 바꾸고, 받은 리프레시 토큰으로 다시 토큰을 받는다.
@@ -53,15 +61,9 @@ func TestEnvoyWithFeaturesHydraClientIDMetadata(t *testing.T) {
 		a := newMetadataAuthorization(t, c.id, metadataCallback)
 		a.exchangeAndRefresh(t, codeOf(t, a.location(t, newBrowser(t), subject), metadataCallback))
 	})
-	t.Run("문서의 localhost redirect URI와 다른 포트로 보낸 인가 응답은 localhost 표기로 돌아오고 같은 표기로 토큰을 받는다", func(t *testing.T) {
-		a := newMetadataAuthorization(t, c.id, metadataLoopback)
-		a.exchangeAndRefresh(t, codeOf(t, a.location(t, newBrowser(t), subject), metadataLoopback))
-	})
-	t.Run("문서에 없는 redirect URI의 인가 요청은 redirect URI로 보내지 않고 400 invalid_client로 답한다", func(t *testing.T) {
-		resp := newBrowser(t).do(t, "GET", newMetadataAuthorization(t, c.id, "https://app.example.com/other").url(), nil, "")
-		require.Equal(t, 400, resp.status, "응답: %s", resp.body)
-		require.Equal(t, clientIDRefused(400), resp.body)
-		require.Empty(t, resp.header.Get("Location"))
+	t.Run("문서에 없는 redirect URI의 인가 요청은 Hydra가 redirect URI 대신 자신의 오류 화면으로 보낸다", func(t *testing.T) {
+		a := newMetadataAuthorization(t, c.id, "https://app.example.com/other")
+		requireHydraError(t, newBrowser(t).do(t, "GET", a.url(), nil, ""), "redirect_uri")
 	})
 	t.Run("이름을 풀 수 없는 문서 주소의 인가 요청은 503 invalid_client로 답한다", func(t *testing.T) {
 		id := "https://unknown.example.com/oauth/client.json"
