@@ -219,6 +219,8 @@ trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed ko.local/p
 
 CI의 `kubernetes` 작업입니다. `kubectl`이 필요하며 클러스터는 사용하지 않습니다. `deploy/`를 복사해 예시 설정 파일로 렌더링한 결과를 Kubernetes 스키마로 검사하고, 모든 객체에 공통 레이블이 있는지 확인합니다. 기본 구성과 선택 구성을 넣은 구성을 각각 검사합니다.
 
+스키마는 `-kubernetes-version`에 지정한 버전으로 내려받아 `~/.cache/kubeconform`에 저장하고, 다음 실행부터는 저장한 파일을 사용합니다.
+
 ```yaml
 {% include "../../.github/workflows/ci.yml" start="# docs:kubernetes:start" end="# docs:kubernetes:end" %}
 ```
