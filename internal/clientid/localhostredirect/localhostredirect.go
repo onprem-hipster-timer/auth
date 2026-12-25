@@ -5,7 +5,7 @@
 //
 // Deprecated: Hydra가 포트 없이 등록한 localhost redirect URI를 인가 요청의 포트와 상관없이 받으면 이 패키지를 지운다. Ory Network와
 // Ory Enterprise License의 v26.4.24에 들어간 동작이고 다음 공개 릴리스에 포함된다
-// (https://changelog.ory.com/announcements/ory-hydra-ory-kratos-ory-keto-v26-4-24-released). 다른 패키지에서 새로 호출하지 않는다.
+// (https://changelog.ory.com/announcements/ory-hydra-ory-kratos-ory-keto-v26-4-24-released).
 package localhostredirect
 
 import (
