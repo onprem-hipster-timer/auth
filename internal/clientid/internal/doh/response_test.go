@@ -2,8 +2,7 @@ package doh_test
 
 import (
 	"net/http"
-	"net/http/httptest"
-	"sync/atomic"
+	"strconv"
 	"testing"
 	"time"
 
@@ -12,6 +11,7 @@ import (
 	"golang.org/x/net/dns/dnsmessage"
 
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/doh"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 func TestLookupFailedAnswer(t *testing.T) {
@@ -73,54 +73,29 @@ func raw(t *testing.T, status int, contentType string, body []byte) *dohServer {
 	})
 }
 
-// padded는 질의 q에 주소 하나로 답하는 응답에 바이트를 붙여 size바이트로 만든다.
-func padded(t *testing.T, q dnsmessage.Question, size int) []byte {
-	t.Helper()
-	m := dnsmessage.Message{Header: dnsmessage.Header{Response: true}, Questions: []dnsmessage.Question{q},
-		Answers: addressRecords(q.Name.String(), q.Type, "192.0.2.10", "2001:db8::10")}
-	msg, err := m.Pack()
-	require.NoError(t, err)
-	return append(msg, make([]byte, size-len(msg))...)
-}
-
-// sized는 질의마다 size바이트의 응답으로 답하는 서버다.
-func sized(t *testing.T, contentType string, size int) *dohServer {
-	t.Helper()
-	return serveHTTP(t, func(w http.ResponseWriter, _ dnsmessage.Header, q dnsmessage.Question) {
-		w.Header().Set("Content-Type", contentType)
-		_, _ = w.Write(padded(t, q, size))
-	})
-}
-
 func TestLookupFailedResponse(t *testing.T) {
-	t.Run("200이 아닌 응답은 실패다", func(t *testing.T) {
-		_, err := lookup(t, raw(t, http.StatusInternalServerError, doh.MediaType, nil).Server)
-		requireFailed(t, err)
-	})
+	for _, status := range []int{
+		http.StatusTemporaryRedirect, http.StatusInternalServerError, http.StatusServiceUnavailable, http.StatusGatewayTimeout,
+	} {
+		t.Run("Envoy 리스너가 "+strconv.Itoa(status)+"로 답하면 실패다", func(t *testing.T) {
+			_, err := lookup(t, raw(t, status, doh.MediaType, nil).Server)
+			requireFailed(t, err)
+		})
+	}
 	t.Run("Content-Type이 application/dns-message가 아니면 실패다", func(t *testing.T) {
-		_, err := lookup(t, sized(t, "application/octet-stream", 100).Server)
+		s := serveHTTP(t, func(w http.ResponseWriter, _ dnsmessage.Header, q dnsmessage.Question) {
+			msg, err := (&dnsmessage.Message{Header: dnsmessage.Header{Response: true}, Questions: []dnsmessage.Question{q},
+				Answers: addressRecords(q.Name.String(), q.Type, "192.0.2.10", "2001:db8::10")}).Pack()
+			assert.NoError(t, err)
+			w.Header().Set("Content-Type", "application/octet-stream")
+			_, _ = w.Write(msg)
+		})
+		_, err := lookup(t, s.Server)
 		requireFailed(t, err)
 	})
 	t.Run("DNS 메시지로 읽을 수 없는 본문은 실패다", func(t *testing.T) {
 		_, err := lookup(t, raw(t, http.StatusOK, doh.MediaType, []byte("not a dns message")).Server)
 		requireFailed(t, err)
-	})
-	t.Run("본문이 상한 크기면 받고 상한보다 1바이트 크면 실패다", func(t *testing.T) {
-		_, err := lookup(t, sized(t, doh.MediaType, doh.MaxResponseBytes).Server)
-		require.NoError(t, err)
-		_, err = lookup(t, sized(t, doh.MediaType, doh.MaxResponseBytes+1).Server)
-		requireFailed(t, err)
-	})
-	t.Run("리다이렉트는 따라가지 않고 실패다", func(t *testing.T) {
-		target := serveDNS(t, addresses("192.0.2.10"))
-		s := serveHTTP(t, func(w http.ResponseWriter, _ dnsmessage.Header, _ dnsmessage.Question) {
-			w.Header().Set("Location", target.URL+"/dns-query")
-			w.WriteHeader(http.StatusTemporaryRedirect)
-		})
-		_, err := lookup(t, s.Server)
-		requireFailed(t, err)
-		requests, _, _ := target.seen()
-		assert.Empty(t, requests)
 	})
 	t.Run("정한 시간 안에 답하지 않으면 그 시간에 실패다", func(t *testing.T) {
 		release := make(chan struct{})
@@ -133,32 +108,18 @@ func TestLookupFailedResponse(t *testing.T) {
 	})
 }
 
-func TestLookupEnvironmentAndShape(t *testing.T) {
-	t.Run("HTTPS_PROXY가 있어도 그 프록시를 거치지 않고 정한 주소로만 묻는다", func(t *testing.T) {
-		var proxied atomic.Int32
-		proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			proxied.Add(1)
-			w.WriteHeader(http.StatusBadGateway)
-		}))
-		t.Cleanup(proxy.Close)
-		for _, name := range []string{"HTTPS_PROXY", "https_proxy", "ALL_PROXY"} {
-			t.Setenv(name, proxy.URL)
-		}
-		t.Setenv("NO_PROXY", "")
-		_, err := lookup(t, serveDNS(t, addresses("192.0.2.10")).Server)
-		require.NoError(t, err)
-		assert.Zero(t, proxied.Load())
-	})
+func TestEndpoint(t *testing.T) {
 	for _, endpoint := range []string{
 		"http://dns.example.net/dns-query", "https://user@dns.example.net/dns-query", "https://dns.example.net/dns-query#x",
 		"https://dns.example.net/dns-query#", "https:///dns-query", "dns.example.net/dns-query", "",
 	} {
-		t.Run(endpoint+"는 DNS over HTTPS 주소로 쓰지 않고 묻지도 않는다", func(t *testing.T) {
+		t.Run(endpoint+"는 DNS over HTTPS 주소로 쓰지 않는다", func(t *testing.T) {
 			require.Error(t, doh.CheckURL(endpoint))
-			_, err := doh.New(endpoint, nil, nil, time.Second).LookupNetIP(t.Context(), host)
-			requireFailed(t, err)
 		})
 	}
+	t.Run("Envoy 리스너의 주소는 루프백의 8084 포트에 받은 경로를 붙인 것이다", func(t *testing.T) {
+		assert.Equal(t, "http://127.0.0.1:8084/resolver", doh.Listener(layout.DoHResolverPath))
+	})
 	t.Run("경로와 쿼리가 있는 https 주소는 쓴다", func(t *testing.T) {
 		assert.NoError(t, doh.CheckURL("https://dns.example.net:8443/dns-query?x=1"))
 	})

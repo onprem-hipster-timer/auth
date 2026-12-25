@@ -47,9 +47,27 @@ const (
 	KratosHookListenHost = "127.0.0.1"
 	KratosHookListenPort = 8082
 
-	// ProxyHost와 ProxyPort는 Client ID Metadata Document를 가져오는 연결이 거치는 Smokescreen(HTTP CONNECT 프록시)이 받는 주소다.
+	// ClientMetadataListenHost와 ClientMetadataListenPort는 policy 서비스가 Client ID Metadata Document를, Hydra가 private_key_jwt
+	// 클라이언트의 키(문서의 jwks_uri)를 요청하는 Envoy 클라이언트 정보 리스너(CLIENT_ID_METADATA_ENABLED를 켰을 때)의 주소다. 루프백
+	// 주소라 같은 네트워크 네임스페이스의 프로세스만 연결할 수 있다.
+	ClientMetadataListenHost = "127.0.0.1"
+	ClientMetadataListenPort = 8083
+
+	// DoHListenHost와 DoHListenPort는 policy 서비스가 DNS over HTTPS 질의를 보내는 Envoy DNS over HTTPS 리스너
+	// (CLIENT_ID_METADATA_RESOLVER나 CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER를 설정했을 때)의 주소다. 루프백 주소라 같은 네트워크
+	// 네임스페이스의 프로세스만 연결할 수 있다.
+	DoHListenHost = "127.0.0.1"
+	DoHListenPort = 8084
+
+	// ProxyHost와 ProxyPort는 Client ID Metadata Document와 클라이언트의 키를 가져오는 연결이 거치는 Smokescreen(HTTP CONNECT
+	// 프록시)이 받는 주소다.
 	ProxyHost = "127.0.0.1"
 	ProxyPort = 4750
+
+	// ResolverHost와 ResolverPort는 Smokescreen이 호스트 이름을 묻고 policy 서비스가 DNS over HTTPS로 넘기는 UDP 주소다
+	// (CLIENT_ID_METADATA_RESOLVER를 설정했을 때).
+	ResolverHost = "127.0.0.1"
+	ResolverPort = 9003
 
 	// HookClientHost와 HookClientPort는 Envoy 훅 리스너가 ext_proc로 훅 요청 토큰을 묻는 hook-client(cmd/policy hook-client,
 	// gRPC)의 주소다.
@@ -62,11 +80,23 @@ const (
 const HydraAuthPath = "/oauth2/auth"
 
 // DiscoveryPaths는 Hydra가 같은 authorization server metadata 문서로 응답하는 경로다. Envoy는 이 경로(끝 슬래시 하나까지 같은
-// 경로로 본다)의 요청을 policy 서비스를 거쳐 Hydra로 전달하고, policy 서비스는 문서에 필드를 더한다.
+// 경로로 본다)의 요청을 policy 서비스를 거쳐 Hydra로 전달하고, policy 서비스는 문서에서 전달하지 않는
+// 엔드포인트의 필드를 빼고 새 필드를 더한다.
 var DiscoveryPaths = []string{"/.well-known/openid-configuration", "/.well-known/oauth-authorization-server"}
 
 // HydraTokenPath는 Hydra 공개 API의 토큰 엔드포인트 경로다. hook-client가 훅 클라이언트의 액세스 토큰을 이곳에서 받는다.
 const HydraTokenPath = "/oauth2/token" //nolint:gosec // 경로이고 비밀 값이 아니다
+
+// HydraPaths는 HydraAuthPath, DiscoveryPaths, HydraTokenPath 말고 Envoy가 Hydra 공개 API로 전달하는 경로다. 끝 슬래시 하나까지 같은
+// 경로로 보고, 메서드는 Hydra가 가린다. Hydra의 그 밖의 경로는 전달하지 않는다. Hydra가 브라우저를 보내는 화면 중 오류 화면만
+// deploy/가 주소(urls.error)를 정하지 않아 Hydra의 화면(/oauth2/fallbacks/error)을 쓴다.
+var HydraPaths = []string{
+	"/.well-known/jwks.json",
+	"/oauth2/revoke",
+	"/oauth2/sessions/logout",
+	"/userinfo",
+	"/oauth2/fallbacks/error",
+}
 
 // 훅 클라이언트 파일. config가 HookClientDir에 쓰고, KRATOS_HOOK_URL을 설정하지 않았으면 빈 파일로 쓴다. hook-client가
 // HookClientFile의 클라이언트를 Hydra에 등록하고 그 클라이언트로 토큰을 받는다.
@@ -131,9 +161,8 @@ func ToConsent(path string) bool {
 // 경로다(internal/config/hydraconfig가 만드는 oauth2.refresh_token_hook). ConsentPath 밖의 경로라 Envoy는 이 경로를 인가 서비스로 전달하지 않는다.
 const RefreshHookPath = "/hooks/refresh-token"
 
-// IdentityPrefix로 시작하는 경로는 접두사를 뗀 경로(앞의 /는 남긴다)로 Kratos에, ConsentPath와 그 하위 경로는 인가 서비스로,
-// 그 밖의 경로는 그대로 Hydra로 간다.
-// Envoy가 정규화한 경로를 대소문자까지 같게 비교한다.
+// IdentityPrefix로 시작하는 경로는 접두사를 뗀 경로(앞의 /는 남긴다)로 Kratos에, ConsentPath와 그 하위 경로는 인가 서비스로
+// 간다. Envoy가 정규화한 경로를 대소문자까지 같게 비교한다.
 const IdentityPrefix = "/identity/"
 
 // KratosPath는 :path(경로?쿼리 문자열)가 IdentityPrefix로 시작하면 접두사를 뗀 Kratos 쪽 :path를 돌려준다.
@@ -174,6 +203,45 @@ const (
 	KratosHookConnectTimeout  = 3 * time.Second
 	KratosHookResponseTimeout = 10 * time.Second
 )
+
+// Envoy 클라이언트 정보 리스너가 문서와 키를 받는 상한. ClientMetadataConnectTimeout은 프록시와 TLS 연결까지, ClientDocumentTimeout과
+// ClientKeysTimeout은 연결을 포함해 응답이 끝날 때까지 기다리는 시간이다. Hydra는 실패한 키 요청을 몇 번 더 보내므로, 토큰 요청이 그 뒤에도
+// 응답을 받도록 ClientKeysTimeout을 짧게 둔다. ClientKeysMaxBytes는 받는 키 응답 본문의 크기다.
+const (
+	ClientMetadataConnectTimeout = 3 * time.Second
+	ClientDocumentTimeout        = 5 * time.Second
+	ClientKeysTimeout            = 2 * time.Second
+	ClientKeysMaxBytes           = 32 << 10
+)
+
+// Envoy 클라이언트 정보 리스너가 1초에 넘기는 키 요청의 상한. ClientKeysPerHost는 호스트[:포트]마다, ClientKeysTotal은 모두 합한
+// 수이고, 그만큼은 연달아 넘긴다. 동시에 열려 있는 키 요청은 연달아 넘긴 것과 ClientKeysTimeout(2초) 동안 다시 채워 넘긴 것을
+// 합해 ClientKeysTotal의 세 배까지여서, 프록시가 동시에 여는 터널(clientid.MaxConcurrentFetches)에 문서 요청의 몫이 남는다.
+// ClientKeysLimitHosts는 세는 값을 기억하는 호스트의 최대 개수다.
+const (
+	ClientKeysPerHost    = 2
+	ClientKeysTotal      = 4
+	ClientKeysLimitHosts = 1000
+)
+
+// DNS over HTTPS 리스너가 CLIENT_ID_METADATA_RESOLVER와 CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER에 전달하는 요청의 경로다.
+const (
+	DoHResolverPath          = "/resolver"
+	DoHNewDomainResolverPath = "/new-domain-resolver"
+)
+
+// DNS over HTTPS 질의의 상한. DoHTimeout은 policy 서비스가 질의 하나의 답을 기다리는 시간이고, Envoy가 resolver의 이름을 푸는 시간, 연결하는
+// 시간, 응답이 끝날 때까지 기다리는 시간 각각의 상한이다. Envoy는 DoHIdleTimeout 동안 질의가 없으면 연결을 닫고 풀어 둔 주소를 버린다.
+// DoHMaxResponseBytes는 받는 응답 본문의 크기다. 주소 질의 하나의 답에 넉넉하고 DNS 메시지 상한(65535바이트)보다 훨씬 작다.
+const (
+	DoHTimeout          = 3 * time.Second
+	DoHIdleTimeout      = 10 * time.Second
+	DoHMaxResponseBytes = 4096
+)
+
+// ClientDocumentUserAgent는 policy 서비스가 보내는 문서 요청의 User-Agent다. 클라이언트 정보 리스너가 이 값으로 문서 요청과 키 요청을
+// 가른다.
+const ClientDocumentUserAgent = "client-id-metadata-fetcher"
 
 // hook-client가 훅 요청 하나의 토큰을 내주기까지 기다리는 시간(앞선 요청이 받는 토큰을 기다리는 시간과 처음의 훅 클라이언트
 // 등록 포함)과, Envoy 훅 리스너가 hook-client의 답을 기다리는 시간. hook-client가 먼저 401로 답하도록 Envoy가 더 기다린다.

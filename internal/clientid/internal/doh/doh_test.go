@@ -1,7 +1,6 @@
 package doh_test
 
 import (
-	"crypto/x509"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +13,7 @@ import (
 	"golang.org/x/net/dns/dnsmessage"
 
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/doh"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 const host = "client.example.com"
@@ -51,7 +51,7 @@ func addresses(addrs ...string) reply {
 	}
 }
 
-// dohServer는 테스트용 DNS over HTTPS 서버다. 받은 요청과 질문을 기록한다.
+// dohServer는 Envoy의 DNS over HTTPS 리스너 자리다. 받은 요청과 질문을 기록한다.
 type dohServer struct {
 	*httptest.Server
 	mu       sync.Mutex
@@ -67,11 +67,11 @@ func (s *dohServer) seen() ([]*http.Request, [][]byte, []dnsmessage.Question) {
 		append([]dnsmessage.Question(nil), s.queries...)
 }
 
-// serveHTTP는 요청을 기록하고 handler로 답하는 DNS over HTTPS 서버다.
+// serveHTTP는 요청을 기록하고 handler로 답하는 리스너 자리다.
 func serveHTTP(t *testing.T, handler func(w http.ResponseWriter, h dnsmessage.Header, q dnsmessage.Question)) *dohServer {
 	t.Helper()
 	s := &dohServer{}
-	s.Server = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		body, _ := io.ReadAll(req.Body)
 		var p dnsmessage.Parser
 		h, err := p.Start(body)
@@ -91,7 +91,7 @@ func serveHTTP(t *testing.T, handler func(w http.ResponseWriter, h dnsmessage.He
 	return s
 }
 
-// serveDNS는 질의를 r로 고친 응답으로 답하는 DNS over HTTPS 서버다.
+// serveDNS는 질의를 r로 고친 응답으로 답하는 리스너 자리다.
 func serveDNS(t *testing.T, r reply) *dohServer {
 	t.Helper()
 	return serveHTTP(t, func(w http.ResponseWriter, h dnsmessage.Header, q dnsmessage.Question) {
@@ -112,9 +112,7 @@ func serveDNS(t *testing.T, r reply) *dohServer {
 
 // client는 s에 묻는 Client다.
 func client(s *httptest.Server) *doh.Client {
-	roots := x509.NewCertPool()
-	roots.AddCert(s.Certificate())
-	return doh.New(s.URL+"/dns-query", roots, nil, time.Second)
+	return doh.New(s.URL+layout.DoHResolverPath, time.Second)
 }
 
 // lookup은 s에 host를 묻는다.

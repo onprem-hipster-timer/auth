@@ -129,6 +129,18 @@ CI는 이 명령을 실행하지 않습니다.
 {% include "../../.golangci.yml" start="# docs:exclusions:start" end="# docs:exclusions:end" %}
 ```
 
+#### 지원 중단 패키지의 호출
+
+`internal/clientid/tempclaudecoderedirect`는 지원 중단(`Deprecated`)으로 표시한 패키지입니다. 새로 호출하는 코드가 드러나도록 `golangci-lint run`은 이 패키지를 import하는 곳을 모두 `staticcheck`의 SA1019로 지적하고 실패합니다. 지적을 `//nolint`나 `.golangci.yml`의 예외로 끄지 않습니다.
+
+CI는 golangci-lint의 지적 중 `.github/golangci-lint-allowed.json`에 적힌 것만 통과시키고, 나머지가 하나라도 있으면 그 지적을 출력하고 실패합니다. 로컬에서 같은 결과를 확인하려면 위 `golangci-lint` 단계의 명령을 실행합니다. `jq`가 필요합니다.
+
+| 목록의 필드 | 내용 |
+| --- | --- |
+| `linter` | 지적한 린터의 이름 |
+| `text` | 지적 문구에 들어 있어야 하는 글자. 지원 중단 패키지의 import 경로를 적습니다 |
+| `reason` | 통과시키는 까닭 한 줄 |
+
 ## 통합 테스트
 
 CI의 `envoy-config`, `integration`, `integration-features`, `integration-ory`, `integration-features-ory`, `integration-postquantum` 작업입니다. Docker와 Docker Compose가 필요하며, 호스트의 포트는 사용하지 않습니다.
@@ -179,9 +191,35 @@ CI는 여섯 작업을 각각 다른 러너에서 동시에 실행합니다. 로
 
 Go 모듈이나 Go 버전을 바꿨다면 PR을 올리기 전에 같은 명령을 실행합니다.
 
+## 이미지 취약점 검사
+
+`.github/workflows/trivy.yml`이 policy 이미지와 `deploy/compose.yaml`의 외부 이미지에 알려진 취약점이 있는지 [Trivy](https://trivy.dev/)로 검사합니다.
+
+`scan` 작업이 매일 09:00(한국 시간)에 실행되고 수동으로도 실행할 수 있습니다. 결과는 이미지별 code scanning 알림에 표시됩니다.
+
+취약점이 있어도 작업은 실패하지 않습니다. 이미지나 취약점 DB를 받지 못하거나 검사를 끝내지 못하면 실패합니다.
+
+알림의 수정 버전은 이미지 안 패키지의 수정 버전입니다. 그 패키지를 올린 외부 이미지가 나왔는지는 해당 프로젝트의 릴리스에서 확인합니다. 수정 버전이 없는 취약점도 알림에 포함됩니다.
+
+policy 이미지는 `linux/amd64`로 빌드한 것만 검사합니다.
+
+로컬에서는 [policy 이미지](../reference/containers.md#policy-이미지)를 빌드한 뒤 다음 명령으로 확인합니다. 외부 이미지는 이미지 주소를 바꿔 실행합니다.
+
+```bash
+trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed ko.local/policy:latest
+```
+
+## 코드 분석
+
+`.github/workflows/codeql.yml`이 Go 코드를 [CodeQL](https://codeql.github.com/)의 기본 쿼리로 분석합니다. PR마다, main과 dev 브랜치에 푸시할 때, 매주 월요일 09:00(한국 시간)에 실행합니다.
+
+결과는 code scanning 알림에 표시됩니다. 빌드나 분석을 끝내지 못하면 `go` 작업이 실패합니다. PR에서 새로 생긴 알림은 PR의 `Code scanning results / CodeQL` 검사에 표시됩니다. 이 검사는 기본 설정에서 심각도가 `error`이거나 보안 심각도가 `high` 이상인 새 알림이 있으면 실패합니다.
+
 ## Kubernetes 매니페스트
 
 CI의 `kubernetes` 작업입니다. `kubectl`이 필요하며 클러스터는 사용하지 않습니다. `deploy/`를 복사해 예시 설정 파일로 렌더링한 결과를 Kubernetes 스키마로 검사하고, 모든 객체에 공통 레이블이 있는지 확인합니다. 기본 구성과 선택 구성을 넣은 구성을 각각 검사합니다.
+
+스키마는 `-kubernetes-version`에 지정한 버전으로 내려받아 `~/.cache/kubeconform`에 저장하고, 다음 실행부터는 저장한 파일을 사용합니다.
 
 ```yaml
 {% include "../../.github/workflows/ci.yml" start="# docs:kubernetes:start" end="# docs:kubernetes:end" %}
@@ -191,7 +229,7 @@ CI의 `kubernetes` 작업입니다. `kubectl`이 필요하며 클러스터는 �
 
 ## 이미지
 
-CI는 policy 이미지를 빌드하지 않습니다. 빌드 방법을 바꿨다면 [policy 이미지](../reference/containers.md#policy-이미지)의 명령으로 빌드해 확인합니다.
+PR의 CI는 policy 이미지를 빌드하지 않습니다. 빌드 방법을 바꿨다면 [policy 이미지](../reference/containers.md#policy-이미지)의 명령으로 빌드해 확인합니다.
 
 ## 문서
 

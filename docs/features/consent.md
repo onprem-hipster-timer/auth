@@ -39,14 +39,15 @@ flowchart TB
 | `GET /consent` | 브라우저(Hydra가 이동시킴) | Envoy | 인가 요청을 바로 수락하거나 인가 화면으로 보냅니다([화면 없는 수락](#화면-없는-수락)) |
 | `GET /consent/request`, `POST /consent` | 인가 화면 | Envoy | 인가 요청의 내용을 반환하고, 사용자의 결정을 Hydra에 전달합니다([인가 화면](#인가-화면)) |
 | `GET /consent/approvals`, `DELETE /consent/approvals` | 연결된 앱 화면 | Envoy | 사용자가 승인한 클라이언트의 목록을 반환하고, 승인을 철회합니다([승인한 클라이언트](#승인한-클라이언트)) |
-| `GET /consent/logout` | 브라우저(Hydra가 이동시킴) | Envoy | 로그아웃 요청을 수락하거나 거부합니다([로그아웃 요청](#로그아웃-요청)) |
+| `GET /consent/logout` | 브라우저(Hydra가 이동시킴) | Envoy | 로그아웃 요청을 수락하거나 거부하거나 인가 화면으로 보냅니다([로그아웃 요청](#로그아웃-요청)) |
+| `GET /consent/logout/request`, `POST /consent/logout` | 인가 화면 | Envoy | 로그아웃 요청의 내용을 반환하고, 사용자의 결정을 Hydra에 전달합니다([로그아웃 확인](#로그아웃-확인)) |
 | `POST /hooks/refresh-token` | Hydra | 네임스페이스 안에서 직접 | 토큰을 갱신할 때 계정을 확인하고 클레임을 다시 정합니다([토큰 갱신](#토큰-갱신)) |
 
 | 보내는 호출 | 대상 | 시점 |
 | --- | --- | --- |
 | 인가 요청 조회, 수락, 거부 | Hydra 관리 API | `/consent`, `/consent/request` 요청을 받을 때 |
 | 승인 목록 조회, 철회 | Hydra 관리 API | `/consent/approvals` 요청을 받을 때 |
-| 로그아웃 요청 조회, 수락, 거부 | Hydra 관리 API | `/consent/logout` 요청을 받을 때 |
+| 로그아웃 요청 조회, 수락, 거부 | Hydra 관리 API | `/consent/logout`, `/consent/logout/request` 요청을 받을 때 |
 | 계정 조회 | Kratos 관리 API | 인가 요청을 수락하기 전, 토큰을 갱신할 때 |
 | 세션 조회 | Kratos 공개 API | 인가 화면과 연결된 앱 화면의 요청을 받을 때 |
 
@@ -76,7 +77,7 @@ flowchart TD
     screen -- "POST /consent" --> decide{"accept"}
     decide -- "true" --> decided{"URL client_id<br/>클라이언트"}
     decided -- "예" --> factor{"2단계 인증을<br/>거친 세션"}
-    factor -- "예" --> grant{"offline_access 밖에<br/>줄 scope"}
+    factor -- "예" --> grant{"읽기, 쓰기, 선택 scope 중<br/>줄 scope"}
     grant -- "있음" --> account{"계정이 있고<br/>active"}
     account -- "예" --> accept(["수락<br/>Hydra로 이동"])
     factor -- "아니요" --> required["403 second_factor_required<br/>인가 요청은 그대로 남음"]
@@ -128,15 +129,17 @@ flowchart TD
 
 `requested_access_token_audience`는 수락하면 액세스 토큰에 들어갈 [audience](#액세스-토큰의-audience)입니다. 인가 요청의 `resource`도 여기에 들어 있습니다.
 
+`requested_scope`는 클라이언트가 요청한 scope입니다. Hydra는 `offline`도 `offline_access`와 같이 리프레시 토큰을 요청하는 scope로 받으며, 응답에는 두 이름 모두 `offline_access`로 들어갑니다. 수락하면 클라이언트가 요청한 이름으로 허용됩니다.
+
 `accept`가 `false`이면 인가 요청을 거부하며, 클라이언트는 `redirect_uri`에서 `error=access_denied`를 받습니다.
 
-`accept`가 `true`이면 요청한 scope를 모두 허용합니다. `client_id`가 `https://` 주소인 클라이언트는 다릅니다. 요청한 scope 중 읽기 scope와 `offline_access`를 허용하고, 쓰기 scope는 `write`가 `true`일 때만, 선택 scope는 `opt_in`에 있을 때만 허용합니다. 그 밖의 scope는 허용하지 않습니다.
+`accept`가 `true`이면 요청한 scope를 모두 허용합니다. `client_id`가 `https://` 주소인 클라이언트는 다릅니다. 쓰기 scope는 `write`가 `true`일 때만, 선택 scope는 `opt_in`에 있을 때만 허용하고, 읽기 scope와 `openid`, `offline_access`, `offline`은 요청한 대로 허용합니다. 그 밖의 scope는 허용하지 않습니다. 인가 요청을 받은 뒤 운영자가 설정에서 뺀 scope도 같습니다.
 
 `write`는 생략할 수 있고 기본값은 `false`입니다. `opt_in`은 켠 선택 scope 이름의 목록이고, 생략하면 빈 목록과 같습니다. 둘 다 다른 클라이언트에는 쓰지 않습니다.
 
 `opt_in`에 요청하지 않은 scope나 선택 scope가 아닌 이름이 있으면 그 이름은 무시합니다. 쓰기 scope를 요청하지 않았는데 `write`가 `true`일 때와 같습니다.
 
-`client_id`가 `https://` 주소인 클라이언트의 인가 요청은 `accept`가 `true`여도 허용할 scope가 `offline_access`뿐이거나 없으면 `access_denied`로 거부합니다. 쓰기 scope나 선택 scope만 요청하고 켜지 않은 경우입니다.
+`client_id`가 `https://` 주소인 클라이언트의 인가 요청은 `accept`가 `true`여도 허용할 읽기, 쓰기, 선택 scope가 없으면 `access_denied`로 거부합니다. 쓰기 scope나 선택 scope만 요청하고 켜지 않았거나, `openid`, `offline_access`, `offline`만 요청한 경우입니다.
 
 ### URL client_id 클라이언트의 값
 
@@ -225,7 +228,7 @@ flowchart TD
 | --- | --- |
 | `client_id` | 클라이언트의 `client_id` |
 | `client_name` | 클라이언트 이름. `client_id_metadata`의 `trusted`가 `false`이면 빈 문자열입니다 |
-| `granted_scope` | 이 클라이언트에 준 scope. 여러 번 승인했으면 모두 합친 값입니다 |
+| `granted_scope` | 이 클라이언트에 준 scope. 여러 번 승인했으면 모두 합친 값입니다. `offline`은 `offline_access`로 들어갑니다 |
 | `handled_at` | 마지막으로 승인한 시각(RFC 3339, UTC) |
 | `client_id_metadata` | `client_id`가 `https://` 주소인 클라이언트에만 있습니다 |
 
@@ -263,9 +266,47 @@ URL `client_id` 클라이언트의 인가 요청은 subject가 게스트이면 �
 
 클라이언트가 브라우저를 Hydra의 로그아웃 엔드포인트로 보내면 Hydra는 로그아웃 요청을 만들고 브라우저를 `/consent/logout`으로 보냅니다. 주소에 `logout_challenge`가 붙습니다.
 
-클라이언트가 `id_token_hint`로 시작한 요청은 화면 없이 수락하고 브라우저를 Hydra로 보냅니다. Hydra는 로그인 세션을 지우고 브라우저를 `post_logout_redirect_uri`로 보냅니다([로그아웃](clients.md#로그아웃)).
+등록한 클라이언트가 `id_token_hint`로 시작한 요청은 화면 없이 수락하고 브라우저를 Hydra로 보냅니다. Hydra는 로그인 세션을 지우고 브라우저를 `post_logout_redirect_uri`로 보냅니다([로그아웃](clients.md#로그아웃)).
+
+[URL client_id](client-id-metadata.md) 클라이언트가 `id_token_hint`로 시작한 요청은 매번 인가 화면에서 사용자가 결정합니다([로그아웃 확인](#로그아웃-확인)).
 
 `id_token_hint` 없이 시작한 요청은 사용자의 확인이 필요하므로 거부하고 400(`id_token_hint_required`)으로 응답합니다. Hydra의 로그인 세션은 지워지지 않습니다.
+
+### 로그아웃 확인
+
+인가 서비스는 URL `client_id` 클라이언트의 로그아웃 요청을 받으면 브라우저를 `CONSENT_UI_URL`로 보냅니다. 주소에는 `consent_challenge` 대신 `logout_challenge`가 붙습니다.
+
+`CONSENT_UI_URL`이 비어 있으면 로그아웃 요청을 거부하고 403(`logout_not_allowed`)으로 응답합니다.
+
+인가 화면은 다음 두 요청을 사용합니다. 두 요청 모두 로그인한 사용자의 Kratos 세션(쿠키 또는 `X-Session-Token`)이 필요하고, 그 세션의 계정이 로그아웃 요청의 사용자와 같아야 합니다. 2단계 인증을 거친 세션이 아니어도 됩니다. 2단계 인증을 등록한 회원이 1단계만 마친 세션은 세션이 없는 것과 같습니다.
+
+| 요청 | 응답 |
+| --- | --- |
+| `GET /consent/logout/request?logout_challenge=<값>` | 200. `client_id`, `client_name`, `client_id_metadata` |
+| `POST /consent/logout` (JSON `{"logout_challenge": "<값>", "accept": true}`) | 200. `{"redirect_to": "<주소>"}`. 인가 화면은 브라우저를 이 주소로 이동시킵니다 |
+| `POST /consent/logout` (JSON `{"logout_challenge": "<값>", "accept": false}`) | 204. 로그인 세션은 그대로입니다. 이동할 주소가 없습니다 |
+
+```json
+{
+  "client_id": "https://tool.example.net/oauth/client.json",
+  "client_name": "",
+  "client_id_metadata": {
+    "trusted": false,
+    "client_id_host": "tool.example.net",
+    "declared_name": "예시 도구"
+  }
+}
+```
+
+| 필드 | 값 |
+| --- | --- |
+| `client_id` | 로그아웃을 시작한 클라이언트의 `client_id` |
+| `client_name` | 클라이언트 이름. `trusted`가 `false`이면 빈 문자열입니다 |
+| `trusted` | 클라이언트 이름을 보여 주는지. `client_id`가 `CLIENT_ID_METADATA_TRUSTED_CLIENTS`에 있고 문서의 `redirect_uris`에 루프백 주소가 없을 때만 `true`입니다 |
+| `client_id_host` | `client_id` 주소의 호스트 |
+| `declared_name` | 문서의 `client_name`. 없으면 빈 문자열 |
+
+두 요청은 인가 화면으로 보낸 로그아웃 요청만 다룹니다. 그 밖의 로그아웃 요청에는 404(`invalid_logout_challenge`)로 응답합니다.
 
 ## 오류 응답
 
@@ -276,9 +317,12 @@ URL `client_id` 클라이언트의 인가 요청은 subject가 게스트이면 �
 | `logout_challenge`가 없음 | 400 `invalid_logout_challenge` |
 | Hydra가 로그아웃 요청을 찾지 못함 | Hydra의 상태 코드(알 수 없는 값은 404, 이미 끝난 로그아웃은 410)와 `invalid_logout_challenge` |
 | `id_token_hint` 없이 시작한 로그아웃 요청 | 400 `id_token_hint_required` |
+| `CONSENT_UI_URL`이 비어 있을 때 URL `client_id` 클라이언트가 시작한 로그아웃 요청 | 403 `logout_not_allowed` |
+| `/consent/logout/request`, `POST /consent/logout`에 인가 화면으로 보내지 않는 로그아웃 요청을 지정함 | 404 `invalid_logout_challenge` |
 | `POST /consent`의 본문이 JSON이 아니거나 `consent_challenge`, `accept`가 없거나 `write`가 불리언이 아니거나 `opt_in`이 문자열 목록이 아님 | 400 `invalid_request_body` |
+| `POST /consent/logout`의 본문이 JSON이 아니거나 `logout_challenge`, `accept`가 없음 | 400 `invalid_request_body` |
 | `DELETE /consent/approvals`의 본문이 JSON이 아니거나 `client_id`가 없거나 빈 문자열임 | 400 `invalid_request_body` |
-| 세션이 없거나 세션의 계정이 인가 요청의 사용자와 다름 | 403 `consent_forbidden` |
+| 세션이 없거나 세션의 계정이 인가 요청이나 로그아웃 요청의 사용자와 다름 | 403 `consent_forbidden` |
 | `/consent/approvals`에 세션이 없음 | 403 `consent_forbidden` |
 | URL `client_id` 클라이언트의 인가 요청을 2단계 인증을 거치지 않은 회원의 세션으로 읽거나 수락함 | 403 `second_factor_required`([2단계 인증](second-factor.md#url-client_id-클라이언트의-인가)) |
 | Hydra나 Kratos에 연결할 수 없거나 제한 시간 초과 | 502 |

@@ -3,6 +3,7 @@
 package integration
 
 import (
+	"encoding/json"
 	"html"
 	"io"
 	"net/http"
@@ -15,6 +16,9 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
+
+// hydraURL은 Envoy를 거치지 않는 Hydra 공개 API의 주소다.
+var hydraURL = "http://127.0.0.1:" + strconv.Itoa(layout.HydraPort)
 
 // paramsOf는 Location location의 응답 값이다. 프래그먼트가 있으면 프래그먼트, 없으면 쿼리 문자열에서 읽는다.
 func paramsOf(t *testing.T, location string) url.Values {
@@ -91,13 +95,35 @@ func TestEnvoyWithHydraIssuerErrors(t *testing.T) {
 			require.Equal(t, []string{issuer}, params["iss"], "Location %q", location)
 		}
 	})
-	t.Run("끝에 슬래시를 붙이거나 퍼센트 인코딩한 인가 엔드포인트 경로의 오류 응답에도 iss가 있다", func(t *testing.T) {
+	t.Run("끝에 슬래시를 붙이거나 슬래시를 겹쳐 쓰거나 퍼센트 인코딩한 인가 엔드포인트 경로의 오류 응답에도 iss가 있다", func(t *testing.T) {
 		bad := a
 		bad.scope = "openid admin"
-		for _, path := range []string{"/oauth2/auth/", "/oauth2/aut%68", "/oauth2/%61uth/"} {
+		for _, path := range []string{"/oauth2/auth/", "/oauth2/aut%68", "/oauth2/%61uth/", "//oauth2/auth", "/oauth2//auth"} {
 			address := strings.Replace(bad.url(), "/oauth2/auth?", path+"?", 1)
 			location := redirected(t, newBrowser(t), address)
 			require.Equal(t, []string{issuer}, paramsOf(t, location)["iss"], "%s Location %q", path, location)
+		}
+	})
+	t.Run("인가 엔드포인트 경로 끝에 퍼센트 인코딩한 슬래시를 붙인 요청은 Envoy가 본문 없는 400으로 응답한다", func(t *testing.T) {
+		for _, escaped := range escapedSlashes {
+			resp := newBrowser(t).do(t, "GET", strings.Replace(a.url(), "/oauth2/auth?", "/oauth2/auth"+escaped+"?", 1), nil, "")
+			requireRefusedPath(t, resp)
+		}
+	})
+	t.Run("인가 엔드포인트 경로를 다르게 적은 요청의 응답이 클라이언트로 가면 iss가 있다", func(t *testing.T) {
+		bad := a
+		bad.scope = "openid admin"
+		for _, path := range []string{
+			"/oauth2/auth%252F", "/oauth2/auth;x", "/oauth2/auth%3B", "/oauth2/auth%20", "/oauth2/auth%09", "/oauth2/auth%00",
+			"/oauth2/auth.", "/oauth2/auth%3F", "/oauth2/auth%23", "/oauth2/auth/.", "/oauth2/auth/%2e", "/OAUTH2/AUTH",
+			"/oauth2/Auth", "/oauth2/auth%2e%2e/auth",
+		} {
+			resp := newBrowser(t).do(t, "GET", strings.Replace(bad.url(), "/oauth2/auth?", path+"?", 1), nil, "")
+			require.NoError(t, resp.err, path)
+			location := resp.header.Get("Location")
+			if strings.HasPrefix(location, hydraCallback) {
+				require.Equal(t, []string{issuer}, paramsOf(t, location)["iss"], "%s Location %q", path, location)
+			}
 		}
 	})
 	t.Run("redirect_uri가 등록되지 않은 요청은 Hydra의 오류 화면으로 가고 iss가 없다", func(t *testing.T) {
@@ -111,19 +137,26 @@ func TestEnvoyWithHydraIssuerErrors(t *testing.T) {
 func TestEnvoyWithHydraDiscovery(t *testing.T) {
 	startHydraPolicy(t)
 	waitForHydra(t)
-	hydra := "http://127.0.0.1:" + strconv.Itoa(layout.HydraPort)
-	for _, path := range append(layout.DiscoveryPaths, layout.DiscoveryPaths[0]+"/") {
-		t.Run(path+"는 Hydra의 문서 끝에 authorization_response_iss_parameter_supported: true만 더해 Content-Length 없이 응답한다", func(t *testing.T) {
-			direct := get(t, hydra+path, nil)
+	for _, path := range append(layout.DiscoveryPaths, layout.DiscoveryPaths[0]+"/", "/"+layout.DiscoveryPaths[0]) {
+		t.Run(path+"는 Hydra의 문서에서 기기 인가와 credentials 필드를 빼고 authorization_response_iss_parameter_supported: true를 더해 Content-Length 없이 응답한다", func(t *testing.T) {
+			direct := get(t, hydraURL+path, nil)
 			require.Equal(t, 200, direct.StatusCode)
+			var want map[string]any
+			require.NoError(t, json.Unmarshal([]byte(direct.body), &want))
+			for _, name := range []string{"device_authorization_endpoint", "credentials_endpoint_draft_00", "credentials_supported_draft_00"} {
+				require.Contains(t, want, name, "Hydra의 문서")
+				delete(want, name)
+			}
+			require.NotContains(t, want, "authorization_response_iss_parameter_supported", "Hydra의 문서")
+			want["authorization_response_iss_parameter_supported"] = true
 			for _, header := range []http.Header{nil, {"Accept-Encoding": {"gzip, br"}}} {
 				resp := get(t, envoyURL+path, header)
 				require.Equal(t, 200, resp.StatusCode)
 				require.Empty(t, resp.Header.Get("Content-Encoding"))
 				require.Equal(t, direct.Header.Get("Cache-Control"), resp.Header.Get("Cache-Control"))
-				require.True(t, strings.HasSuffix(direct.body, "}\n"), "Hydra의 문서 %q", direct.body)
-				want := strings.TrimSuffix(direct.body, "}\n") + `,"authorization_response_iss_parameter_supported":true}` + "\n"
-				require.Equal(t, want, resp.body)
+				var got map[string]any
+				require.NoError(t, json.Unmarshal([]byte(resp.body), &got))
+				require.Equal(t, want, got)
 				require.Empty(t, resp.Header.Get("Content-Length"))
 			}
 		})

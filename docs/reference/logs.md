@@ -12,7 +12,7 @@
 
 ## 접근 로그
 
-Envoy는 공개 리스너와 관리 리스너의 요청마다 표준 출력에 JSON 한 줄을 남깁니다. `/health/alive` 요청은 남기지 않습니다.
+Envoy는 모든 리스너의 요청마다 표준 출력에 JSON 한 줄을 남깁니다. `/health/alive` 요청은 남기지 않습니다.
 
 ```json
 {"client":"203.0.113.70","duration_ms":183,"listener":"ingress","method":"POST","path":"/identity/self-service/login","request_id":"18d244d2-0e4c-495d-b208-fe43e180b0f6","response_flags":"-","status":200,"time":"2026-12-01T02:11:35.556Z","upstream_cluster":"kratos"}
@@ -23,6 +23,8 @@ Envoy는 공개 리스너와 관리 리스너의 요청마다 표준 출력에 J
 `client`는 [클라이언트 주소](../features/proxy.md#클라이언트-주소)입니다.
 
 `/health/ready` 요청의 `upstream_cluster`는 Envoy가 직접 답했을 때도 `hydra`입니다. 원인은 `response_flags`로 구분합니다([상태 확인 실패 원인](../flow/request.md#상태-확인-실패-원인)).
+
+경로에 퍼센트 인코딩된 슬래시나 역슬래시가 있어 400으로 응답한 요청은 `path`와 `request_id`가 `null`이고, `client`는 Envoy에 연결한 쪽 주소입니다([경로 구분](../flow/request.md#경로-구분)).
 
 ## 로그인과 회원 가입
 

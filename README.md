@@ -34,7 +34,7 @@ flowchart TB
     policy -.-> turnstile
     kratos --> db
     envoy -->|"/identity/"| kratos
-    envoy -->|"나머지 경로"| hydra
+    envoy -->|"/oauth2/ 등"| hydra
     envoy <-->|"검사<br/>ext_proc"| policy
 
     classDef proxy fill:transparent,stroke:#AC6199,stroke-width:2px
@@ -66,7 +66,7 @@ flowchart TB
 | `internal/consent/` | 인가 서비스 |
 | `internal/extproc/` | Envoy와 주고받는 ext_proc gRPC 서버(policy 서비스, `hook-client`) |
 | `internal/clientid/` | URL client_id의 Client ID Metadata Document 가져오기, 읽기, 인가·토큰 요청 처리 |
-| `internal/ory/` | Kratos, Hydra API 타입과 세션 조회 |
+| `internal/ory/` | Kratos, Hydra API 타입과 세션 조회, Hydra와 표준의 이름 변환 |
 | `internal/adapter/` | Turnstile, 메일 제출 훅, HTTP 클라이언트 |
 | `internal/config/` | 환경 변수, 주소와 제한 값, Envoy·Kratos·Hydra 설정 생성 |
 | `tools/` | 저장소 구조 검사, 예시 화면 검사 |

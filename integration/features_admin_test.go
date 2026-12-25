@@ -82,19 +82,23 @@ var refusedAdminRequests = []struct{ method, path string }{
 	{"GET", "/identity/admin/Identities"},
 	{"GET", "/identity/Admin/identities"},
 	{"GET", "/identity/ADMIN/identities"},
-	{"GET", "/identity/admin//identities"},
 	{"GET", "/identity/admin/identities/"},
 	{"POST", "/identity/admin/identities/"},
 	{"POST", "/identity/admin/identities?x=1"},
-	{"DELETE", "/identity/admin/identities%2F{id}"},
 	{"DELETE", "/identity/admin/identities/{id}/"},
 	{"DELETE", "/identity/admin/identities/{id}/extra"},
-	{"DELETE", "/identity/admin/identities/{id}%2Fsessions"},
-	{"DELETE", "/identity/admin/identities/{id}%2fcredentials%2fpassword"},
-	{"DELETE", "/identity/admin/identities//{id}"},
 	{"DELETE", "/identity/admin/identities/{id}/sessions/"},
 	{"GET", "/identity/admin/identities/{id}/../../sessions"},
 	{"GET", "/identity/admin/keys/hydra.jwt.access-token"},
+}
+
+// escapedSlashAdminRequests는 관리 경로의 슬래시를 퍼센트 인코딩한 요청이다. 관리 리스너는 404, 공개 리스너는 400으로 응답한다.
+var escapedSlashAdminRequests = []struct{ method, path string }{
+	{"DELETE", "/identity/admin/identities%2F{id}"},
+	{"DELETE", "/identity/admin/identities/{id}%2Fsessions"},
+	{"DELETE", "/identity/admin/identities/{id}%2fcredentials%2fpassword"},
+	{"DELETE", "/identity/admin/identities%5C{id}"},
+	{"DELETE", "/identity/admin/identities%5c{id}"},
 }
 
 // testAdminRefusals는 a로 보낸 refusedAdminRequests가 본문 없는 404이고 identity가 그대로인지 검사한다. Kratos와 Hydra의 404는
@@ -113,13 +117,39 @@ func testAdminRefusals(t *testing.T, a adminAccess, extra []struct{ method, path
 	}
 }
 
+// testPublicAdminSlashes는 공개 리스너의 관리 경로 a가 퍼센트 인코딩한 슬래시가 있는 요청을 거절하고, 겹친 슬래시를 하나로 합친
+// 경로로 처리하는지 검사한다.
+func testPublicAdminSlashes(t *testing.T, a adminAccess) {
+	id := a.createGuest(t, uniqueHandle("slashes"))
+	for _, r := range escapedSlashAdminRequests {
+		t.Run(a.name+"로 보낸 "+r.method+" "+r.path+" 요청은 Envoy가 본문 없는 400으로 응답한다", func(t *testing.T) {
+			requireRefusedPath(t, a.do(t, r.method, strings.ReplaceAll(r.path, "{id}", id), ""))
+			require.Equal(t, 200, identityStatus(t, id), "identity 조회 응답")
+		})
+	}
+	t.Run(a.name+"로 보낸 경로에 겹친 슬래시가 있어도 합친 경로가 허용한 경로이면 처리한다", func(t *testing.T) {
+		list := a.do(t, "GET", "/identity//admin//identities?page_size=1", "")
+		require.Equal(t, 200, list.status, "목록 응답: %+v", list)
+		deleted := a.do(t, "DELETE", "/identity/admin/identities//"+id, "")
+		require.Equal(t, 204, deleted.status, "삭제 응답: %+v", deleted)
+		require.Equal(t, 404, identityStatus(t, id), "삭제 뒤 identity 조회 응답")
+	})
+	t.Run("토큰 없이 보낸 /identity//admin/identities 요청은 Envoy가 401로 응답한다", func(t *testing.T) {
+		resp := send(t, "GET", "/identity//admin/identities", http.Header{}, "")
+		require.Equal(t, 401, resp.status, "응답 %+v", resp)
+	})
+}
+
 func TestEnvoyWithFeaturesKratosAdminListener(t *testing.T) {
 	startIssuer(t)
 	startKratosPolicy(t)
 	startHooks(t)
 	listener := adminAccess{name: "관리 리스너", base: adminURL, header: http.Header{}}
 	testAdminOperations(t, listener)
+	testAdminRefusals(t, listener, escapedSlashAdminRequests)
 	testAdminRefusals(t, listener, []struct{ method, path string }{
+		{"GET", "/identity/admin//identities"},
+		{"DELETE", "/identity/admin/identities//{id}"},
 		{"GET", "/admin/identities"},
 		{"GET", "/admin/keys/hydra.jwt.access-token"},
 		{"GET", "/admin/clients"},
@@ -141,6 +171,7 @@ func TestEnvoyWithFeaturesKratosAdminToken(t *testing.T) {
 	public := adminAccess{name: "공개 리스너의 관리 경로", base: envoyURL, header: bearer(token)}
 	testAdminOperations(t, public)
 	testAdminRefusals(t, public, nil)
+	testPublicAdminSlashes(t, public)
 
 	t.Run("sub가 batch인 토큰도 허용한다", func(t *testing.T) {
 		resp := send(t, "GET", "/identity/admin/identities?page_size=1", bearer(issuer.token(t, claims(map[string]any{"sub": "batch"}))), "")
@@ -181,9 +212,9 @@ func TestEnvoyWithFeaturesKratosAdminToken(t *testing.T) {
 		}
 	})
 
-	t.Run("공개 리스너의 /admin/clients는 유효한 토큰이 있어도 Hydra 공개 API가 404로 응답한다", func(t *testing.T) {
+	t.Run("공개 리스너의 /admin/clients는 유효한 토큰이 있어도 Envoy가 본문 없는 404로 응답한다", func(t *testing.T) {
 		resp := send(t, "GET", "/admin/clients", bearer(token), "")
 		require.Equal(t, 404, resp.status, "응답 %s", resp.body)
-		require.Contains(t, resp.body, "404 - Route not found")
+		require.Empty(t, resp.body)
 	})
 }

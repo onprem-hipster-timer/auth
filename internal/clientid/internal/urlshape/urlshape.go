@@ -1,5 +1,6 @@
-// Package urlshape는 URL 모양의 client_id가 Client ID Metadata Document를 가져올 주소로 쓸 수 있는 모양인지 확인한다.
-// 주소를 정규화하지 않고 받은 글자 그대로 확인한다.
+// Package urlshape는 URL 모양의 client_id가 Client ID Metadata Document를 가져올 주소로 쓸 수 있는 모양인지(Check), 문서의
+// redirect URI가 받는 모양인지(CheckRedirectURI), jwks_uri가 키를 가져올 주소로 쓸 수 있는 모양인지(CheckKeysURI)
+// 확인한다. 주소를 정규화하지 않고 받은 글자 그대로 확인한다.
 package urlshape
 
 import (
@@ -72,18 +73,23 @@ func Check(clientID string) error {
 	return checkPath(clientID[len(scheme)+len(u.Host):])
 }
 
-// checkHost는 host가 소문자 LDH 라벨 둘에서 MaxLabels개이고, MaxHostLength자까지, 라벨마다 1~63자이며 하이픈으로 시작하거나 끝나지 않고,
-// 마지막 라벨이 수가 아니고, refusedSuffixes로 끝나지 않으면 nil이다. xn-- 라벨은 그대로 받는다.
+// checkHost는 host가 MaxHostLength자까지이고 라벨이 MaxLabels개까지이며 checkName을 통과하면 nil이다.
 func checkHost(host string) error {
 	if len(host) > MaxHostLength {
 		return errors.New("호스트가 너무 김")
 	}
+	if strings.Count(host, ".") >= MaxLabels {
+		return errors.New("호스트의 라벨이 너무 많음")
+	}
+	return checkName(host)
+}
+
+// checkName은 host가 소문자 LDH 라벨 둘 이상이고, 라벨마다 1~63자이며 하이픈으로 시작하거나 끝나지 않고, 마지막 라벨이 수가
+// 아니고, refusedSuffixes로 끝나지 않으면 nil이다. xn-- 라벨은 그대로 받는다.
+func checkName(host string) error {
 	labels := strings.Split(host, ".")
 	if len(labels) < 2 {
 		return errors.New("호스트의 라벨이 하나뿐임")
-	}
-	if len(labels) > MaxLabels {
-		return errors.New("호스트의 라벨이 너무 많음")
 	}
 	for _, label := range labels {
 		if len(label) == 0 || len(label) > MaxLabelLen || label[0] == '-' || label[len(label)-1] == '-' {

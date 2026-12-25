@@ -51,6 +51,12 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataScope(t *testing.T) {
 		require.ElementsMatch(t, []any{"mcp:read", "mcp:write", "offline_access"}, issued)
 		require.ElementsMatch(t, []any{"mcp:read", "mcp:write", "offline_access"}, refreshed)
 	})
+	t.Run("쓰기를 요청하고 켜지 않은 채 수락하면 액세스 토큰과 갱신한 토큰의 scope에도 허용한 scope만 있다", func(t *testing.T) {
+		a, b := readWrite(), loggedIn(t, email)
+		issued, refreshed := a.tokenClaims(t, a.decide(t, b, a.consentChallenge(t, b, subject), false))
+		assertScope(t, issued, "mcp:read offline_access")
+		assertScope(t, refreshed, "mcp:read offline_access")
+	})
 	t.Run("읽기만 허용한 뒤의 쓰기 요청과 같은 읽기 요청은 다시 인가 화면으로 간다", func(t *testing.T) {
 		b := loggedIn(t, email)
 		first := newMetadataAuthorization(t, c.id, metadataCallback)
@@ -62,14 +68,10 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataScope(t *testing.T) {
 		}
 	})
 	t.Run("허용하지 않는 scope를 요청하면 Hydra가 redirect URI로 invalid_scope를 보낸다", func(t *testing.T) {
-		for _, scope := range []string{"openid mcp:read", "mcp:admin", "offline mcp:read"} {
-			a := newMetadataAuthorization(t, c.id, metadataCallback)
-			a.scope = scope
-			location := redirected(t, newBrowser(t), a.url())
-			t.Logf("요청 scope %q의 응답 Location %s", scope, location)
-			got := locationQuery(t, location)
-			require.Equal(t, "invalid_scope", got.Get("error"), "Location %q", location)
-		}
+		a := newMetadataAuthorization(t, c.id, metadataCallback)
+		a.scope = "mcp:admin"
+		location := redirected(t, newBrowser(t), a.url())
+		require.Equal(t, "invalid_scope", locationQuery(t, location).Get("error"), "Location %q", location)
 	})
 }
 

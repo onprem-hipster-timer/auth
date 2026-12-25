@@ -2,23 +2,29 @@ package oauthflow_test
 
 import (
 	"net/http"
+	"net/http/httptest"
+	"strconv"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/onprem-hipster-timer/auth/internal/clientid"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientidtest"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/doh"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
 )
 
-// newDomainEnv는 이름을 names와 status로 답하는 DNS over HTTPS 서버를 NewDomainResolverURL로 둔 env와 그 서버가
-// 질의받은 이름을 돌려준다.
+// newDomainEnv는 이름을 names와 status로 답하는 DNS over HTTPS 리스너 자리에 묻는 env와 그 자리가 질의받은 이름을 돌려준다.
 func newDomainEnv(t *testing.T, names map[string]string, status int) (*env, func() []string) {
 	t.Helper()
-	endpoint, asked := clientidtest.DoH(t, names, status)
-	return newEnvWith(t, func(o *clientid.Options) { o.NewDomainResolverURL = endpoint }, clientconfig.Default(), callback), asked
+	handler, asked := clientidtest.DoH(names, status)
+	listener := httptest.NewServer(handler)
+	t.Cleanup(listener.Close)
+	e := newEnv(t, callback)
+	e.service.NewDomains = doh.New(listener.URL, time.Second)
+	return e, asked
 }
 
 // storedNewDomain은 Hydra 클라이언트 metadata의 MetadataNewDomain 값이다.
@@ -59,7 +65,6 @@ func TestAuthorizeNewDomain(t *testing.T) {
 		assert.Len(t, asked(), 2, "A, AAAA 질의 %v", asked())
 	})
 	t.Run("묻는 주소가 없으면 묻지 않고 unknown이다", func(t *testing.T) {
-		t.Setenv("CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER", "")
 		e := newEnv(t, callback)
 		_, err := e.service.Authorize(t.Context(), authPath(callback))
 		require.NoError(t, err)
@@ -89,6 +94,15 @@ func TestNewDomainOf(t *testing.T) {
 	} {
 		t.Run(name+"이면 "+c.want+"이다", func(t *testing.T) {
 			assert.Equal(t, c.want, oauthflow.NewDomainOf(c.metadata))
+		})
+	}
+}
+
+func TestNewLocalNewDomains(t *testing.T) {
+	for endpoint, asks := range map[string]bool{"https://dns.example.net/dns-query": true, "": false} {
+		t.Run("CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER가 "+strconv.Quote(endpoint)+"이면 묻는지는 "+strconv.FormatBool(asks)+"다", func(t *testing.T) {
+			t.Setenv("CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER", endpoint)
+			assert.Equal(t, asks, oauthflow.NewLocal(clientconfig.Default()).NewDomains != nil)
 		})
 	}
 }

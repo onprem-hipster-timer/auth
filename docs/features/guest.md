@@ -56,6 +56,7 @@
   "aud": ["app-kratos-hook"],
   "sub": "kratos-hook",
   "client_id": "kratos-hook",
+  "scope": "",
   "scp": [],
   "iat": 1796234872,
   "nbf": 1796234872,

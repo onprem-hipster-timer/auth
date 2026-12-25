@@ -1,7 +1,6 @@
 package clientid
 
 import (
-	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -9,37 +8,34 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/urlshape"
 )
 
 // 문서 값의 상한.
 const (
 	MaxRedirectURIs      = 20
-	MaxRedirectURILength = 2048
+	MaxRedirectURILength = urlshape.MaxRedirectURILength
 	MaxClientNameLength  = 100
 )
 
 // grantTypes는 Client.GrantTypes에 남기는 grant type이다.
 var grantTypes = []string{"authorization_code", "refresh_token"}
 
-// secretAuthMethods는 공유 비밀을 쓰는 토큰 엔드포인트 인증 방식이다.
-var secretAuthMethods = []string{"client_secret_basic", "client_secret_post", "client_secret_jwt"}
-
-// unusedStrings와 unusedObjects는 읽지 않지만 JSON 타입을 확인하는 필드다.
-var (
-	unusedStrings = []string{"jwks_uri", "logo_uri", "client_uri", "policy_uri", "tos_uri"}
-	unusedObjects = []string{"jwks"}
-)
+// unusedStrings는 쓰지 않지만 문자열인지 확인하는 필드다.
+var unusedStrings = []string{"logo_uri", "client_uri", "policy_uri", "tos_uri"}
 
 // Parse는 clientID 주소에서 가져온 문서 body를 Client로 읽는다. 받지 않는 문서이면 *Error이고, client_id가 clientID와
 // 글자 그대로 같지 않으면 ReasonClientIDMismatch, 그 밖에는 ReasonInvalidDocument다.
 //
 //   - body는 JSON 객체이고, 아래에 적은 필드는 값이 null이 아니며 정해진 JSON 타입이다. 다른 필드는 읽지 않는다.
 //   - client_secret, client_secret_expires_at이 없고, jwks와 jwks_uri가 함께 있지 않다.
-//   - 공개 클라이언트로 쓸 수 있다(checkAuthMethod).
+//   - 토큰 엔드포인트 인증을 정할 수 있다(members.auth).
 //   - grant_types는 authorization_code를 담고(없으면 authorization_code 하나로 본다), response_types는 code를
 //     담는다(없으면 code 하나로 본다).
 //   - client_name은 없거나 받는 이름이다(members.name).
-//   - redirect_uris는 1~MaxRedirectURIs개이고 겹치지 않으며, 항목마다 checkRedirectURI를 통과한다.
+//   - redirect_uris는 1~MaxRedirectURIs개이고 겹치지 않으며, 항목마다 urlshape.CheckRedirectURI를 통과한다.
+//   - post_logout_redirect_uris는 없거나 문자열 배열이다(members.postLogoutRedirectURIs).
 func Parse(clientID string, body []byte) (Client, error) {
 	var m members
 	if err := json.Unmarshal(body, &m); err != nil || m == nil {
@@ -65,7 +61,8 @@ func (m members) client() (Client, error) {
 	if err := m.checkUnused(); err != nil {
 		return Client{}, err
 	}
-	if err := m.checkAuthMethod(); err != nil {
+	auth, err := m.auth()
+	if err != nil {
 		return Client{}, err
 	}
 	grants, err := m.grantTypes()
@@ -83,61 +80,22 @@ func (m members) client() (Client, error) {
 	if err != nil {
 		return Client{}, err
 	}
-	return Client{Name: name, GrantTypes: grants, RedirectURIs: uris}, nil
+	logoutURIs, err := m.postLogoutRedirectURIs()
+	if err != nil {
+		return Client{}, err
+	}
+	return Client{Name: name, GrantTypes: grants, RedirectURIs: uris, PostLogoutRedirectURIs: logoutURIs, Auth: auth}, nil
 }
 
-// checkUnused는 쓰지 않는 필드의 JSON 타입과 함께 쓸 수 없는 필드를 확인한다.
+// checkUnused는 쓰지 않는 필드의 JSON 타입을 확인한다.
 func (m members) checkUnused() error {
-	for _, name := range []string{"client_secret", "client_secret_expires_at"} {
-		if _, ok := m[name]; ok {
-			return fmt.Errorf("%s가 있음", name)
-		}
-	}
 	for _, name := range unusedStrings {
 		if _, err := m.value(name, new(string)); err != nil {
 			return err
 		}
 	}
-	for _, name := range unusedObjects {
-		if _, err := m.value(name, new(map[string]jsontext.Value)); err != nil {
-			return err
-		}
-	}
-	_, jwks := m["jwks"]
-	if _, jwksURI := m["jwks_uri"]; jwks && jwksURI {
-		return errors.New("jwks와 jwks_uri가 함께 있음")
-	}
 	return nil
 }
-
-// checkAuthMethod는 문서가 공개 클라이언트를 허용하면 nil이다. token_endpoint_auth_methods_supported가 있으면 none을
-// 담아야 하고, 없으면 token_endpoint_auth_method가 none이어야 한다. 둘 다 없으면 none으로 본다. 둘이 함께 있으면
-// token_endpoint_auth_method가 token_endpoint_auth_methods_supported 안에 있어야 한다. 공유 비밀을 쓰는 방식은 어느
-// 쪽에도 없어야 한다.
-func (m members) checkAuthMethod() error {
-	supported, hasSupported, err := m.list("token_endpoint_auth_methods_supported")
-	if err != nil {
-		return err
-	}
-	var method string
-	hasMethod, err := m.value("token_endpoint_auth_method", &method)
-	if err != nil {
-		return err
-	}
-	switch {
-	case slices.ContainsFunc(append(slices.Clone(supported), method), isSecretAuthMethod):
-		return errors.New("공유 비밀을 쓰는 토큰 엔드포인트 인증 방식이 있음")
-	case hasSupported && !slices.Contains(supported, "none"):
-		return errors.New("token_endpoint_auth_methods_supported에 none이 없음")
-	case hasSupported && hasMethod && !slices.Contains(supported, method):
-		return errors.New("token_endpoint_auth_method가 token_endpoint_auth_methods_supported에 없음")
-	case !hasSupported && hasMethod && method != "none":
-		return errors.New("token_endpoint_auth_method가 none이 아님")
-	}
-	return nil
-}
-
-func isSecretAuthMethod(method string) bool { return slices.Contains(secretAuthMethods, method) }
 
 // grantTypes는 grant_types 중 grantTypes에 있는 것이다. grant_types가 없으면 authorization_code 하나로 본다.
 func (m members) grantTypes() ([]string, error) {
@@ -151,13 +109,7 @@ func (m members) grantTypes() ([]string, error) {
 	if !slices.Contains(declared, grantTypes[0]) {
 		return nil, errors.New("grant_types에 authorization_code가 없음")
 	}
-	var out []string
-	for _, g := range grantTypes {
-		if slices.Contains(declared, g) {
-			out = append(out, g)
-		}
-	}
-	return out, nil
+	return slices.DeleteFunc(slices.Clone(grantTypes), func(g string) bool { return !slices.Contains(declared, g) }), nil
 }
 
 // checkResponseTypes는 response_types가 없거나 code를 담으면 nil이다.
@@ -196,25 +148,29 @@ func isHiddenRune(r rune) bool {
 	return unicode.In(r, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp)
 }
 
-// redirectURIs는 redirect_uris의 항목과 각 항목이 루프백 http 주소인지다.
-func (m members) redirectURIs() ([]RedirectURI, error) {
-	raw, ok, err := m.list("redirect_uris")
+// redirectURIs는 redirect_uris의 항목이다.
+func (m members) redirectURIs() ([]string, error) {
+	uris, ok, err := m.list("redirect_uris")
 	if err != nil {
 		return nil, err
 	}
-	if !ok || len(raw) == 0 || len(raw) > MaxRedirectURIs {
-		return nil, fmt.Errorf("redirect_uris가 %d개임", len(raw))
+	if !ok || len(uris) == 0 || len(uris) > MaxRedirectURIs {
+		return nil, fmt.Errorf("redirect_uris가 %d개임", len(uris))
 	}
-	uris := make([]RedirectURI, len(raw))
-	for i, uri := range raw {
-		if slices.Contains(raw[:i], uri) {
+	for i, uri := range uris {
+		if slices.Contains(uris[:i], uri) {
 			return nil, fmt.Errorf("redirect_uris에 %q가 겹침", uri)
 		}
-		loopback, err := checkRedirectURI(uri)
-		if err != nil {
+		if err := urlshape.CheckRedirectURI(uri); err != nil {
 			return nil, err
 		}
-		uris[i] = RedirectURI{URI: uri, Loopback: loopback}
 	}
 	return uris, nil
+}
+
+// postLogoutRedirectURIs는 문서에 적은 그대로의 post_logout_redirect_uris다. 받는 주소인지는 Hydra가 클라이언트를 등록할 때 확인한다
+// (스킴, 호스트, 포트가 등록한 redirect URI 중 하나와 같음).
+func (m members) postLogoutRedirectURIs() ([]string, error) {
+	uris, _, err := m.list("post_logout_redirect_uris")
+	return uris, err
 }

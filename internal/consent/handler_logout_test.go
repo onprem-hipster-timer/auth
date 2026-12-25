@@ -9,10 +9,15 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
 )
 
 const idTokenHintRequiredJSON = `{"error":{"id":"id_token_hint_required","code":400,"status":"Bad Request",` +
 	`"reason":"로그아웃 요청에 id_token_hint가 필요합니다."}}`
+
+const logoutNotAllowedJSON = `{"error":{"id":"logout_not_allowed","code":403,"status":"Forbidden",` +
+	`"reason":"이 클라이언트는 로그아웃을 시작할 수 없습니다."}}`
 
 // fakeLogouts는 Hydra 관리 API의 로그아웃 요청 조회, 수락, 거부 자리다. 받은 수락·거부를 "accept l1"처럼 actions에 남긴다.
 type fakeLogouts struct {
@@ -88,6 +93,12 @@ func logoutVerifierURL(challenge string) string {
 // rpLogouts는 l1이 클라이언트가 id_token_hint로 시작한 로그아웃 요청인 Hydra 자리다.
 func rpLogouts() *fakeLogouts {
 	return &fakeLogouts{requests: map[string]string{"l1": logoutRequestJSON(true)}}
+}
+
+// urlClientLogouts는 l1이 client_id가 https 주소인 클라이언트가 id_token_hint로 시작한 로그아웃 요청인 Hydra 자리다.
+func urlClientLogouts() *fakeLogouts {
+	return &fakeLogouts{requests: map[string]string{"l1": strings.Replace(logoutRequestJSON(true),
+		`"client_id":"client-1"`, `"client_id":"https://app.example.com/client.json","owner":"`+oauthflow.Owner+`"`, 1)}}
 }
 
 // logout은 f를 Hydra로 쓰는 Service에 GET /consent/logout<query>를 보낸다.
@@ -174,7 +185,7 @@ func TestLogoutErrors(t *testing.T) {
 		require.Equal(t, `{"error":{"id":"invalid_logout_challenge","code":410,"status":"Gone","reason":"로그아웃 요청을 찾을 수 없습니다."}}`, resp.body)
 		require.Empty(t, f.taken())
 	})
-	for _, method := range []string{"POST", "PUT", "DELETE", "PATCH"} {
+	for _, method := range []string{"PUT", "DELETE", "PATCH"} {
 		t.Run(method+" 요청은 405로 응답하고 수락·거부하지 않는다", func(t *testing.T) {
 			f := rpLogouts()
 			resp := request(t, method, newTestService(t, f, "")+"/consent/logout?logout_challenge=l1", nil, "")

@@ -201,20 +201,6 @@
                           },
                           {
                             "match": {
-                              "path": "/"
-                            },
-                            "directResponse": {
-                              "status": 404
-                            },
-                            "typedPerFilterConfig": {
-                              "envoy.filters.http.ext_proc": {
-                                "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExtProcPerRoute",
-                                "disabled": true
-                              }
-                            }
-                          },
-                          {
-                            "match": {
                               "safeRegex": {
                                 "regex": "(/oauth2/auth|/\\.well-known/openid-configuration|/\\.well-known/oauth-authorization-server)/?"
                               }
@@ -225,10 +211,26 @@
                           },
                           {
                             "match": {
-                              "prefix": "/"
+                              "safeRegex": {
+                                "regex": "(/\\.well-known/jwks\\.json|/oauth2/revoke|/oauth2/sessions/logout|/userinfo|/oauth2/fallbacks/error|/oauth2/token)/?"
+                              }
                             },
                             "route": {
                               "cluster": "hydra"
+                            },
+                            "typedPerFilterConfig": {
+                              "envoy.filters.http.ext_proc": {
+                                "@type": "type.googleapis.com/envoy.extensions.filters.http.ext_proc.v3.ExtProcPerRoute",
+                                "disabled": true
+                              }
+                            }
+                          },
+                          {
+                            "match": {
+                              "prefix": "/"
+                            },
+                            "directResponse": {
+                              "status": 404
                             },
                             "typedPerFilterConfig": {
                               "envoy.filters.http.ext_proc": {
@@ -547,6 +549,8 @@
                   ],
                   "useRemoteAddress": true,
                   "normalizePath": true,
+                  "mergeSlashes": true,
+                  "pathWithEscapedSlashesAction": "REJECT_REQUEST",
                   "localReplyConfig": {
                     "mappers": [
                       {

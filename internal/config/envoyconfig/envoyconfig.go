@@ -2,10 +2,17 @@
 // policy 이미지(cmd/policy config)는 시작할 때 환경 변수로 읽은 Settings로 만든 설정을 Envoy와 공유하는 볼륨에 쓴다.
 //
 // 0.0.0.0:8080에서 받아 layout.IdentityPrefix로 시작하는 경로는 접두사를 제거한 경로로 Kratos에, layout.ToConsent인 경로는
-// 경로 그대로 인가 서비스에, 그 밖은 경로 그대로 Hydra로 전달한다. layout.AdminPrefix 하위 요청(대소문자 구분 없음)은 Kratos
+// 경로 그대로 인가 서비스에, layout에 적은 Hydra 경로(HydraAuthPath, DiscoveryPaths, HydraTokenPath, HydraPaths)는 경로 그대로 Hydra로
+// 전달한다. 그 밖의 경로에는 전달하지 않고 본문 없는 404로 응답한다. layout.AdminPrefix 하위 요청(대소문자 구분 없음)은 Kratos
 // 공개 API로 전달하지 않고 404로 응답한다(토큰을 확인하는 관리 경로를 설정하면 그 경로의 요청은 제외). Kratos로 가는 요청 중
 // policy 서비스가 검사하는 요청(internal/route)은 전달하기 전에 ext_proc로 policy 서비스를 호출하고, policy
-// 서비스에 연결할 수 없으면 전달하지 않는다. 그 밖의 Kratos 요청과 Hydra, 인가 서비스로 가는 요청은 policy 서비스를 호출하지 않는다.
+// 서비스에 연결할 수 없으면 전달하지 않는다. Hydra로 가는 요청 중 layout.HydraAuthPath와 layout.DiscoveryPaths,
+// Settings.ClientIDMetadata가 true이면 layout.HydraTokenPath의 요청도 같다. 그 밖의 Kratos, Hydra 요청과 인가 서비스로 가는 요청은
+// policy 서비스를 호출하지 않는다.
+// 공개 리스너는 경로를 고르기 전에 경로의 .과 ..을 해석하고, 퍼센트 인코딩한 비예약 문자를 풀고, 겹친 슬래시를 하나로 합친다
+// (슬래시만 둘 이상인 경로는 //가 된다).
+// 경로에 퍼센트 인코딩한 슬래시나 역슬래시(%2F, %5C, 대소문자 구분 없음)가 있으면 전달하지 않고 본문 없는 400으로 응답한다. 쿼리
+// 문자열은 바꾸지 않는다.
 // 공개 리스너는 클라이언트 주소를 Envoy에 연결한 쪽 주소나 Settings.TrustedProxyHops로 고른 X-Forwarded-For의 항목으로
 // 정하고(use_remote_address, xff_num_trusted_hops), 그 밖의 헤더 처리는 Envoy의 기본 동작을 따른다: 요청을 외부 요청으로 보고
 // X-Request-Id를 새 값으로 바꾸고, 받은 x-envoy-* 헤더를 지우고, X-Forwarded-For 끝에 연결한 쪽 주소를 덧붙인다.
@@ -16,8 +23,8 @@
 // 제거한다. 연결은 3초, 응답은 15초까지 기다린다.
 // 리다이렉트는 따라가지 않고 그대로 반환한다.
 //
-// 모든 리스너는 모든 경로에서 요청 본문을 1 MiB(layout.MaxRequestBytes)까지 받고, 초과하면 413으로 응답한다. policy 서비스는
-// 본문을 다 받은 뒤에 호출한다.
+// 클라이언트 정보 리스너와 DNS over HTTPS 리스너를 뺀 모든 리스너는 모든 경로에서 요청 본문을 1 MiB(layout.MaxRequestBytes)까지 받고,
+// 초과하면 413으로 응답한다. policy 서비스는 본문을 다 받은 뒤에 호출한다.
 //
 // 요청은 수신 시작부터 Kratos·Hydra로 전달 완료까지(policy 서비스 대기 시간 포함) 60초 안에 끝나야 하고, 초과하면 408로 응답한다.
 //
@@ -35,14 +42,21 @@
 // 보낸 훅 요청을 애플리케이션으로 전달하며 Authorization 헤더를 hook-client(layout.HookClientHost:HookClientPort)가 준 훅
 // 클라이언트의 액세스 토큰으로 바꾼다.
 //
+// Settings.ClientIDMetadata가 true이면 layout.ClientMetadataListenHost:ClientMetadataListenPort에 클라이언트 정보 리스너를 둔다
+// (outboundlistener.ClientMetadata). policy 서비스가 요청하는 Client ID Metadata Document와 Hydra가 요청하는 클라이언트 키(문서의
+// jwks_uri)를 Settings.ClientMetadataProxy의 프록시를 거쳐 받아 온다. Settings.Resolver나 Settings.NewDomainResolver도 정하면
+// layout.DoHListenHost:DoHListenPort에 DNS over HTTPS 리스너를 둔다(outboundlistener.DoH).
+//
 // 이 패키지는 Settings를 읽어 리스너, 필터 순서, 경로, 클러스터를 조립한다. 조각은 internal 아래에 있다: 필터(httpfilter),
-// 경로(route), 대상(cluster), 관리 리스너와 관리 경로 토큰(adminlistener), 접근 로그(accesslog), Any 감싸기(typedconfig).
+// 경로(route), 대상(cluster), 관리 리스너와 관리 경로 토큰(adminlistener), 외부로 전달하는 리스너(outboundlistener),
+// 접근 로그(accesslog), Any 감싸기(typedconfig).
 package envoyconfig
 
 import (
 	"bytes"
 	"cmp"
 	"encoding/json"
+	"net/netip"
 	"time"
 
 	bootstrapv3 "github.com/envoyproxy/go-control-plane/envoy/config/bootstrap/v3"
@@ -60,6 +74,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig/internal/adminlistener"
 	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig/internal/cluster"
 	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig/internal/httpfilter"
+	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig/internal/outboundlistener"
 	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig/internal/route"
 	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig/internal/typedconfig"
 	"github.com/onprem-hipster-timer/auth/internal/config/layout"
@@ -119,7 +134,17 @@ func bootstrap(s Settings) *bootstrapv3.Bootstrap {
 		clusters = append(clusters, hookCluster(h), cluster.HookClient())
 	}
 	if s.ClientIDMetadata {
-		clusters = append(clusters, cluster.Smokescreen())
+		proxy := netip.MustParseAddrPort(s.ClientMetadataProxy)
+		address := cluster.SocketAddress(layout.ClientMetadataListenHost, layout.ClientMetadataListenPort)
+		l := httpListener(route.ClientMetadataName, address, outboundlistener.ClientMetadata(proxy))
+		listeners = append(listeners, limitBuffer(l, layout.ClientKeysMaxBytes))
+		clusters = append(clusters, cluster.Smokescreen(), cluster.ClientMetadata(proxy))
+		if s.Resolver != "" || s.NewDomainResolver != "" {
+			address := cluster.SocketAddress(layout.DoHListenHost, layout.DoHListenPort)
+			l := httpListener(cluster.DoHName, address, outboundlistener.DoH(s.Resolver, s.NewDomainResolver))
+			listeners = append(listeners, limitBuffer(l, layout.DoHMaxResponseBytes))
+			clusters = append(clusters, cluster.DoH())
+		}
 	}
 	return &bootstrapv3.Bootstrap{
 		BootstrapExtensions: []*corev3.TypedExtensionConfig{internalListeners()},
@@ -154,8 +179,12 @@ func listener(s Settings) *listenerv3.Listener {
 	filters = append(filters,
 		httpfilter.ReadyLimit(), httpfilter.ReadyAlive(timeout), httpfilter.ReadyKratos(timeout), httpfilter.Router())
 	manager := &hcmv3.HttpConnectionManager{
-		StatPrefix:     ingressName,
-		NormalizePath:  wrapperspb.Bool(true),
+		StatPrefix:    ingressName,
+		NormalizePath: wrapperspb.Bool(true),
+		// Hydra와 Kratos도 겹친 슬래시와 퍼센트 인코딩한 슬래시를 해석하므로 경로를 고르기 전에 표기를 하나로 맞춘다
+		MergeSlashes:                 true,
+		PathWithEscapedSlashesAction: hcmv3.HttpConnectionManager_REJECT_REQUEST,
+
 		RequestTimeout: durationpb.New(layout.RequestTimeout),
 		RouteSpecifier: &hcmv3.HttpConnectionManager_RouteConfig{RouteConfig: routes(s)},
 		HttpFilters:    filters,
@@ -200,4 +229,10 @@ func httpListener(name string, address *corev3.Address, manager *hcmv3.HttpConne
 			}},
 		}},
 	}
+}
+
+// limitBuffer는 연결 버퍼의 상한을 limit바이트로 정한 l이다.
+func limitBuffer(l *listenerv3.Listener, limit uint32) *listenerv3.Listener {
+	l.PerConnectionBufferLimitBytes = wrapperspb.UInt32(limit)
+	return l
 }

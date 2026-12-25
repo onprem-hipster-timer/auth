@@ -23,14 +23,14 @@ func TestSettingsFromEnv(t *testing.T) {
 		s, err := clientconfig.FromEnv()
 		require.NoError(t, err)
 		assert.Equal(t, clientconfig.Default(), s)
-		assert.Equal(t, []string{"mcp:read", "mcp:write", "offline_access"}, s.Scope())
+		assert.Equal(t, []string{"mcp:read", "mcp:write", "offline_access", "offline", "openid"}, s.Scope())
 	})
 	t.Run("쉼표로 나눈 client_id는 앞뒤 공백을 빼고 글자 그대로 같은 주소만 믿는다", func(t *testing.T) {
 		setSettingsEnv(t, "https://a.example.com/c.json, https://b.example.com/c.json", "files:read", "files:write")
 		s, err := clientconfig.FromEnv()
 		require.NoError(t, err)
 		assert.Equal(t, []string{"https://a.example.com/c.json", "https://b.example.com/c.json"}, s.Trusted)
-		assert.Equal(t, []string{"files:read", "files:write", "offline_access"}, s.Scope())
+		assert.Equal(t, []string{"files:read", "files:write", "offline_access", "offline", "openid"}, s.Scope())
 		assert.True(t, s.IsTrusted("https://b.example.com/c.json"))
 		for _, id := range []string{"https://b.example.com/c.json/", "https://b.example.com/other.json", "https://B.example.com/c.json",
 			"https://x.b.example.com/c.json", "b.example.com"} {
@@ -133,7 +133,7 @@ func TestSettingsFromEnvOptInScopes(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, []string{"files:share", "files:delete"}, s.OptInScopes)
 		assert.Equal(t, []string{"mcp:read", "mcp:write", "files:share", "files:delete"}, s.ResourceScopes())
-		assert.Equal(t, []string{"mcp:read", "mcp:write", "files:share", "files:delete", "offline_access"}, s.Scope())
+		assert.Equal(t, []string{"mcp:read", "mcp:write", "files:share", "files:delete", "offline_access", "offline", "openid"}, s.Scope())
 	})
 	for name, c := range map[string]struct{ read, write, optIn string }{
 		"빈 항목이 있는 목록":          {"", "", "files:share,"},

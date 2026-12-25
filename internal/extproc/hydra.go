@@ -34,12 +34,19 @@ var discoveryFields = []discoveryField{
 	{Name: "authorization_response_iss_parameter_supported", Value: "true"},
 }
 
+// removedDiscoveryFields는 discovery 문서에서 빼는 필드다. Envoy가 Hydra로 전달하지 않는 기기 인가와 credentials 엔드포인트의 주소와
+// 설명이며, Hydra는 설정과 상관없이 이 필드를 문서에 넣는다.
+var removedDiscoveryFields = []string{
+	"device_authorization_endpoint", "credentials_endpoint_draft_00", "credentials_supported_draft_00",
+}
+
 // clientIDMetadataField는 ClientIDs가 있을 때 discovery 문서에 더하는 필드다(draft-ietf-oauth-client-id-metadata-document).
 var clientIDMetadataField = discoveryField{Name: "client_id_metadata_document_supported", Value: "true"}
 
 // onHydraRequestHeaders는 Hydra로 가는 요청 헤더의 응답이다. 응답을 고치는 요청(path의 경로가 layout.HydraAuthPath나
 // layout.DiscoveryPaths, 끝 슬래시 하나 허용)이면 r에 종류를 적고 응답 헤더를 받도록 켠다. ClientIDs가 있으면 인가 요청과
-// 토큰 요청(layout.HydraTokenPath)을 onClientIDRequestHeaders로 먼저 보고, 본문을 볼 요청은 본문을 받도록 켠다.
+// 토큰 요청(layout.HydraTokenPath)을 onClientIDRequestHeaders로 먼저 보고, 본문을 볼 요청은 본문을 받도록 켜고,
+// r.authorization이 정한 :path로 바꾼다.
 func (s *Server) onHydraRequestHeaders(
 	ctx context.Context, r *request, headers *corev3.HeaderMap, endOfStream bool,
 ) *extprocv3.ProcessingResponse {
@@ -53,31 +60,36 @@ func (s *Server) onHydraRequestHeaders(
 	case p == layout.HydraTokenPath && s.ClientIDs != nil:
 		r.hydra = tokenRequest
 	default:
-		return continueRequestHeaders(nil, nil)
+		return continueRequestHeaders(nil)
 	}
 	mode := &extprocconfigv3.ProcessingMode{}
 	if r.hydra != tokenRequest {
 		mode.ResponseHeaderMode = extprocconfigv3.ProcessingMode_SEND
 	}
 	if s.ClientIDs == nil || r.hydra == discoveryDocument {
-		return continueRequestHeaders(nil, mode)
+		return continueRequestHeaders(mode)
 	}
-	common, refusal := s.onClientIDRequestHeaders(ctx, r, headers, endOfStream)
-	if refusal != nil {
+	if refusal := s.onClientIDRequestHeaders(ctx, r, headers, endOfStream); refusal != nil {
 		return refusal
 	}
 	if r.readsBody {
 		mode.RequestBodyMode = extprocconfigv3.ProcessingMode_BUFFERED
 	}
-	return continueRequestHeaders(common, mode)
+	resp := continueRequestHeaders(mode)
+	if path := r.authorization.Path; path != "" {
+		resp.GetRequestHeaders().Response = &extprocv3.CommonResponse{HeaderMutation: &extprocv3.HeaderMutation{
+			SetHeaders: []*corev3.HeaderValueOption{headerValue(":path", path)},
+		}}
+	}
+	return resp
 }
 
 // onHydraResponseHeaders는 응답을 고치는 Hydra 요청의 응답 헤더에 답한다.
 //
 //   - 인가 엔드포인트의 303 응답: Hydra가 클라이언트의 redirect_uri로 보내는 인가 응답이다(성공과 오류). Location에 iss를
-//     더한다(withIssuer). Hydra는 로그인 화면, 인가 서비스, 자신의 오류 화면으로는 302로 보낸다
+//     더하고(withIssuer) r.authorization이 바꾼 redirect_uri를 되돌린다. Hydra는 로그인 화면, 인가 서비스, 자신의 오류 화면으로는 302로 보낸다
 //   - 인가 엔드포인트의 200 HTML 응답: response_mode form_post의 인가 응답이다. 본문을 받아 iss 입력을 더한다(withIssuerInput)
-//   - discovery 문서의 200 응답: 본문을 받아 discoveryFields를 더한다(withDiscoveryFields)
+//   - discovery 문서의 200 응답: 본문을 받아 removedDiscoveryFields를 빼고 discoveryFields를 더한다(withDiscoveryFields)
 //
 // 본문을 받는 응답은 Content-Encoding이 없을 때만 고친다. Envoy는 응답 본문 단계의 헤더 변경을 적용하지 않으므로, 본문을 받기
 // 전에 Content-Length를 지운다. Envoy는 Content-Length 없이 본문을 내보낸다(HTTP/1.1은 chunked).
@@ -174,26 +186,21 @@ func (s *Server) discoveryFields() []discoveryField {
 	return append(slices.Clone(discoveryFields), clientIDMetadataField)
 }
 
-// withDiscoveryFields는 JSON 객체 body의 끝에 fields 중 body에 없는 필드를 더한 문서다. 나머지 바이트는 바꾸지 않는다.
-// JSON 객체가 아니면 body 그대로다.
+// withDiscoveryFields는 JSON 객체 body에서 removedDiscoveryFields를 빼고 fields 중 body에 없는 필드를 더해 이름순으로 다시 적은
+// 문서다. 나머지 필드의 값은 받은 표기대로 둔다(공백 제외). JSON 객체가 아니면 body 그대로다.
 func withDiscoveryFields(body []byte, fields []discoveryField) []byte {
 	var document map[string]jsontext.Value
 	if json.Unmarshal(body, &document) != nil || document == nil {
 		return body
 	}
-	object := bytes.TrimRight(body, " \t\r\n")
-	out := slices.Clone(object[:len(object)-1])
-	empty := len(document) == 0
-	for _, f := range fields {
-		if _, ok := document[f.Name]; ok {
-			continue
-		}
-		if !empty {
-			out = append(out, ',')
-		}
-		name, _ := json.Marshal(f.Name)
-		out = append(append(append(out, name...), ':'), f.Value...)
-		empty = false
+	for _, name := range removedDiscoveryFields {
+		delete(document, name)
 	}
-	return append(append(out, '}'), body[len(object):]...)
+	for _, f := range fields {
+		if _, ok := document[f.Name]; !ok {
+			document[f.Name] = jsontext.Value(f.Value)
+		}
+	}
+	out, _ := json.Marshal(document, json.Deterministic(true), jsontext.PreserveRawStrings(true))
+	return out
 }

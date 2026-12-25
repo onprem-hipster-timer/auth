@@ -170,23 +170,23 @@ func (env *policyEnv) countProcessStreams(srv any, ss grpc.ServerStream, info *g
 	return handler(srv, ss)
 }
 
-// smokescreen은 startSmokescreen이 연 Smokescreen 자리다. 열지 않았으면 nil이다.
-var smokescreen net.Listener
+// smokescreenLis는 startSmokescreen이 연 Smokescreen 자리다. 열지 않았으면 nil이다.
+var smokescreenLis net.Listener
 
 // startSmokescreen은 CLIENT_ID_METADATA_ENABLED이면 Smokescreen 자리(layout.ProxyHost:ProxyPort)에 연결을 받아 바로 닫는
-// 리스너를 연다. 통합 테스트는 smokescreen 서비스를 실행하지 않고, Envoy와 인가 서비스는 이 자리가 연결을 받는지만 본다.
+// 리스너를 연다. 문서나 키를 가져오지 않는 테스트에서 Envoy와 인가 서비스는 이 자리가 연결을 받는지만 본다.
 // 이미 열려 있으면 그대로 두고, 리스너는 stopSmokescreen을 부르거나 테스트 프로세스가 끝날 때까지 둔다.
 func startSmokescreen(t *testing.T) {
 	t.Helper()
 	on, err := envvar.ClientIDMetadataEnabled.Bool()
 	require.NoError(t, err)
-	if !on || smokescreen != nil {
+	if !on || smokescreenLis != nil {
 		return
 	}
 	var lc net.ListenConfig
 	lis, err := lc.Listen(t.Context(), "tcp", net.JoinHostPort(layout.ProxyHost, strconv.Itoa(layout.ProxyPort)))
 	require.NoError(t, err)
-	smokescreen = lis
+	smokescreenLis = lis
 	go func() {
 		for {
 			conn, err := lis.Accept()
@@ -201,7 +201,7 @@ func startSmokescreen(t *testing.T) {
 // stopSmokescreen은 startSmokescreen이 연 자리를 닫는다.
 func stopSmokescreen(t *testing.T) {
 	t.Helper()
-	require.NotNil(t, smokescreen, "Smokescreen 자리")
-	require.NoError(t, smokescreen.Close())
-	smokescreen = nil
+	require.NotNil(t, smokescreenLis, "Smokescreen 자리")
+	require.NoError(t, smokescreenLis.Close())
+	smokescreenLis = nil
 }

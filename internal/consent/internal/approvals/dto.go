@@ -5,8 +5,9 @@ import "time"
 // Approval은 사용자가 승인한 클라이언트 하나다. ClientName은 client_id가 https 주소인 클라이언트이면 이름을 보여 주는
 // 클라이언트(Metadata.Trusted)에만 있다.
 type Approval struct {
-	ClientID     string    `json:"client_id"`
-	ClientName   string    `json:"client_name"`
+	ClientID   string `json:"client_id"`
+	ClientName string `json:"client_name"`
+	// GrantedScope는 준 scope를 표준 이름으로 바꾼 값(hydranames.StandardScopes)이라 offline은 offline_access로 적는다
 	GrantedScope []string  `json:"granted_scope"`
 	HandledAt    time.Time `json:"handled_at"`
 	// Metadata는 client_id가 https 주소인 클라이언트(Client ID Metadata Document)일 때만 있다

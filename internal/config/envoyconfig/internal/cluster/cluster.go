@@ -1,4 +1,4 @@
-// Package cluster는 Envoy가 요청을 전달하는 대상(클러스터)이다. 모든 대상은 주소 하나로 가는 정적 클러스터다.
+// Package cluster는 Envoy가 요청을 전달하는 대상(클러스터)이다. DoH를 뺀 모든 대상은 주소 하나로 가는 클러스터다.
 package cluster
 
 import (
@@ -23,6 +23,10 @@ const (
 	HydraAdminName  = "hydra_admin"
 	HookClientName  = "hook_client"
 	SmokescreenName = "smokescreen"
+	// ClientMetadataName은 client_id 주소의 문서와 private_key_jwt 클라이언트의 jwks_uri로 가는 클러스터다.
+	ClientMetadataName = "client_metadata"
+	// DoHName은 DNS over HTTPS 주소로 가는 클러스터다.
+	DoHName = "doh"
 	// AliveName은 Alive 클러스터와 그 대상인 Envoy 내부 리스너의 이름이다.
 	AliveName = "alive"
 )
@@ -104,8 +108,8 @@ func HookClient() *clusterv3.Cluster {
 	return grpcService(HookClientName, layout.HookClientHost, layout.HookClientPort)
 }
 
-// Smokescreen은 Client ID Metadata Document를 가져오는 연결이 거치는 Smokescreen이다. Envoy는 요청을 보내지 않고 연결을
-// 받는지만 검사한다.
+// Smokescreen은 Client ID Metadata Document와 클라이언트의 키를 가져오는 연결이 거치는 Smokescreen이다. Envoy는 이 클러스터로 요청을
+// 보내지 않고 연결을 받는지만 검사한다. 문서와 키 요청은 ClientMetadata로 보낸다.
 func Smokescreen() *clusterv3.Cluster {
 	c := Static(SmokescreenName, layout.ProxyHost, layout.ProxyPort)
 	h := healthCheck()
@@ -120,18 +124,21 @@ func grpcService(name, host string, port uint32) *clusterv3.Cluster {
 	h := healthCheck()
 	h.HealthChecker = &corev3.HealthCheck_GrpcHealthCheck_{GrpcHealthCheck: &corev3.HealthCheck_GrpcHealthCheck{}}
 	c.HealthChecks = []*corev3.HealthCheck{h}
-	c.TypedExtensionProtocolOptions = map[string]*anypb.Any{
-		"envoy.extensions.upstreams.http.v3.HttpProtocolOptions": typedconfig.Any(&httpv3.HttpProtocolOptions{
-			UpstreamProtocolOptions: &httpv3.HttpProtocolOptions_ExplicitHttpConfig_{
-				ExplicitHttpConfig: &httpv3.HttpProtocolOptions_ExplicitHttpConfig{
-					ProtocolConfig: &httpv3.HttpProtocolOptions_ExplicitHttpConfig_Http2ProtocolOptions{
-						Http2ProtocolOptions: &corev3.Http2ProtocolOptions{},
-					},
+	c.TypedExtensionProtocolOptions = httpOptions(&httpv3.HttpProtocolOptions{
+		UpstreamProtocolOptions: &httpv3.HttpProtocolOptions_ExplicitHttpConfig_{
+			ExplicitHttpConfig: &httpv3.HttpProtocolOptions_ExplicitHttpConfig{
+				ProtocolConfig: &httpv3.HttpProtocolOptions_ExplicitHttpConfig_Http2ProtocolOptions{
+					Http2ProtocolOptions: &corev3.Http2ProtocolOptions{},
 				},
 			},
-		}),
-	}
+		},
+	})
 	return c
+}
+
+// httpOptions는 클러스터가 요청을 보낼 때 쓰는 HTTP 설정을 options로 정한다.
+func httpOptions(options *httpv3.HttpProtocolOptions) map[string]*anypb.Any {
+	return map[string]*anypb.Any{"envoy.extensions.upstreams.http.v3.HttpProtocolOptions": typedconfig.Any(options)}
 }
 
 // SocketAddress는 host:port 주소다.

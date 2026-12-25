@@ -1,0 +1,7 @@
+[
+  {
+    "linter": "staticcheck",
+    "text": "SA1019: github.com/onprem-hipster-timer/auth/internal/clientid/tempclaudecoderedirect is deprecated",
+    "reason": "포트 없는 localhost redirect URI를 받는 동작은 이 패키지를 호출해야 한다"
+  }
+]

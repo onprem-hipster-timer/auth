@@ -43,18 +43,21 @@ func AddressLimitRoute() *corev3.Metadata {
 // window마다 limit개씩 고르게 채워지는 토큰을 limit개까지 모아 두고, 요청마다 하나를 쓴다. 토큰이 없으면 429와
 // 다음 토큰까지 남은 초(Retry-After)로 답한다. 표시가 없는 경로의 요청은 세지 않는다.
 func AddressLimit(limit int, window time.Duration) *hcmv3.HttpFilter {
-	return localRateLimit(AddressLimitName, layout.AddressLimitAddresses,
-		[]*ratelimitv3.LocalRateLimitDescriptor{{
+	return localRateLimit(AddressLimitName, &localratelimitv3.LocalRateLimit{
+		MaxDynamicDescriptors: wrapperspb.UInt32(layout.AddressLimitAddresses),
+		Descriptors: []*ratelimitv3.LocalRateLimitDescriptor{{
 			Entries: []*ratelimitv3.RateLimitDescriptor_Entry{
 				{Key: limitKey, Value: AddressLimitName}, {Key: "remote_address"},
 			},
 			TokenBucket: tokenBucket(limit, window),
 		}},
-		metadataAction(routev3.RateLimit_Action_MetaData_ROUTE_ENTRY, limitMetadata, limitKey, limitKey),
-		&routev3.RateLimit_Action{ActionSpecifier: &routev3.RateLimit_Action_RemoteAddress_{
-			RemoteAddress: &routev3.RateLimit_Action_RemoteAddress{},
-		}},
-	)
+		RateLimits: []*routev3.RateLimit{{Actions: []*routev3.RateLimit_Action{
+			metadataAction(routev3.RateLimit_Action_MetaData_ROUTE_ENTRY, limitMetadata, limitKey, limitKey),
+			{ActionSpecifier: &routev3.RateLimit_Action_RemoteAddress_{
+				RemoteAddress: &routev3.RateLimit_Action_RemoteAddress{},
+			}},
+		}}},
+	})
 }
 
 // tokenBucket은 window마다 limit개씩 고르게 채워지는 토큰을 limit개까지 모아 두는 버킷이다.
@@ -65,22 +68,17 @@ func tokenBucket(limit int, window time.Duration) *typev3.TokenBucket {
 	}
 }
 
-// localRateLimit은 actions로 만든 키가 descriptors 중 하나와 맞는 요청만 세는 local_ratelimit 필터다. 값을 비운 항목은 값마다
-// 따로 세고, 그 값을 maxKeys개까지 기억한다. 맞는 것이 없는 요청은 세지 않는다. 거절하면 429와 Retry-After로 답하고
-// x-ratelimit-* 헤더는 붙이지 않는다.
-func localRateLimit(
-	name string, maxKeys uint32, descriptors []*ratelimitv3.LocalRateLimitDescriptor, actions ...*routev3.RateLimit_Action,
-) *hcmv3.HttpFilter {
+// localRateLimit은 limit으로 요청을 세는 name 필터다. 모든 요청에 적용하고, 거절하면 429와 Retry-After로 답하며 x-ratelimit-* 헤더는
+// 붙이지 않는다.
+//
+// Descriptors는 RateLimits로 만든 키가 맞는 요청을 센다. 값을 비운 항목은 값마다 따로 세고, 그 값을 MaxDynamicDescriptors개까지
+// 기억한다. TokenBucket은 Descriptors가 거절하지 않은 요청을 모두 합해 센다. TokenBucket이 없으면 맞는 키가 없는 요청은 세지 않는다.
+func localRateLimit(name string, limit *localratelimitv3.LocalRateLimit) *hcmv3.HttpFilter {
 	all := &corev3.RuntimeFractionalPercent{DefaultValue: &typev3.FractionalPercent{Numerator: 100}}
-	return typedconfig.Filter(name, &localratelimitv3.LocalRateLimit{
-		StatPrefix:             name,
-		FilterEnabled:          all,
-		FilterEnforced:         all,
-		EnableRetryAfterHeader: true,
-		MaxDynamicDescriptors:  wrapperspb.UInt32(maxKeys),
-		Descriptors:            descriptors,
-		RateLimits:             []*routev3.RateLimit{{Actions: actions}},
-	})
+	limit.StatPrefix = name
+	limit.FilterEnabled, limit.FilterEnforced = all, all
+	limit.EnableRetryAfterHeader = true
+	return typedconfig.Filter(name, limit)
 }
 
 // metadataAction은 source 메타데이터의 namespace.key 값을 descriptorKey 항목으로 넣는 동작이다. 값이 없으면 키를 만들지 않아

@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -43,8 +44,13 @@ var variants = map[string]envoyconfig.Settings{
 		OriginHeader: "x-origin-verify", OriginValue: "variant-origin-value",
 		CORSOrigins: []string{"https://app.example.com"},
 	},
-	"admin-listener":       {AdminListener: true},
-	"client-id-metadata":   {ClientIDMetadata: true},
+	"admin-listener":     {AdminListener: true},
+	"client-id-metadata": {ClientIDMetadata: true, ClientMetadataProxy: "127.0.0.1:4750"},
+	"client-keys-proxy":  {ClientIDMetadata: true, ClientMetadataProxy: "[2001:4860::1]:3128"},
+	"resolver": {
+		ClientIDMetadata: true, ClientMetadataProxy: "127.0.0.1:4750", Resolver: "https://dns.example.net:8443/dns-query?x=1&y=a%2Fb",
+	},
+	"new-domain-resolver":  {ClientIDMetadata: true, ClientMetadataProxy: "127.0.0.1:4750", NewDomainResolver: "https://[2001:4860::1]"},
 	"rate-limit":           {RateLimit: &envoyconfig.RateLimit{PerAddress: 3, PerIdentifier: 2, Window: 10 * time.Second}},
 	"trusted-proxy-hops-1": {TrustedProxyHops: 1},
 	"trusted-proxy-hops-2": {TrustedProxyHops: 2},
@@ -71,8 +77,11 @@ var variants = map[string]envoyconfig.Settings{
 		AdminJWT: &envoyconfig.AdminJWT{
 			Issuer: "https://issuer.example.com", JWKSURI: "https://issuer.example.com:8443/jwks", Audience: "auth-admin", Subjects: []string{"a"},
 		},
-		KratosHook:       &envoyconfig.KratosHook{URL: "https://app.example.com/kratos-hooks", Audience: "kratos-hook", ClientID: "kratos-hook"},
-		ClientIDMetadata: true,
+		KratosHook:          &envoyconfig.KratosHook{URL: "https://app.example.com/kratos-hooks", Audience: "kratos-hook", ClientID: "kratos-hook"},
+		ClientIDMetadata:    true,
+		ClientMetadataProxy: "10.0.0.7:3128",
+		Resolver:            "https://dns.example.net/dns-query",
+		NewDomainResolver:   "https://10.0.0.8/dns-query",
 	},
 }
 
@@ -113,12 +122,30 @@ func renderedManagers(t *testing.T, s envoyconfig.Settings) []*hcmv3.HttpConnect
 	return managers
 }
 
+func TestPathNormalization(t *testing.T) {
+	for name, s := range variants {
+		t.Run(name+" 조합에서 공개 리스너만 겹친 슬래시를 합치고 퍼센트 인코딩한 슬래시가 있는 경로를 거절한다", func(t *testing.T) {
+			managers := renderedManagers(t, s)
+			require.Equal(t, "ingress", managers[0].GetStatPrefix())
+			require.True(t, managers[0].GetNormalizePath().GetValue())
+			require.True(t, managers[0].GetMergeSlashes())
+			require.Equal(t, hcmv3.HttpConnectionManager_REJECT_REQUEST, managers[0].GetPathWithEscapedSlashesAction())
+			for _, m := range managers[1:] {
+				require.False(t, m.GetMergeSlashes(), "%s 리스너", m.GetStatPrefix())
+				require.Zero(t, m.GetPathWithEscapedSlashesAction(), "%s 리스너", m.GetStatPrefix())
+			}
+		})
+	}
+}
+
 func TestRequestBodyLimit(t *testing.T) {
 	settings := maps.Clone(variants)
 	settings["deploy"] = envoyconfig.Settings{RateLimit: &envoyconfig.DefaultRateLimit}
 	for name, s := range settings {
-		t.Run(name+" 조합의 모든 리스너는 본문 상한 필터를 하나 두고 어떤 가상 호스트와 경로도 그 필터를 끄지 않는다", func(t *testing.T) {
-			managers := renderedManagers(t, s)
+		t.Run(name+" 조합에서 클라이언트 정보 리스너와 DNS over HTTPS 리스너를 뺀 모든 리스너는 본문 상한 필터를 하나 두고 어떤 가상 호스트와 경로도 그 필터를 끄지 않는다", func(t *testing.T) {
+			managers := slices.DeleteFunc(renderedManagers(t, s), func(m *hcmv3.HttpConnectionManager) bool {
+				return m.GetStatPrefix() == "client_metadata" || m.GetStatPrefix() == "doh"
+			})
 			want := 2
 			if s.AdminListener {
 				want++

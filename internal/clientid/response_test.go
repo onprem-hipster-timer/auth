@@ -17,7 +17,7 @@ import (
 func fetchFrom(t *testing.T, handler http.HandlerFunc) (clientid.Document, int, error) {
 	t.Helper()
 	s := serve(t, handler)
-	doc, err := clientid.New(options(t, s, nil)).Fetch(t.Context(), docURL)
+	doc, err := clientid.New(s.URL).Fetch(t.Context(), docURL)
 	requests, _ := s.seen()
 	return doc, len(requests), err
 }
@@ -42,7 +42,7 @@ func TestFetchStatus(t *testing.T) {
 		for _, status := range []int{301, 302, 303, 307, 308} {
 			t.Run(name+"로 가는 "+strconv.Itoa(status)+" 리다이렉트는 따라가지 않고 상태 오류다", func(t *testing.T) {
 				_, requests, err := fetchFrom(t, func(w http.ResponseWriter, r *http.Request) {
-					if r.URL.Path != "/oauth/client.json" {
+					if r.URL.Path != "/"+docHost+"/oauth/client.json" {
 						jsonHandler(docBody)(w, r)
 						return
 					}

@@ -33,6 +33,7 @@ x-test: &test
     - gocache:/root/.cache/go-build
     - gomod:/go/pkg/mod
     - hook-client:/hook-client:ro
+    - keys-certs:/keys-certs:ro
 
 services:
   test-features:
@@ -42,7 +43,7 @@ services:
 
   test-features-ory:
     <<: *test
-    depends_on: [envoy, kratos, hydra]
+    depends_on: [envoy, kratos, hydra, keys-relay, smokescreen, smokescreen-resolver]
     command: ["go", "test", "-tags", "integration", "-count=1", "-shuffle=on", "-v", "-run", "^TestEnvoyWithFeatures(Kratos|Hydra)", "./integration/"]
 
   # ORIGIN_HEADER_VALUE를 features.env와 다른 값으로 바꿔 실행한다. run이 바뀐 값으로 config를 다시 생성하고 envoy와 네임스페이스를

@@ -42,13 +42,13 @@
 | `internal/clientid` |
 | `internal/clientid/clientconfig` |
 | `internal/clientid/clientidtest` |
-| `internal/clientid/internal/address` |
 | `internal/clientid/internal/cache` |
 | `internal/clientid/internal/doh` |
 | `internal/clientid/internal/hydraclient` |
-| `internal/clientid/internal/proxy` |
 | `internal/clientid/internal/urlshape` |
 | `internal/clientid/oauthflow` |
+| `internal/clientid/smokescreen` |
+| `internal/clientid/tempclaudecoderedirect` |
 
 <!-- packages:internal/clientid:end -->
 
@@ -61,6 +61,7 @@
 | `internal/config/envoyconfig/internal/adminlistener` |
 | `internal/config/envoyconfig/internal/cluster` |
 | `internal/config/envoyconfig/internal/httpfilter` |
+| `internal/config/envoyconfig/internal/outboundlistener` |
 | `internal/config/envoyconfig/internal/route` |
 | `internal/config/envoyconfig/internal/typedconfig` |
 | `internal/config/envvar` |
@@ -81,6 +82,7 @@
 | `internal/consent/internal/hydra` |
 | `internal/consent/internal/identityclaims` |
 | `internal/consent/internal/kratosadmin` |
+| `internal/consent/internal/refreshhook` |
 | `internal/consent/internal/reply` |
 | `internal/consent/internal/urlclient` |
 
@@ -101,6 +103,7 @@
 | 패키지 |
 | --- |
 | `internal/ory/hydraapi` |
+| `internal/ory/hydranames` |
 | `internal/ory/kratosapi` |
 | `internal/ory/whoami` |
 

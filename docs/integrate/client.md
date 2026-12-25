@@ -139,15 +139,15 @@ curl -s "$AUTH/oauth2/token" \
 
 ## URL client_id
 
-등록하지 않고 로그인하는 클라이언트(MCP 클라이언트 등)도 1~5번을 그대로 따릅니다. 운영자가 `CLIENT_ID_METADATA_ENABLED`를 설정했을 때만 쓸 수 있으며, discovery 문서의 `client_id_metadata_document_supported`로 확인합니다. 전체 순서도는 [URL client_id 클라이언트의 로그인](../flow/login.md#url-client_id-클라이언트의-로그인)을 참고하세요.
+등록하지 않고 로그인하는 클라이언트(MCP 클라이언트 등)도 1~6번을 따릅니다. 운영자가 `CLIENT_ID_METADATA_ENABLED`를 설정했을 때만 쓸 수 있으며, discovery 문서의 `client_id_metadata_document_supported`로 확인합니다. 전체 순서도는 [URL client_id 클라이언트의 로그인](../flow/login.md#url-client_id-클라이언트의-로그인)을 참고하세요.
 
 준비 값이 다음과 같이 다릅니다.
 
 | 값 | 출처 |
 | --- | --- |
 | `client_id` | 클라이언트 정보 문서를 응답하는 `https://` 주소([클라이언트가 준비할 문서](../features/client-id-metadata.md#클라이언트가-준비할-문서)) |
-| `redirect_uri` | 문서의 `redirect_uris`에 적은 주소. 루프백 `http` 주소는 포트만 달라도 됩니다 |
-| `scope` | 읽기 scope, 쓰기 scope, 선택 scope, `offline_access` 중 필요한 것. discovery 문서의 `scopes_supported`에 있습니다 |
+| `redirect_uri` | 문서의 `redirect_uris`에 적은 주소. `127.0.0.1`과 `[::1]`의 `http` 주소, 문서에 포트 없이 적은 `localhost` 주소는 포트만 달라도 됩니다 |
+| `scope` | 읽기 scope, 쓰기 scope, 선택 scope, `offline_access`, `openid` 중 필요한 것. discovery 문서의 `scopes_supported`에 있습니다 |
 | `resource` | 토큰을 쓸 리소스 서버가 보호된 리소스 메타데이터로 공개하는 값 |
 
 인가 요청은 `audience` 대신 `resource`를 보냅니다.
@@ -175,12 +175,15 @@ flowchart LR
 
 | 받는 응답 | 의미 | 처리 |
 | --- | --- | --- |
-| 400 또는 503 `invalid_client`(브라우저에 직접 표시) | auth가 문서를 확인하지 못했습니다 | 문서의 주소와 내용, `redirect_uri`를 확인합니다. 503은 잠시 뒤 다시 시도합니다 |
+| 400 또는 503 `invalid_client`(브라우저에 직접 표시) | auth가 문서를 확인하지 못했습니다 | 문서의 주소와 내용을 확인합니다. 503은 잠시 뒤 다시 시도합니다 |
+| Hydra의 오류 화면 `error=invalid_request` | `redirect_uri`가 문서의 주소와 맞지 않습니다 | 문서의 `redirect_uris`와 비교합니다. 문서에 포트를 적은 `localhost` 주소는 포트까지 같아야 합니다 |
 | `redirect_uri`의 `error=invalid_target` | `resource`가 없거나 받지 않는 값입니다 | 리소스 서버가 공개하는 값을 그대로 보냅니다 |
-| `redirect_uri`의 `error=invalid_scope` | 요청할 수 없는 scope가 있습니다 | `scopes_supported`의 읽기, 쓰기, 선택 scope와 `offline_access`만 보냅니다 |
-| `redirect_uri`의 `error=access_denied` | 사용자가 취소했거나 연결할 수 없는 계정입니다 | 사용자에게 알리고 다시 시작하게 합니다 |
+| `redirect_uri`의 `error=invalid_scope` | 요청할 수 없는 scope가 있습니다 | `scopes_supported`에 있는 scope만 보냅니다 |
+| `redirect_uri`의 `error=access_denied` | 사용자가 취소했거나, 연결할 수 없는 계정이거나, 줄 읽기, 쓰기, 선택 scope가 없습니다 | 읽기, 쓰기, 선택 scope를 하나 이상 요청했는지 확인합니다. 사용자에게 알리고 다시 시작하게 합니다 |
 
-- 사용자는 연결할 때마다 인가 화면을 봅니다. 쓰기 scope와 선택 scope는 사용자가 인가 화면에서 그 권한을 켰을 때만 토큰의 `scp`에 들어가므로, 받은 토큰의 `scp`로 확인합니다.
+- 사용자는 연결할 때마다 인가 화면을 봅니다. 쓰기 scope와 선택 scope는 사용자가 인가 화면에서 그 권한을 켰을 때만 허용되므로, 토큰 응답의 `scope`로 확인합니다.
 - 리프레시 토큰은 `offline_access`를 요청했을 때만 받습니다.
-- ID 토큰은 받지 않습니다. `openid`는 요청할 수 없는 scope입니다.
-- 토큰 요청과 갱신은 3번, 5번과 같고 `client_secret` 없이 보냅니다.
+- ID 토큰은 `openid`를 요청했을 때만 받습니다. 계정의 이메일 주소와 이름은 들어 있지 않습니다.
+- 문서의 인증 방식이 `none`이면 토큰 요청과 갱신은 3번, 5번과 같습니다.
+- 문서의 인증 방식이 `private_key_jwt`이면 토큰 요청, 갱신, 폐기에 `client_assertion_type`과 `client_assertion`을 더합니다([private_key_jwt 문서](../features/client-id-metadata.md#private_key_jwt-문서)).
+- 로그아웃은 6번과 같습니다. `post_logout_redirect_uri`는 문서의 [`post_logout_redirect_uris`](../features/client-id-metadata.md#로그아웃-후-주소)에 있는 주소입니다. 사용자가 인가 화면에서 허용해야 로그아웃됩니다([로그아웃](../features/clients.md#로그아웃)).

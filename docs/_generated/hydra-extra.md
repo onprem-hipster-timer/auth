@@ -36,7 +36,10 @@
         }
       },
       "strategies": {
-        "access_token": "jwt"
+        "access_token": "jwt",
+        "jwt": {
+          "scope_claim": "both"
+        }
       },
       "urls": {
         "identity_provider": {

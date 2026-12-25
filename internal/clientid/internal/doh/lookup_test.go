@@ -10,6 +10,7 @@ import (
 	"golang.org/x/net/dns/dnsmessage"
 
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/doh"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 func TestLookupRequest(t *testing.T) {
@@ -22,7 +23,7 @@ func TestLookupRequest(t *testing.T) {
 		require.Len(t, requests, 2)
 		for i, r := range requests {
 			assert.Equal(t, http.MethodPost, r.Method)
-			assert.Equal(t, "/dns-query", r.URL.RequestURI())
+			assert.Equal(t, layout.DoHResolverPath, r.URL.RequestURI())
 			assert.Equal(t, doh.MediaType, r.Header.Get("Content-Type"))
 			assert.Equal(t, doh.MediaType, r.Header.Get("Accept"))
 			var p dnsmessage.Parser
