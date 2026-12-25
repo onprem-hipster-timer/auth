@@ -10,7 +10,7 @@
 
 켜면 Envoy가 토큰 요청(`/oauth2/token`)도 policy 서비스를 거쳐 Hydra로 전달합니다.
 
-문서와 `private_key_jwt` 클라이언트의 키는 언제나 Envoy의 클라이언트 정보 리스너와 `smokescreen` 컨테이너(HTTP CONNECT 프록시)를 거쳐 받습니다.
+문서와 `private_key_jwt` 클라이언트의 키는 언제나 Envoy의 클라이언트 정보 리스너와 HTTP CONNECT 프록시를 거쳐 받습니다. 기본 프록시는 `smokescreen` 컨테이너입니다.
 
 프록시 주소는 `CLIENT_ID_METADATA_PROXY`로 바꿉니다. 다른 프록시를 지정하면 이름 풀이와 [연결하지 않는 주소](#연결하지-않는-주소)는 그 프록시의 설정이 정합니다.
 
@@ -32,7 +32,16 @@ Smokescreen은 DNS 질의를 policy 서비스로 보내고, policy 서비스는 
 
 `smokescreen` 컨테이너의 `/etc/hosts`에 있는 이름은 resolver에 묻지 않고 그 파일의 주소를 씁니다.
 
-이름을 걸러 내는 resolver를 지정하면 그 resolver가 막은 이름에는 연결하지 않습니다. 그 이름의 `client_id`는 확인하지 못한 인가 요청이 됩니다.
+기본 Smokescreen을 쓸 때는 허용한 호스트에만 답하거나, 악성으로 알려진 도메인에 답하지 않는 resolver를 지정하는 것을 권장합니다. 문서 주소와 `jwks_uri`는 클라이언트가 정하므로, 연결할 호스트를 거르는 기준은 이 resolver와 [연결하지 않는 주소](#연결하지-않는-주소)입니다.
+
+| `CLIENT_ID_METADATA_RESOLVER` | 문서와 `private_key_jwt` 클라이언트의 키를 받으려고 연결하는 호스트 |
+| --- | --- |
+| 걸러 내는 resolver | resolver가 주소를 답한 공개 호스트 |
+| 비워 둠 | 이름이 풀리는 모든 공개 호스트 |
+
+resolver가 막은 이름의 `client_id`는 확인하지 못한 인가 요청이 됩니다. resolver는 이름만 거릅니다. 연결한 호스트의 응답에는 아래 [값](#값)의 크기와 시간 상한이 적용됩니다.
+
+이름을 걸러 내는 DNS over HTTPS resolver의 예는 Quad9(`https://dns.quad9.net/dns-query`), DNS4EU의 Protective Resolution(`https://protective.joindns4.eu/dns-query`), Control D의 Malware 필터(`https://freedns.controld.com/p1`)입니다. 걸러 내는 기준은 각 서비스의 문서에 있습니다.
 
 resolver가 이름이 없다고 답하거나(NXDOMAIN), 주소 없이 답하거나, `0.0.0.0`이나 `::`로 답한 문서 주소는 503으로 응답합니다. resolver의 오류 응답과 시간 초과도 같습니다.
 
@@ -47,8 +56,6 @@ resolver의 리다이렉트 응답은 따라가지 않습니다. 3초 안에 끝
 값은 사용자 정보와 프래그먼트가 없는 `https://` 주소여야 합니다. 다른 값이면 policy 서비스와 `config`가 실행되지 않습니다.
 
 값을 바꾸면 `config`가 Envoy 설정을 새로 만들고 `envoy`가 다시 시작해야 적용됩니다. Docker Compose에서는 배포 디렉터리에서 `docker compose up -d`를 다시 실행합니다.
-
-이름을 걸러 내는 DNS over HTTPS resolver의 예는 Quad9(`https://dns.quad9.net/dns-query`), DNS4EU의 Protective Resolution(`https://protective.joindns4.eu/dns-query`), Control D의 Malware 필터(`https://freedns.controld.com/p1`)입니다. 걸러 내는 기준은 각 서비스의 문서에 있습니다.
 
 ## 클라이언트가 준비할 문서
 
