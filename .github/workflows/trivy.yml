@@ -1,0 +1,83 @@
+name: Trivy
+
+# deploy/compose.yaml의 외부 이미지와 policy 이미지의 알려진 취약점을 Trivy로 검사한다.
+# 매일 모든 이미지의 결과를 code scanning에 올린다.
+
+on:
+  schedule:
+    # 매일 09:00(Asia/Seoul)
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TRIVY_VERSION: v0.77.0
+
+defaults:
+  run:
+    # 파이프 앞쪽 명령의 실패도 단계의 실패가 된다(pipefail)
+    shell: bash
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      images: ${{ steps.images.outputs.images }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # deploy/compose.yaml의 외부 이미지와 다음 작업이 빌드할 policy 이미지. 이름은 이미지 경로의 마지막 부분이다
+      - id: images
+        name: 검사할 이미지
+        run: |
+          images=$(docker compose -f deploy/compose.yaml config --no-interpolate --format json | jq -c '
+            [.services[].image | select(startswith("$") | not)] + ["ko.local/policy:latest"] | unique
+            | map({name: (split("@")[0] | split("/")[-1] | split(":")[0]), ref: .})')
+          echo "images=$images" | tee -a "$GITHUB_OUTPUT"
+
+  scan:
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.images.outputs.images) }}
+    name: scan (${{ matrix.image.name }})
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - if: matrix.image.name == 'policy'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: policy 이미지 빌드
+        if: matrix.image.name == 'policy'
+        run: go run github.com/google/ko@v0.19.1 build --local --base-import-paths ./cmd/policy
+
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+
+      # 취약점이 있어도 종료 코드는 0이고, 검사하지 못하면 실패한다
+      - name: trivy image
+        env:
+          IMAGE: ${{ matrix.image.ref }}
+        run: trivy image --no-progress --scanners vuln --format sarif --output trivy.sarif "$IMAGE"
+
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: trivy.sarif
+          category: trivy-${{ matrix.image.name }}

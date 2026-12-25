@@ -112,7 +112,7 @@ flowchart TB
 | `deploy/` | 배포 파일(Compose, Kubernetes, Kratos와 Hydra 설정, 생성된 Envoy 설정) |
 | `integration/` | 실제 Envoy, Kratos, Hydra로 확인하는 통합 테스트 |
 | `docs/` | 문서. `docs/_generated/`의 표는 코드에서 생성합니다 |
-| `.github/` | CI, 문서 배포, 의존성 자동 갱신 |
+| `.github/` | CI, 취약점 검사와 코드 분석, 이미지 게시, 문서 배포, 의존성 자동 갱신 |
 
 ## 디렉터리별 내용
 

@@ -62,9 +62,13 @@ Go 버전을 올릴 때는 `go.mod`의 `go` 지시문과 저장소의 모든 `go
 
 ### `go run`으로 실행하는 도구
 
-golangci-lint, actionlint의 버전은 `.github/workflows/ci.yml`, govulncheck의 버전은 `.github/workflows/vulncheck.yml`, ko의 버전은 [policy 이미지](../reference/containers.md#policy-이미지)의 `go run ...@<버전>`과 `.github/workflows/image.yml`에 지정되어 있습니다. 갱신하려면 이 버전을 변경하세요.
+golangci-lint, actionlint의 버전은 `.github/workflows/ci.yml`, govulncheck의 버전은 `.github/workflows/vulncheck.yml`, ko의 버전은 [policy 이미지](../reference/containers.md#policy-이미지)의 `go run ...@<버전>`과 `.github/workflows/image.yml`, `.github/workflows/trivy.yml`에 지정되어 있습니다. 갱신하려면 이 버전을 변경하세요.
 
 golangci-lint의 버전은 [golangci-lint 설정](checks.md#golangci-lint-설정)의 `config verify` 명령에도 있으므로 함께 변경합니다.
+
+### Trivy
+
+Trivy의 버전은 `.github/workflows/trivy.yml`의 `TRIVY_VERSION`에 있습니다. Dependabot은 Trivy를 설치하는 action만 갱신합니다.
 
 ### policy 이미지의 기본 이미지
 
