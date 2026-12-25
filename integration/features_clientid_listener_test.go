@@ -149,14 +149,16 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataListenerKeysBody(t *testing.T) {
 			})
 		}
 	}
-	t.Run("키 요청의 Accept-Encoding은 identity로 바꾸고 키 응답의 Content-Encoding은 전달하지 않는다", func(t *testing.T) {
+	t.Run("키 요청의 Accept-Encoding은 identity로 바꾸고 키 응답의 Content-Encoding과 Retry-After는 전달하지 않는다", func(t *testing.T) {
 		site.handle("/encoded", func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Encoding", "gzip")
+			w.Header().Set("Retry-After", "3600")
 			_, _ = w.Write([]byte("x"))
 		})
 		code, header, _ := get(t, "/encoded")
 		require.Equal(t, 200, code)
 		require.NotContains(t, header, "Content-Encoding")
+		require.NotContains(t, header, "Retry-After")
 		require.Equal(t, []string{"identity"}, site.lastHeader().Values("Accept-Encoding"))
 	})
 }

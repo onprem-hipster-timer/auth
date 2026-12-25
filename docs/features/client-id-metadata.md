@@ -353,7 +353,7 @@ Hydra 클라이언트의 `jwks_uri`에는 문서의 `jwks_uri`에서 `https://`�
 
 Envoy는 GET 요청만 전달합니다. 응답의 `Location` 헤더는 지우므로 Hydra는 리다이렉트를 따라가지 않습니다.
 
-Envoy는 키 요청의 `Accept-Encoding` 헤더를 `identity`로 바꾸고, 응답의 `Content-Encoding` 헤더를 지웁니다. 압축한 응답은 키를 받지 못한 것으로 처리합니다.
+Envoy는 키 요청의 `Accept-Encoding` 헤더를 `identity`로 바꾸고, 응답의 `Content-Encoding`과 `Retry-After` 헤더를 지웁니다. 압축한 응답은 키를 받지 못한 것으로 처리합니다.
 
 키를 받지 못한 토큰 요청에는 Hydra가 500 `server_error`로 응답합니다. 이름을 풀지 못했을 때, 연결할 수 있는 주소가 없을 때, 연결하지 못했을 때, 인증서를 확인하지 못했을 때, 시간 안에 응답이 없을 때, 응답이 압축되어 있거나 크기 상한을 넘을 때입니다. 시간과 크기의 상한은 아래 [값](#값)에 있습니다.
 
