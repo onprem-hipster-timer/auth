@@ -6,11 +6,9 @@ import (
 	corev3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	setfilterstatecommonv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/common/set_filter_state/v3"
 	headertometadatav3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/header_to_metadata/v3"
-	jsontometadatav3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/json_to_metadata/v3"
 	setfilterstatev3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/set_filter_state/v3"
 	hcmv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
 	matcherv3 "github.com/envoyproxy/go-control-plane/envoy/type/matcher/v3"
-	"google.golang.org/protobuf/types/known/structpb"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig/internal/typedconfig"
 )
@@ -61,25 +59,7 @@ func ClientMetadataProxy(proxy netip.AddrPort) *hcmv3.HttpFilter {
 	})
 }
 
-// ClientMetadataBody는 응답 본문을 다 받은 뒤에 넘기게 하는 필터다. 본문을 JSON으로 읽으려고 모으므로 연결 버퍼 상한을 넘는 응답은 넘기지
-// 않는다. 읽은 결과는 쓰지 않고, 본문은 Content-Type이나 JSON 여부와 상관없이 그대로 넘긴다.
+// ClientMetadataBody는 키 응답의 본문을 다 받은 뒤에 넘기게 하는 필터다(bufferBody).
 func ClientMetadataBody() *hcmv3.HttpFilter {
-	record := func(result string) *jsontometadatav3.JsonToMetadata_KeyValuePair {
-		return &jsontometadatav3.JsonToMetadata_KeyValuePair{
-			MetadataNamespace: clientMetadataNamespace, Key: "keys",
-			ValueType: &jsontometadatav3.JsonToMetadata_KeyValuePair_Value{Value: structpb.NewStringValue(result)},
-		}
-	}
-	return typedconfig.Filter(ClientMetadataBodyName, &jsontometadatav3.JsonToMetadata{
-		ResponseRules: &jsontometadatav3.JsonToMetadata_MatchRules{
-			Rules: []*jsontometadatav3.JsonToMetadata_Rule{{
-				Selectors: []*jsontometadatav3.JsonToMetadata_Selector{{
-					Selector: &jsontometadatav3.JsonToMetadata_Selector_Key{Key: "keys"},
-				}},
-				OnMissing: record("missing"), OnError: record("error"),
-			}},
-			AllowEmptyContentType:  true,
-			AllowContentTypesRegex: &matcherv3.RegexMatcher{Regex: ".*"},
-		},
-	})
+	return bufferBody(ClientMetadataBodyName)
 }

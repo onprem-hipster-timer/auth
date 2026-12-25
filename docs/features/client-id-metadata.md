@@ -103,11 +103,15 @@ resolver의 리다이렉트 응답은 따라가지 않습니다. 3초 안에 끝
 | `jwks_uri` | 필수. 공개된 호스트 이름의 `https://` 주소. 호스트는 `client_id`와 달라도 되고, 포트와 쿼리를 쓸 수 있습니다. IP 주소, 사용자 정보, 프래그먼트는 받지 않습니다 |
 | `token_endpoint_auth_signing_alg` | 선택. 클라이언트가 서명에 쓰는 알고리즘. 없으면 Hydra의 기본값(`RS256`)입니다 |
 
+`jwks_uri`에 게시하는 키에는 `"use": "sig"`가 있어야 합니다. Hydra는 이 값이 없는 키로 서명을 확인하지 않고, 그 키로 서명한 토큰 요청은 실패합니다.
+
 키를 문서에 직접 담는 `jwks`는 `private_key_jwt`에 쓰지 않습니다.
 
 토큰 요청에는 `client_assertion_type`과 `client_assertion`을 담습니다([RFC 7523](https://www.rfc-editor.org/rfc/rfc7523)).
 
 `jwks_uri`는 GET 요청에 JWK Set으로 바로 응답해야 합니다. 리다이렉트 응답은 따라가지 않습니다([private_key_jwt 클라이언트의 키](#private_key_jwt-클라이언트의-키)).
+
+키 요청에는 `Accept-Encoding: identity`가 있습니다. 이 헤더를 따르는 서버는 압축 설정을 바꿀 필요가 없습니다. 헤더와 상관없이 압축한 응답은 받지 않습니다.
 
 ### redirect URI
 
@@ -178,7 +182,9 @@ Smokescreen이 표와 상관없이 연결하지 않는 주소는 [Smokescreen �
 
 policy 서비스는 Envoy의 클라이언트 정보 리스너로 GET 요청을 한 번 보내고, Envoy는 프록시가 연 터널 위에서 문서 주소에 연결합니다. 문서 주소가 받는 경로는 `client_id`에 적은 글자 그대로입니다.
 
-문서 주소가 받는 요청에는 `Host` 외에 `Accept` 헤더(`application/json`)와 `User-Agent` 헤더(`client-id-metadata-fetcher`)만 있습니다. 쿠키와 인증 정보는 보내지 않습니다.
+문서 주소가 받는 요청에는 `Host` 외에 `Accept` 헤더(`application/json`), `Accept-Encoding` 헤더(`identity`), `User-Agent` 헤더(`client-id-metadata-fetcher`)만 있습니다. 쿠키와 인증 정보는 보내지 않습니다.
+
+`Accept-Encoding` 헤더와 상관없이 압축한 문서는 400으로 응답합니다.
 
 Envoy는 TLS 1.2 이상으로 연결하고, 서버 인증서를 문서 주소의 호스트 이름으로 확인합니다. 인증서를 확인하지 못하면 503으로 응답합니다.
 
@@ -349,7 +355,9 @@ Hydra 클라이언트의 `jwks_uri`에는 문서의 `jwks_uri`에서 `https://`�
 
 Envoy는 GET 요청만 전달합니다. 응답의 `Location` 헤더는 지우므로 Hydra는 리다이렉트를 따라가지 않습니다.
 
-키를 받지 못한 토큰 요청에는 Hydra가 500 `server_error`로 응답합니다. 이름을 풀지 못했을 때, 연결할 수 있는 주소가 없을 때, 연결하지 못했을 때, 인증서를 확인하지 못했을 때, 시간 안에 응답이 없을 때, 응답이 크기 상한을 넘을 때입니다. 시간과 크기의 상한은 아래 [값](#값)에 있습니다.
+Envoy는 키 요청의 `Accept-Encoding` 헤더를 `identity`로 바꾸고, 응답의 `Content-Encoding`과 `Retry-After` 헤더를 지웁니다. 압축한 응답은 키를 받지 못한 것으로 처리합니다.
+
+키를 받지 못한 토큰 요청에는 Hydra가 500 `server_error`로 응답합니다. 이름을 풀지 못했을 때, 연결할 수 있는 주소가 없을 때, 연결하지 못했을 때, 인증서를 확인하지 못했을 때, 시간 안에 응답이 없을 때, 응답이 압축되어 있거나 크기 상한을 넘을 때입니다. 시간과 크기의 상한은 아래 [값](#값)에 있습니다.
 
 `jwks_uri`에 연결할 수 있는지는 인가 요청에서 확인하지 않습니다. 연결할 수 없는 `jwks_uri`를 적은 클라이언트도 등록되고, 토큰 요청에서 실패합니다.
 

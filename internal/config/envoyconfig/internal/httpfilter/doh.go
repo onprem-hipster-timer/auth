@@ -28,9 +28,15 @@ func DoHHostRoute(host string) *anypb.Any {
 	})
 }
 
-// DoHBody는 응답 본문을 다 받은 뒤에 넘기게 하는 필터다. 리스너의 연결 버퍼 상한을 넘는 응답은 넘기지 않고 500으로 응답한다.
+// DoHBody는 DNS over HTTPS 응답의 본문을 다 받은 뒤에 넘기게 하는 필터다(bufferBody).
 func DoHBody() *hcmv3.HttpFilter {
-	return typedconfig.Filter("envoy.filters.http.lua", &luav3.Lua{DefaultSourceCode: &corev3.DataSource{
+	return bufferBody("envoy.filters.http.lua")
+}
+
+// bufferBody는 응답 본문을 해석하지 않고 다 받은 뒤에 넘기게 하는 name 필터다. 리스너의 연결 버퍼 상한을 넘는 응답은 넘기지 않고
+// 500으로 응답한다.
+func bufferBody(name string) *hcmv3.HttpFilter {
+	return typedconfig.Filter(name, &luav3.Lua{DefaultSourceCode: &corev3.DataSource{
 		Specifier: &corev3.DataSource_InlineString{InlineString: "function envoy_on_response(handle) handle:body() end"},
 	}})
 }

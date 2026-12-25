@@ -4,9 +4,12 @@ package integration
 
 import (
 	"bufio"
+	"bytes"
+	"io"
 	"net"
 	"net/http"
 	"net/netip"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -43,7 +46,9 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataDocument(t *testing.T) {
 		require.Equal(t, 1, conns)
 		require.Equal(t, []string{keysHost + " GET /client.json"}, requests)
 		require.Equal(t, []string{"CONNECT " + keysHost + ".:443"}, proxy.took())
-		require.Equal(t, http.Header{"Accept": {"application/json"}, "User-Agent": {clientid.UserAgent}}, site.lastHeader())
+		require.Equal(t, http.Header{
+			"Accept": {"application/json"}, "Accept-Encoding": {"identity"}, "User-Agent": {clientid.UserAgent},
+		}, site.lastHeader())
 	})
 	t.Run("호스트가 프록시가 연결하지 않는 주소로만 풀리는 문서 주소의 인가 요청은 503으로 답하고 연결하지 않는다", func(t *testing.T) {
 		requireClientRefused(t, "https://"+refusedKeysHost+"/client.json", 503)
@@ -56,6 +61,11 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataDocument(t *testing.T) {
 			c := site.document(keysHost, path, `,"padding":"`+strings.Repeat("a", size)+`"`)
 			requireClientRefused(t, c.id, 400)
 		}
+	})
+	t.Run("압축한 문서는 400으로 답한다", func(t *testing.T) {
+		c := site.document(keysHost, "/gzip.json", "")
+		site.compress(t, "/gzip.json")
+		requireClientRefused(t, c.id, 400)
 	})
 	t.Run("문서가 다른 호스트로 리다이렉트하면 따라가지 않고 400으로 답한다", func(t *testing.T) {
 		site.handle("/moved.json", func(w http.ResponseWriter, r *http.Request) {
@@ -102,6 +112,55 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataListener(t *testing.T) {
 			require.Equal(t, c.status == 204, conns == 1)
 		})
 	}
+}
+
+func TestEnvoyWithFeaturesHydraClientIDMetadataListenerKeysBody(t *testing.T) {
+	site := startKeysServer(t)
+	startRealSmokescreen(t)
+	get := func(t *testing.T, path string) (int, http.Header, []byte) {
+		t.Helper()
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, clientid.Listener()+"/"+keysHost+path, http.NoBody)
+		require.NoError(t, err)
+		req.Header.Set("Accept-Encoding", "gzip")
+		resp, err := client.Do(req)
+		require.NoError(t, err)
+		defer func() { _ = resp.Body.Close() }()
+		body, err := io.ReadAll(resp.Body)
+		require.NoError(t, err)
+		return resp.StatusCode, resp.Header, body
+	}
+	for size, status := range map[int]int{layout.ClientKeysMaxBytes: 200, layout.ClientKeysMaxBytes + 1: 500} {
+		for name, flush := range map[string]bool{"Content-Length가 있는": false, "나누어 보낸": true} {
+			t.Run(name+" "+strconv.Itoa(size)+"바이트 키 응답은 "+strconv.Itoa(status)+"으로 답한다", func(t *testing.T) {
+				body := bytes.Repeat([]byte("a"), size)
+				site.handle("/body", func(w http.ResponseWriter, _ *http.Request) {
+					if flush {
+						_, _ = w.Write(body[:size/2])
+						_ = http.NewResponseController(w).Flush()
+						_, _ = w.Write(body[size/2:])
+						return
+					}
+					w.Header().Set("Content-Length", strconv.Itoa(size))
+					_, _ = w.Write(body)
+				})
+				code, _, got := get(t, "/body")
+				require.Equal(t, status, code)
+				require.Equal(t, status == 200, bytes.Equal(body, got))
+			})
+		}
+	}
+	t.Run("키 요청의 Accept-Encoding은 identity로 바꾸고 키 응답의 Content-Encoding과 Retry-After는 전달하지 않는다", func(t *testing.T) {
+		site.handle("/encoded", func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Encoding", "gzip")
+			w.Header().Set("Retry-After", "3600")
+			_, _ = w.Write([]byte("x"))
+		})
+		code, header, _ := get(t, "/encoded")
+		require.Equal(t, 200, code)
+		require.NotContains(t, header, "Content-Encoding")
+		require.NotContains(t, header, "Retry-After")
+		require.Equal(t, []string{"identity"}, site.lastHeader().Values("Accept-Encoding"))
+	})
 }
 
 // lastAddr는 p의 마지막 주소다.

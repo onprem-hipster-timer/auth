@@ -89,7 +89,7 @@ func TestFetch(t *testing.T) {
 		assert.Equal(t, docBody, string(doc.Body))
 		assert.Equal(t, int64(300), int64(doc.MaxAge.Seconds()))
 	})
-	t.Run("요청은 문서 주소의 호스트와 경로를 담은 GET이고 Accept, User-Agent 외의 헤더와 본문이 없다", func(t *testing.T) {
+	t.Run("요청은 문서 주소의 호스트와 경로를 담은 GET이고 Accept, Accept-Encoding, User-Agent 외의 헤더와 본문이 없다", func(t *testing.T) {
 		s := serve(t, nil)
 		_, err := clientid.New(s.URL).Fetch(t.Context(), docURL)
 		require.NoError(t, err)
@@ -98,7 +98,9 @@ func TestFetch(t *testing.T) {
 		r := requests[0]
 		assert.Equal(t, http.MethodGet, r.Method)
 		assert.Equal(t, "/"+docHost+"/oauth/client.json", r.URL.RequestURI())
-		assert.Equal(t, http.Header{"Accept": {"application/json"}, "User-Agent": {clientid.UserAgent}, "Connection": {"close"}}, r.Header)
+		assert.Equal(t, http.Header{
+			"Accept": {"application/json"}, "Accept-Encoding": {"identity"}, "User-Agent": {clientid.UserAgent}, "Connection": {"close"},
+		}, r.Header)
 		assert.Equal(t, int64(0), r.ContentLength)
 		assert.Empty(t, r.TransferEncoding)
 	})
