@@ -46,9 +46,9 @@
 | `internal/clientid/internal/doh` |
 | `internal/clientid/internal/hydraclient` |
 | `internal/clientid/internal/urlshape` |
-| `internal/clientid/localhostredirect` |
 | `internal/clientid/oauthflow` |
 | `internal/clientid/smokescreen` |
+| `internal/clientid/tempclaudecoderedirect` |
 
 <!-- packages:internal/clientid:end -->
 

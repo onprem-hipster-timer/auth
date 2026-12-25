@@ -7,12 +7,12 @@ import (
 
 	"github.com/onprem-hipster-timer/auth/internal/clientid"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
-	"github.com/onprem-hipster-timer/auth/internal/clientid/localhostredirect"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/tempclaudecoderedirect"
 	"github.com/onprem-hipster-timer/auth/internal/ory/hydraapi"
 )
 
 // hydraClient는 c와 같은 Hydra 클라이언트다. redirect URI와 로그아웃 후 주소는 문서의 글자 그대로 등록하고, 포트 없는 localhost
-// redirect URI에는 127.0.0.1 표기를 더한다(localhostredirect.Registered). private_key_jwt의 키는 Hydra가 Envoy의 클라이언트 정보
+// redirect URI에는 127.0.0.1 표기를 더한다(tempclaudecoderedirect.Registered). private_key_jwt의 키는 Hydra가 Envoy의 클라이언트 정보
 // 리스너로 가져온다(clientid.ListenerURL). scope는 settings.Scope다. Hydra는 클라이언트의 scope에 없는 scope를 요청한 인가 요청을
 // 받지 않는다. audience는 settings.Resources다. metadata의 MetadataNewDomain은 newDomain이다.
 func hydraClient(c clientid.Client, settings clientconfig.Settings, newDomain string) hydraapi.OAuth2Client {
@@ -20,7 +20,7 @@ func hydraClient(c clientid.Client, settings clientconfig.Settings, newDomain st
 		ClientId:                    &c.ID,
 		ClientName:                  &c.Name,
 		Owner:                       ptr(Owner),
-		RedirectUris:                ptr(localhostredirect.Registered(c.RedirectURIs)),
+		RedirectUris:                ptr(tempclaudecoderedirect.Registered(c.RedirectURIs)),
 		PostLogoutRedirectUris:      optionalList(c.PostLogoutRedirectURIs),
 		GrantTypes:                  ptr(slices.Clone(c.GrantTypes)),
 		ResponseTypes:               &[]string{"code"},

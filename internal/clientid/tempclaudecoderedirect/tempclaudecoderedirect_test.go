@@ -1,4 +1,4 @@
-package localhostredirect_test
+package tempclaudecoderedirect_test
 
 import (
 	"net/url"
@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/onprem-hipster-timer/auth/internal/clientid/localhostredirect"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/tempclaudecoderedirect"
 )
 
 const (
@@ -53,7 +53,7 @@ func TestRegistered(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			before := strings.Join(c.uris, " ")
-			assert.Equal(t, c.want, localhostredirect.Registered(c.uris))
+			assert.Equal(t, c.want, tempclaudecoderedirect.Registered(c.uris))
 			assert.Equal(t, before, strings.Join(c.uris, " "), "받은 목록은 바꾸지 않는다")
 		})
 	}
@@ -68,16 +68,16 @@ func TestAuthorizeRewritten(t *testing.T) {
 		"http://localhost:5000/a%2Fb": "http://127.0.0.1:5000/a%2Fb",
 	} {
 		t.Run(sent+"는 127.0.0.1 표기로 바꾸고 인가 응답은 보낸 표기로 되돌린다", func(t *testing.T) {
-			first, err := localhostredirect.Authorize(authPath(sent, "scope", "openid"), documented)
+			first, err := tempclaudecoderedirect.Authorize(authPath(sent, "scope", "openid"), documented)
 			require.NoError(t, err)
 			q := queryOf(t, first.Path)
 			assert.True(t, strings.HasPrefix(first.Path, "/oauth2/auth?"))
 			assert.Equal(t, url.Values{"client_id": {"https://app.example.com/c"}, "state": {"a b&c"}, "scope": {"openid"},
-				"redirect_uri": {want}, localhostredirect.HostParam: {"localhost"}}, q)
-			assert.Equal(t, sent, localhostredirect.ClientRedirectURI(q))
+				"redirect_uri": {want}, tempclaudecoderedirect.HostParam: {"localhost"}}, q)
+			assert.Equal(t, sent, tempclaudecoderedirect.ClientRedirectURI(q))
 			assert.Equal(t, sent+"?error=x", first.Location(want+"?error=x"))
 
-			again, err := localhostredirect.Authorize(first.Path+"&consent_verifier=v", documented)
+			again, err := tempclaudecoderedirect.Authorize(first.Path+"&consent_verifier=v", documented)
 			require.NoError(t, err)
 			assert.Empty(t, again.Path, "이미 바꾼 요청은 다시 바꾸지 않는다")
 			assert.Equal(t, sent+"?code=c", again.Location(want+"?code=c"))
@@ -121,44 +121,44 @@ func TestAuthorizeUntouched(t *testing.T) {
 		"빈 주소": "",
 	} {
 		t.Run(name+"의 인가 요청과 토큰 요청은 바꾸지 않는다", func(t *testing.T) {
-			a, err := localhostredirect.Authorize(authPath(sent, "response_mode", "form_post"), documented)
+			a, err := tempclaudecoderedirect.Authorize(authPath(sent, "response_mode", "form_post"), documented)
 			require.NoError(t, err)
-			assert.Equal(t, localhostredirect.Authorization{}, a)
+			assert.Equal(t, tempclaudecoderedirect.Authorization{}, a)
 			body := []byte(url.Values{"redirect_uri": {sent}}.Encode())
-			assert.Equal(t, string(body), string(localhostredirect.TokenBody(body, func() []string { return documented })))
+			assert.Equal(t, string(body), string(tempclaudecoderedirect.TokenBody(body, func() []string { return documented })))
 		})
 	}
 }
 
 func TestAuthorizeHostParam(t *testing.T) {
 	for name, path := range map[string]string{
-		"매개변수가 둘인":                    authPath(hydraURI, localhostredirect.HostParam, "localhost", localhostredirect.HostParam, "localhost"),
-		"매개변수가 비어 있는":                 authPath(hydraURI, localhostredirect.HostParam, ""),
-		"매개변수가 [::1]인":                authPath(hydraURI, localhostredirect.HostParam, "[::1]"),
-		"매개변수가 다른 호스트인":               authPath(hydraURI, localhostredirect.HostParam, "app.example.com"),
-		"매개변수의 대소문자가 다른":              authPath(hydraURI, localhostredirect.HostParam, "LOCALHOST"),
-		"redirect_uri가 localhost 표기인": authPath(sentURI, localhostredirect.HostParam, "localhost"),
-		"redirect_uri가 https 주소인":     authPath("https://app.example.com/cb", localhostredirect.HostParam, "localhost"),
-		"redirect_uri에 포트가 없는":        authPath("http://127.0.0.1/callback", localhostredirect.HostParam, "localhost"),
-		"redirect_uri가 [::1] 표기인":     authPath("http://[::1]:49152/callback", localhostredirect.HostParam, "localhost"),
-		"되돌린 주소의 경로가 문서에 없는":          authPath("http://127.0.0.1:49152/ip", localhostredirect.HostParam, "localhost"),
-		"되돌린 주소가 문서에 포트까지 적혀 있는":      authPath("http://127.0.0.1:3118/both", localhostredirect.HostParam, "localhost"),
-		"redirect_uri가 없는":            "/oauth2/auth?" + localhostredirect.HostParam + "=localhost",
+		"매개변수가 둘인":                    authPath(hydraURI, tempclaudecoderedirect.HostParam, "localhost", tempclaudecoderedirect.HostParam, "localhost"),
+		"매개변수가 비어 있는":                 authPath(hydraURI, tempclaudecoderedirect.HostParam, ""),
+		"매개변수가 [::1]인":                authPath(hydraURI, tempclaudecoderedirect.HostParam, "[::1]"),
+		"매개변수가 다른 호스트인":               authPath(hydraURI, tempclaudecoderedirect.HostParam, "app.example.com"),
+		"매개변수의 대소문자가 다른":              authPath(hydraURI, tempclaudecoderedirect.HostParam, "LOCALHOST"),
+		"redirect_uri가 localhost 표기인": authPath(sentURI, tempclaudecoderedirect.HostParam, "localhost"),
+		"redirect_uri가 https 주소인":     authPath("https://app.example.com/cb", tempclaudecoderedirect.HostParam, "localhost"),
+		"redirect_uri에 포트가 없는":        authPath("http://127.0.0.1/callback", tempclaudecoderedirect.HostParam, "localhost"),
+		"redirect_uri가 [::1] 표기인":     authPath("http://[::1]:49152/callback", tempclaudecoderedirect.HostParam, "localhost"),
+		"되돌린 주소의 경로가 문서에 없는":          authPath("http://127.0.0.1:49152/ip", tempclaudecoderedirect.HostParam, "localhost"),
+		"되돌린 주소가 문서에 포트까지 적혀 있는":      authPath("http://127.0.0.1:3118/both", tempclaudecoderedirect.HostParam, "localhost"),
+		"redirect_uri가 없는":            "/oauth2/auth?" + tempclaudecoderedirect.HostParam + "=localhost",
 	} {
 		t.Run(name+" 요청은 받지 않는다", func(t *testing.T) {
-			a, err := localhostredirect.Authorize(path, documented)
-			require.ErrorContains(t, err, localhostredirect.HostParam)
-			assert.Equal(t, localhostredirect.Authorization{}, a)
+			a, err := tempclaudecoderedirect.Authorize(path, documented)
+			require.ErrorContains(t, err, tempclaudecoderedirect.HostParam)
+			assert.Equal(t, tempclaudecoderedirect.Authorization{}, a)
 		})
 	}
 }
 
 func TestAuthorizeResponseMode(t *testing.T) {
-	marked := authPath(hydraURI, localhostredirect.HostParam, "localhost")
+	marked := authPath(hydraURI, tempclaudecoderedirect.HostParam, "localhost")
 	for mode, accepted := range map[string]bool{"": true, "query": true, "fragment": true, "form_post": false, "FORM_POST": false, "jwt": false} {
 		for _, path := range []string{authPath(sentURI), marked} {
 			t.Run("response_mode "+mode+"인 "+path, func(t *testing.T) {
-				_, err := localhostredirect.Authorize(path+"&response_mode="+mode, documented)
+				_, err := tempclaudecoderedirect.Authorize(path+"&response_mode="+mode, documented)
 				assert.Equal(t, accepted, err == nil, "오류 %v", err)
 			})
 		}
@@ -166,7 +166,7 @@ func TestAuthorizeResponseMode(t *testing.T) {
 }
 
 func TestLocation(t *testing.T) {
-	a, err := localhostredirect.Authorize(authPath(sentURI), documented)
+	a, err := tempclaudecoderedirect.Authorize(authPath(sentURI), documented)
 	require.NoError(t, err)
 	for location, want := range map[string]string{
 		hydraURI + "?code=c&state=s":                      sentURI + "?code=c&state=s",
@@ -181,7 +181,7 @@ func TestLocation(t *testing.T) {
 	} {
 		t.Run("인가 응답 주소 "+location, func(t *testing.T) {
 			assert.Equal(t, want, a.Location(location))
-			assert.Equal(t, location, localhostredirect.Authorization{}.Location(location), "바꾸지 않은 요청의 응답은 그대로다")
+			assert.Equal(t, location, tempclaudecoderedirect.Authorization{}.Location(location), "바꾸지 않은 요청의 응답은 그대로다")
 		})
 	}
 }
@@ -192,10 +192,10 @@ func TestClientRedirectURI(t *testing.T) {
 		want  string
 	}{
 		"매개변수가 없으면 그대로":                   {url.Values{"redirect_uri": {hydraURI}}, hydraURI},
-		"매개변수가 localhost이면 localhost 표기로": {url.Values{"redirect_uri": {hydraURI}, localhostredirect.HostParam: {"localhost"}}, sentURI},
-		"매개변수가 다른 값이면 그대로":                {url.Values{"redirect_uri": {hydraURI}, localhostredirect.HostParam: {"x"}}, hydraURI},
+		"매개변수가 localhost이면 localhost 표기로": {url.Values{"redirect_uri": {hydraURI}, tempclaudecoderedirect.HostParam: {"localhost"}}, sentURI},
+		"매개변수가 다른 값이면 그대로":                {url.Values{"redirect_uri": {hydraURI}, tempclaudecoderedirect.HostParam: {"x"}}, hydraURI},
 		"redirect_uri가 없으면 빈 문자열로":        {url.Values{}, ""},
 	} {
-		t.Run(name+" 읽는다", func(t *testing.T) { assert.Equal(t, c.want, localhostredirect.ClientRedirectURI(c.query)) })
+		t.Run(name+" 읽는다", func(t *testing.T) { assert.Equal(t, c.want, tempclaudecoderedirect.ClientRedirectURI(c.query)) })
 	}
 }

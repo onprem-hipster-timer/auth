@@ -10,15 +10,15 @@ import (
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
-	"github.com/onprem-hipster-timer/auth/internal/clientid/localhostredirect"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/tempclaudecoderedirect"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
 // ClientIDs는 client_id가 https 주소인 인가 요청과 토큰 요청을 Hydra로 넘기기 전에 다룬다(oauthflow.Service).
 type ClientIDs interface {
 	// Authorize는 본문 없는 인가 요청의 :path를 보고 Hydra로 넘길 때 바꿀 것을 돌려준다. 받지 않는 요청이면 *oauthflow.Error다
-	Authorize(ctx context.Context, path string) (localhostredirect.Authorization, error)
+	Authorize(ctx context.Context, path string) (tempclaudecoderedirect.Authorization, error)
 	// AuthorizeForm은 본문이 있는 인가 요청의 :path, Content-Type, 본문을 보고, 받지 않는 요청이면 *oauthflow.Error다
 	AuthorizeForm(path, contentType string, body []byte) error
 	// Token은 요청한 클라이언트를 지금 문서에 맞추고 토큰 요청 본문을 Hydra로 넘길 본문으로 바꾼다

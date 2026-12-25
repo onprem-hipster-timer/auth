@@ -1,12 +1,13 @@
-// Package localhostredirect는 client_id가 https 주소인 클라이언트가 문서에 포트 없이 적은 localhost redirect URI를 인가 요청의
-// 포트와 상관없이 받게 한다. Hydra는 IP 주소로 적은 루프백 redirect URI만 포트를 가리지 않으므로, Hydra에는 127.0.0.1 표기를
-// 등록하고(Registered) 인가 요청(Authorize)과 토큰 요청(TokenBody)을 그 표기로 바꿔 보낸 뒤 인가 응답을 localhost 표기로
-// 되돌린다(Authorization.Location). 그 밖의 redirect URI는 바꾸지 않는다.
+// Package tempclaudecoderedirect는 client_id가 https 주소인 클라이언트가 문서에 포트 없이 적은 localhost redirect URI를 인가
+// 요청의 포트와 상관없이 받게 한다. Claude Code가 이 모양의 문서를 공개하고 실행할 때마다 다른 포트로 인가를 요청한다. Hydra는 IP
+// 주소로 적은 루프백 redirect URI만 포트를 가리지 않으므로, Hydra에는 127.0.0.1 표기를 등록하고(Registered) 인가
+// 요청(Authorize)과 토큰 요청(TokenBody)을 그 표기로 바꿔 보낸 뒤 인가 응답을 localhost 표기로 되돌린다(Authorization.Location).
+// 그 밖의 redirect URI는 바꾸지 않는다.
 //
 // Deprecated: Hydra가 포트 없이 등록한 localhost redirect URI를 인가 요청의 포트와 상관없이 받으면 이 패키지를 지운다. Ory Network와
 // Ory Enterprise License의 v26.4.24에 들어간 동작이고 다음 공개 릴리스에 포함된다
 // (https://changelog.ory.com/announcements/ory-hydra-ory-kratos-ory-keto-v26-4-24-released).
-package localhostredirect
+package tempclaudecoderedirect
 
 import (
 	"errors"

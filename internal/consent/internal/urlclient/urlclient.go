@@ -9,8 +9,8 @@ import (
 	"slices"
 
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
-	"github.com/onprem-hipster-timer/auth/internal/clientid/localhostredirect"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/tempclaudecoderedirect"
 	"github.com/onprem-hipster-timer/auth/internal/ory/hydraapi"
 )
 
@@ -23,13 +23,13 @@ func Owns(client *hydraapi.OAuth2Client) bool {
 }
 
 // Describe는 Is인 req의 인가 화면 값이다. redirect URI는 인가 요청 주소(request_url)의 redirect_uri를 클라이언트가 보낸 표기로
-// 읽은 것이다(localhostredirect.ClientRedirectURI). 읽을 수 없으면 err다.
+// 읽은 것이다(tempclaudecoderedirect.ClientRedirectURI). 읽을 수 없으면 err다.
 func Describe(req *hydraapi.OAuth2ConsentRequest, settings clientconfig.Settings) (*Description, error) {
 	requestURL, err := url.Parse(value(req.RequestUrl))
 	if err != nil {
 		return nil, err
 	}
-	redirectURL, err := url.Parse(localhostredirect.ClientRedirectURI(requestURL.Query()))
+	redirectURL, err := url.Parse(tempclaudecoderedirect.ClientRedirectURI(requestURL.Query()))
 	if err != nil {
 		return nil, err
 	}
