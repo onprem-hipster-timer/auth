@@ -31,7 +31,7 @@ const (
 )
 
 // ReadyLimit은 모든 클라이언트의 요청을 토큰 버킷 하나로 세는 local_ratelimit 필터다. 토큰은 layout.ReadyLimitBurst개까지 모아 두고
-// layout.ReadyLimitInterval마다 하나씩 채운다. 토큰이 없으면 429와 다음 토큰까지 남은 초(Retry-After)로 답한다. ReadyLimitEnabled를
+// layout.ReadyLimitInterval마다 하나씩 채운다. 토큰이 없으면 429와 다음 토큰까지 남은 초(Retry-After)로 답한다. Enabled를
 // 둔 경로에서만 동작한다.
 func ReadyLimit() *hcmv3.HttpFilter {
 	all := &corev3.RuntimeFractionalPercent{DefaultValue: &typev3.FractionalPercent{Numerator: 100}}
@@ -49,8 +49,8 @@ func ReadyLimit() *hcmv3.HttpFilter {
 	return f
 }
 
-// ReadyLimitEnabled는 ReadyLimit 필터를 필터의 설정 그대로 거치는 경로 설정이다.
-func ReadyLimitEnabled() *anypb.Any {
+// Enabled는 꺼 둔 필터(ReadyLimit, ClientKeysLimit)를 필터의 설정 그대로 거치는 경로 설정이다.
+func Enabled() *anypb.Any {
 	return typedconfig.Any(&routev3.FilterConfig{Config: &anypb.Any{}})
 }
 

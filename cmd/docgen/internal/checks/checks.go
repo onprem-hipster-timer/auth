@@ -148,6 +148,11 @@ func Responses() [][]string {
 	return append(rows, []string{strconv.Itoa(limited.Status), code(body)})
 }
 
+// keysRefill은 1초마다 n번씩 채워지는 키 요청 상한의 설명이다.
+func keysRefill(n int) string {
+	return count(n) + "회까지 연달아, 1초마다 " + count(n) + "회씩 고르게 다시 채움"
+}
+
 // ClientIDMetadataValues는 URL client_id의 문서와 키를 받아 확인할 때의 상한 표다.
 func ClientIDMetadataValues() [][]string {
 	return [][]string{
@@ -167,6 +172,10 @@ func ClientIDMetadataValues() [][]string {
 		{"도메인마다 센 수를 기억하는 도메인의 최대 개수(초과 시 가장 오래전에 쓴 것부터 삭제)", count(clientid.MaxTrackedDomains) + "개"},
 		{"`jwks_uri`의 키 집합 하나를 받는 시간(프록시와 TLS 연결 포함)", seconds(layout.ClientKeysTimeout)},
 		{"키 집합 응답 본문의 최대 크기", count(layout.ClientKeysMaxBytes) + "바이트"},
+		{"키 요청(`jwks_uri`의 호스트와 포트마다)", keysRefill(layout.ClientKeysPerHost)},
+		{"키 요청(모든 클라이언트 합계)", keysRefill(layout.ClientKeysTotal)},
+		{"키 요청을 세는 호스트와 포트 조합의 최대 개수(초과 시 가장 오래 요청하지 않은 것부터 삭제)",
+			count(layout.ClientKeysLimitHosts) + "개"},
 		{"`redirect_uris`의 최대 개수와 항목의 최대 길이", count(clientid.MaxRedirectURIs) + "개, " +
 			count(clientid.MaxRedirectURILength) + "바이트"},
 		{"`client_name`의 최대 길이", count(clientid.MaxClientNameLength) + "자"},

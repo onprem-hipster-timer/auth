@@ -214,6 +214,16 @@ const (
 	ClientKeysMaxBytes           = 32 << 10
 )
 
+// Envoy 클라이언트 정보 리스너가 1초에 넘기는 키 요청의 상한. ClientKeysPerHost는 호스트[:포트]마다, ClientKeysTotal은 모두 합한
+// 수이고, 그만큼은 연달아 넘긴다. 동시에 열려 있는 키 요청은 연달아 넘긴 것과 ClientKeysTimeout(2초) 동안 다시 채워 넘긴 것을
+// 합해 ClientKeysTotal의 세 배까지여서, 프록시가 동시에 여는 터널(clientid.MaxConcurrentFetches)에 문서 요청의 몫이 남는다.
+// ClientKeysLimitHosts는 세는 값을 기억하는 호스트의 최대 개수다.
+const (
+	ClientKeysPerHost    = 2
+	ClientKeysTotal      = 4
+	ClientKeysLimitHosts = 1000
+)
+
 // DNS over HTTPS 리스너가 CLIENT_ID_METADATA_RESOLVER와 CLIENT_ID_METADATA_NEW_DOMAIN_RESOLVER에 전달하는 요청의 경로다.
 const (
 	DoHResolverPath          = "/resolver"

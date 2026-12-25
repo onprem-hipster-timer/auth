@@ -43,7 +43,7 @@ func AddressLimitRoute() *corev3.Metadata {
 // window마다 limit개씩 고르게 채워지는 토큰을 limit개까지 모아 두고, 요청마다 하나를 쓴다. 토큰이 없으면 429와
 // 다음 토큰까지 남은 초(Retry-After)로 답한다. 표시가 없는 경로의 요청은 세지 않는다.
 func AddressLimit(limit int, window time.Duration) *hcmv3.HttpFilter {
-	return localRateLimit(AddressLimitName, layout.AddressLimitAddresses,
+	return localRateLimit(AddressLimitName, nil, layout.AddressLimitAddresses,
 		[]*ratelimitv3.LocalRateLimitDescriptor{{
 			Entries: []*ratelimitv3.RateLimitDescriptor_Entry{
 				{Key: limitKey, Value: AddressLimitName}, {Key: "remote_address"},
@@ -66,10 +66,12 @@ func tokenBucket(limit int, window time.Duration) *typev3.TokenBucket {
 }
 
 // localRateLimit은 actions로 만든 키가 descriptors 중 하나와 맞는 요청만 세는 local_ratelimit 필터다. 값을 비운 항목은 값마다
-// 따로 세고, 그 값을 maxKeys개까지 기억한다. 맞는 것이 없는 요청은 세지 않는다. 거절하면 429와 Retry-After로 답하고
+// 따로 세고, 그 값을 maxKeys개까지 기억한다. total이 있으면 descriptors가 거절하지 않은 요청을 모두 합해 total로도 센다. total이
+// 없으면 맞는 것이 없는 요청은 세지 않는다. 거절하면 429와 Retry-After로 답하고
 // x-ratelimit-* 헤더는 붙이지 않는다.
 func localRateLimit(
-	name string, maxKeys uint32, descriptors []*ratelimitv3.LocalRateLimitDescriptor, actions ...*routev3.RateLimit_Action,
+	name string, total *typev3.TokenBucket, maxKeys uint32, descriptors []*ratelimitv3.LocalRateLimitDescriptor,
+	actions ...*routev3.RateLimit_Action,
 ) *hcmv3.HttpFilter {
 	all := &corev3.RuntimeFractionalPercent{DefaultValue: &typev3.FractionalPercent{Numerator: 100}}
 	return typedconfig.Filter(name, &localratelimitv3.LocalRateLimit{
@@ -77,6 +79,7 @@ func localRateLimit(
 		FilterEnabled:          all,
 		FilterEnforced:         all,
 		EnableRetryAfterHeader: true,
+		TokenBucket:            total,
 		MaxDynamicDescriptors:  wrapperspb.UInt32(maxKeys),
 		Descriptors:            descriptors,
 		RateLimits:             []*routev3.RateLimit{{Actions: actions}},

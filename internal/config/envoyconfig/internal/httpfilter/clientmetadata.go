@@ -2,8 +2,11 @@ package httpfilter
 
 import (
 	"net/netip"
+	"time"
 
 	corev3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
+	routev3 "github.com/envoyproxy/go-control-plane/envoy/config/route/v3"
+	ratelimitv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/common/ratelimit/v3"
 	setfilterstatecommonv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/common/set_filter_state/v3"
 	headertometadatav3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/header_to_metadata/v3"
 	setfilterstatev3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/http/set_filter_state/v3"
@@ -11,6 +14,7 @@ import (
 	matcherv3 "github.com/envoyproxy/go-control-plane/envoy/type/matcher/v3"
 
 	"github.com/onprem-hipster-timer/auth/internal/config/envoyconfig/internal/typedconfig"
+	"github.com/onprem-hipster-timer/auth/internal/config/layout"
 )
 
 // clientMetadataNamespace는 클라이언트 정보 리스너의 필터가 쓰는 동적 메타데이터의 이름공간이고, clientMetadataHost는 연결할
@@ -23,8 +27,11 @@ const (
 // proxyInfo는 http_11_proxy 전송 소켓이 CONNECT 대상과 프록시 주소를 읽는 filter state의 키다.
 const proxyInfo = "envoy.network.transport_socket.http_11_proxy.info"
 
-// ClientMetadataBodyName은 ClientMetadataBody의 이름이다.
-const ClientMetadataBodyName = "client_metadata_body"
+// ClientMetadataBodyName은 ClientMetadataBody의, ClientKeysLimitName은 ClientKeysLimit의 이름이다.
+const (
+	ClientMetadataBodyName = "client_metadata_body"
+	ClientKeysLimitName    = "client_keys_limit"
+)
 
 // ClientMetadataHost는 :path의 첫 세그먼트에 있는 호스트[:포트]를 호스트 끝에 점을 붙여 메타데이터에 담는 필터다. 끝에 점이 있는 이름은
 // 프록시가 검색 도메인을 붙이지 않고 그대로 푼다. ClientMetadataProxy보다 앞에 둔다.
@@ -62,4 +69,21 @@ func ClientMetadataProxy(proxy netip.AddrPort) *hcmv3.HttpFilter {
 // ClientMetadataBody는 키 응답의 본문을 다 받은 뒤에 넘기게 하는 필터다(bufferBody).
 func ClientMetadataBody() *hcmv3.HttpFilter {
 	return bufferBody(ClientMetadataBodyName)
+}
+
+// ClientKeysLimit은 키 요청을 ClientMetadataHost가 담은 호스트[:포트]마다 1초에 layout.ClientKeysPerHost개, 모두 합해 1초에
+// layout.ClientKeysTotal개까지 넘기는 필터다. 호스트의 상한에 닿은 요청은 합계에 세지 않는다. 넘으면 429와 Retry-After로 답한다.
+// Enabled를 둔 경로에서만 동작한다.
+func ClientKeysLimit() *hcmv3.HttpFilter {
+	total := tokenBucket(layout.ClientKeysTotal, time.Second)
+	f := localRateLimit(ClientKeysLimitName, total, layout.ClientKeysLimitHosts,
+		[]*ratelimitv3.LocalRateLimitDescriptor{{
+			Entries:     []*ratelimitv3.RateLimitDescriptor_Entry{{Key: clientMetadataHost}},
+			TokenBucket: tokenBucket(layout.ClientKeysPerHost, time.Second),
+		}},
+		metadataAction(routev3.RateLimit_Action_MetaData_DYNAMIC,
+			clientMetadataNamespace, clientMetadataHost, clientMetadataHost),
+	)
+	f.Disabled = true
+	return f
 }

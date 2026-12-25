@@ -184,7 +184,7 @@ func readyRoute(o Options) *routev3.Route {
 	r.GetRoute().Timeout = durationpb.New(o.ReadyTimeout)
 	r.TypedPerFilterConfig = map[string]*anypb.Any{
 		httpfilter.ExtProcName:     httpfilter.ExtProcDisabled(),
-		httpfilter.ReadyLimitName:  httpfilter.ReadyLimitEnabled(),
+		httpfilter.ReadyLimitName:  httpfilter.Enabled(),
 		httpfilter.ReadyAliveName:  httpfilter.ReadyCheckEnabled(),
 		httpfilter.ReadyKratosName: httpfilter.ReadyCheckEnabled(),
 	}
