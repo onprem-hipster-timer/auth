@@ -100,6 +100,11 @@ func TestEnvoyWithPolicyPathSpellings(t *testing.T) {
 		require.Equal(t, int64(1), got.streams)
 		require.Equal(t, []string{"GET /oauth2/auth"}, got.hydra)
 	})
+	t.Run("/oauth2/revoke//는 policy 서비스를 거치지 않고 /oauth2/revoke/로 Hydra에 닿는다", func(t *testing.T) {
+		got := env.outcome(t, "POST", "/oauth2/revoke//")
+		require.Zero(t, got.streams)
+		require.Equal(t, []string{"POST /oauth2/revoke/"}, got.hydra)
+	})
 
 	for _, query := range []string{
 		"client_id=https%3A%2F%2Fapp.example%2Fclient.json&redirect_uri=https%3a%2f%2fapp.example%2fcallback",
