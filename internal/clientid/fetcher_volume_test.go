@@ -65,6 +65,7 @@ func TestFetchSharesSameURL(t *testing.T) {
 		first := fetchAll(ctx, f, docURL)
 		<-arrived
 		second := fetchAll(t.Context(), f, docURL)
+		time.Sleep(200 * time.Millisecond)
 		cancel()
 		requireFailure(t, <-first, clientid.ReasonUnreachable, true)
 		close(release)
