@@ -37,6 +37,9 @@ func TestRateLimitedReplyRetryAfter(t *testing.T) {
 			if s.RateLimit != nil {
 				want = 3
 			}
+			if s.ClientIDMetadata {
+				want++
+			}
 			require.Equal(t, want, limits, "local_ratelimit 필터 수")
 		})
 	}

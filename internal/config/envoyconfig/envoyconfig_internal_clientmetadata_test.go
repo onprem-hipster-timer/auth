@@ -72,7 +72,7 @@ func TestClientMetadataListener(t *testing.T) {
 		require.NoError(t, document.GetTypedPerFilterConfig()[httpfilter.ClientMetadataBodyName].UnmarshalTo(&body))
 		require.True(t, body.GetDisabled())
 		require.Contains(t, filterNames(&manager), httpfilter.ClientMetadataBodyName)
-		require.Empty(t, keys.GetTypedPerFilterConfig())
+		require.NotContains(t, keys.GetTypedPerFilterConfig(), httpfilter.ClientMetadataBodyName)
 	})
 	t.Run("업스트림 연결은 CLIENT_ID_METADATA_PROXY의 프록시에 요청한 호스트로 가는 CONNECT를 보낸다", func(t *testing.T) {
 		var state setfilterstatev3.Config
@@ -84,6 +84,21 @@ func TestClientMetadataListener(t *testing.T) {
 		require.Len(t, state.GetOnRequestHeaders(), 1)
 		require.Equal(t, "%DYNAMIC_METADATA(auth.client_metadata:host)%,10.0.0.7:3128",
 			state.GetOnRequestHeaders()[0].GetFormatString().GetTextFormatSource().GetInlineString())
+	})
+}
+
+func TestClientMetadataKeysLimit(t *testing.T) {
+	listener := findClientMetadataListener(Settings{ClientIDMetadata: true, ClientMetadataProxy: "10.0.0.7:3128"})
+	require.NotNil(t, listener)
+	var manager hcmv3.HttpConnectionManager
+	require.NoError(t, listener.GetFilterChains()[0].GetFilters()[0].GetTypedConfig().UnmarshalTo(&manager))
+	t.Run("키 요청의 수를 세는 필터는 키 경로에서만 켠다", func(t *testing.T) {
+		for _, f := range manager.GetHttpFilters() {
+			require.Equal(t, f.GetName() == httpfilter.ClientKeysLimitName, f.GetDisabled(), f.GetName())
+		}
+		routes := manager.GetRouteConfig().GetVirtualHosts()[0].GetRoutes()
+		require.NotContains(t, routes[0].GetTypedPerFilterConfig(), httpfilter.ClientKeysLimitName)
+		require.Contains(t, routes[1].GetTypedPerFilterConfig(), httpfilter.ClientKeysLimitName)
 	})
 }
 

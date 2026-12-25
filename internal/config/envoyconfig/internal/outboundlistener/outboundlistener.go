@@ -20,10 +20,11 @@ import (
 
 // ClientMetadata는 GET /<호스트>[:포트]/<경로>?<쿼리>를 https://<호스트>[:포트]/<경로>?<쿼리>로 전달하는 클라이언트 정보 리스너의 처리다.
 // policy 서비스가 Client ID Metadata Document를, Hydra가 클라이언트의 키를 요청한다(route.ClientMetadata). 연결은 언제나 proxy를
-// 거친다. 키 요청의 응답 본문은 다 받은 뒤에 넘긴다.
+// 거친다. 키 요청은 수를 세고(httpfilter.ClientKeysLimit) 응답 본문은 다 받은 뒤에 넘긴다.
 func ClientMetadata(proxy netip.AddrPort) *hcmv3.HttpConnectionManager {
 	return manager(route.ClientMetadata(),
-		httpfilter.ClientMetadataHost(), httpfilter.ClientMetadataProxy(proxy), httpfilter.ClientMetadataBody())
+		httpfilter.ClientMetadataHost(), httpfilter.ClientKeysLimit(), httpfilter.ClientMetadataProxy(proxy),
+		httpfilter.ClientMetadataBody())
 }
 
 // DoH는 policy 서비스의 DNS over HTTPS 질의를 resolver와 newDomainResolver에 전달하는 DNS over HTTPS 리스너의 처리다(route.DoH). 두

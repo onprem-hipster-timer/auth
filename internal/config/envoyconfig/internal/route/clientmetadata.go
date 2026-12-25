@@ -25,7 +25,7 @@ const ClientMetadataName = "client_metadata"
 //
 // User-Agent가 layout.ClientDocumentUserAgent인 요청은 문서 요청이다. 포트를 받지 않고 layout.ClientDocumentTimeout까지 기다리며, 응답
 // 본문을 모으지 않는다. 크기는 policy 서비스가 확인한다. 나머지는 키 요청이다. 호스트 뒤에 포트를 받고
-// layout.ClientKeysTimeout까지 기다린다.
+// layout.ClientKeysTimeout까지 기다리며, 수를 센다(httpfilter.ClientKeysLimit).
 //
 // 키 요청의 Accept-Encoding은 identity로 바꾸고 응답의 Content-Encoding과 Retry-After 헤더는 지운다. Hydra는 Content-Encoding이 없는
 // 본문의 압축을 풀지 않으므로 리스너가 센 본문 크기가 Hydra가 읽는 크기와 같다. Hydra는 Retry-After만큼 기다렸다가 다시 요청하므로
@@ -37,6 +37,7 @@ func ClientMetadata() *routev3.RouteConfiguration {
 		httpfilter.ClientMetadataBodyName: typedconfig.Any(&routev3.FilterConfig{Disabled: true}),
 	}
 	keys := clientMetadataRoute(`/[a-z0-9.-]+(:[0-9]+)?/.*`, invert(agent()), layout.ClientKeysTimeout)
+	keys.TypedPerFilterConfig = map[string]*anypb.Any{httpfilter.ClientKeysLimitName: httpfilter.Enabled()}
 	keys.RequestHeadersToAdd = []*corev3.HeaderValueOption{{
 		Header:       &corev3.HeaderValue{Key: "accept-encoding", Value: "identity"},
 		AppendAction: corev3.HeaderValueOption_OVERWRITE_IF_EXISTS_OR_ADD,

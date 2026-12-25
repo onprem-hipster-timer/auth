@@ -87,6 +87,7 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataListener(t *testing.T) {
 	site := startKeysServer(t)
 	startRealSmokescreen(t)
 	startClientIDPolicyWith(t, clientid.Listener())
+	refillKeysLimit()
 	site.handle("/x", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	for name, c := range map[string]struct {
 		method, target, agent string
@@ -119,6 +120,7 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataListenerKeysBody(t *testing.T) {
 	startRealSmokescreen(t)
 	get := func(t *testing.T, path string) (int, http.Header, []byte) {
 		t.Helper()
+		refillKeysLimit()
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, clientid.Listener()+"/"+keysHost+path, http.NoBody)
 		require.NoError(t, err)
 		req.Header.Set("Accept-Encoding", "gzip")
