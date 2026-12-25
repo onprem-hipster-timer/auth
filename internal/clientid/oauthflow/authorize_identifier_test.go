@@ -18,7 +18,7 @@ func TestAuthorizeOwnIdentifier(t *testing.T) {
 			settings := clientconfig.Default()
 			edit(&settings)
 			e := newEnvWith(t, settings, "https://app.example.com/cb")
-			err := e.service.Authorize(t.Context(), authPath("https://app.example.com/cb"))
+			_, err := e.service.Authorize(t.Context(), authPath("https://app.example.com/cb"))
 			requireRefused(t, err, false)
 			assert.Zero(t, e.doc.count())
 			assert.Empty(t, e.hydra.took())
@@ -29,7 +29,7 @@ func TestAuthorizeOwnIdentifier(t *testing.T) {
 		settings.Issuer = "https://" + docHost + "/"
 		settings.Resources = []string{"https://" + docHost + "/mcp", "https://" + docHost}
 		e := newEnvWith(t, settings, "https://app.example.com/cb")
-		err := e.service.Authorize(t.Context(), authPath("https://app.example.com/cb"))
+		_, err := e.service.Authorize(t.Context(), authPath("https://app.example.com/cb"))
 		require.NoError(t, err)
 		assert.Equal(t, 1, e.doc.count())
 		assert.Equal(t, []string{"GET " + docURL, "POST " + docURL}, e.hydra.took())

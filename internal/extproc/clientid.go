@@ -1,6 +1,7 @@
 package extproc
 
 import (
+	"bytes"
 	"context"
 	"log"
 	"net/http"
@@ -9,22 +10,24 @@ import (
 	extprocv3 "github.com/envoyproxy/go-control-plane/envoy/service/ext_proc/v3"
 
 	"github.com/onprem-hipster-timer/auth/internal/apierror"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/localhostredirect"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
 	"github.com/onprem-hipster-timer/auth/internal/policy"
 )
 
 // ClientIDs는 client_id가 https 주소인 인가 요청과 토큰 요청을 Hydra로 넘기기 전에 다룬다(oauthflow.Service).
 type ClientIDs interface {
-	// Authorize는 본문 없는 인가 요청의 :path를 보고, 받지 않는 요청이면 *oauthflow.Error다
-	Authorize(ctx context.Context, path string) error
+	// Authorize는 본문 없는 인가 요청의 :path를 보고 Hydra로 넘길 때 바꿀 것을 돌려준다. 받지 않는 요청이면 *oauthflow.Error다
+	Authorize(ctx context.Context, path string) (localhostredirect.Authorization, error)
 	// AuthorizeForm은 본문이 있는 인가 요청의 :path, Content-Type, 본문을 보고, 받지 않는 요청이면 *oauthflow.Error다
 	AuthorizeForm(path, contentType string, body []byte) error
-	// Token은 토큰 요청 본문을 보고 요청한 클라이언트를 지금 문서에 맞춘다
-	Token(ctx context.Context, body []byte)
+	// Token은 요청한 클라이언트를 지금 문서에 맞추고 토큰 요청 본문을 Hydra로 넘길 본문으로 바꾼다
+	Token(ctx context.Context, body []byte) []byte
 }
 
 // onClientIDRequestHeaders는 ClientIDs가 있을 때 인가 요청과 토큰 요청의 헤더를 본다. 받지 않는 요청이면 거절하는 응답이고, 받으면 nil이다.
-// 본문을 볼 요청(GET, HEAD가 아닌 인가 요청과 POST 토큰 요청 중 본문이 있는 것)이면 r.readsBody를 켠다.
+// 본문을 볼 요청(GET, HEAD가 아닌 인가 요청과 POST 토큰 요청 중 본문이 있는 것)이면 r.readsBody를 켠다. 본문 없는 GET, HEAD 인가
+// 요청에서 ClientIDs가 정한 것은 r.authorization에 담는다.
 func (s *Server) onClientIDRequestHeaders(
 	ctx context.Context, r *request, headers *corev3.HeaderMap, endOfStream bool,
 ) *extprocv3.ProcessingResponse {
@@ -38,7 +41,9 @@ func (s *Server) onClientIDRequestHeaders(
 	case method != http.MethodGet && method != http.MethodHead:
 		return clientIDRefusal(s.ClientIDs.AuthorizeForm(path, r.ContentType, nil))
 	default:
-		return clientIDRefusal(s.ClientIDs.Authorize(ctx, path))
+		var err error
+		r.authorization, err = s.ClientIDs.Authorize(ctx, path)
+		return clientIDRefusal(err)
 	}
 	return nil
 }
@@ -49,8 +54,8 @@ func (s *Server) onClientIDRequestBody(ctx context.Context, r *request, body []b
 		if refusal := clientIDRefusal(s.ClientIDs.AuthorizeForm(r.Path, r.ContentType, body)); refusal != nil {
 			return refusal
 		}
-	} else {
-		s.ClientIDs.Token(ctx, body)
+	} else if out := s.ClientIDs.Token(ctx, body); !bytes.Equal(out, body) {
+		return continueRequestBody(replacingBody(out))
 	}
 	return continueRequestBody(&extprocv3.CommonResponse{})
 }

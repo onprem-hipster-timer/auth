@@ -44,7 +44,7 @@ func TestTokenConcurrentLookup(t *testing.T) {
 		<-e.hydra.arrived
 		authorized := make(chan error, 1)
 		go func() {
-			err := e.service.Authorize(t.Context(), keyPath)
+			_, err := e.service.Authorize(t.Context(), keyPath)
 			authorized <- err
 		}()
 		select {
@@ -78,7 +78,7 @@ func TestTokenRepeatedLookup(t *testing.T) {
 	t.Run("Hydra에 없는 클라이언트의 토큰 요청 뒤에 온 인가 요청은 바로 문서를 가져와 클라이언트를 만든다", func(t *testing.T) {
 		e := newKeyEnv(t)
 		e.service.Token(t.Context(), []byte(refreshBody()))
-		err := e.service.Authorize(t.Context(), keyPath)
+		_, err := e.service.Authorize(t.Context(), keyPath)
 		require.NoError(t, err)
 		assert.NotNil(t, e.hydra.stored())
 	})
@@ -89,5 +89,35 @@ func TestTokenRepeatedLookup(t *testing.T) {
 			e.service.Token(t.Context(), []byte(body))
 		}
 		assert.Empty(t, e.hydra.took())
+	})
+}
+
+func TestTokenLocalhost(t *testing.T) {
+	body := func(redirectURI string) string {
+		return url.Values{"grant_type": {"authorization_code"}, "client_id": {docURL}, "redirect_uri": {redirectURI}}.Encode()
+	}
+	const sent = "http://localhost:49152/callback"
+	want := body("http://127.0.0.1:49152/callback")
+	e := newEnv(t, "http://localhost/callback", "http://localhost:3118/fixed")
+	_, err := e.service.Authorize(t.Context(), authPath(sent))
+	require.NoError(t, err)
+	e.hydra.took()
+
+	t.Run("문서를 기억하는 동안의 토큰 요청은 Hydra를 부르지 않고 redirect_uri를 인가 요청과 같은 표기로 바꾼다", func(t *testing.T) {
+		assert.Equal(t, want, string(e.service.Token(t.Context(), []byte(body(sent)))))
+		assert.Empty(t, e.hydra.took())
+	})
+	t.Run("문서에 포트를 적은 localhost 주소의 토큰 요청은 바꾸지 않는다", func(t *testing.T) {
+		fixed := body("http://localhost:3118/fixed")
+		assert.Equal(t, fixed, string(e.service.Token(t.Context(), []byte(fixed))))
+	})
+	t.Run("client_id가 https 주소가 아닌 토큰 요청은 바꾸지 않는다", func(t *testing.T) {
+		other := url.Values{"client_id": {"c1"}, "redirect_uri": {sent}}.Encode()
+		assert.Equal(t, other, string(e.service.Token(t.Context(), []byte(other))))
+		assert.Empty(t, e.hydra.took())
+	})
+	t.Run("다시 시작한 뒤 문서를 받지 못해도 Hydra에 등록된 주소로 바꾼다", func(t *testing.T) {
+		e.doc.set(500, "", "")
+		assert.Equal(t, want, string(restarted(t, e).Token(t.Context(), []byte(body(sent)))))
 	})
 }

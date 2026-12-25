@@ -49,7 +49,7 @@ func TestAuthorizeNewDomain(t *testing.T) {
 	} {
 		t.Run("client_id 호스트를 물어 "+name+"이고 인가 요청은 넘긴다", func(t *testing.T) {
 			e, asked := newDomainEnv(t, c.names, c.status)
-			err := e.service.Authorize(t.Context(), authPath(callback))
+			_, err := e.service.Authorize(t.Context(), authPath(callback))
 			require.NoError(t, err)
 			assert.Equal(t, c.want, storedNewDomain(t, e))
 			assert.Contains(t, asked(), docHost+".")
@@ -59,21 +59,21 @@ func TestAuthorizeNewDomain(t *testing.T) {
 	t.Run("기억한 문서를 다시 쓰는 동안은 다시 묻지 않는다", func(t *testing.T) {
 		e, asked := newDomainEnv(t, map[string]string{docHost: "192.0.2.1"}, http.StatusOK)
 		for range 3 {
-			err := e.service.Authorize(t.Context(), authPath(callback))
+			_, err := e.service.Authorize(t.Context(), authPath(callback))
 			require.NoError(t, err)
 		}
 		assert.Len(t, asked(), 2, "A, AAAA 질의 %v", asked())
 	})
 	t.Run("묻는 주소가 없으면 묻지 않고 unknown이다", func(t *testing.T) {
 		e := newEnv(t, callback)
-		err := e.service.Authorize(t.Context(), authPath(callback))
+		_, err := e.service.Authorize(t.Context(), authPath(callback))
 		require.NoError(t, err)
 		assert.Equal(t, oauthflow.NewDomainUnknown, storedNewDomain(t, e))
 	})
 	t.Run("문서를 받지 못하면 묻지 않는다", func(t *testing.T) {
 		e, asked := newDomainEnv(t, map[string]string{docHost: "192.0.2.1"}, http.StatusOK)
 		e.doc.set(404, "", "")
-		err := e.service.Authorize(t.Context(), authPath(callback))
+		_, err := e.service.Authorize(t.Context(), authPath(callback))
 		requireRefused(t, err, false)
 		assert.Empty(t, asked())
 	})

@@ -109,6 +109,15 @@ func (s *Service) owned(ctx context.Context, id string) bool {
 	return err == nil && value(got.Owner) == Owner
 }
 
+// redirectURIs는 id의 redirect URI다. 기억한 문서에서 읽고, 기억한 문서가 없으면 Hydra 클라이언트에 등록된 것을 읽는다.
+func (s *Service) redirectURIs(ctx context.Context, id string) []string {
+	if c, ok := s.clients.Get(id); ok {
+		return c.RedirectURIs
+	}
+	registered, _ := s.hydra.Get(ctx, id)
+	return value(registered.RedirectUris)
+}
+
 // sync는 Hydra에 c와 같고 metadata에 newDomain을 적은 클라이언트가 있게 한다. 마지막으로 맞춘 값과 같으면 부르지 않는다. 없으면 만들고, 다르면 바꾼다.
 // 같은 id의 클라이언트의 owner가 Owner가 아니면 바꾸지 않고 오류다.
 func (s *Service) sync(ctx context.Context, c clientid.Client, newDomain string) error {

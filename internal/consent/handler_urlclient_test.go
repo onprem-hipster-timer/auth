@@ -128,6 +128,17 @@ func TestDescribeMetadataClient(t *testing.T) {
 	})
 }
 
+func TestDescribeMetadataLocalhost(t *testing.T) {
+	t.Run("127.0.0.1 표기로 바꿔 보낸 localhost redirect URI의 요청은 클라이언트가 보낸 호스트를 반환한다", func(t *testing.T) {
+		query := redirectTo("http://127.0.0.1:49152/cb")
+		query.Set("loopback_redirect_host", "localhost")
+		got := describeMetadata(t, metadataRequest{scope: []string{"mcp:read"}, query: query}, clientconfig.Default())
+		metadata := got["client_id_metadata"].(map[string]any)
+		require.Equal(t, true, metadata["loopback_redirect"])
+		require.Equal(t, "localhost", metadata["redirect_host"])
+	})
+}
+
 func TestDescribeOtherRequests(t *testing.T) {
 	all := []string{"mcp:read", "mcp:write", "offline_access"}
 	t.Run("인가 요청 주소에 redirect_uri가 없으면 502로 응답한다", func(t *testing.T) {

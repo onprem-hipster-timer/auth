@@ -25,7 +25,7 @@ const (
 	notRewritten          hydraResponse = iota
 	authorizationResponse               // 인가 엔드포인트(layout.HydraAuthPath)
 	discoveryDocument                   // discovery 문서(layout.DiscoveryPaths)
-	tokenRequest                        // 토큰 엔드포인트(layout.HydraTokenPath). 응답은 고치지 않고 요청 본문을 읽는다
+	tokenRequest                        // 토큰 엔드포인트(layout.HydraTokenPath). 응답은 고치지 않고 요청 본문을 고친다
 )
 
 // discoveryFields는 discovery 문서에 더하는 필드다. 문서에 이미 있는 필드는 바꾸지 않는다.
@@ -39,7 +39,8 @@ var clientIDMetadataField = discoveryField{Name: "client_id_metadata_document_su
 
 // onHydraRequestHeaders는 Hydra로 가는 요청 헤더의 응답이다. 응답을 고치는 요청(path의 경로가 layout.HydraAuthPath나
 // layout.DiscoveryPaths, 끝 슬래시 하나 허용)이면 r에 종류를 적고 응답 헤더를 받도록 켠다. ClientIDs가 있으면 인가 요청과
-// 토큰 요청(layout.HydraTokenPath)을 onClientIDRequestHeaders로 먼저 보고, 본문을 볼 요청은 본문을 받도록 켠다.
+// 토큰 요청(layout.HydraTokenPath)을 onClientIDRequestHeaders로 먼저 보고, 본문을 볼 요청은 본문을 받도록 켜고,
+// r.authorization이 정한 :path로 바꾼다.
 func (s *Server) onHydraRequestHeaders(
 	ctx context.Context, r *request, headers *corev3.HeaderMap, endOfStream bool,
 ) *extprocv3.ProcessingResponse {
@@ -68,13 +69,19 @@ func (s *Server) onHydraRequestHeaders(
 	if r.readsBody {
 		mode.RequestBodyMode = extprocconfigv3.ProcessingMode_BUFFERED
 	}
-	return continueRequestHeaders(mode)
+	resp := continueRequestHeaders(mode)
+	if path := r.authorization.Path; path != "" {
+		resp.GetRequestHeaders().Response = &extprocv3.CommonResponse{HeaderMutation: &extprocv3.HeaderMutation{
+			SetHeaders: []*corev3.HeaderValueOption{headerValue(":path", path)},
+		}}
+	}
+	return resp
 }
 
 // onHydraResponseHeaders는 응답을 고치는 Hydra 요청의 응답 헤더에 답한다.
 //
 //   - 인가 엔드포인트의 303 응답: Hydra가 클라이언트의 redirect_uri로 보내는 인가 응답이다(성공과 오류). Location에 iss를
-//     더한다(withIssuer). Hydra는 로그인 화면, 인가 서비스, 자신의 오류 화면으로는 302로 보낸다
+//     더하고(withIssuer) r.authorization이 바꾼 redirect_uri를 되돌린다. Hydra는 로그인 화면, 인가 서비스, 자신의 오류 화면으로는 302로 보낸다
 //   - 인가 엔드포인트의 200 HTML 응답: response_mode form_post의 인가 응답이다. 본문을 받아 iss 입력을 더한다(withIssuerInput)
 //   - discovery 문서의 200 응답: 본문을 받아 discoveryFields를 더한다(withDiscoveryFields)
 //
@@ -86,8 +93,9 @@ func (s *Server) onHydraResponseHeaders(r *request, headers *corev3.HeaderMap) *
 	plain := header(headers, "content-encoding") == ""
 	switch {
 	case r.hydra == authorizationResponse && status == "303":
-		location, changed := withIssuer(header(headers, "location"), s.Issuer)
-		if !changed {
+		original := header(headers, "location")
+		location, _ := withIssuer(r.authorization.Location(original), s.Issuer)
+		if location == original {
 			return continueResponseHeaders()
 		}
 		set := []*corev3.HeaderValueOption{headerValue("location", location)}

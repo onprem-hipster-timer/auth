@@ -173,7 +173,7 @@ func TestServerFromEnvOwnIssuer(t *testing.T) {
 		enableSecondFactor(t)
 		s, err := extproc.ServerFromEnv()
 		require.NoError(t, err)
-		err = s.ClientIDs.Authorize(t.Context(), "/oauth2/auth?"+url.Values{
+		_, err = s.ClientIDs.Authorize(t.Context(), "/oauth2/auth?"+url.Values{
 			"client_id": {"https://auth.example.com/tenant/"}, "redirect_uri": {"https://app.example.com/cb"}}.Encode())
 		require.ErrorContains(t, err, "issuer나 resource와 같음")
 		require.Equal(t, http.StatusBadRequest, oauthflow.Status(err))

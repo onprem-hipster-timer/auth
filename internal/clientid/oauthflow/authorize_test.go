@@ -23,7 +23,9 @@ func TestAuthorize(t *testing.T) {
 		e := newEnv(t, "https://app.example.com/cb")
 		for _, path := range []string{"/oauth2/auth?client_id=c1&redirect_uri=x", "/oauth2/auth?client_id=http%3A%2F%2Fa.example.com%2Fc",
 			"/oauth2/auth?client_id=HTTPS%3A%2F%2Fclient.example.com%2Foauth%2Fclient.json", "/oauth2/auth", "/oauth2/auth?%zz"} {
-			require.NoError(t, e.service.Authorize(t.Context(), path), path)
+			a, err := e.service.Authorize(t.Context(), path)
+			require.NoError(t, err, path)
+			assert.Zero(t, a, path)
 		}
 		assert.Zero(t, e.doc.count())
 		assert.Empty(t, e.hydra.took())
@@ -32,7 +34,9 @@ func TestAuthorize(t *testing.T) {
 		uris := []string{"https://app.example.com/cb", "http://localhost:3118/callback", "http://localhost:3119/callback",
 			"http://127.0.0.1/callback", "http://127.0.0.1:49152/callback", "http://[::1]:49152/callback"}
 		e := newEnv(t, uris...)
-		require.NoError(t, e.service.Authorize(t.Context(), authPath(uris[0])))
+		a, err := e.service.Authorize(t.Context(), authPath(uris[0]))
+		require.NoError(t, err)
+		assert.Zero(t, a)
 		assert.Equal(t, []string{"GET " + docURL, "POST " + docURL}, e.hydra.took())
 		assert.Equal(t, map[string]any{
 			"client_id": docURL, "client_name": "예시 앱", "owner": oauthflow.Owner,
@@ -55,8 +59,27 @@ func TestAuthorizeRefused(t *testing.T) {
 		"request_uri가 있는 요청":     authPath("https://app.example.com/cb", "request_uri", "https://app.example.com/r.jwt"),
 	} {
 		t.Run(name+"은 넘기지 않는다", func(t *testing.T) {
-			err := e.service.Authorize(t.Context(), path)
+			_, err := e.service.Authorize(t.Context(), path)
 			requireRefused(t, err, false)
 		})
 	}
+}
+
+func TestAuthorizeLocalhost(t *testing.T) {
+	const sent = "http://localhost:49152/callback"
+	e := newEnv(t, "http://localhost/callback", "http://localhost:3118/fixed")
+	t.Run("포트 없는 localhost 주소를 적은 문서의 클라이언트는 127.0.0.1 표기를 더해 등록하고 요청도 그 표기로 넘긴다", func(t *testing.T) {
+		a, err := e.service.Authorize(t.Context(), authPath(sent))
+		require.NoError(t, err)
+		assert.Equal(t, authPath("http://127.0.0.1:49152/callback", "loopback_redirect_host", "localhost"), a.Path)
+		assert.Equal(t, sent+"?code=c", a.Location("http://127.0.0.1:49152/callback?code=c"))
+		assert.Equal(t, []any{"http://localhost/callback", "http://localhost:3118/fixed", "http://127.0.0.1/callback"},
+			e.hydra.stored()["redirect_uris"])
+	})
+	t.Run("표기를 바꾸는 요청의 response_mode가 form_post이거나 표기 매개변수가 맞지 않으면 넘기지 않는다", func(t *testing.T) {
+		for _, path := range []string{authPath(sent, "response_mode", "form_post"), authPath(sent, "loopback_redirect_host", "localhost")} {
+			_, err := e.service.Authorize(t.Context(), path)
+			requireRefused(t, err, false)
+		}
+	})
 }

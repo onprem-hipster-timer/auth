@@ -31,6 +31,18 @@ func TestProcessClientIDAuthorization(t *testing.T) {
 		assert.Equal(t, extprocconfigv3.ProcessingMode_SEND, resp.GetModeOverride().GetResponseHeaderMode())
 		assert.Equal(t, []string{urlClientAuth}, ids.paths)
 	})
+	t.Run("ClientIDs가 정한 :path로 바꿔 넘기고 303 인가 응답의 Location을 클라이언트가 보낸 redirect_uri로 되돌리며 iss를 더한다", func(t *testing.T) {
+		stream := clientIDStream(t, &fakeClientIDs{redirectURIs: []string{"http://localhost/cb"}})
+		resp := exchange(t, stream, requestHeaders("GET", "/oauth2/auth?redirect_uri=http://localhost:5000/cb", "", true))
+		set := resp.GetRequestHeaders().GetResponse().GetHeaderMutation().GetSetHeaders()
+		require.Len(t, set, 1, "응답 %v", resp)
+		assert.Equal(t, ":path", set[0].GetHeader().GetKey())
+		assert.Equal(t, "/oauth2/auth?loopback_redirect_host=localhost&redirect_uri=http%3A%2F%2F127.0.0.1%3A5000%2Fcb",
+			string(set[0].GetHeader().GetRawValue()))
+		resp = exchange(t, stream, hydraResponseHeaders(":status", "303", "location", "http://127.0.0.1:5000/cb?code=c&state=s"))
+		assert.Equal(t, map[string]string{"location": "http://localhost:5000/cb?code=c&state=s&iss=https%3A%2F%2Fauth.example.com%2F"},
+			setHeaders(resp))
+	})
 	t.Run("본문이 있는 인가 요청은 본문을 받아 ClientIDs에 묻고 받으면 그대로 넘긴다", func(t *testing.T) {
 		ids := &fakeClientIDs{}
 		stream := clientIDStream(t, ids)

@@ -25,7 +25,7 @@ func refreshBody() string {
 func registeredEnv(t *testing.T) *env {
 	t.Helper()
 	e := newKeyEnv(t)
-	err := e.service.Authorize(t.Context(), keyPath)
+	_, err := e.service.Authorize(t.Context(), keyPath)
 	require.NoError(t, err)
 	e.service = restarted(t, e)
 	e.hydra.took()
@@ -113,7 +113,7 @@ func TestTokenWait(t *testing.T) {
 		e.doc.arrived, e.doc.hold = make(chan struct{}, 1), make(chan struct{})
 		authorized := make(chan error, 1)
 		go func() {
-			err := e.service.Authorize(t.Context(), keyPath)
+			_, err := e.service.Authorize(t.Context(), keyPath)
 			authorized <- err
 		}()
 		<-e.doc.arrived
@@ -139,7 +139,7 @@ func TestTokenWait(t *testing.T) {
 		<-done
 		authorized := make(chan error, 1)
 		go func() {
-			err := e.service.Authorize(t.Context(), keyPath)
+			_, err := e.service.Authorize(t.Context(), keyPath)
 			authorized <- err
 		}()
 		close(e.doc.hold)
@@ -159,7 +159,7 @@ func TestTokenFailureAge(t *testing.T) {
 	})
 	t.Run("문서를 받지 못한 뒤에도 인가 요청은 문서를 다시 가져오고 그 뒤 토큰 요청은 새 문서를 쓴다", func(t *testing.T) {
 		e.doc.set(200, keyDocument(keysURL+"2"), "max-age=300")
-		err := e.service.Authorize(t.Context(), keyPath)
+		_, err := e.service.Authorize(t.Context(), keyPath)
 		require.NoError(t, err)
 		assert.Equal(t, hydraKeysURL+"2", e.hydra.stored()["jwks_uri"])
 	})

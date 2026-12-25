@@ -45,19 +45,19 @@ func TestAuthorizePostLogoutRedirectURIs(t *testing.T) {
 	const bye = "https://app.example.com/bye"
 	logoutDocument := `{"client_id":"` + docURL + `","redirect_uris":["` + callback + `"],"post_logout_redirect_uris":["` + bye + `"]}`
 	e := newEnv(t, callback)
-	err := e.service.Authorize(t.Context(), authPath(callback))
+	_, err := e.service.Authorize(t.Context(), authPath(callback))
 	require.NoError(t, err)
 	require.NotContains(t, e.hydra.stored(), "post_logout_redirect_uris")
 
 	t.Run("문서에 로그아웃 후 주소가 생기면 Hydra 클라이언트에 그 주소를 등록한다", func(t *testing.T) {
 		e.doc.set(200, logoutDocument, "max-age=300")
-		err := restarted(t, e).Authorize(t.Context(), authPath(callback))
+		_, err := restarted(t, e).Authorize(t.Context(), authPath(callback))
 		require.NoError(t, err)
 		assert.Equal(t, []any{bye}, e.hydra.stored()["post_logout_redirect_uris"])
 	})
 	t.Run("문서에서 로그아웃 후 주소가 빠지면 Hydra 클라이언트에서도 뺀다", func(t *testing.T) {
 		e.doc.set(200, document(callback), "max-age=300")
-		err := restarted(t, e).Authorize(t.Context(), authPath(callback))
+		_, err := restarted(t, e).Authorize(t.Context(), authPath(callback))
 		require.NoError(t, err)
 		assert.NotContains(t, e.hydra.stored(), "post_logout_redirect_uris")
 	})
@@ -66,7 +66,7 @@ func TestAuthorizePostLogoutRedirectURIs(t *testing.T) {
 func TestAuthorizePrivateKeyJWT(t *testing.T) {
 	t.Run("private_key_jwt를 지원하는 문서는 Hydra에 문서의 jwks_uri를 요청하는 클라이언트 정보 리스너 주소와 서명 알고리즘을 담은 private_key_jwt 클라이언트를 만든다", func(t *testing.T) {
 		e := newKeyEnv(t)
-		err := e.service.Authorize(t.Context(), keyPath)
+		_, err := e.service.Authorize(t.Context(), keyPath)
 		require.NoError(t, err)
 		stored := e.hydra.stored()
 		assert.Equal(t, "private_key_jwt", stored["token_endpoint_auth_method"])
@@ -76,47 +76,47 @@ func TestAuthorizePrivateKeyJWT(t *testing.T) {
 	})
 	t.Run("문서가 같으면 다시 시작한 Service는 Hydra 클라이언트를 바꾸지 않는다", func(t *testing.T) {
 		e := newKeyEnv(t)
-		err := e.service.Authorize(t.Context(), keyPath)
+		_, err := e.service.Authorize(t.Context(), keyPath)
 		require.NoError(t, err)
 		e.hydra.took()
-		err = restarted(t, e).Authorize(t.Context(), keyPath)
+		_, err = restarted(t, e).Authorize(t.Context(), keyPath)
 		require.NoError(t, err)
 		assert.Equal(t, []string{"GET " + docURL}, e.hydra.took())
 	})
 	t.Run("문서의 jwks_uri가 바뀌면 Hydra 클라이언트의 jwks_uri를 바꾼다", func(t *testing.T) {
 		e := newKeyEnv(t)
-		err := e.service.Authorize(t.Context(), keyPath)
+		_, err := e.service.Authorize(t.Context(), keyPath)
 		require.NoError(t, err)
 		e.doc.set(200, keyDocument(keysURL+"2"), "max-age=300")
-		err = restarted(t, e).Authorize(t.Context(), keyPath)
+		_, err = restarted(t, e).Authorize(t.Context(), keyPath)
 		require.NoError(t, err)
 		assert.Equal(t, hydraKeysURL+"2", e.hydra.stored()["jwks_uri"])
 	})
 	t.Run("Hydra 클라이언트의 jwks_uri가 클라이언트 정보 리스너의 주소가 아니면 클라이언트 정보 리스너의 주소로 바꾼다", func(t *testing.T) {
 		e := newKeyEnv(t)
-		err := e.service.Authorize(t.Context(), keyPath)
+		_, err := e.service.Authorize(t.Context(), keyPath)
 		require.NoError(t, err)
 		e.hydra.stored()["jwks_uri"] = keysURL
 		e.hydra.took()
-		err = restarted(t, e).Authorize(t.Context(), keyPath)
+		_, err = restarted(t, e).Authorize(t.Context(), keyPath)
 		require.NoError(t, err)
 		assert.Equal(t, []string{"GET " + docURL, "PUT " + docURL}, e.hydra.took())
 		assert.Equal(t, hydraKeysURL, e.hydra.stored()["jwks_uri"])
 	})
 	t.Run("none으로 만든 클라이언트의 문서가 private_key_jwt를 지원하게 되면 Hydra 클라이언트를 private_key_jwt로 바꾼다", func(t *testing.T) {
 		e := newEnv(t, callback)
-		err := e.service.Authorize(t.Context(), keyPath)
+		_, err := e.service.Authorize(t.Context(), keyPath)
 		require.NoError(t, err)
 		require.Equal(t, "none", e.hydra.stored()["token_endpoint_auth_method"])
 		e.doc.set(200, keyDocument(keysURL), "max-age=300")
-		err = restarted(t, e).Authorize(t.Context(), keyPath)
+		_, err = restarted(t, e).Authorize(t.Context(), keyPath)
 		require.NoError(t, err)
 		assert.Equal(t, "private_key_jwt", e.hydra.stored()["token_endpoint_auth_method"])
 	})
 	t.Run("private_key_jwt 클라이언트의 인가 요청에 code_challenge가 없거나 비어 있으면 넘기지 않는다", func(t *testing.T) {
 		e := newKeyEnv(t)
 		for _, path := range []string{authPath(callback), authPath(callback, "code_challenge", "")} {
-			err := e.service.Authorize(t.Context(), path)
+			_, err := e.service.Authorize(t.Context(), path)
 			requireRefused(t, err, false)
 		}
 	})
@@ -126,7 +126,7 @@ func TestAuthorizeUnusedKeys(t *testing.T) {
 	t.Run("키를 쓰지 않는 문서의 jwks_uri는 Hydra 클라이언트에 담지 않는다", func(t *testing.T) {
 		e := newEnv(t, callback)
 		e.doc.set(200, `{"client_id":"`+docURL+`","redirect_uris":["`+callback+`"],"jwks_uri":"`+keysURL+`"}`, "max-age=300")
-		err := e.service.Authorize(t.Context(), keyPath)
+		_, err := e.service.Authorize(t.Context(), keyPath)
 		require.NoError(t, err)
 		assert.NotContains(t, e.hydra.stored(), "jwks_uri")
 	})

@@ -15,7 +15,16 @@ func TestProcessClientIDToken(t *testing.T) {
 		assert.Equal(t, extprocconfigv3.ProcessingMode_BUFFERED, resp.GetModeOverride().GetRequestBodyMode())
 		assert.NotEqual(t, extprocconfigv3.ProcessingMode_SEND, resp.GetModeOverride().GetResponseHeaderMode())
 	})
-	t.Run("토큰 요청의 본문을 ClientIDs에 알리고 그대로 넘긴다", func(t *testing.T) {
+	t.Run("ClientIDs가 바꾼 토큰 요청 본문과 그 길이로 넘긴다", func(t *testing.T) {
+		stream := clientIDStream(t, &fakeClientIDs{tokenBody: "changed=1"})
+		exchange(t, stream, requestHeaders("POST", "/oauth2/token", formType, false))
+		resp := exchange(t, stream, requestBody("grant_type=authorization_code"))
+		common := resp.GetRequestBody().GetResponse()
+		assert.Equal(t, "changed=1", string(common.GetBodyMutation().GetBody()))
+		require.Len(t, common.GetHeaderMutation().GetSetHeaders(), 1)
+		assert.Equal(t, "9", string(common.GetHeaderMutation().GetSetHeaders()[0].GetHeader().GetRawValue()))
+	})
+	t.Run("토큰 요청의 본문을 ClientIDs에 알리고 바꾸지 않았으면 그대로 넘긴다", func(t *testing.T) {
 		ids := &fakeClientIDs{}
 		stream := clientIDStream(t, ids)
 		exchange(t, stream, requestHeaders("POST", "/oauth2/token", formType, false))

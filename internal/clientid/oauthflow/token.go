@@ -6,18 +6,24 @@ import (
 	"encoding/json/v2"
 	"net/url"
 	"strings"
+
+	"github.com/onprem-hipster-timer/auth/internal/clientid/localhostredirect"
 )
 
-// Token은 토큰 요청 본문 body(application/x-www-form-urlencoded)를 Hydra로 넘기기 전에, 요청한 클라이언트(tokenClientID)가
-// https://로 시작하면 그 Hydra 클라이언트를 지금 문서에 맞춘다(refresh).
-func (s *Service) Token(ctx context.Context, body []byte) {
+// Token은 토큰 요청 본문 body(application/x-www-form-urlencoded)를 Hydra로 넘길 본문이다. 요청한 클라이언트(tokenClientID)가
+// https://로 시작하면 넘기기 전에 그 Hydra 클라이언트를 지금 문서에 맞추고(refresh), 본문의 localhost redirect_uri를 인가
+// 요청과 같은 표기로 바꾼다(localhostredirect.TokenBody). 그 밖에는 body 그대로다.
+func (s *Service) Token(ctx context.Context, body []byte) []byte {
 	form, err := url.ParseQuery(string(body))
 	if err != nil {
-		return
+		return body
 	}
-	if id := tokenClientID(form); isURL(id) {
-		s.refresh(ctx, id)
+	id := tokenClientID(form)
+	if !isURL(id) {
+		return body
 	}
+	s.refresh(ctx, id)
+	return localhostredirect.TokenBody(body, func() []string { return s.redirectURIs(ctx, id) })
 }
 
 // tokenClientID는 토큰 요청 form의 client_id다. 없으면 client_assertion(JWT)의 sub이고, client_id가 여럿이면 빈 문자열이다. Hydra도
