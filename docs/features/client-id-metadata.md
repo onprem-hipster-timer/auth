@@ -103,6 +103,8 @@ resolver의 리다이렉트 응답은 따라가지 않습니다. 3초 안에 끝
 | `jwks_uri` | 필수. 공개된 호스트 이름의 `https://` 주소. 호스트는 `client_id`와 달라도 되고, 포트와 쿼리를 쓸 수 있습니다. IP 주소, 사용자 정보, 프래그먼트는 받지 않습니다 |
 | `token_endpoint_auth_signing_alg` | 선택. 클라이언트가 서명에 쓰는 알고리즘. 없으면 Hydra의 기본값(`RS256`)입니다 |
 
+`jwks_uri`에 게시하는 키에는 `"use": "sig"`가 있어야 합니다. Hydra는 이 값이 없는 키로 서명을 확인하지 않고, 그 키로 서명한 토큰 요청은 실패합니다.
+
 키를 문서에 직접 담는 `jwks`는 `private_key_jwt`에 쓰지 않습니다.
 
 토큰 요청에는 `client_assertion_type`과 `client_assertion`을 담습니다([RFC 7523](https://www.rfc-editor.org/rfc/rfc7523)).
