@@ -24,7 +24,8 @@ const ClientMetadataName = "client_metadata"
 //
 // User-Agent가 layout.ClientDocumentUserAgent인 요청은 문서 요청이다. 포트를 받지 않고 layout.ClientDocumentTimeout까지 기다리며, 응답
 // 본문을 모으지 않는다. 크기는 policy 서비스가 확인한다. 나머지는 키 요청이다. 호스트 뒤에 포트를 받고
-// layout.ClientKeysTimeout까지 기다린다.
+// layout.ClientKeysTimeout까지 기다린다. 리스너가 센 본문 크기가 Hydra가 읽는 크기와 같도록 요청의 Accept-Encoding과 응답의
+// Content-Encoding 헤더를 지운다. Hydra는 Content-Encoding이 없는 본문의 압축을 풀지 않는다.
 func ClientMetadata() *routev3.RouteConfiguration {
 	agent := func() *routev3.HeaderMatcher { return exactHeader("user-agent", layout.ClientDocumentUserAgent) }
 	document := clientMetadataRoute(`/[a-z0-9.-]+/.*`, agent(), layout.ClientDocumentTimeout)
@@ -32,6 +33,8 @@ func ClientMetadata() *routev3.RouteConfiguration {
 		httpfilter.ClientMetadataBodyName: typedconfig.Any(&routev3.FilterConfig{Disabled: true}),
 	}
 	keys := clientMetadataRoute(`/[a-z0-9.-]+(:[0-9]+)?/.*`, invert(agent()), layout.ClientKeysTimeout)
+	keys.RequestHeadersToRemove = []string{"accept-encoding"}
+	keys.ResponseHeadersToRemove = []string{"content-encoding"}
 	return &routev3.RouteConfiguration{Name: ClientMetadataName, VirtualHosts: []*routev3.VirtualHost{{
 		Name: ClientMetadataName, Domains: []string{"*"},
 		RequestHeadersToRemove: []string{"x-forwarded-proto"}, ResponseHeadersToRemove: []string{"location"},

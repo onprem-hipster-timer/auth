@@ -125,10 +125,13 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataKeysLimits(t *testing.T) {
 		require.Equal(t, 200, resp.status, "토큰 응답: %s", resp.body)
 	})
 	keys.publish(t, "/oversized.json", key, layout.ClientKeysMaxBytes)
+	keys.publish(t, "/gzip.json", key, 4*layout.ClientKeysMaxBytes)
+	keys.compress(t, "/gzip.json")
 	keys.handle("/silent.json", func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
 	keys.handle("/partial.json", stall(`{"keys":[`))
 	for name, path := range map[string]string{
 		"32 KiB를 넘으면": "/oversized.json", "답하지 않으면": "/silent.json", "본문을 보내다 멈추면": "/partial.json",
+		"요청하지 않은 gzip이면": "/gzip.json",
 	} {
 		t.Run("키 서버의 응답이 "+name+" 토큰 요청은 정한 시간 안에 실패한다", func(t *testing.T) {
 			c := newKeysClient(t, "keys-"+strings.TrimSuffix(path[1:], ".json"), keysHost, path)

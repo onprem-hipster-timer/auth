@@ -4,9 +4,12 @@ package integration
 
 import (
 	"bufio"
+	"bytes"
+	"io"
 	"net"
 	"net/http"
 	"net/netip"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -102,6 +105,53 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataListener(t *testing.T) {
 			require.Equal(t, c.status == 204, conns == 1)
 		})
 	}
+}
+
+func TestEnvoyWithFeaturesHydraClientIDMetadataListenerKeysBody(t *testing.T) {
+	site := startKeysServer(t)
+	startRealSmokescreen(t)
+	get := func(t *testing.T, path string) (int, http.Header, []byte) {
+		t.Helper()
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, clientid.Listener()+"/"+keysHost+path, http.NoBody)
+		require.NoError(t, err)
+		req.Header.Set("Accept-Encoding", "gzip")
+		resp, err := client.Do(req)
+		require.NoError(t, err)
+		defer func() { _ = resp.Body.Close() }()
+		body, err := io.ReadAll(resp.Body)
+		require.NoError(t, err)
+		return resp.StatusCode, resp.Header, body
+	}
+	for size, status := range map[int]int{layout.ClientKeysMaxBytes: 200, layout.ClientKeysMaxBytes + 1: 500} {
+		for name, flush := range map[string]bool{"Content-Length가 있는": false, "나누어 보낸": true} {
+			t.Run(name+" "+strconv.Itoa(size)+"바이트 키 응답은 "+strconv.Itoa(status)+"으로 답한다", func(t *testing.T) {
+				body := bytes.Repeat([]byte("a"), size)
+				site.handle("/body", func(w http.ResponseWriter, _ *http.Request) {
+					if flush {
+						_, _ = w.Write(body[:size/2])
+						_ = http.NewResponseController(w).Flush()
+						_, _ = w.Write(body[size/2:])
+						return
+					}
+					w.Header().Set("Content-Length", strconv.Itoa(size))
+					_, _ = w.Write(body)
+				})
+				code, _, got := get(t, "/body")
+				require.Equal(t, status, code)
+				require.Equal(t, status == 200, bytes.Equal(body, got))
+			})
+		}
+	}
+	t.Run("키 요청의 Accept-Encoding과 키 응답의 Content-Encoding은 전달하지 않는다", func(t *testing.T) {
+		site.handle("/encoded", func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Encoding", "gzip")
+			_, _ = w.Write([]byte("x"))
+		})
+		code, header, _ := get(t, "/encoded")
+		require.Equal(t, 200, code)
+		require.NotContains(t, header, "Content-Encoding")
+		require.NotContains(t, site.lastHeader(), "Accept-Encoding")
+	})
 }
 
 // lastAddr는 p의 마지막 주소다.

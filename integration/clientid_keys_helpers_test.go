@@ -3,10 +3,13 @@
 package integration
 
 import (
+	"bytes"
+	"compress/gzip"
 	"crypto/rand"
 	"encoding/json"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strconv"
 	"strings"
@@ -89,6 +92,26 @@ func (s *keysServer) delay(path string, d time.Duration) {
 	s.handle(path, func(w http.ResponseWriter, r *http.Request) {
 		time.Sleep(d)
 		next(w, r)
+	})
+}
+
+// compress는 path의 요청에 지금의 응답 본문을 gzip으로 압축해 답하게 한다.
+func (s *keysServer) compress(t *testing.T, path string) {
+	t.Helper()
+	s.mu.Lock()
+	next := s.handlers[path]
+	s.mu.Unlock()
+	plain := httptest.NewRecorder()
+	next(plain, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, http.NoBody))
+	var body bytes.Buffer
+	z := gzip.NewWriter(&body)
+	_, err := z.Write(plain.Body.Bytes())
+	require.NoError(t, err)
+	require.NoError(t, z.Close())
+	s.handle(path, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", plain.Header().Get("Content-Type"))
+		w.Header().Set("Content-Encoding", "gzip")
+		_, _ = w.Write(body.Bytes())
 	})
 }
 
