@@ -283,7 +283,7 @@ CLIENT_ID_METADATA_RESOURCES=https://mcp.example.com/mcp
 
 ## 인가 화면
 
-URL `client_id` 클라이언트의 인가는 2단계 인증을 거친 회원의 세션에서만 수락됩니다([2단계 인증](second-factor.md#url-client_id-클라이언트의-인가)).
+URL `client_id` 클라이언트의 인가는 2단계 인증을 거친 회원의 세션에서만 수락됩니다([2단계 인증](second-factor.md#url-client_id-클라이언트의-인가)). `SECOND_FACTOR_EXEMPT_IDENTITIES`에 적은 회원에게는 2단계 인증을 요구하지 않습니다([2단계 인증을 요구하지 않는 회원](second-factor.md#2단계-인증을-요구하지-않는-회원)).
 
 URL `client_id` 클라이언트의 인가 요청은 이전에 허용했어도 언제나 인가 화면을 거칩니다. `CONSENT_UI_URL`이 비어 있으면 `access_denied`로 거부됩니다.
 

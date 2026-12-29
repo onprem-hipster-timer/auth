@@ -2,11 +2,13 @@ package consent
 
 import (
 	"errors"
+	"fmt"
 	"net"
 	"net/url"
 	"os"
 	"strconv"
 	"time"
+	"uuid"
 
 	"github.com/onprem-hipster-timer/auth/internal/adapter/outbound"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
@@ -37,6 +39,20 @@ func UIURLFromEnv() (string, error) {
 		return "", errors.New(envvar.ConsentUIURL.Name + "가 http, https 주소가 아님")
 	}
 	return value, nil
+}
+
+// SecondFactorExemptFromEnv는 envvar.SecondFactorExemptIdentities의 identity id를 Kratos가 쓰는 소문자 표기로 읽는다. 비어 있으면
+// nil이다. UUID가 아닌 항목(빈 항목 포함)이 있으면 이유를 한 줄로 적은 오류를 반환한다.
+func SecondFactorExemptFromEnv() ([]string, error) {
+	var out []string
+	for item := range envvar.SecondFactorExemptIdentities.Items() {
+		id, err := uuid.Parse(item)
+		if err != nil {
+			return nil, fmt.Errorf("%s의 항목 %q가 UUID가 아님", envvar.SecondFactorExemptIdentities.Name, item)
+		}
+		out = append(out, id.String())
+	}
+	return out, nil
 }
 
 // LocalUpstreams는 같은 네트워크 네임스페이스의 Hydra 관리 API, Kratos 관리 API, Kratos 공개 API(internal/config/layout)다.
