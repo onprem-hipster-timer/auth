@@ -10,6 +10,7 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/clientid"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/hydraclient"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/urlshape"
+	"github.com/onprem-hipster-timer/auth/internal/clientid/tempchatgptappauth"
 )
 
 // tokenSyncTimeout은 토큰 요청 하나가 문서를 다시 읽고 Hydra 클라이언트를 맞추기를 기다리는 시간이다.
@@ -47,13 +48,16 @@ func (s *Service) load(ctx context.Context, id string) (clientid.Client, error) 
 	return clientid.Client{}, documentError(id, err)
 }
 
-// read는 id의 문서를 가져와 읽은 클라이언트와 문서의 max-age다.
+// read는 id의 문서를 가져와 읽은 클라이언트와 문서의 max-age다. ChatGPT 앱별 문서의 인증 방식은 tempchatgptappauth.Auth가 정한다.
 func (s *Service) read(ctx context.Context, id string) (clientid.Client, time.Duration, error) {
 	doc, err := s.fetcher.Fetch(ctx, id)
 	if err != nil {
 		return clientid.Client{}, 0, err
 	}
 	c, err := clientid.Parse(id, doc.Body)
+	if err == nil {
+		c.Auth = tempchatgptappauth.Auth(id, doc.Body, c.Auth)
+	}
 	return c, doc.MaxAge, err
 }
 
