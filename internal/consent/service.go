@@ -58,6 +58,8 @@ type Service struct {
 	Approved approvals.Store
 	// ClientIDs는 client_id가 https 주소인 클라이언트의 믿는 클라이언트와 읽기, 쓰기, 선택 scope다
 	ClientIDs clientconfig.Settings
+	// SecondFactorExempt는 client_id가 https 주소인 클라이언트의 인가에 2단계 인증을 요구하지 않는 identity id다(admit)
+	SecondFactorExempt []string
 	// Records는 클라이언트 승인과 철회마다 계정 접근 기록 줄을 쓰는 출력이다(internal/consent/internal/accessrecord). nil이면 쓰지 않는다
 	Records io.Writer
 }

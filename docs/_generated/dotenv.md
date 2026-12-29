@@ -46,6 +46,7 @@
 | `MAIL_SUBMIT_HOOK_HEADER` | 아니요 | 없음 | 메일 제출 훅 요청에 추가할 헤더("이름: 값" 형식) |
 | `GUEST_ENABLED` | 아니요 | `false` | 게스트 기능 사용 여부. true로 설정하면 TURNSTILE_SECRET_KEY가 필요하다 |
 | `SECOND_FACTOR_ENABLED` | 아니요 | `false` | 2단계 인증(TOTP, 복구 코드) 사용 여부. true로 설정하면 TURNSTILE_SECRET_KEY가 필요하다. CLIENT_ID_METADATA_ENABLED=true에는 true가 필요하다 |
+| `SECOND_FACTOR_EXEMPT_IDENTITIES` | 아니요 | 없음 | client_id가 https 주소인 클라이언트의 인가에 2단계 인증을 요구하지 않는 회원의 Kratos identity id(UUID, 쉼표로 구분). 비워 두면 모든 회원에게 요구한다 |
 | `KRATOS_GUEST_SCHEMA_ID` | 아니요 | `guest` | 게스트 계정의 Kratos identity schema id |
 | `TURNSTILE_SECRET_KEY` | 아니요 | 없음 | Turnstile 비밀 키 |
 | `TURNSTILE_VERIFY_URL` | 아니요 | 없음 | Turnstile 토큰 검증 주소. 비워 두면 기본 주소를 사용한다 |

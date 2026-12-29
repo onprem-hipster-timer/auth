@@ -11,7 +11,8 @@
 //   - POST ConsentPath(JSON {"consent_challenge", "accept"}): 요청의 X-Session-Token이나 Cookie로 찾은 Kratos 세션의 identity가
 //     인가 요청의 subject와 같을 때만 수락하거나 거부하고 200 {"redirect_to"}로 응답한다
 //   - client_id가 https 주소인 클라이언트의 인가 요청은 GET과 POST 모두 요청의 세션이 회원인 subject의 세션이고 2단계
-//     인증(totp, lookup_secret)을 거친 AAL2 세션(urlclient.SecondFactorDone)일 때만 수락한다
+//     인증(totp, lookup_secret)을 거친 AAL2 세션(urlclient.SecondFactorDone)일 때만 수락한다. SecondFactorExempt에 있는
+//     identity의 세션에는 2단계 인증을 요구하지 않는다
 //   - GET ConsentPath/request?consent_challenge=: POST와 같은 세션 확인 뒤 인가 화면이 보여 줄 값(client_id, client_name,
 //     requested_scope, requested_access_token_audience)을 반환한다
 //   - GET layout.ApprovalsPath, DELETE layout.ApprovalsPath: 요청의 X-Session-Token이나 Cookie로 찾은 Kratos 세션의 사용자가 승인한

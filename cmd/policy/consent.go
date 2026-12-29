@@ -17,7 +17,7 @@ const consentReadHeaderTimeout = 10 * time.Second
 
 // serveConsent는 인가 서비스를 layout.ConsentHost:ConsentPort에서 실행한다. 환경 변수를 사용할 수 없거나 서버가 멈추면 오류를 반환한다.
 func serveConsent() error {
-	uiURL, err := consent.UIURLFromEnv()
+	uiURL, exempt, err := consentFromEnv()
 	if err != nil {
 		return err
 	}
@@ -33,9 +33,19 @@ func serveConsent() error {
 	}
 	service := consent.New(uiURL, consent.LocalUpstreams())
 	service.ClientIDs = settings
+	service.SecondFactorExempt = exempt
 	server := &http.Server{
 		Handler:           service.Handler(),
 		ReadHeaderTimeout: consentReadHeaderTimeout,
 	}
 	return server.Serve(lis)
+}
+
+// consentFromEnv는 CONSENT_UI_URL과 SECOND_FACTOR_EXEMPT_IDENTITIES를 읽는다. policy config도 이 함수로 두 값을 검사한다.
+func consentFromEnv() (uiURL string, exempt []string, err error) {
+	if uiURL, err = consent.UIURLFromEnv(); err != nil {
+		return "", nil, err
+	}
+	exempt, err = consent.SecondFactorExemptFromEnv()
+	return uiURL, exempt, err
 }
