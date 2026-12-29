@@ -98,7 +98,7 @@ func writeConfig(dir string, out environmentPaths) error {
 	if err := checkServiceEnv(); err != nil {
 		return err
 	}
-	if _, err := consent.UIURLFromEnv(); err != nil {
+	if _, _, err := consentFromEnv(); err != nil {
 		return err
 	}
 	settings, err := envoyconfig.FromEnv()

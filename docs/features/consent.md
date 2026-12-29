@@ -51,7 +51,7 @@ flowchart TB
 | 계정 조회 | Kratos 관리 API | 인가 요청을 수락하기 전, 토큰을 갱신할 때 |
 | 세션 조회 | Kratos 공개 API | 인가 화면과 연결된 앱 화면의 요청을 받을 때 |
 
-설정 항목은 `CONSENT_UI_URL`과, `client_id`가 `https://` 주소인 클라이언트에 쓰는 `CLIENT_ID_METADATA_TRUSTED_CLIENTS`, `CLIENT_ID_METADATA_READ_SCOPE`, `CLIENT_ID_METADATA_WRITE_SCOPE`, `CLIENT_ID_METADATA_OPT_IN_SCOPES`입니다([환경 변수](../reference/env.md)). 인가 요청과 계정 정보는 요청마다 Hydra와 Kratos에서 읽습니다. 전체 순서에서 인가 서비스가 호출되는 위치는 [Kratos와 Hydra](../flow/kratos-hydra.md#로그인에서-토큰-발급까지)에 있습니다.
+설정 항목은 `CONSENT_UI_URL`과, `client_id`가 `https://` 주소인 클라이언트에 쓰는 `CLIENT_ID_METADATA_TRUSTED_CLIENTS`, `CLIENT_ID_METADATA_READ_SCOPE`, `CLIENT_ID_METADATA_WRITE_SCOPE`, `CLIENT_ID_METADATA_OPT_IN_SCOPES`, `SECOND_FACTOR_EXEMPT_IDENTITIES`입니다([환경 변수](../reference/env.md)). 인가 요청과 계정 정보는 요청마다 Hydra와 Kratos에서 읽습니다. 전체 순서에서 인가 서비스가 호출되는 위치는 [Kratos와 Hydra](../flow/kratos-hydra.md#로그인에서-토큰-발급까지)에 있습니다.
 
 ## 인가 요청의 처리
 
@@ -76,7 +76,7 @@ flowchart TD
     sent -- "아니요" --> target
     screen -- "POST /consent" --> decide{"accept"}
     decide -- "true" --> decided{"URL client_id<br/>클라이언트"}
-    decided -- "예" --> factor{"2단계 인증을<br/>거친 세션"}
+    decided -- "예" --> factor{"2단계 인증을 거친 세션이거나<br/>요구하지 않는 회원"}
     factor -- "예" --> grant{"읽기, 쓰기, 선택 scope 중<br/>줄 scope"}
     grant -- "있음" --> account{"계정이 있고<br/>active"}
     account -- "예" --> accept(["수락<br/>Hydra로 이동"])
@@ -105,7 +105,7 @@ flowchart TD
 
 등록되지 않은 `resource`가 하나라도 있으면 인가 요청을 거부하며, 클라이언트는 `redirect_uri`에서 `error=invalid_target`을 받습니다. 인가 화면을 거치는 클라이언트의 요청은 화면을 열기 전에 거부합니다.
 
-`client_id`가 `https://` 주소인 클라이언트의 인가 요청은 브라우저의 Kratos 세션이 인가 요청의 사용자인 회원의 세션이고 2단계 인증을 거쳤을 때만 수락합니다([2단계 인증](second-factor.md#url-client_id-클라이언트의-인가)).
+`client_id`가 `https://` 주소인 클라이언트의 인가 요청은 브라우저의 Kratos 세션이 인가 요청의 사용자인 회원의 세션이고 2단계 인증을 거쳤을 때만 수락합니다([2단계 인증](second-factor.md#url-client_id-클라이언트의-인가)). `SECOND_FACTOR_EXEMPT_IDENTITIES`에 적은 회원에게는 2단계 인증을 요구하지 않습니다([2단계 인증을 요구하지 않는 회원](second-factor.md#2단계-인증을-요구하지-않는-회원)).
 
 ## 화면 없는 수락
 
@@ -324,7 +324,7 @@ URL `client_id` 클라이언트의 인가 요청은 subject가 게스트이면 �
 | `DELETE /consent/approvals`의 본문이 JSON이 아니거나 `client_id`가 없거나 빈 문자열임 | 400 `invalid_request_body` |
 | 세션이 없거나 세션의 계정이 인가 요청이나 로그아웃 요청의 사용자와 다름 | 403 `consent_forbidden` |
 | `/consent/approvals`에 세션이 없음 | 403 `consent_forbidden` |
-| URL `client_id` 클라이언트의 인가 요청을 2단계 인증을 거치지 않은 회원의 세션으로 읽거나 수락함 | 403 `second_factor_required`([2단계 인증](second-factor.md#url-client_id-클라이언트의-인가)) |
+| URL `client_id` 클라이언트의 인가 요청을 2단계 인증을 거치지 않은 회원의 세션으로 읽거나 수락함(`SECOND_FACTOR_EXEMPT_IDENTITIES`에 적은 회원 제외) | 403 `second_factor_required`([2단계 인증](second-factor.md#url-client_id-클라이언트의-인가)) |
 | Hydra나 Kratos에 연결할 수 없거나 제한 시간 초과 | 502 |
 
 인가 서비스가 중단되면 `/health/alive`와 `/health/ready`가 503으로 응답합니다([상태 확인](../flow/request.md#상태-확인)).

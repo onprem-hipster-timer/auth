@@ -18,10 +18,11 @@ import (
 )
 
 // consentService는 테스트가 layout.ConsentPort에 띄우는 인가 서비스다. use로 CONSENT_UI_URL 값을 바꾼다. settings는
-// startConsent가 읽은 URL client_id 설정이다.
+// startConsent가 읽은 URL client_id 설정이고, exempt는 2단계 인증을 요구하지 않는 identity다.
 type consentService struct {
 	handler  atomic.Pointer[http.Handler]
 	settings clientconfig.Settings
+	exempt   []string
 }
 
 func (c *consentService) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -37,6 +38,7 @@ func (c *consentService) use(uiURL string) {
 func (c *consentService) useUpstreams(uiURL string, upstreams consent.Upstreams) {
 	service := consent.New(uiURL, upstreams)
 	service.ClientIDs = c.settings
+	service.SecondFactorExempt = c.exempt
 	h := service.Handler()
 	c.handler.Store(&h)
 }
