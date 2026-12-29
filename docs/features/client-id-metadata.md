@@ -450,7 +450,7 @@ Hydra로 넘기는 인가 요청에는 `loopback_redirect_host=localhost`를 더
 
 ChatGPT는 앱마다 `https://chatgpt.com/oauth/<앱>/client.json` 문서를 공개합니다. 이 문서의 `token_endpoint_auth_method`는 `private_key_jwt`이지만, 이 클라이언트의 토큰 요청에는 `client_assertion`이 없습니다.
 
-auth는 이 문서의 `token_endpoint_auth_methods_supported`에 `none`이 있으면 Hydra 클라이언트를 `none`으로 등록합니다. 이 클라이언트는 PKCE만으로 토큰을 받고 갱신합니다. `client_assertion`을 담은 토큰 요청은 `invalid_client`로 거절됩니다.
+auth는 이 문서의 `token_endpoint_auth_methods_supported`에 `none`이 있으면 Hydra 클라이언트를 `none`으로 등록합니다. 이 클라이언트는 토큰 요청에서 클라이언트를 인증하지 않습니다. 인가 코드는 PKCE 값과 함께, 갱신은 리프레시 토큰만으로 받습니다. `client_assertion`을 담은 토큰 요청은 `invalid_client`로 거절됩니다.
 
 `none`이 없으면 [문서에서 정한 방식](#클라이언트가-준비할-문서)으로 등록합니다. ChatGPT 자체의 문서(`https://chatgpt.com/oauth/client.json`)도 같습니다.
 
