@@ -427,7 +427,15 @@ Hydra 클라이언트의 `metadata.new_domain`에는 [최근 등록된 도메인
 
 Hydra 클라이언트의 `redirect_uris`와 `post_logout_redirect_uris`는 문서에 적은 글자 그대로입니다. 문서에 포트 없는 `localhost` 주소가 있으면 `redirect_uris`에 [`127.0.0.1` 주소](#localhost-주소의-등록)를 더합니다.
 
-auth는 문서를 받은 뒤 마지막으로 맞춘 값과 같으면 Hydra를 부르지 않습니다.
+Hydra 클라이언트의 `metadata.document_last_success_at`은 auth가 유효한 문서를 마지막으로 읽은 시각입니다. UTC로 기록합니다.
+
+문서의 내용이 같아도 새로 읽으면 시각을 바꿉니다. 기억한 문서를 다시 쓰거나 문서를 받지 못하면 시각을 바꾸지 않습니다.
+
+문서를 받지 못할 때의 유예 기간은 `CLIENT_ID_METADATA_FAILURE_GRACE`로 지정합니다. 기본값은 `24h`입니다.
+
+일시적인 실패의 상한은 `CLIENT_ID_METADATA_MAX_STALE_AGE`로 지정합니다. 기본값은 `168h`입니다.
+
+두 값은 0보다 긴 기간이어야 합니다. 일시적인 실패의 상한이 유예 기간보다 짧으면 시작하지 않습니다.
 
 ### localhost 주소의 등록
 

@@ -55,7 +55,7 @@ func TestAuthorizeCache(t *testing.T) {
 		assert.Equal(t, []string{"GET " + docURL, "PUT " + docURL}, e.hydra.took())
 		assert.Equal(t, []any{callback, "https://app.example.com/new"}, e.hydra.stored()["redirect_uris"])
 	})
-	t.Run("Hydra에 같은 클라이언트가 이미 있으면 읽기만 한다", func(t *testing.T) {
+	t.Run("Hydra에 같은 클라이언트가 이미 있으면 문서를 읽은 시각만 바꾼다", func(t *testing.T) {
 		e := newEnv(t, callback)
 		_, err := e.service.Authorize(t.Context(), authPath(callback))
 		require.NoError(t, err)
@@ -65,7 +65,7 @@ func TestAuthorizeCache(t *testing.T) {
 		restarted := oauthflow.New(clientidtest.Listener(t, e.doc.Server, docHost), admin.URL, clientconfig.Default())
 		_, err = restarted.Authorize(t.Context(), authPath(callback))
 		require.NoError(t, err)
-		assert.Equal(t, []string{"GET " + docURL}, e.hydra.took())
+		assert.Equal(t, []string{"GET " + docURL, "PATCH " + docURL}, e.hydra.took())
 	})
 }
 
@@ -107,7 +107,7 @@ func TestAuthorizeScope(t *testing.T) {
 		again := oauthflow.New(clientidtest.Listener(t, e.doc.Server, docHost), admin.URL, settings)
 		_, err = again.Authorize(t.Context(), authPath(callback))
 		require.NoError(t, err)
-		assert.Equal(t, []string{"GET " + docURL}, e.hydra.took(), "같은 audience면 바꾸지 않는다")
+		assert.Equal(t, []string{"GET " + docURL, "PATCH " + docURL}, e.hydra.took(), "같은 audience면 시각만 바꾼다")
 	})
 }
 

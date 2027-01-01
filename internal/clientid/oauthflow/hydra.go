@@ -2,8 +2,10 @@ package oauthflow
 
 import (
 	"encoding/json/v2"
+	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/onprem-hipster-timer/auth/internal/clientid"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/clientconfig"
@@ -11,11 +13,29 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/ory/hydraapi"
 )
 
+const lastReadKey = "document_last_success_at"
+
+// metadataOf는 다른 항목을 그대로 두고 등록 값을 바꿀 수 있도록 복사한 metadata다.
+func metadataOf(h hydraapi.OAuth2Client) map[string]any {
+	m, _ := value(h.Metadata).(map[string]any)
+	if m == nil {
+		return map[string]any{}
+	}
+	return maps.Clone(m)
+}
+
+func lastRead(h hydraapi.OAuth2Client) time.Time {
+	m, _ := value(h.Metadata).(map[string]any)
+	raw, _ := m[lastReadKey].(string)
+	at, _ := time.Parse(time.RFC3339Nano, raw)
+	return at
+}
+
 // hydraClient는 c와 같은 Hydra 클라이언트다. redirect URI와 로그아웃 후 주소는 문서의 글자 그대로 등록하고, 포트 없는 localhost
 // redirect URI에는 127.0.0.1 표기를 더한다(tempclaudecoderedirect.Registered). private_key_jwt의 키는 Hydra가 Envoy의 클라이언트 정보
 // 리스너로 가져온다(clientid.ListenerURL). scope는 settings.Scope다. Hydra는 클라이언트의 scope에 없는 scope를 요청한 인가 요청을
-// 받지 않는다. audience는 settings.Resources다. metadata의 MetadataNewDomain은 newDomain이다.
-func hydraClient(c clientid.Client, settings clientconfig.Settings, newDomain string) hydraapi.OAuth2Client {
+// 받지 않는다. audience는 settings.Resources다.
+func hydraClient(c clientid.Client, settings clientconfig.Settings, metadata map[string]any) hydraapi.OAuth2Client {
 	return hydraapi.OAuth2Client{
 		ClientId:                    &c.ID,
 		ClientName:                  &c.Name,
@@ -29,7 +49,7 @@ func hydraClient(c clientid.Client, settings clientconfig.Settings, newDomain st
 		JwksUri:                     optional(clientid.ListenerURL(clientid.Listener(), c.Auth.KeysURI)),
 		Scope:                       ptr(strings.Join(settings.Scope(), " ")),
 		Audience:                    ptr(append([]string{}, settings.Resources...)),
-		Metadata:                    ptr[any](map[string]any{MetadataNewDomain: newDomain}),
+		Metadata:                    ptr[any](metadata),
 	}
 }
 
