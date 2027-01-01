@@ -1,6 +1,6 @@
 <!-- go run ./cmd/docgen docs/_generated 가 만든다. 손으로 고치지 않는다 -->
 
-docs/contribute/structure.md의 structure-reviewed에 쓰는 값: fd41cf740ceb
+docs/contribute/structure.md의 structure-reviewed에 쓰는 값: 4b2320df8ce6
 
 ```text
 import cmd/docgen → internal/adapter
@@ -57,6 +57,7 @@ package internal/clientid/internal/doh
 package internal/clientid/internal/hydraclient
 package internal/clientid/internal/urlshape
 package internal/clientid/oauthflow
+package internal/clientid/oauthflow/internal/tokenrequest
 package internal/clientid/smokescreen
 package internal/clientid/tempchatgptappauth
 package internal/clientid/tempclaudecoderedirect

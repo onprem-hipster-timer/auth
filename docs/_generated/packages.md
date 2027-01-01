@@ -47,6 +47,7 @@
 | `internal/clientid/internal/hydraclient` |
 | `internal/clientid/internal/urlshape` |
 | `internal/clientid/oauthflow` |
+| `internal/clientid/oauthflow/internal/tokenrequest` |
 | `internal/clientid/smokescreen` |
 | `internal/clientid/tempchatgptappauth` |
 | `internal/clientid/tempclaudecoderedirect` |

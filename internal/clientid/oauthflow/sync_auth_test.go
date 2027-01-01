@@ -65,7 +65,7 @@ func TestAuthorizeChatGPTApp(t *testing.T) {
 		e.hydra.took()
 		again := oauthflow.New(clientidtest.Listener(t, e.doc.Server, "chatgpt.com"), e.admin, clientconfig.Default())
 		body := []byte(url.Values{"grant_type": {"refresh_token"}, "client_id": {chatGPTApp}}.Encode())
-		assert.Equal(t, body, again.Token(t.Context(), body))
+		assert.Equal(t, body, again.Token(t.Context(), tokenFormType, "", body))
 		// 첫 GET은 이 패키지가 만든 클라이언트인지, 둘째 GET은 문서와 같은지 본다
 		assert.Equal(t, []string{"GET " + chatGPTApp, "GET " + chatGPTApp, "PUT " + chatGPTApp}, e.hydra.took())
 		requireAuthMethod(t, e.hydra.clients[chatGPTApp], "none")

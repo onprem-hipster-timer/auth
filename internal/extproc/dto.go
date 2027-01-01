@@ -15,6 +15,8 @@ type request struct {
 	authorization tempclaudecoderedirect.Authorization
 	// readsBody는 ClientIDs가 볼 Hydra 요청 본문을 받는지다
 	readsBody bool
+	// tokenAuthorization은 토큰 요청의 Authorization이다
+	tokenAuthorization string
 }
 
 // discoveryField는 policy 서비스가 discovery 문서에 더하는 필드의 이름과 JSON 값이다.

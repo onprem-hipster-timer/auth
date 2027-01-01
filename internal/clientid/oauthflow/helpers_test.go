@@ -171,3 +171,6 @@ func authPath(redirectURI string, extra ...string) string {
 	}
 	return "/oauth2/auth?" + q.Encode()
 }
+
+// tokenFormType은 토큰 요청 본문의 Content-Type이다.
+const tokenFormType = "application/x-www-form-urlencoded"

@@ -31,7 +31,17 @@ func TestProcessClientIDToken(t *testing.T) {
 		resp := exchange(t, stream, requestBody("grant_type=refresh_token"))
 		require.NotNil(t, resp.GetRequestBody(), "응답 %v", resp)
 		assert.Nil(t, resp.GetRequestBody().GetResponse().GetBodyMutation())
-		assert.Equal(t, []string{"grant_type=refresh_token"}, ids.tokens)
+		assert.Equal(t, []string{formType + "  grant_type=refresh_token"}, ids.tokens)
+	})
+	t.Run("토큰 요청의 Content-Type과 Authorization을 ClientIDs에 알린다", func(t *testing.T) {
+		ids := &fakeClientIDs{}
+		stream := clientIDStream(t, ids)
+		req := requestHeaders("POST", "/oauth2/token", "multipart/form-data; boundary=b0", false)
+		headers := req.GetRequestHeaders().GetHeaders()
+		headers.Headers = append(headers.Headers, headerMap("authorization", "Basic YTo=").GetHeaders()...)
+		exchange(t, stream, req)
+		exchange(t, stream, requestBody("x"))
+		assert.Equal(t, []string{"multipart/form-data; boundary=b0 Basic YTo= x"}, ids.tokens)
 	})
 	t.Run("본문 없는 토큰 요청과 GET 토큰 요청은 다음 단계를 켜지 않는다", func(t *testing.T) {
 		for _, req := range [][2]string{{"POST", "true"}, {"GET", "true"}, {"GET", "false"}} {

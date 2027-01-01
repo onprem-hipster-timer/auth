@@ -39,29 +39,29 @@ func TestTokenRefresh(t *testing.T) {
 		t.Run(name+" 갱신 요청은 바뀐 문서의 jwks_uri로 Hydra 클라이언트를 바꾼다", func(t *testing.T) {
 			e := registeredEnv(t)
 			e.doc.set(200, keyDocument(keysURL+"2"), "max-age=300")
-			e.service.Token(t.Context(), []byte(body))
+			e.service.Token(t.Context(), tokenFormType, "", []byte(body))
 			assert.Equal(t, hydraKeysURL+"2", e.hydra.stored()["jwks_uri"])
 		})
 	}
 	t.Run("문서를 기억하는 동안의 토큰 요청은 문서를 다시 가져오지 않고 Hydra도 부르지 않는다", func(t *testing.T) {
 		e := registeredEnv(t)
-		e.service.Token(t.Context(), []byte(refreshBody()))
+		e.service.Token(t.Context(), tokenFormType, "", []byte(refreshBody()))
 		fetched := e.doc.count()
 		e.hydra.took()
-		e.service.Token(t.Context(), []byte(refreshBody()))
+		e.service.Token(t.Context(), tokenFormType, "", []byte(refreshBody()))
 		assert.Equal(t, fetched, e.doc.count())
 		assert.Empty(t, e.hydra.took())
 	})
 	t.Run("Hydra에 없는 클라이언트의 토큰 요청은 문서를 가져오지 않고 클라이언트를 만들지 않는다", func(t *testing.T) {
 		e := newKeyEnv(t)
-		e.service.Token(t.Context(), []byte(refreshBody()))
+		e.service.Token(t.Context(), tokenFormType, "", []byte(refreshBody()))
 		assert.Zero(t, e.doc.count())
 		assert.Equal(t, []string{"GET " + docURL}, e.hydra.took())
 	})
 	t.Run("owner가 다른 클라이언트의 토큰 요청은 문서를 가져오지 않는다", func(t *testing.T) {
 		e := newKeyEnv(t)
 		e.hydra.clients[docURL] = map[string]any{"client_id": docURL, "owner": "operator"}
-		e.service.Token(t.Context(), []byte(refreshBody()))
+		e.service.Token(t.Context(), tokenFormType, "", []byte(refreshBody()))
 		assert.Zero(t, e.doc.count())
 	})
 	for name, body := range map[string]string{"404로 답하면": "", "JSON이 아니면": "x"} {
@@ -73,7 +73,7 @@ func TestTokenRefresh(t *testing.T) {
 			}
 			e.doc.set(status, body, "")
 			fetched := e.doc.count()
-			e.service.Token(t.Context(), []byte(refreshBody()))
+			e.service.Token(t.Context(), tokenFormType, "", []byte(refreshBody()))
 			assert.Equal(t, fetched+1, e.doc.count())
 			assert.Equal(t, []string{"GET " + docURL}, e.hydra.took(), "owner만 확인하고 바꾸지 않는다")
 			assert.Equal(t, hydraKeysURL, e.hydra.stored()["jwks_uri"])
@@ -89,22 +89,20 @@ func TestTokenUnreadableAssertion(t *testing.T) {
 		t.Run(name+" client_assertion만 담은 요청은 Hydra를 부르지 않는다", func(t *testing.T) {
 			e := newKeyEnv(t)
 			body := url.Values{"client_assertion": {assertion}}.Encode()
-			e.service.Token(t.Context(), []byte(body))
+			e.service.Token(t.Context(), tokenFormType, "", []byte(body))
 			assert.Empty(t, e.hydra.took())
 		})
 	}
 }
 
 func TestTokenUnknownClient(t *testing.T) {
-	one := "client_id=" + url.QueryEscape(docURL)
 	for name, body := range map[string]string{
-		"client_id가 둘이고 client_assertion도 있는": one + "&" + one + "&client_assertion=" + assertionFor(`{"sub":"`+docURL+`"}`),
-		"client_id가 https 주소가 아닌":             "client_id=c1",
-		"본문을 읽을 수 없는":                         one + "&%zz",
+		"client_id가 https 주소가 아닌":   "client_id=c1",
+		"첫 client_id가 https 주소가 아닌": "client_id=c1&client_id=" + url.QueryEscape(docURL),
 	} {
 		t.Run(name+" 토큰 요청은 Hydra를 부르지 않는다", func(t *testing.T) {
 			e := newKeyEnv(t)
-			e.service.Token(t.Context(), []byte(body))
+			e.service.Token(t.Context(), tokenFormType, "", []byte(body))
 			assert.Empty(t, e.hydra.took())
 		})
 	}
@@ -123,7 +121,7 @@ func TestTokenWait(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 		defer cancel()
 		started := time.Now()
-		e.service.Token(ctx, []byte(refreshBody()))
+		e.service.Token(ctx, tokenFormType, "", []byte(refreshBody()))
 		assert.Less(t, time.Since(started), time.Second)
 		close(e.doc.hold)
 		require.NoError(t, <-authorized)
@@ -134,7 +132,7 @@ func TestTokenWait(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		done := make(chan struct{})
 		go func() {
-			e.service.Token(ctx, []byte(refreshBody()))
+			e.service.Token(ctx, tokenFormType, "", []byte(refreshBody()))
 			close(done)
 		}()
 		<-e.doc.arrived
@@ -155,7 +153,7 @@ func TestTokenFailureAge(t *testing.T) {
 	before := e.doc.count()
 	e.doc.set(500, "", "")
 	for range 3 {
-		e.service.Token(t.Context(), []byte(refreshBody()))
+		e.service.Token(t.Context(), tokenFormType, "", []byte(refreshBody()))
 	}
 	t.Run("문서를 받지 못한 뒤 이어지는 토큰 요청은 문서를 다시 가져오지 않는다", func(t *testing.T) {
 		assert.Equal(t, before+1, e.doc.count())
