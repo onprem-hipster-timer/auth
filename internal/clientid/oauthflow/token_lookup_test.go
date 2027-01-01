@@ -124,3 +124,63 @@ func TestTokenLocalhost(t *testing.T) {
 		assert.Len(t, unknown.hydra.took(), 1)
 	})
 }
+
+func TestTokenLocalhostWithoutDocument(t *testing.T) {
+	const (
+		sent  = "http://localhost:54321/callback"
+		fixed = "http://localhost:3118/callback"
+		ip    = "http://127.0.0.1:54321/callback"
+	)
+	body := func(uri string) []byte {
+		return []byte(url.Values{"grant_type": {"authorization_code"}, "client_id": {docURL}, "redirect_uri": {uri}}.Encode())
+	}
+	for name, first := range map[string]string{
+		"인가 뒤 문서를 다시 받지 못해도 코드 교환은 인가 요청과 같은 주소로 넘긴다":     "",
+		"갱신 때 문서를 받지 못한 뒤 1분 안의 코드 교환도 인가 요청과 같은 주소로 넘긴다": "refresh",
+		"다른 인가 요청에서 문서를 받지 못한 뒤의 코드 교환도 등록된 주소로 넘긴다":      "authorize",
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newEnv(t, "http://localhost/callback", fixed, "http://[::1]/callback")
+			a, err := e.service.Authorize(t.Context(), authPath(sent))
+			require.NoError(t, err)
+			require.Equal(t, authPath(ip, "loopback_redirect_host", "localhost"), a.Path)
+			e.hydra.took()
+			e.service = restarted(t, e)
+			e.doc.set(503, "", "")
+			switch first {
+			case "authorize":
+				_, err = e.service.Authorize(t.Context(), authPath(sent))
+				require.Error(t, err)
+			case "refresh":
+				e.service.Token(t.Context(), []byte(refreshBody()))
+			}
+			assert.Equal(t, body(ip), e.service.Token(t.Context(), body(sent)))
+			for _, uri := range []string{fixed, ip, "http://[::1]:54321/callback", "http://localhost:54321/other"} {
+				assert.Equal(t, body(uri), e.service.Token(t.Context(), body(uri)), uri)
+			}
+			assert.Equal(t, 2, e.doc.count())
+			assert.Equal(t, []string{"GET " + docURL}, e.hydra.took())
+		})
+	}
+	t.Run("owner가 다른 클라이언트에 등록된 localhost 주소는 코드 교환에 쓰지 않는다", func(t *testing.T) {
+		e := newEnv(t, "http://localhost/callback")
+		e.hydra.clients[docURL] = map[string]any{"owner": "operator", "redirect_uris": []string{"http://localhost/callback"}}
+		assert.Equal(t, body(sent), e.service.Token(t.Context(), body(sent)))
+		assert.Zero(t, e.doc.count())
+	})
+	t.Run("Hydra에 127.0.0.1 주소만 있고 문서를 받지 못하면 localhost 주소를 바꾸지 않는다", func(t *testing.T) {
+		e := newEnv(t, "http://127.0.0.1/callback")
+		_, err := e.service.Authorize(t.Context(), authPath(ip))
+		require.NoError(t, err)
+		e.doc.set(503, "", "")
+		assert.Equal(t, body(sent), restarted(t, e).Token(t.Context(), body(sent)))
+	})
+	t.Run("Hydra에 127.0.0.1 주소만 있어도 문서로 맞춘 직후의 코드 교환은 localhost 주소를 바꾼다", func(t *testing.T) {
+		e := newEnv(t, "http://localhost/callback")
+		_, err := e.service.Authorize(t.Context(), authPath(sent))
+		require.NoError(t, err)
+		e.hydra.stored()["redirect_uris"] = []string{"http://127.0.0.1/callback"}
+		assert.Equal(t, body(ip), restarted(t, e).Token(t.Context(), body(sent)))
+		assert.Equal(t, []any{"http://localhost/callback", "http://127.0.0.1/callback"}, e.hydra.stored()["redirect_uris"])
+	})
+}

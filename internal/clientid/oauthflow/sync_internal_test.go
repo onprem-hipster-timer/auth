@@ -42,7 +42,7 @@ func TestRefreshFailureAge(t *testing.T) {
 	t.Cleanup(admin.Close)
 	now := time.Unix(1000, 0)
 	s := New(clientid.Listener(), admin.URL, clientconfig.Default())
-	s.failed = cache.New[struct{}](MaxCachedClients, func() time.Time { return now })
+	s.failed = cache.New[[]string](MaxCachedClients, func() time.Time { return now })
 
 	t.Run("Hydra에 없던 클라이언트는 FailureAge가 지나기 전에는 다시 묻지 않는다", func(t *testing.T) {
 		s.refresh(t.Context(), id)

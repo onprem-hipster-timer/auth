@@ -76,8 +76,9 @@ type Service struct {
 	hydra      *hydraclient.Client
 	clients    *cache.Cache[clientid.Client]
 	synced     *cache.Cache[string]
-	// failed는 문서로 맞추지 못했거나 이 패키지가 Hydra에 만든 클라이언트로 확인하지 못한 id다. 토큰 요청만 본다(refreshOwned)
-	failed *cache.Cache[struct{}]
+	// failed는 문서로 맞추지 못했거나 이 패키지가 Hydra에 만든 클라이언트로 확인하지 못한 id다. 토큰 요청에서 확인한 redirect URI를 함께 둔다
+	// nil이면 아직 Hydra에 묻지 않았고 빈 목록이면 이 패키지가 만든 클라이언트로 확인하지 못했다
+	failed *cache.Cache[[]string]
 	group  singleflight.Group
 	// refreshes는 토큰 요청에서 하는 일이다(refresh). 인가 요청은 함께 기다리지 않는다
 	refreshes singleflight.Group
@@ -96,7 +97,7 @@ func New(listener, hydraAdminURL string, settings clientconfig.Settings) *Servic
 		hydra:    hydraclient.New(hydraAdminURL, outbound.NewClient(HydraConnectTimeout, HydraResponseTimeout)),
 		clients:  cache.New[clientid.Client](MaxCachedClients, time.Now),
 		synced:   cache.New[string](MaxCachedClients, time.Now),
-		failed:   cache.New[struct{}](MaxCachedClients, time.Now),
+		failed:   cache.New[[]string](MaxCachedClients, time.Now),
 	}
 }
 
