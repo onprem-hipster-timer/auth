@@ -181,6 +181,14 @@ flowchart LR
 | `redirect_uri`의 `error=invalid_scope` | 요청할 수 없는 scope가 있습니다 | `scopes_supported`에 있는 scope만 보냅니다 |
 | `redirect_uri`의 `error=access_denied` | 사용자가 취소했거나, 연결할 수 없는 계정이거나, 줄 읽기, 쓰기, 선택 scope가 없습니다 | 읽기, 쓰기, 선택 scope를 하나 이상 요청했는지 확인합니다. 사용자에게 알리고 다시 시작하게 합니다 |
 
+토큰 요청과 갱신에서는 5번의 표에 더해 다음 응답을 받을 수 있습니다([거절한 토큰 요청](../features/client-id-metadata.md#거절한-토큰-요청)).
+
+| 응답 | 의미 | 처리 |
+| --- | --- | --- |
+| 400 또는 401 `invalid_client` | auth가 문서를 확인하지 못해 클라이언트를 지웠습니다 | `client_id` 주소의 문서를 고치고, 보관한 토큰을 삭제한 뒤 1번부터 다시 시작합니다 |
+| 503 `temporarily_unavailable` | 클라이언트를 확인하지 못했습니다(일시적) | `Retry-After`의 시간이 지난 뒤 보관한 리프레시 토큰으로 다시 시도합니다 |
+
+- `client_id` 주소의 문서는 로그인한 뒤에도 계속 게시합니다. 문서를 내리거나 문서의 `client_id`를 바꾸면 갱신이 거절됩니다([문서를 확인하지 못하는 클라이언트](../features/client-id-metadata.md#문서를-확인하지-못하는-클라이언트)).
 - 사용자는 연결할 때마다 인가 화면을 봅니다. 쓰기 scope와 선택 scope는 사용자가 인가 화면에서 그 권한을 켰을 때만 허용되므로, 토큰 응답의 `scope`로 확인합니다.
 - 리프레시 토큰은 `offline_access`를 요청했을 때만 받습니다.
 - ID 토큰은 `openid`를 요청했을 때만 받습니다. 계정의 이메일 주소와 이름은 들어 있지 않습니다.
