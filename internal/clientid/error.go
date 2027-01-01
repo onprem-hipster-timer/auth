@@ -18,7 +18,7 @@ const (
 )
 
 // Error는 문서를 가져오거나 읽지 못한 오류다. Error()는 Reason만 돌려주고, 기록에 남길 바탕 오류는 Unwrap으로 꺼낸다.
-// Transient는 다시 시도하면 가져올 수도 있는 실패(연결 실패, 시간 초과, 5xx 응답)인지다.
+// Transient는 다시 시도하면 가져올 수도 있는 실패(연결 실패, 시간 초과, 408, 429, 5xx 응답)인지다.
 type Error struct {
 	Reason    Reason
 	Transient bool

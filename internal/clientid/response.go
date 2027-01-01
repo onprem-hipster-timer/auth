@@ -19,7 +19,9 @@ const maxAgeLimit = 1 << 31
 // UTF-8 JSON 객체이면 그 본문과 Cache-Control의 유효 시간이다. 이름이 겹친 멤버가 있는 객체는 JSON 객체로 보지 않는다.
 func readResponse(resp *http.Response) (Document, error) {
 	if resp.StatusCode != http.StatusOK {
-		return Document{}, fail(ReasonStatus, resp.StatusCode >= 500, fmt.Errorf("상태 %d", resp.StatusCode))
+		status := resp.StatusCode
+		transient := status == http.StatusRequestTimeout || status == http.StatusTooManyRequests || status >= 500
+		return Document{}, fail(ReasonStatus, transient, fmt.Errorf("상태 %d", status))
 	}
 	if types := resp.Header.Values("Content-Type"); len(types) != 1 || !isJSONMediaType(types[0]) {
 		return Document{}, fail(ReasonContentType, false, fmt.Errorf("Content-Type %q", types))

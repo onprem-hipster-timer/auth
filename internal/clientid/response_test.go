@@ -23,9 +23,9 @@ func fetchFrom(t *testing.T, handler http.HandlerFunc) (clientid.Document, int, 
 }
 
 func TestFetchStatus(t *testing.T) {
-	for _, status := range []int{201, 202, 204, 206, 300, 304, 400, 401, 403, 404, 410, 429, 500, 502, 503, 504} {
-		transient := status >= 500
-		t.Run("서버가 "+strconv.Itoa(status)+"로 답하면 상태 오류이고 5xx만 다시 시도할 수 있다", func(t *testing.T) {
+	for _, status := range []int{201, 202, 204, 206, 300, 304, 400, 401, 403, 404, 408, 410, 429, 500, 502, 503, 504} {
+		transient := status == 408 || status == 429 || status >= 500
+		t.Run("서버가 "+strconv.Itoa(status)+"로 답하면 상태 오류이고 408, 429, 5xx만 다시 시도할 수 있다", func(t *testing.T) {
 			_, _, err := fetchFrom(t, func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(status)

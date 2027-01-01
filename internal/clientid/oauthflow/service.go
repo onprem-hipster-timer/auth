@@ -47,7 +47,7 @@ const (
 const Owner = "client-id-metadata-document"
 
 // Error는 인가 요청을 Hydra로 넘기지 못한 까닭이다. Transient는 다시 시도하면 넘길 수도 있는 실패(문서나 Hydra에 연결하지 못함,
-// 시간 초과, 5xx 응답)인지다. Error()는 기록에 남길 내용이다.
+// 시간 초과, 408, 429, 5xx 응답)인지다. Error()는 기록에 남길 내용이다.
 type Error struct {
 	Transient bool
 	err       error
