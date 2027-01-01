@@ -21,8 +21,9 @@ type ClientIDs interface {
 	Authorize(ctx context.Context, path string) (tempclaudecoderedirect.Authorization, error)
 	// AuthorizeForm은 본문이 있는 인가 요청의 :path, Content-Type, 본문을 보고, 받지 않는 요청이면 *oauthflow.Error다
 	AuthorizeForm(path, contentType string, body []byte) error
-	// Token은 토큰 요청의 Content-Type, Authorization, 본문을 보고 요청한 클라이언트를 지금 문서에 맞춘 뒤 Hydra로 넘길 본문을 돌려준다
-	Token(ctx context.Context, contentType, authorization string, body []byte) []byte
+	// Token은 토큰 요청의 Content-Type, Authorization, 본문을 보고 요청한 클라이언트를 지금 문서에 맞춘 뒤 Hydra로 넘길 본문을 돌려준다.
+	// 넘기지 않을 요청이면 *oauthflow.Error다
+	Token(ctx context.Context, contentType, authorization string, body []byte) ([]byte, error)
 }
 
 // onClientIDRequestHeaders는 ClientIDs가 있을 때 인가 요청과 토큰 요청의 헤더를 본다. 받지 않는 요청이면 거절하는 응답이고, 받으면 nil이다.
@@ -55,7 +56,9 @@ func (s *Server) onClientIDRequestBody(ctx context.Context, r *request, body []b
 		if refusal := clientIDRefusal(s.ClientIDs.AuthorizeForm(r.Path, r.ContentType, body)); refusal != nil {
 			return refusal
 		}
-	} else if out := s.ClientIDs.Token(ctx, r.ContentType, r.tokenAuthorization, body); !bytes.Equal(out, body) {
+	} else if out, err := s.ClientIDs.Token(ctx, r.ContentType, r.tokenAuthorization, body); err != nil {
+		return tokenRefusal(err)
+	} else if !bytes.Equal(out, body) {
 		return continueRequestBody(replacingBody(out))
 	}
 	return continueRequestBody(&extprocv3.CommonResponse{})
@@ -72,4 +75,18 @@ func clientIDRefusal(err error) *extprocv3.ProcessingResponse {
 		Response: apierror.ClientMetadataRefused(oauthflow.Status(err)).Response(),
 		Headers:  []policy.Header{{Name: contentTypeHeader, Value: "application/json"}},
 	})
+}
+
+// tokenRefusal은 넘기지 않은 까닭 err를 기록하고 토큰 요청에 OAuth 2.0 오류 형식(RFC 6749 5.2)으로 답하는 메시지다. 다시 시도하면 넘길
+// 수도 있는 실패는 503, 그 밖에는 400이다.
+func tokenRefusal(err error) *extprocv3.ProcessingResponse {
+	log.Printf("Hydra로 넘기지 않은 토큰 요청: %v", err)
+	headers := []*corev3.HeaderValueOption{
+		headerValue(contentTypeHeader, "application/json"), headerValue("cache-control", "no-store"),
+	}
+	if oauthflow.Status(err) == http.StatusServiceUnavailable {
+		headers = append(headers, headerValue("retry-after", "60"))
+		return immediate(http.StatusServiceUnavailable, `{"error":"temporarily_unavailable"}`, headers...)
+	}
+	return immediate(http.StatusBadRequest, `{"error":"invalid_client"}`, headers...)
 }

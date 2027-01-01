@@ -35,12 +35,12 @@ func (f *fakeClientIDs) AuthorizeForm(path, contentType string, body []byte) err
 	return f.err
 }
 
-func (f *fakeClientIDs) Token(_ context.Context, contentType, authorization string, body []byte) []byte {
+func (f *fakeClientIDs) Token(_ context.Context, contentType, authorization string, body []byte) ([]byte, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.tokens = append(f.tokens, contentType+" "+authorization+" "+string(body))
 	if f.tokenBody != "" {
-		return []byte(f.tokenBody)
+		return []byte(f.tokenBody), f.err
 	}
-	return body
+	return body, f.err
 }

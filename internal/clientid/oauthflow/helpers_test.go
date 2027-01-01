@@ -76,6 +76,7 @@ type hydraAdmin struct {
 	failWith int
 	// rejectWrites이면 클라이언트를 만들거나 바꾸는 요청에 400으로 답한다
 	rejectWrites bool
+	failDelete   bool
 	// hold가 있으면 요청을 받아 arrived에 알리고 hold가 닫힐 때까지 답하지 않는다. 서버가 요청을 받기 전에 정한다
 	arrived, hold chan struct{}
 }
@@ -108,6 +109,11 @@ func (h *hydraAdmin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPatch && exists && len(patch) == 1 && patch[0]["path"] == "/metadata":
 		h.clients[id]["metadata"] = patch[0]["value"]
 		w.WriteHeader(http.StatusOK)
+	case r.Method == http.MethodDelete && h.failDelete:
+		w.WriteHeader(http.StatusServiceUnavailable)
+	case r.Method == http.MethodDelete && exists:
+		delete(h.clients, id)
+		w.WriteHeader(http.StatusNoContent)
 	case r.Method == http.MethodGet && exists:
 		_ = json.NewEncoder(w).Encode(h.clients[id])
 	case r.Method == http.MethodPost && !exists, r.Method == http.MethodPut && exists:
@@ -172,5 +178,13 @@ func authPath(redirectURI string, extra ...string) string {
 	return "/oauth2/auth?" + q.Encode()
 }
 
-// tokenFormType은 토큰 요청 본문의 Content-Type이다.
 const tokenFormType = "application/x-www-form-urlencoded"
+
+func forwarded(t *testing.T, s *oauthflow.Service, body []byte) []byte {
+	t.Helper()
+	out, err := s.Token(t.Context(), tokenFormType, "", body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
