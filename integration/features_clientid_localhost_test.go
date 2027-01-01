@@ -3,10 +3,12 @@
 package integration
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -97,5 +99,38 @@ func TestEnvoyWithFeaturesHydraClientIDMetadataLocalhost(t *testing.T) {
 	t.Run("포트 없는 localhost 주소만 적은 문서의 클라이언트도 같은 경로의 127.0.0.1 주소로 인가 코드를 받는다", func(t *testing.T) {
 		a := newMetadataAuthorization(t, c.id, "http://127.0.0.1:50001/callback")
 		a.exchangeAndRefresh(t, codeOf(t, a.location(t, newBrowser(t), subject), a.redirectURI))
+	})
+}
+
+func TestEnvoyWithFeaturesHydraClientIDMetadataLocalhostWithoutDocument(t *testing.T) {
+	c := newMetadataClient(t, "localhost-unavailable.example.com", "http://localhost/callback")
+	var forms []url.Values
+	t.Run("포트 없는 localhost 주소를 적은 클라이언트가 서로 다른 포트로 인가 코드를 받는다", func(t *testing.T) {
+		startClientIDPolicy(t, c)
+		_, subject := newNamedMember(t, "회원")
+		for _, uri := range []string{"http://localhost:50001/callback", "http://localhost:50002/callback"} {
+			a := newMetadataAuthorization(t, c.id, uri)
+			code := codeOf(t, a.location(t, newBrowser(t), subject), uri)
+			forms = append(forms, a.tokenForm(code))
+		}
+	})
+
+	t.Run("policy 서비스를 다시 띄운 뒤 문서 주소가 503으로 답해도 두 인가 코드를 모두 토큰으로 바꾼다", func(t *testing.T) {
+		require.Len(t, forms, 2)
+		var requests atomic.Int64
+		listener := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			requests.Add(1)
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}))
+		t.Cleanup(listener.Close)
+		startClientIDPolicyWith(t, listener.URL)
+		for _, form := range forms {
+			resp := tokenRequest(t, form)
+			require.Equal(t, 200, resp.status, "토큰 응답: %s", resp.body)
+			var got tokens
+			require.NoError(t, json.Unmarshal([]byte(resp.body), &got))
+			require.NotEmpty(t, got.AccessToken)
+		}
+		require.EqualValues(t, 1, requests.Load())
 	})
 }

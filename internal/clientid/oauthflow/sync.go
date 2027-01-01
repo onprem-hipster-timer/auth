@@ -44,7 +44,9 @@ func (s *Service) load(ctx context.Context, id string) (clientid.Client, error) 
 			return c, nil
 		}
 	}
-	s.failed.Put(id, struct{}{}, FailureAge)
+	if _, failed := s.failed.Get(id); !failed {
+		s.failed.Put(id, nil, FailureAge)
+	}
 	return clientid.Client{}, documentError(id, err)
 }
 
@@ -95,22 +97,30 @@ func (s *Service) refreshOwned(ctx context.Context, id string) error {
 	if _, ok := s.clients.Get(id); ok {
 		return nil
 	}
-	if _, failed := s.failed.Get(id); failed {
+	uris, failed := s.failed.Get(id)
+	if failed && uris != nil {
 		return nil
 	}
-	// Hydra에 없는 클라이언트는 토큰을 받을 수 없으므로 문서를 가져오지 않는다
-	if !s.owned(ctx, id) {
-		s.failed.Put(id, struct{}{}, FailureAge)
+	registered, owned := s.owned(ctx, id)
+	// 인가 요청에서 이미 문서를 받지 못했으면 등록된 주소만 기억한다
+	if !owned || failed {
+		s.failed.Put(id, registered, FailureAge)
 		return nil
 	}
 	_, err := s.client(ctx, id)
+	if err != nil {
+		s.failed.Put(id, registered, FailureAge)
+	}
 	return err
 }
 
-// owned는 Hydra에 id의 클라이언트가 있고 owner가 Owner이면 true다. Hydra에서 읽지 못하면 false다.
-func (s *Service) owned(ctx context.Context, id string) bool {
+// owned는 Hydra에 id의 클라이언트가 있고 owner가 Owner이면 그 redirect URI와 true를 돌려준다. 확인하지 못하면 빈 목록과 false다.
+func (s *Service) owned(ctx context.Context, id string) ([]string, bool) {
 	got, err := s.hydra.Get(ctx, id)
-	return err == nil && value(got.Owner) == Owner
+	if err != nil || value(got.Owner) != Owner {
+		return []string{}, false
+	}
+	return append([]string{}, value(got.RedirectUris)...), true
 }
 
 // sync는 Hydra에 c와 같고 metadata에 newDomain을 적은 클라이언트가 있게 한다. 마지막으로 맞춘 값과 같으면 부르지 않는다. 없으면 만들고, 다르면 바꾼다.

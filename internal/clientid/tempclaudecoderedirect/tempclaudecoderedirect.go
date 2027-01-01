@@ -42,7 +42,7 @@ func Registered(uris []string) []string {
 }
 
 // toHydra는 포트를 적은 localhost 주소 uri를 uris의 포트 없는 localhost 주소가 받으면 Hydra로 보내는 표기다. uris에 uri가 글자
-// 그대로 있으면 바꾸지 않아도 Hydra가 받으므로 ok가 false다. uris는 문서의 redirect URI이고 쿼리와 프래그먼트가 없다.
+// 그대로 있으면 바꾸지 않아도 Hydra가 받으므로 ok가 false다. uris는 문서나 Hydra에 등록된 redirect URI다.
 func toHydra(uri string, uris []string) (hydraURI string, ok bool) {
 	rest, ported := strings.CutPrefix(uri, origin+":")
 	port, path, hasPath := strings.Cut(rest, "/")
