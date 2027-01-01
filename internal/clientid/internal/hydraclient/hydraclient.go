@@ -1,4 +1,4 @@
-// Package hydraclient는 Hydra 관리 API로 OAuth 2.0 클라이언트 하나를 읽고, 만들고, 바꾼다.
+// Package hydraclient는 Hydra 관리 API로 OAuth 2.0 클라이언트 하나를 읽고, 만들고, 바꾸고, 지운다.
 package hydraclient
 
 import (
@@ -64,6 +64,12 @@ func (c *Client) Update(ctx context.Context, id string, body hydraapi.OAuth2Clie
 func (c *Client) UpdateMetadata(ctx context.Context, id string, metadata map[string]any) error {
 	patch := []map[string]any{{"op": "add", "path": "/metadata", "value": metadata}}
 	_, err := c.call(ctx, http.MethodPatch, c.clientURL(id), patch)
+	return err
+}
+
+// Delete는 id의 클라이언트를 지운다. Hydra는 그 클라이언트에 발급한 인가 코드와 리프레시 토큰도 지운다.
+func (c *Client) Delete(ctx context.Context, id string) error {
+	_, err := c.call(ctx, http.MethodDelete, c.clientURL(id), nil)
 	return err
 }
 

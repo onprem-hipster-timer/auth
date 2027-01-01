@@ -76,7 +76,11 @@ func TestTokenRepeatedLookup(t *testing.T) {
 			prepare(e.hydra)
 			for range 3 {
 				_, err := e.service.Token(t.Context(), tokenFormType, "", []byte(refreshBody()))
-				require.NoError(t, err)
+				if e.hydra.failWith != 0 {
+					requireRefused(t, err, true)
+				} else {
+					require.NoError(t, err)
+				}
 			}
 			assert.Equal(t, []string{"GET " + docURL}, e.hydra.took())
 			assert.Zero(t, e.doc.count())
