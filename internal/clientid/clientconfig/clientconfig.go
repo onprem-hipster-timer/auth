@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/doh"
 	"github.com/onprem-hipster-timer/auth/internal/clientid/internal/urlshape"
@@ -20,6 +21,8 @@ var ReservedScopes = slices.Concat(hydranames.RefreshScopes, []string{"openid"})
 
 // Settings는 client_id가 https 주소인 클라이언트에 적용하는 운영자 설정이다. policy 서비스와 인가 서비스가 함께 읽는다.
 type Settings struct {
+	// FailureGrace와 MaxStaleAge는 문서가 유효하지 않을 때와 일시적으로 문서를 받지 못할 때 마지막으로 읽은 시각부터 세는 기간이다
+	FailureGrace, MaxStaleAge time.Duration
 	// Trusted는 인가 화면이 이름을 보여 주는 클라이언트의 client_id다. 글자 그대로 같은 client_id만 맞는다
 	Trusted []string
 	// ReadScope, WriteScope는 클라이언트가 요청할 수 있는 읽기, 쓰기 scope다
@@ -33,7 +36,8 @@ type Settings struct {
 }
 
 // FromEnv는 envvar.ClientIDMetadataTrustedClients, ClientIDMetadataReadScope, ClientIDMetadataWriteScope,
-// ClientIDMetadataOptInScopes, ClientIDMetadataResources를 읽는다.
+// ClientIDMetadataOptInScopes, ClientIDMetadataResources, ClientIDMetadataFailureGrace,
+// ClientIDMetadataMaxStaleAge를 읽는다.
 // ClientIDMetadataResolver, ClientIDMetadataNewDomainResolver는 비어 있거나 사용자 정보와 프래그먼트가 없는 https 주소인지만
 // 검사한다. 값을 사용할 수 없으면 이유를 한 줄로 적은 오류를 반환한다.
 func FromEnv() (Settings, error) {
@@ -44,7 +48,20 @@ func FromEnv() (Settings, error) {
 			}
 		}
 	}
+	grace, err := duration(envvar.ClientIDMetadataFailureGrace)
+	if err != nil {
+		return Settings{}, err
+	}
+	maxAge, err := duration(envvar.ClientIDMetadataMaxStaleAge)
+	if err != nil {
+		return Settings{}, err
+	}
+	if maxAge < grace {
+		return Settings{}, fmt.Errorf("%s가 %s보다 짧음",
+			envvar.ClientIDMetadataMaxStaleAge.Name, envvar.ClientIDMetadataFailureGrace.Name)
+	}
 	s := Settings{
+		FailureGrace: grace, MaxStaleAge: maxAge,
 		ReadScope:  envvar.ClientIDMetadataReadScope.Value(),
 		WriteScope: envvar.ClientIDMetadataWriteScope.Value(),
 	}
@@ -98,9 +115,20 @@ func optInScopes(s Settings) ([]string, error) {
 
 // Default는 환경 변수의 기본값으로 만든 Settings다. 믿는 클라이언트가 없다.
 func Default() Settings {
+	grace, _ := time.ParseDuration(envvar.ClientIDMetadataFailureGrace.Default)
+	maxAge, _ := time.ParseDuration(envvar.ClientIDMetadataMaxStaleAge.Default)
 	return Settings{
+		FailureGrace: grace, MaxStaleAge: maxAge,
 		ReadScope: envvar.ClientIDMetadataReadScope.Default, WriteScope: envvar.ClientIDMetadataWriteScope.Default,
 	}
+}
+
+func duration(v envvar.Var) (time.Duration, error) {
+	d, err := time.ParseDuration(v.Value())
+	if err != nil || d <= 0 {
+		return 0, fmt.Errorf("%s가 0보다 긴 기간이 아님: %q", v.Name, v.Value())
+	}
+	return d, nil
 }
 
 // checkScope는 scope가 RFC 6749 3.3절의 scope-token이고 ReservedScopes가 아니면 nil이다.

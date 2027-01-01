@@ -89,7 +89,12 @@ func (h *hydraAdmin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer h.mu.Unlock()
 	id, _ := url.PathUnescape(strings.TrimPrefix(r.URL.EscapedPath(), "/admin/clients/"))
 	var body map[string]any
-	_ = json.NewDecoder(r.Body).Decode(&body)
+	var patch []map[string]any
+	if r.Method == http.MethodPatch {
+		_ = json.NewDecoder(r.Body).Decode(&patch)
+	} else {
+		_ = json.NewDecoder(r.Body).Decode(&body)
+	}
 	if r.Method == http.MethodPost {
 		id, _ = body["client_id"].(string)
 	}
@@ -100,6 +105,9 @@ func (h *hydraAdmin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(h.failWith)
 	case h.rejectWrites && r.Method != http.MethodGet:
 		w.WriteHeader(http.StatusBadRequest)
+	case r.Method == http.MethodPatch && exists && len(patch) == 1 && patch[0]["path"] == "/metadata":
+		h.clients[id]["metadata"] = patch[0]["value"]
+		w.WriteHeader(http.StatusOK)
 	case r.Method == http.MethodGet && exists:
 		_ = json.NewEncoder(w).Encode(h.clients[id])
 	case r.Method == http.MethodPost && !exists, r.Method == http.MethodPut && exists:

@@ -60,6 +60,13 @@ func (c *Client) Update(ctx context.Context, id string, body hydraapi.OAuth2Clie
 	return err
 }
 
+// UpdateMetadata는 id의 다른 설정을 그대로 두고 metadata만 바꾼다.
+func (c *Client) UpdateMetadata(ctx context.Context, id string, metadata map[string]any) error {
+	patch := []map[string]any{{"op": "add", "path": "/metadata", "value": metadata}}
+	_, err := c.call(ctx, http.MethodPatch, c.clientURL(id), patch)
+	return err
+}
+
 // clientURL은 id를 경로 세그먼트 하나로 이스케이프한 클라이언트 주소다. id의 /도 이스케이프한다.
 func (c *Client) clientURL(id string) string {
 	return c.adminURL + "/admin/clients/" + url.PathEscape(id)

@@ -39,7 +39,7 @@ func (s *Service) client(ctx context.Context, id string) (clientid.Client, error
 func (s *Service) load(ctx context.Context, id string) (clientid.Client, error) {
 	c, maxAge, err := s.read(ctx, id)
 	if err == nil {
-		if err = s.sync(ctx, c, s.newDomain(ctx, id)); err == nil {
+		if err = s.sync(ctx, c, s.now(), s.newDomain(ctx, id)); err == nil {
 			s.clients.Put(id, c, cacheAge(maxAge))
 			return c, nil
 		}
@@ -123,28 +123,35 @@ func (s *Service) owned(ctx context.Context, id string) ([]string, bool) {
 	return append([]string{}, value(got.RedirectUris)...), true
 }
 
-// sync는 Hydra에 c와 같고 metadata에 newDomain을 적은 클라이언트가 있게 한다. 마지막으로 맞춘 값과 같으면 부르지 않는다. 없으면 만들고, 다르면 바꾼다.
-// 같은 id의 클라이언트의 owner가 Owner가 아니면 바꾸지 않고 오류다.
-func (s *Service) sync(ctx context.Context, c clientid.Client, newDomain string) error {
-	want := hydraClient(c, s.settings, newDomain)
-	key := fingerprint(want)
-	if last, ok := s.synced.Get(c.ID); ok && last == key {
-		return nil
-	}
+// sync는 문서를 새로 읽은 시각과 등록할 값을 Hydra에 적는다. 다른 서비스가 더 나중에 읽은 값은 그대로 둔다.
+func (s *Service) sync(ctx context.Context, c clientid.Client, at time.Time, newDomain string) error {
 	got, err := s.hydra.Get(ctx, c.ID)
+	if err != nil && !errors.Is(err, hydraclient.ErrNotFound) {
+		return hydraError(err)
+	}
+	if err == nil {
+		if value(got.Owner) != Owner {
+			return refuse(errors.New("같은 id의 클라이언트가 Hydra에 있고 owner가 다름"))
+		}
+		if lastRead(got).After(at) {
+			return nil
+		}
+	}
+	metadata := metadataOf(got)
+	metadata[MetadataNewDomain] = newDomain
+	metadata[lastReadKey] = at.UTC().Format(time.RFC3339Nano)
+	want := hydraClient(c, s.settings, metadata)
 	switch {
 	case errors.Is(err, hydraclient.ErrNotFound):
 		err = s.hydra.Create(ctx, want)
-	case err != nil:
-	case got.Owner == nil || *got.Owner != Owner:
-		return refuse(errors.New("같은 id의 클라이언트가 Hydra에 있고 owner가 다름"))
-	case fingerprint(got) != key:
+	case fingerprint(got) != fingerprint(want):
 		err = s.hydra.Update(ctx, c.ID, want)
+	default:
+		err = s.hydra.UpdateMetadata(ctx, c.ID, metadata)
 	}
 	if err != nil {
 		return hydraError(err)
 	}
-	s.synced.Put(c.ID, key, MaxCacheAge)
 	return nil
 }
 

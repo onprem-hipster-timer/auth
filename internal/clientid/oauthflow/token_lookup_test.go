@@ -32,7 +32,7 @@ func TestTokenConcurrentLookup(t *testing.T) {
 		fetched := e.doc.count()
 		refreshTogether(t, e)
 		assert.Equal(t, fetched+1, e.doc.count())
-		assert.Equal(t, []string{"GET " + docURL, "GET " + docURL}, e.hydra.took(), "owner를 확인할 때와 맞출 때 한 번씩")
+		assert.Equal(t, []string{"GET " + docURL, "GET " + docURL, "PATCH " + docURL}, e.hydra.took(), "owner를 확인할 때와 맞출 때 한 번씩")
 	})
 	t.Run("토큰 요청이 Hydra의 답을 기다리는 동안 온 인가 요청은 따로 Hydra에 묻고 클라이언트를 만든다", func(t *testing.T) {
 		e := newKeyEnv(t)

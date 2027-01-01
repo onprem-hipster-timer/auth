@@ -74,14 +74,14 @@ func TestAuthorizePrivateKeyJWT(t *testing.T) {
 		assert.Equal(t, hydraKeysURL, stored["jwks_uri"])
 		assert.Equal(t, 1, e.doc.count(), "문서만 가져온다")
 	})
-	t.Run("문서가 같으면 다시 시작한 Service는 Hydra 클라이언트를 바꾸지 않는다", func(t *testing.T) {
+	t.Run("서비스를 다시 시작한 뒤 같은 문서를 읽으면 Hydra에 읽은 시각만 바꾼다", func(t *testing.T) {
 		e := newKeyEnv(t)
 		_, err := e.service.Authorize(t.Context(), keyPath)
 		require.NoError(t, err)
 		e.hydra.took()
 		_, err = restarted(t, e).Authorize(t.Context(), keyPath)
 		require.NoError(t, err)
-		assert.Equal(t, []string{"GET " + docURL}, e.hydra.took())
+		assert.Equal(t, []string{"GET " + docURL, "PATCH " + docURL}, e.hydra.took())
 	})
 	t.Run("문서의 jwks_uri가 바뀌면 Hydra 클라이언트의 jwks_uri를 바꾼다", func(t *testing.T) {
 		e := newKeyEnv(t)

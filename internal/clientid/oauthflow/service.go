@@ -66,8 +66,7 @@ func (e *Error) Unwrap() error { return e.err }
 func refuse(err error) *Error { return &Error{err: err} }
 
 // Service는 client_id가 https 주소인 요청을 다룬다. 읽은 문서는 응답의 max-age를 MinCacheAge와 MaxCacheAge 사이로 맞춘
-// 시간 동안 다시 쓰고(cacheAge), 가져오지 못했거나 받지 않는 문서는 기억하지 않는다. Hydra 클라이언트는 문서를 새로 읽었을 때만 맞추고, 마지막으로 맞춘
-// 값과 같으면 Hydra를 부르지 않는다.
+// 시간 동안 다시 쓰고(cacheAge), 가져오지 못했거나 받지 않는 문서는 기억하지 않는다. 문서를 새로 읽을 때만 Hydra 클라이언트를 맞춘다.
 type Service struct {
 	// NewDomains는 client_id 주소의 호스트가 최근 등록한 도메인인지 묻는 Client다(newDomain). nil이면 묻지 않는다
 	NewDomains *doh.Client
@@ -75,7 +74,7 @@ type Service struct {
 	fetcher    *clientid.Fetcher
 	hydra      *hydraclient.Client
 	clients    *cache.Cache[clientid.Client]
-	synced     *cache.Cache[string]
+	now        func() time.Time
 	// failed는 문서로 맞추지 못했거나 이 패키지가 Hydra에 만든 클라이언트로 확인하지 못한 id다. 토큰 요청에서 확인한 redirect URI를 함께 둔다
 	// nil이면 아직 Hydra에 묻지 않았고 빈 목록이면 이 패키지가 만든 클라이언트로 확인하지 못했다
 	failed *cache.Cache[[]string]
@@ -96,7 +95,7 @@ func New(listener, hydraAdminURL string, settings clientconfig.Settings) *Servic
 		fetcher:  fetcher,
 		hydra:    hydraclient.New(hydraAdminURL, outbound.NewClient(HydraConnectTimeout, HydraResponseTimeout)),
 		clients:  cache.New[clientid.Client](MaxCachedClients, time.Now),
-		synced:   cache.New[string](MaxCachedClients, time.Now),
+		now:      time.Now,
 		failed:   cache.New[[]string](MaxCachedClients, time.Now),
 	}
 }

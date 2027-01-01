@@ -1,11 +1,7 @@
 // Package envvar는 policy 이미지(cmd/policy)가 읽는 환경 변수다. 문서의 환경 변수 표(cmd/docgen)도 이 목록에서 생성한다.
 package envvar
 
-import (
-	"errors"
-	"os"
-	"strconv"
-)
+import "os"
 
 const positiveIntEffect = "1 이상의 정수를 지정한다. 해석할 수 없거나 1보다 작은 값이면 실행되지 않는다"
 
@@ -165,6 +161,7 @@ var Policy = []Var{
 	TurnstileVerifyURL,
 	AuthPublicURL,
 	ClientIDMetadataEnabled, ClientIDMetadataResolver, ClientIDMetadataNewDomainResolver,
+	ClientIDMetadataFailureGrace, ClientIDMetadataMaxStaleAge,
 	ClientIDMetadataTrustedClients, ClientIDMetadataReadScope, ClientIDMetadataWriteScope, ClientIDMetadataOptInScopes,
 	ClientIDMetadataResources,
 }
@@ -190,6 +187,7 @@ var Config = []Var{
 	GuestSchemaID,
 	SecondFactorEnabled,
 	ClientIDMetadataEnabled, ClientIDMetadataProxy, ClientIDMetadataResolver, ClientIDMetadataNewDomainResolver,
+	ClientIDMetadataFailureGrace, ClientIDMetadataMaxStaleAge,
 	ClientIDMetadataReadScope, ClientIDMetadataWriteScope, ClientIDMetadataOptInScopes, HealthReadyTimeout,
 }
 
@@ -200,22 +198,4 @@ func (v Var) Value() string {
 		return value
 	}
 	return v.Default
-}
-
-// Bool은 환경 변수를 strconv.ParseBool로 읽는다. 없거나 비었으면 Default를 읽는다.
-func (v Var) Bool() (bool, error) {
-	return strconv.ParseBool(v.Value())
-}
-
-// PositiveInt는 환경 변수를 10진 정수로 읽는다. 없거나 비었으면 Default를 읽는다. 1보다 작으면 오류를 반환한다.
-func (v Var) PositiveInt() (int, error) {
-	value := v.Value()
-	n, err := strconv.Atoi(value)
-	if err != nil {
-		return 0, err
-	}
-	if n < 1 {
-		return 0, errors.New("1보다 작은 값: " + value)
-	}
-	return n, nil
 }

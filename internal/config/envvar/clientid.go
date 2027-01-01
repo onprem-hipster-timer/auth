@@ -103,3 +103,15 @@ var ClientIDMetadataEnabled = Var{
 		"클라이언트를 만들거나 바꾸며, Envoy가 토큰 요청도 policy 서비스를 거쳐 Hydra로 전달한다. `/health/alive`와 " +
 		"`/health/ready`는 Smokescreen이 연결을 받는지도 확인한다. 해석할 수 없는 값이면 실행되지 않는다",
 }
+
+// ClientIDMetadataFailureGrace와 ClientIDMetadataMaxStaleAge는 마지막으로 문서를 읽은 때부터 세는 기간이다.
+var (
+	ClientIDMetadataFailureGrace = Var{
+		Name: "CLIENT_ID_METADATA_FAILURE_GRACE", Default: "24h",
+		Effect: "문서를 받지 못하거나 문서가 유효하지 않을 때의 유예 기간. 0보다 긴 기간으로 지정한다",
+	}
+	ClientIDMetadataMaxStaleAge = Var{
+		Name: "CLIENT_ID_METADATA_MAX_STALE_AGE", Default: "168h",
+		Effect: "일시적으로 문서를 받지 못할 때 등록한 값을 쓰는 기간의 상한. `CLIENT_ID_METADATA_FAILURE_GRACE` 이상으로 지정한다",
+	}
+)

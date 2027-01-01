@@ -2,6 +2,7 @@ package clientconfig_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -149,6 +150,38 @@ func TestSettingsFromEnvOptInScopes(t *testing.T) {
 		t.Run("선택 scope가 "+name+"이면 오류를 반환한다", func(t *testing.T) {
 			setSettingsEnv(t, "", c.read, c.write)
 			t.Setenv("CLIENT_ID_METADATA_OPT_IN_SCOPES", c.optIn)
+			_, err := clientconfig.FromEnv()
+			require.Error(t, err)
+		})
+	}
+}
+
+func TestDocumentAge(t *testing.T) {
+	t.Run("기간을 지정하지 않으면 유예 기간은 하루이고 일시적인 실패의 상한은 일주일이다", func(t *testing.T) {
+		t.Setenv("CLIENT_ID_METADATA_FAILURE_GRACE", "")
+		t.Setenv("CLIENT_ID_METADATA_MAX_STALE_AGE", "")
+		s, err := clientconfig.FromEnv()
+		require.NoError(t, err)
+		assert.Equal(t, 24*time.Hour, s.FailureGrace)
+		assert.Equal(t, 168*time.Hour, s.MaxStaleAge)
+	})
+	t.Run("유예 기간과 일시적인 실패의 상한을 같게 지정하면 두 값 모두 지정한 기간이다", func(t *testing.T) {
+		t.Setenv("CLIENT_ID_METADATA_FAILURE_GRACE", "90m")
+		t.Setenv("CLIENT_ID_METADATA_MAX_STALE_AGE", "90m")
+		s, err := clientconfig.FromEnv()
+		require.NoError(t, err)
+		assert.Equal(t, 90*time.Minute, s.FailureGrace)
+		assert.Equal(t, s.FailureGrace, s.MaxStaleAge)
+	})
+	for name, values := range map[string][2]string{
+		"유예 시간이 0이면 시작하지 않는다":               {"0", "24h"},
+		"일시적인 실패의 상한이 음수이면 시작하지 않는다":        {"1h", "-1h"},
+		"기간으로 읽을 수 없는 값이면 시작하지 않는다":         {"1d", "168h"},
+		"일시적인 실패의 상한이 유예 시간보다 짧으면 시작하지 않는다": {"3h", "2h"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("CLIENT_ID_METADATA_FAILURE_GRACE", values[0])
+			t.Setenv("CLIENT_ID_METADATA_MAX_STALE_AGE", values[1])
 			_, err := clientconfig.FromEnv()
 			require.Error(t, err)
 		})

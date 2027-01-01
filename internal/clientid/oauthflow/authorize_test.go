@@ -43,7 +43,8 @@ func TestAuthorize(t *testing.T) {
 			"redirect_uris":  []any{uris[0], uris[1], uris[2], uris[3], uris[4], uris[5]},
 			"grant_types":    []any{"authorization_code", "refresh_token"},
 			"response_types": []any{"code"}, "token_endpoint_auth_method": "none", "scope": "mcp:read mcp:write offline_access offline openid",
-			"metadata": map[string]any{oauthflow.MetadataNewDomain: oauthflow.NewDomainUnknown},
+			"metadata": map[string]any{oauthflow.MetadataNewDomain: oauthflow.NewDomainUnknown,
+				lastReadKey: e.hydra.stored()["metadata"].(map[string]any)[lastReadKey]},
 		}, e.hydra.stored())
 	})
 }
