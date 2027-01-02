@@ -18,6 +18,9 @@ import (
 // tokenSyncTimeout은 토큰 요청 하나가 문서를 다시 읽고 Hydra 클라이언트를 맞추기를 기다리는 시간이다.
 const tokenSyncTimeout = 10 * time.Second
 
+// errRejected는 Hydra가 문서에서 읽은 값으로 클라이언트를 바꾸는 요청을 거절했다는 뜻이다.
+var errRejected = errors.New("Hydra가 문서에서 읽은 값을 받지 않음")
+
 // client는 id의 문서를 읽은 클라이언트다. 기억한 문서가 없으면 가져와 맞춘다(load). 같은 id를 동시에 다루면 한 번만 한다. ctx가 끝나면
 // 기다리기를 그만두고 Transient인 *Error다. 함께 기다리는 다른 호출의 작업은 이어진다.
 func (s *Service) client(ctx context.Context, id string, known *hydraapi.OAuth2Client) (clientid.Client, error) {
@@ -134,9 +137,10 @@ func (s *Service) refreshOwned(ctx context.Context, id string) error {
 		return nil
 	case errors.As(err, &doc):
 		// 등록된 값을 쓸 기한은 load가 확인했다
-	case Status(err) == http.StatusBadRequest && !errors.Is(err, errEnded):
+	case errors.Is(err, errRejected):
 		// Hydra가 클라이언트로 받지 않는 문서도 받지 않는 문서로 다룬다
 		if failure := s.unavailable(ctx, id, got, err); failure != nil {
+			s.failed.Put(id, fallback{}, 0)
 			return tokenError(id, failure)
 		}
 	default:
@@ -175,6 +179,10 @@ func (s *Service) sync(ctx context.Context, c clientid.Client, at time.Time, new
 		err = s.hydra.Create(ctx, want)
 	case fingerprint(got) != fingerprint(want):
 		err = s.hydra.Update(ctx, c.ID, want)
+		var status *hydraclient.StatusError
+		if errors.As(err, &status) && status.Status == http.StatusBadRequest {
+			return refuse(fmt.Errorf("%w: %w", errRejected, err))
+		}
 	default:
 		err = s.hydra.UpdateMetadata(ctx, c.ID, metadata)
 	}

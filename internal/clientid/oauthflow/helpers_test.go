@@ -104,7 +104,7 @@ func (h *hydraAdmin) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case h.failWith != 0:
 		w.WriteHeader(h.failWith)
-	case h.rejectWrites && r.Method != http.MethodGet:
+	case h.rejectWrites && r.Method != http.MethodGet && r.Method != http.MethodDelete:
 		w.WriteHeader(http.StatusBadRequest)
 	case r.Method == http.MethodPatch && exists && len(patch) == 1 && patch[0]["path"] == "/metadata":
 		h.clients[id]["metadata"] = patch[0]["value"]

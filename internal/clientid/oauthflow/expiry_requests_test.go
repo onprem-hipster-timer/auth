@@ -12,6 +12,34 @@ import (
 	"github.com/onprem-hipster-timer/auth/internal/clientid/oauthflow"
 )
 
+func TestEndAccessAdminFailure(t *testing.T) {
+	for name, age := range map[string]time.Duration{
+		"유예 기간 안에도":     time.Hour,
+		"유예 기간이 지난 뒤에도": 25 * time.Hour,
+	} {
+		t.Run(name+" 같은 문서를 읽은 시각을 적지 못하면 클라이언트를 남기고 503으로 답한다", func(t *testing.T) {
+			e := registeredEnv(t)
+			lastReadAt(e, time.Now().Add(-age))
+			e.hydra.rejectWrites = true
+			_, err := e.service.Token(t.Context(), tokenFormType, "", []byte(refreshBody()))
+			require.Equal(t, []string{"GET " + docURL, "GET " + docURL, "PATCH " + docURL}, e.hydra.took())
+			require.Error(t, err)
+			require.Equal(t, 503, oauthflow.Status(err))
+		})
+	}
+	t.Run("거절된 문서의 유예 기간을 기록하지 못하면 이어지는 토큰 요청에도 503으로 답한다", func(t *testing.T) {
+		e := registeredEnv(t)
+		delete(e.hydra.stored()["metadata"].(map[string]any), lastReadKey)
+		e.doc.set(200, keyDocument(keysURL+"2"), "")
+		e.hydra.rejectWrites = true
+		for range 2 {
+			_, err := e.service.Token(t.Context(), tokenFormType, "", []byte(refreshBody()))
+			require.Error(t, err)
+			require.Equal(t, 503, oauthflow.Status(err))
+		}
+	})
+}
+
 func TestEndAccessRetry(t *testing.T) {
 	refused := func(t *testing.T, e *env, status int) {
 		t.Helper()
@@ -66,7 +94,8 @@ func TestEndAccessRequests(t *testing.T) {
 		lastReadAt(e, time.Now().Add(-25*time.Hour))
 		_, err := restarted(t, e).Token(t.Context(), tokenFormType, "", []byte(refreshBody()))
 		require.Error(t, err)
-		require.Contains(t, e.hydra.took(), "DELETE "+docURL)
+		require.Equal(t, 400, oauthflow.Status(err))
+		require.Nil(t, e.hydra.stored())
 	})
 	t.Run("client_id를 Basic 인증으로 보낸 갱신 요청도 문서를 확인한다", func(t *testing.T) {
 		e := registeredEnv(t)

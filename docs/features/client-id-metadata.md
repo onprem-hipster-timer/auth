@@ -505,7 +505,7 @@ auth가 Hydra로 넘기지 않은 토큰 요청에는 다음과 같이 응답합
 | 상태 | 본문 | 경우 |
 | --- | --- | --- |
 | 400 | `{"error":"invalid_client"}` | 기간이 끝나 클라이언트를 지웠을 때 |
-| 503 | `{"error":"temporarily_unavailable"}` | 클라이언트를 확인하거나 지우는 데 필요한 Hydra 관리 API 요청이 실패했을 때. `Retry-After: 60`이 있습니다 |
+| 503 | `{"error":"temporarily_unavailable"}` | 클라이언트를 확인하거나 문서를 읽은 시각을 기록하거나 클라이언트를 지우는 데 필요한 Hydra 관리 API 요청이 실패했을 때. `Retry-After: 60`이 있습니다 |
 
 클라이언트를 지운 뒤의 토큰 요청에는 Hydra가 401 `invalid_client`로 응답합니다.
 
