@@ -3,6 +3,8 @@ package oauthflow_test
 import (
 	"context"
 	"encoding/base64"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"testing"
 	"time"
@@ -37,6 +39,27 @@ func TestEndAccessAdminFailure(t *testing.T) {
 			require.Error(t, err)
 			require.Equal(t, 503, oauthflow.Status(err))
 		}
+	})
+	t.Run("지우는 동안 다른 서비스가 문서를 새로 읽으면 지우지 못해도 새 등록에 삭제 표시를 적지 않는다", func(t *testing.T) {
+		e := registeredEnv(t)
+		e.doc.set(200, mismatch, "")
+		updated := time.Now().UTC().Add(time.Minute)
+		admin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodDelete {
+				lastReadAt(e, updated)
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			e.hydra.ServeHTTP(w, r)
+		}))
+		t.Cleanup(admin.Close)
+		e.admin = admin.URL
+		_, err := restarted(t, e).Token(t.Context(), tokenFormType, "", []byte(refreshBody()))
+		require.Error(t, err)
+		require.Equal(t, 503, oauthflow.Status(err))
+		m := e.hydra.stored()["metadata"].(map[string]any)
+		require.Equal(t, updated.Format(time.RFC3339Nano), m[lastReadKey])
+		require.NotContains(t, m, "document_revocation_pending")
 	})
 }
 

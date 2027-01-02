@@ -95,7 +95,12 @@ func (s *Service) end(ctx context.Context, id string, at time.Time) error {
 	if pending(*got) {
 		return err
 	}
-	metadata := metadataOf(*got)
+	// 삭제 응답을 기다리는 동안 다른 서비스가 바꾼 등록에 삭제 표시를 남기지 않는다
+	current, lookupErr := s.registration(ctx, id)
+	if current == nil || !lastRead(*current).Equal(lastRead(*got)) {
+		return errors.Join(err, lookupErr)
+	}
+	metadata := metadataOf(*current)
 	metadata[pendingKey] = true
 	return errors.Join(err, s.hydra.UpdateMetadata(ctx, id, metadata))
 }

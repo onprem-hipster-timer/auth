@@ -19,7 +19,7 @@ import (
 const tokenSyncTimeout = 10 * time.Second
 
 // errRejected는 Hydra가 문서에서 읽은 값으로 클라이언트를 바꾸는 요청을 거절했다는 뜻이다.
-var errRejected = errors.New("Hydra가 문서에서 읽은 값을 받지 않음")
+var errRejected = errors.New("문서에서 읽은 값을 Hydra가 받지 않음")
 
 // client는 id의 문서를 읽은 클라이언트다. 기억한 문서가 없으면 가져와 맞춘다(load). 같은 id를 동시에 다루면 한 번만 한다. ctx가 끝나면
 // 기다리기를 그만두고 Transient인 *Error다. 함께 기다리는 다른 호출의 작업은 이어진다.
