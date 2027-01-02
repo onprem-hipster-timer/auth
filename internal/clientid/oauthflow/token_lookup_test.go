@@ -16,7 +16,10 @@ func refreshTogether(t *testing.T, e *env) {
 	t.Helper()
 	var wg sync.WaitGroup
 	for range 8 {
-		wg.Go(func() { e.service.Token(t.Context(), []byte(refreshBody())) })
+		wg.Go(func() {
+			_, err := e.service.Token(t.Context(), tokenFormType, "", []byte(refreshBody()))
+			assert.NoError(t, err)
+		})
 	}
 	wg.Wait()
 }
@@ -40,7 +43,10 @@ func TestTokenConcurrentLookup(t *testing.T) {
 		release := sync.OnceFunc(func() { close(e.hydra.hold) })
 		t.Cleanup(release)
 		var wg sync.WaitGroup
-		wg.Go(func() { e.service.Token(t.Context(), []byte(refreshBody())) })
+		wg.Go(func() {
+			_, err := e.service.Token(t.Context(), tokenFormType, "", []byte(refreshBody()))
+			assert.NoError(t, err)
+		})
 		<-e.hydra.arrived
 		authorized := make(chan error, 1)
 		go func() {
@@ -69,7 +75,12 @@ func TestTokenRepeatedLookup(t *testing.T) {
 			e := newKeyEnv(t)
 			prepare(e.hydra)
 			for range 3 {
-				e.service.Token(t.Context(), []byte(refreshBody()))
+				_, err := e.service.Token(t.Context(), tokenFormType, "", []byte(refreshBody()))
+				if e.hydra.failWith != 0 {
+					requireRefused(t, err, true)
+				} else {
+					require.NoError(t, err)
+				}
 			}
 			assert.Equal(t, []string{"GET " + docURL}, e.hydra.took())
 			assert.Zero(t, e.doc.count())
@@ -77,7 +88,7 @@ func TestTokenRepeatedLookup(t *testing.T) {
 	}
 	t.Run("Hydra에 없는 클라이언트의 토큰 요청 뒤에 온 인가 요청은 바로 문서를 가져와 클라이언트를 만든다", func(t *testing.T) {
 		e := newKeyEnv(t)
-		e.service.Token(t.Context(), []byte(refreshBody()))
+		forwarded(t, e.service, []byte(refreshBody()))
 		_, err := e.service.Authorize(t.Context(), keyPath)
 		require.NoError(t, err)
 		assert.NotNil(t, e.hydra.stored())
@@ -86,7 +97,7 @@ func TestTokenRepeatedLookup(t *testing.T) {
 		e := newKeyEnv(t)
 		for _, id := range []string{"https://client.example.com", docURL + "?a=1", docURL + strings.Repeat("a", 2048)} {
 			body := url.Values{"client_id": {id}}.Encode()
-			e.service.Token(t.Context(), []byte(body))
+			forwarded(t, e.service, []byte(body))
 		}
 		assert.Empty(t, e.hydra.took())
 	})
@@ -104,22 +115,22 @@ func TestTokenLocalhost(t *testing.T) {
 	e.hydra.took()
 
 	t.Run("문서를 기억하는 동안의 토큰 요청은 Hydra를 부르지 않고 redirect_uri를 인가 요청과 같은 표기로 바꾼다", func(t *testing.T) {
-		assert.Equal(t, want, string(e.service.Token(t.Context(), []byte(body(sent)))))
+		assert.Equal(t, want, string(forwarded(t, e.service, []byte(body(sent)))))
 		assert.Empty(t, e.hydra.took())
 	})
 	t.Run("문서에 포트를 적은 localhost 주소의 토큰 요청은 바꾸지 않는다", func(t *testing.T) {
 		fixed := body("http://localhost:3118/fixed")
-		assert.Equal(t, fixed, string(e.service.Token(t.Context(), []byte(fixed))))
+		assert.Equal(t, fixed, string(forwarded(t, e.service, []byte(fixed))))
 	})
 	t.Run("client_id가 https 주소가 아닌 토큰 요청은 바꾸지 않는다", func(t *testing.T) {
 		other := url.Values{"client_id": {"c1"}, "redirect_uri": {sent}}.Encode()
-		assert.Equal(t, other, string(e.service.Token(t.Context(), []byte(other))))
+		assert.Equal(t, other, string(forwarded(t, e.service, []byte(other))))
 		assert.Empty(t, e.hydra.took())
 	})
 	t.Run("Hydra에 없는 클라이언트의 토큰 요청은 본문을 바꾸지 않고 Hydra를 한 번만 읽는다", func(t *testing.T) {
 		unknown := newEnv(t, "http://localhost/callback")
 		for range 3 {
-			assert.Equal(t, body(sent), string(unknown.service.Token(t.Context(), []byte(body(sent)))))
+			assert.Equal(t, body(sent), string(forwarded(t, unknown.service, []byte(body(sent)))))
 		}
 		assert.Len(t, unknown.hydra.took(), 1)
 	})
@@ -152,11 +163,11 @@ func TestTokenLocalhostWithoutDocument(t *testing.T) {
 				_, err = e.service.Authorize(t.Context(), authPath(sent))
 				require.Error(t, err)
 			case "refresh":
-				e.service.Token(t.Context(), []byte(refreshBody()))
+				forwarded(t, e.service, []byte(refreshBody()))
 			}
-			assert.Equal(t, body(ip), e.service.Token(t.Context(), body(sent)))
+			assert.Equal(t, body(ip), forwarded(t, e.service, body(sent)))
 			for _, uri := range []string{fixed, ip, "http://[::1]:54321/callback", "http://localhost:54321/other"} {
-				assert.Equal(t, body(uri), e.service.Token(t.Context(), body(uri)), uri)
+				assert.Equal(t, body(uri), forwarded(t, e.service, body(uri)), uri)
 			}
 			assert.Equal(t, 2, e.doc.count())
 			assert.Equal(t, []string{"GET " + docURL}, e.hydra.took())
@@ -165,7 +176,7 @@ func TestTokenLocalhostWithoutDocument(t *testing.T) {
 	t.Run("owner가 다른 클라이언트에 등록된 localhost 주소는 코드 교환에 쓰지 않는다", func(t *testing.T) {
 		e := newEnv(t, "http://localhost/callback")
 		e.hydra.clients[docURL] = map[string]any{"owner": "operator", "redirect_uris": []string{"http://localhost/callback"}}
-		assert.Equal(t, body(sent), e.service.Token(t.Context(), body(sent)))
+		assert.Equal(t, body(sent), forwarded(t, e.service, body(sent)))
 		assert.Zero(t, e.doc.count())
 	})
 	t.Run("Hydra에 127.0.0.1 주소만 있고 문서를 받지 못하면 localhost 주소를 바꾸지 않는다", func(t *testing.T) {
@@ -173,14 +184,14 @@ func TestTokenLocalhostWithoutDocument(t *testing.T) {
 		_, err := e.service.Authorize(t.Context(), authPath(ip))
 		require.NoError(t, err)
 		e.doc.set(503, "", "")
-		assert.Equal(t, body(sent), restarted(t, e).Token(t.Context(), body(sent)))
+		assert.Equal(t, body(sent), forwarded(t, restarted(t, e), body(sent)))
 	})
 	t.Run("Hydra에 127.0.0.1 주소만 있어도 문서로 맞춘 직후의 코드 교환은 localhost 주소를 바꾼다", func(t *testing.T) {
 		e := newEnv(t, "http://localhost/callback")
 		_, err := e.service.Authorize(t.Context(), authPath(sent))
 		require.NoError(t, err)
 		e.hydra.stored()["redirect_uris"] = []string{"http://127.0.0.1/callback"}
-		assert.Equal(t, body(ip), restarted(t, e).Token(t.Context(), body(sent)))
+		assert.Equal(t, body(ip), forwarded(t, restarted(t, e), body(sent)))
 		assert.Equal(t, []any{"http://localhost/callback", "http://127.0.0.1/callback"}, e.hydra.stored()["redirect_uris"])
 	})
 }

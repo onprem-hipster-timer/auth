@@ -58,6 +58,14 @@ func TestClient(t *testing.T) {
 	})
 }
 
+func TestClientDelete(t *testing.T) {
+	t.Run("클라이언트를 지울 때 id의 경로에 본문 없이 보낸다", func(t *testing.T) {
+		c, requests := adminAPI(t, 204, "")
+		require.NoError(t, c.Delete(t.Context(), clientID))
+		assert.Equal(t, []seen{{"DELETE", "/admin/clients/https:%2F%2Fapp.example.com%2Foauth%2Fclient.json", "", ""}}, *requests)
+	})
+}
+
 func TestClientErrors(t *testing.T) {
 	t.Run("404는 ErrNotFound다", func(t *testing.T) {
 		c, _ := adminAPI(t, 404, `{}`)

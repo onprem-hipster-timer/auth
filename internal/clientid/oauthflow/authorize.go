@@ -39,7 +39,7 @@ func (s *Service) Authorize(ctx context.Context, path string) (a tempclaudecoder
 	if s.settings.IsOwnIdentifier(ids[0]) {
 		return a, refuse(errors.New("client_id " + ids[0] + "가 이 서버의 issuer나 resource와 같음"))
 	}
-	c, err := s.client(ctx, ids[0])
+	c, err := s.client(ctx, ids[0], nil)
 	if err != nil {
 		return a, err
 	}

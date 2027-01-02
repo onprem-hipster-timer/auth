@@ -1,6 +1,6 @@
 // Package oauthflow는 client_id가 https 주소인 클라이언트의 인가 요청과 토큰 요청을 Hydra로 넘기기 전에 다룬다. client_id
 // 주소의 Client ID Metadata Document를 가져와 읽고(internal/clientid), 문서와 같은 클라이언트를 Hydra 관리 API로
-// 만들거나 바꾼다.
+// 만들거나 바꾼다. 문서를 정한 기간 안에 다시 읽지 못하면 그 클라이언트를 지운다.
 package oauthflow
 
 import (
@@ -46,8 +46,8 @@ const (
 // Owner는 이 패키지가 Hydra에 만드는 클라이언트의 owner다. owner가 다른 클라이언트는 바꾸지 않는다.
 const Owner = "client-id-metadata-document"
 
-// Error는 인가 요청을 Hydra로 넘기지 못한 까닭이다. Transient는 다시 시도하면 넘길 수도 있는 실패(문서나 Hydra에 연결하지 못함,
-// 시간 초과, 5xx 응답)인지다. Error()는 기록에 남길 내용이다.
+// Error는 인가 요청이나 토큰 요청을 Hydra로 넘기지 못한 까닭이다. Transient는 다시 시도하면 넘길 수도 있는 실패(문서나 Hydra에 연결하지 못함,
+// 시간 초과, 408, 429, 5xx 응답)인지다. Error()는 기록에 남길 내용이다.
 type Error struct {
 	Transient bool
 	err       error
@@ -55,7 +55,7 @@ type Error struct {
 
 func (e *Error) Error() string {
 	if e.err == nil {
-		return "인가 요청을 넘기지 못함"
+		return "요청을 넘기지 못함"
 	}
 	return e.err.Error()
 }
@@ -75,10 +75,8 @@ type Service struct {
 	hydra      *hydraclient.Client
 	clients    *cache.Cache[clientid.Client]
 	now        func() time.Time
-	// failed는 문서로 맞추지 못했거나 이 패키지가 Hydra에 만든 클라이언트로 확인하지 못한 id다. 토큰 요청에서 확인한 redirect URI를 함께 둔다
-	// nil이면 아직 Hydra에 묻지 않았고 빈 목록이면 이 패키지가 만든 클라이언트로 확인하지 못했다
-	failed *cache.Cache[[]string]
-	group  singleflight.Group
+	failed     *cache.Cache[fallback]
+	group      singleflight.Group
 	// refreshes는 토큰 요청에서 하는 일이다(refresh). 인가 요청은 함께 기다리지 않는다
 	refreshes singleflight.Group
 }
@@ -96,7 +94,7 @@ func New(listener, hydraAdminURL string, settings clientconfig.Settings) *Servic
 		hydra:    hydraclient.New(hydraAdminURL, outbound.NewClient(HydraConnectTimeout, HydraResponseTimeout)),
 		clients:  cache.New[clientid.Client](MaxCachedClients, time.Now),
 		now:      time.Now,
-		failed:   cache.New[[]string](MaxCachedClients, time.Now),
+		failed:   cache.New[fallback](MaxCachedClients, time.Now),
 	}
 }
 
@@ -125,7 +123,7 @@ func NewLocal(settings clientconfig.Settings) *Service {
 	return s
 }
 
-// Status는 Authorize, AuthorizeForm이 돌려준 err에 답할 HTTP 상태다. 다시 시도하면 넘길 수도 있는 실패는 503, 그 밖에는 400이다.
+// Status는 Authorize, AuthorizeForm, Token이 돌려준 err에 답할 HTTP 상태다. 다시 시도하면 넘길 수도 있는 실패는 503, 그 밖에는 400이다.
 func Status(err error) int {
 	if e := (*Error)(nil); errors.As(err, &e) && e.Transient {
 		return http.StatusServiceUnavailable

@@ -99,6 +99,8 @@ URL client_id 클라이언트의 액세스 토큰에는 계정 클레임 중 `sc
 
 삭제된 계정의 액세스 토큰은 `ACCESS_TOKEN_TTL`이 지날 때까지 서명 검증을 통과합니다.
 
+[URL client_id](client-id-metadata.md) 클라이언트는 갱신할 때 클라이언트 정보 문서도 확인합니다. 정한 기간 안에 문서를 확인하지 못하면 갱신이 `invalid_client`로 거절되고 리프레시 토큰이 지워집니다([문서를 확인하지 못하는 클라이언트](client-id-metadata.md#문서를-확인하지-못하는-클라이언트)).
+
 ## 로그아웃
 
 클라이언트는 리프레시 토큰을 `POST /oauth2/revoke`로 폐기하고, 브라우저를 Hydra의 로그아웃 엔드포인트로 보낸 뒤 보관한 토큰을 삭제합니다.

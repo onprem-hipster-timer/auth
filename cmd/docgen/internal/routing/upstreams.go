@@ -115,10 +115,10 @@ func Outbound() [][]string {
 			seconds(mailhook.Timeout), "로그를 남기고 응답은 그대로 전달"},
 		{code("GET <client_id>") + "(Client ID Metadata Document, " + docformat.EnvoyName + " 클라이언트 정보 리스너와 " +
 			code(envvar.ClientIDMetadataProxy.Name) + "의 프록시를 거침)",
-			code("client_id") + "가 " + code("https://") + " 주소인 인가 요청 중 기억한 문서가 없을 때" +
+			code("client_id") + "가 " + code("https://") + " 주소인 인가 요청이나 토큰 요청 중 기억한 문서가 없을 때" +
 				whenSet(envvar.ClientIDMetadataEnabled),
 			"연결 " + seconds(clientid.ConnectTimeout) + ", 전체 " + seconds(clientid.FetchTimeout),
-			"요청을 전달하지 않고 503 또는 400 " + code("invalid_client") + "로 응답"},
+			"인가 요청은 전달하지 않고 503 또는 400 " + code("invalid_client") + "로 응답. 토큰 요청은 정한 기간까지 등록된 값으로 전달"},
 		{code("POST <"+envvar.ClientIDMetadataResolver.Name+">") + "(DNS over HTTPS, Smokescreen의 A와 AAAA 질의, " +
 			docformat.EnvoyName + " DNS over HTTPS 리스너를 거침)",
 			"Smokescreen이 " + code("client_id") + "나 " + code("jwks_uri") + "의 호스트에 연결할 때" +
@@ -135,9 +135,10 @@ func Outbound() [][]string {
 				whenSet(envvar.ClientIDMetadataEnabled),
 			"연결을 포함한 요청 하나 " + seconds(layout.ClientKeysTimeout),
 			"토큰 요청에 500 " + code("server_error") + "로 응답(응답을 받지 못했거나 429이거나 501이 아닌 5xx이면 Hydra가 두 번까지 더 요청한 뒤)"},
-		{code(upstreams.HydraAdmin+"/admin/clients") + "(조회, 생성, 수정)",
-			"문서를 새로 받았고 마지막으로 맞춘 Hydra 클라이언트와 다를 때" + whenSet(envvar.ClientIDMetadataEnabled),
+		{code(upstreams.HydraAdmin+"/admin/clients") + "(조회, 생성, 수정, 삭제)",
+			"문서를 새로 받으려 할 때. 문서를 확인하지 못하는 클라이언트는 지움" + whenSet(envvar.ClientIDMetadataEnabled),
 			"연결 " + seconds(oauthflow.HydraConnectTimeout) + ", 응답 " + seconds(oauthflow.HydraResponseTimeout),
-			"요청을 전달하지 않고 503 또는 400 " + code("invalid_client") + "로 응답"},
+			"인가 요청은 전달하지 않고 503 또는 400 " + code("invalid_client") + "로 응답. 토큰 요청은 503 " +
+				code("temporarily_unavailable") + "로 응답"},
 	}
 }

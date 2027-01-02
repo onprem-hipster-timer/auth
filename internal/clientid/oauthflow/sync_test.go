@@ -127,7 +127,7 @@ func TestAuthorizeFailures(t *testing.T) {
 			e.doc.set(tc.status, tc.body, "max-age=300")
 			_, err := e.service.Authorize(t.Context(), authPath(callback))
 			requireRefused(t, err, tc.transient)
-			assert.Empty(t, e.hydra.took())
+			assert.Equal(t, []string{"GET " + docURL}, e.hydra.took())
 		})
 	}
 	t.Run("실패한 문서는 기억하지 않고 다음 요청에 다시 가져온다", func(t *testing.T) {

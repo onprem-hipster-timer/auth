@@ -76,7 +76,7 @@ func New(listener string) *Fetcher {
 // ReasonStatus이고, 리스너에 연결하지 못하거나 시간이 지나면 Transient인 ReasonUnreachable이다.
 //
 // 요청은 GET 하나이고 Accept, Accept-Encoding, User-Agent 외의 헤더, 쿠키, 인증 정보를 보내지 않는다. 리다이렉트는 따라가지 않는다.
-// 200이 아닌 응답은 ReasonStatus이고 5xx만 Transient다. 같은 clientID를 이미 가져오는 중이면 그 결과를 함께 받는다.
+// 200이 아닌 응답은 ReasonStatus이고 408, 429, 5xx만 Transient다. 같은 clientID를 이미 가져오는 중이면 그 결과를 함께 받는다.
 // 1분 동안 요청한 문서가 등록 가능 도메인에서 MaxFetchesPerDomainPerMinute개, 또는 모두 합쳐 MaxFetchesPerMinute개에
 // 닿았으면 요청 없이 Transient인 ReasonUnreachable이다. 도메인의 상한에 닿은 요청은 모두 합친 수에 세지 않는다.
 // 호스트가 공개 접미사 자체여서 등록 가능 도메인을 정할 수 없으면 요청 없이 Transient가 아닌 ReasonUnreachable이다.
