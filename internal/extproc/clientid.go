@@ -82,7 +82,9 @@ func clientIDRefusal(err error) *extprocv3.ProcessingResponse {
 func tokenRefusal(err error) *extprocv3.ProcessingResponse {
 	log.Printf("Hydra로 넘기지 않은 토큰 요청: %v", err)
 	headers := []*corev3.HeaderValueOption{
-		headerValue(contentTypeHeader, "application/json"), headerValue("cache-control", "no-store"),
+		headerValue(contentTypeHeader, "application/json"),
+		headerValue("cache-control", "no-store"),
+		headerValue("pragma", "no-cache"),
 	}
 	if oauthflow.Status(err) == http.StatusServiceUnavailable {
 		headers = append(headers, headerValue("retry-after", "60"))

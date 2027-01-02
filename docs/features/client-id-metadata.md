@@ -500,7 +500,7 @@ policy 서비스를 여러 개 실행하면 다른 서비스가 지운 클라이
 
 ### 거절한 토큰 요청
 
-auth가 Hydra로 넘기지 않은 토큰 요청에는 다음과 같이 응답합니다. 두 응답 모두 `Cache-Control: no-store`가 있습니다.
+auth가 Hydra로 넘기지 않은 토큰 요청에는 다음과 같이 응답합니다. 두 응답 모두 `Cache-Control: no-store`와 `Pragma: no-cache`가 있습니다.
 
 | 상태 | 본문 | 경우 |
 | --- | --- | --- |

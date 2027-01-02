@@ -74,9 +74,10 @@ func TestProcessClientIDTokenRefusal(t *testing.T) {
 		headers map[string]string
 	}{
 		"다시 시도할 수 없는 실패의 토큰 요청은 Hydra로 넘기지 않고 400 invalid_client로 답한다": {400, `{"error":"invalid_client"}`,
-			map[string]string{"content-type": "application/json", "cache-control": "no-store"}},
+			map[string]string{"content-type": "application/json", "cache-control": "no-store", "pragma": "no-cache"}},
 		"다시 시도할 수 있는 실패의 토큰 요청은 Hydra로 넘기지 않고 503과 Retry-After로 답한다": {503, `{"error":"temporarily_unavailable"}`,
-			map[string]string{"content-type": "application/json", "cache-control": "no-store", "retry-after": "60"}},
+			map[string]string{"content-type": "application/json", "cache-control": "no-store", "pragma": "no-cache",
+				"retry-after": "60"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			stream := clientIDStream(t, &fakeClientIDs{err: &oauthflow.Error{Transient: tc.status == 503}})
